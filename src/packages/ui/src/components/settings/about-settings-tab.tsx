@@ -238,7 +238,7 @@ export function AboutSettingsTab() {
                   className="h-8 cursor-pointer text-xs font-semibold"
                 >
                   <a
-                    href="https://mistertick.com/license?action=checkout"
+                    href="https://www.rastrokit.dev/license?action=checkout"
                     target="_blank"
                     rel="noreferrer"
                   >

@@ -187,7 +187,7 @@ describe('OAuth 2.0 PKCE Flow in AddonLoader - Callbacks & Concurrency', () => {
 
       expect(
         addonLoader.handleOAuthCallbackUrl(
-          `https://mistertick.com/oauth/callback?code=abc&state=${state}`,
+          `https://www.rastrokit.dev/oauth/callback?code=abc&state=${state}`,
         ),
       ).toBe(false)
 

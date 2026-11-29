@@ -184,7 +184,7 @@ export function LicenseActivationDialog({
 
           <DialogFooter className="bg-muted/20 shrink-0 gap-2 border-t p-6 pt-4 sm:justify-between">
             <a
-              href="https://mistertick.com/#pricing"
+              href="https://www.rastrokit.dev/#pricing"
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary self-center text-xs font-medium hover:underline"

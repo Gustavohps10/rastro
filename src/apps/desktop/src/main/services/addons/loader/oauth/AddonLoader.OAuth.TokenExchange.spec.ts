@@ -61,7 +61,7 @@ describe('OAuth 2.0 PKCE Flow in AddonLoader - Token Exchange', () => {
         clientId: 'client-123',
         code: 'auth-code',
         codeVerifier: 'verifier-123',
-        redirectUri: 'https://mistertick.com/oauth/callback',
+        redirectUri: 'https://www.rastrokit.dev/oauth/callback',
       })
 
       expect(result.accessToken).toBe('valid-access-token')
@@ -88,7 +88,7 @@ describe('OAuth 2.0 PKCE Flow in AddonLoader - Token Exchange', () => {
           clientId: 'client-123',
           code: 'auth-code',
           codeVerifier: 'verifier-123',
-          redirectUri: 'https://mistertick.com/oauth/callback',
+          redirectUri: 'https://www.rastrokit.dev/oauth/callback',
         }),
       ).rejects.toThrow(
         'Falha na troca de código OAuth: Code verifier is invalid',
@@ -112,7 +112,7 @@ describe('OAuth 2.0 PKCE Flow in AddonLoader - Token Exchange', () => {
           clientId: 'client-123',
           code: 'auth-code',
           codeVerifier: 'verifier-123',
-          redirectUri: 'https://mistertick.com/oauth/callback',
+          redirectUri: 'https://www.rastrokit.dev/oauth/callback',
         }),
       ).rejects.toThrow(
         'Falha na troca de código OAuth: Client is not authorized',

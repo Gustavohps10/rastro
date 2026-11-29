@@ -23,7 +23,7 @@ O portal usa a integração oficial do Fumadocs para oferecer a mesma documenta�
 - `/pt-br/docs.md` e `/pt-br/docs/<página>.md`: páginas em português.
 - `/api/mcp`: MCP de leitura, com `list_pages`, `get_page` e `search`. A busca aceita `locale`.
 
-Para conectar um agente após a publicação, use `https://mistertick.com/api/mcp` como URL do servidor. Em desenvolvimento, use a origem local. Não é necessário configurar um provedor de IA nem uma chave de modelo para servir esses conteúdos.
+Para conectar um agente após a publicação, use `https://www.rastrokit.dev/api/mcp` como URL do servidor. Em desenvolvimento, use a origem local. Não é necessário configurar um provedor de IA nem uma chave de modelo para servir esses conteúdos.
 
 ## Organização do conteúdo
 

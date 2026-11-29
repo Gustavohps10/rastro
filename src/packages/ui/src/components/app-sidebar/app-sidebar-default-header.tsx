@@ -23,7 +23,7 @@ const repositoryStarsResponse = z.object({
 async function fetchRepositoryStars(
   signal: AbortSignal,
 ): Promise<number | null> {
-  const response = await fetch('https://www.mistertick.com/api/github-stars', {
+  const response = await fetch('https://www.rastrokit.dev/api/github-stars', {
     headers: { Accept: 'application/json' },
     signal,
   }).catch(() => null)

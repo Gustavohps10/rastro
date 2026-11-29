@@ -270,7 +270,7 @@ export function LicenseSettingsTab() {
                 Chave vazou ou suspeita de invasão?
               </span>
               <a
-                href="https://mistertick.com/license?action=rotate"
+                href="https://www.rastrokit.dev/license?action=rotate"
                 target="_blank"
                 rel="noreferrer"
                 className="text-destructive inline-flex items-center gap-1 font-semibold transition-colors hover:underline"
@@ -324,7 +324,7 @@ export function LicenseSettingsTab() {
                   Cole a chave recebida após a confirmação da assinatura.
                 </span>
                 <a
-                  href="https://mistertick.com/license?action=recover"
+                  href="https://www.rastrokit.dev/license?action=recover"
                   target="_blank"
                   rel="noreferrer"
                   className="text-primary inline-flex items-center gap-1 font-semibold transition-colors hover:underline"
@@ -340,7 +340,7 @@ export function LicenseSettingsTab() {
             <div className="flex items-center justify-between">
               <span className="font-medium">Ainda não possui Rastro Plus?</span>
               <a
-                href="https://mistertick.com/license?action=checkout"
+                href="https://www.rastrokit.dev/license?action=checkout"
                 target="_blank"
                 rel="noreferrer"
                 className="text-primary hover:text-primary/80 flex items-center gap-1 font-semibold transition-colors"
@@ -358,7 +358,7 @@ export function LicenseSettingsTab() {
                 Chave comprometida ou suspeita de invasão?
               </span>
               <a
-                href="https://mistertick.com/license?action=rotate"
+                href="https://www.rastrokit.dev/license?action=rotate"
                 target="_blank"
                 rel="noreferrer"
                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-medium transition-colors"

@@ -22,12 +22,12 @@ O manifesto declara `capabilities` e `requiredApiVersion`. Addons que conectam c
 
 ## Guias
 
-- [Primeiro addon](https://mistertick.com/docs/quickstart)
-- [Capabilities](https://mistertick.com/docs/capabilities)
-- [Autenticação](https://mistertick.com/docs/capabilities/auth)
-- [OAuth PKCE](https://mistertick.com/docs/apis/oauth-pkce)
-- [Cofre, settings e eventos](https://mistertick.com/docs/apis/vault-and-events)
+- [Primeiro addon](https://www.rastrokit.dev/docs/quickstart)
+- [Capabilities](https://www.rastrokit.dev/docs/capabilities)
+- [Autenticação](https://www.rastrokit.dev/docs/capabilities/auth)
+- [OAuth PKCE](https://www.rastrokit.dev/docs/apis/oauth-pkce)
+- [Cofre, settings e eventos](https://www.rastrokit.dev/docs/apis/vault-and-events)
 - [Observadores configuráveis e settings declarativos](../../docs/sdk-configurable-observers.md)
-- [Sincronização](https://mistertick.com/docs/sync-engine)
+- [Sincronização](https://www.rastrokit.dev/docs/sync-engine)
 
 Registre contribuições em `activate` e retorne sem aguardar o runtime. Feche recursos próprios em `deactivate`. Addons executam código confiável no main do Electron, sem sandbox para código não confiável. Versões são publicadas pelo fluxo de Changesets/CI; não faça bump manual.

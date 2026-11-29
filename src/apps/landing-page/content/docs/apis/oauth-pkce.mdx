@@ -9,7 +9,7 @@ Declare `auth` in the manifest. For workspace connections, register an `AddonCon
 | Environment | Provider HTTP redirect                  | Landing page opens          |
 | ----------- | --------------------------------------- | --------------------------- |
 | Development | `http://localhost:3000/oauth/callback`  | `electron://oauth/callback` |
-| Production  | `https://mistertick.com/oauth/callback` | `rastro://oauth/callback`  |
+| Production  | `https://www.rastrokit.dev/oauth/callback` | `rastro://oauth/callback`  |
 
 These are the current Discord/desktop bridge routes. Register HTTP URLs at the provider, not desktop deep links. Use the same `redirectUri` when exchanging the code. The web bridge uses `electron://oauth/callback` in development and `rastro://oauth/callback` in packaged releases.
 

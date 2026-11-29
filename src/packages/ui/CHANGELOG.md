@@ -1,5 +1,13 @@
 ﻿# @rastrokit/ui
 
+## 1.15.2
+
+### Patch Changes
+
+- 971a663: Atualiza URLs públicas, endpoints da sidebar/licenciamento e callbacks OAuth de `mistertick.com` para o domínio canônico `https://www.rastrokit.dev`.
+- Updated dependencies [971a663]
+  - @rastrokit/sdk@0.15.2
+
 ## 1.15.1
 
 ### Patch Changes

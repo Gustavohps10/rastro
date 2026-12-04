@@ -1,5 +1,14 @@
 # @rastrokit/sdk
 
+## 0.16.0
+
+### Minor Changes
+
+- 2f88ded: Adiciona a aba e página de Monitoramento de Atividades (`monitoring`) com trilhas paralelas agnósticas por observador, histórico de ociosidade e contrato `observerTimelineProvider`.
+- 2f88ded: Adiciona suporte opcional a `iconUrl` em `AddonOperationalItem` e renderização agnóstica no card de registros operacionais.
+- 2f88ded: Adiciona detecção nativa de ociosidade (`SystemIdleMonitor`) no desktop e expõe os eventos `system:idle` e `system:active` no `@rastrokit/sdk`.
+- 2f88ded: Adiciona o Popover Unificado de Observadores (ícone de olho) na Timerbar e o contrato agnóstico `observerSnapshotProvider` / `getObserverSnapshots`.
+
 ## 0.15.2
 
 ### Patch Changes

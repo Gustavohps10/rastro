@@ -1,5 +1,22 @@
 ﻿# @rastrokit/ui
 
+## 1.16.0
+
+### Minor Changes
+
+- 2f88ded: Adiciona a aba e página de Monitoramento de Atividades (`monitoring`) com trilhas paralelas agnósticas por observador, histórico de ociosidade e contrato `observerTimelineProvider`.
+- 2f88ded: Adiciona suporte opcional a `iconUrl` em `AddonOperationalItem` e renderização agnóstica no card de registros operacionais.
+- 2f88ded: Adiciona o Popover Unificado de Observadores (ícone de olho) na Timerbar e o contrato agnóstico `observerSnapshotProvider` / `getObserverSnapshots`.
+
+### Patch Changes
+
+- Updated dependencies [2f88ded]
+- Updated dependencies [2f88ded]
+- Updated dependencies [2f88ded]
+- Updated dependencies [2f88ded]
+  - @rastrokit/application@2.5.0
+  - @rastrokit/sdk@0.16.0
+
 ## 1.15.2
 
 ### Patch Changes

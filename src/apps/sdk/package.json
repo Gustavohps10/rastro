@@ -1,6 +1,6 @@
 {
   "name": "@rastrokit/sdk",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "description": "Toolkit para o ecossistema Rastro.",
   "repository": {
     "type": "git",

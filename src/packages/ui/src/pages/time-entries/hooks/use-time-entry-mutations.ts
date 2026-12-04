@@ -16,6 +16,7 @@ import {
   SuggestionRow,
 } from '@/pages/time-entries/lib/time-entries-utils'
 import { useConflictModalStore } from '@/stores/conflictModalStore'
+import type { PendingTimeEntryDraft } from '@/stores/pendingTimeEntryDraftStore'
 import { AppDatabase, useSyncStore } from '@/stores/syncStore'
 import { useTimeEntryStore } from '@/stores/timeEntryStore'
 
@@ -180,9 +181,24 @@ export function useTimeEntryMutations(
   )
 
   const handleAddNewEntry = useCallback(
-    (day: Date, parentTask?: { id: string }) => {
+    (
+      day: Date,
+      parentTask?: { id: string },
+      prefill?: PendingTimeEntryDraft,
+    ) => {
       const draftId = crypto.randomUUID()
       const startOfDayIso = day.toISOString()
+      const startDateIso = prefill ? prefill.startDate : startOfDayIso
+      const endDateIso = prefill ? prefill.endDate : startOfDayIso
+      const timeSpentHours = prefill
+        ? Number((prefill.durationSeconds / 3600).toFixed(4))
+        : 0
+      const initialComments = prefill ? prefill.comments : ''
+      const initialTaskId = prefill?.taskId
+        ? prefill.taskId
+        : parentTask
+          ? parentTask.id
+          : ''
 
       const availableConnKeys = Object.keys(memberIdsByConnection).filter(
         (k) => k !== '0' && k !== '',
@@ -201,14 +217,14 @@ export function useTimeEntryMutations(
         syncStatus: 'local_only',
         lastPulledAt: null,
         lastPushedAt: null,
-        task: parentTask ? { id: parentTask.id } : { id: '' },
+        task: { id: initialTaskId },
         activity: { id: '' },
         user: { id: defaultUserId },
-        startDate: startOfDayIso,
-        endDate: startOfDayIso,
-        timeSpent: 0,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        timeSpent: timeSpentHours,
         timeStatus: 'finished',
-        comments: '',
+        comments: initialComments,
         type: 'manual',
         isDraft: true,
         createdAt: new Date().toISOString(),
@@ -221,14 +237,16 @@ export function useTimeEntryMutations(
       setTempData((prev) => ({
         ...prev,
         [draftId]: {
-          task: parentTask ? { id: parentTask.id } : { id: '' },
+          task: { id: initialTaskId },
           activity: { id: '' },
-          comments: '',
-          timeSpent: 0,
-          startDate: startOfDayIso,
-          endDate: startOfDayIso,
+          comments: initialComments,
+          timeSpent: timeSpentHours,
+          startDate: startDateIso,
+          endDate: endDateIso,
         },
       }))
+
+      return draftId
     },
     [memberIdsByConnection],
   )

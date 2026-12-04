@@ -36,4 +36,6 @@ export const systemInvoker: ISystemAPI = {
 
   stopKeyboardInterception: () => IpcInvoker.invoke('WIDGET_STOP_KEY_CAPTURE'),
   toggleTheme: (payload) => IpcInvoker.invoke('SYSTEM_TOGGLE_THEME', payload),
+  navigateMainWindow: (payload) =>
+    IpcInvoker.invoke('SYSTEM_NAVIGATE_MAIN_WINDOW', payload),
 }

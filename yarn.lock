@@ -952,7 +952,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dnd-kit/core@npm:^6.3.1":
+"@dnd-kit/core@npm:^6.1.0, @dnd-kit/core@npm:^6.3.1":
   version: 6.3.1
   resolution: "@dnd-kit/core@npm:6.3.1"
   dependencies:
@@ -5977,6 +5977,7 @@ __metadata:
     cmdk: "npm:^1.1.1"
     date-fns: "npm:^3.6.0"
     dexie: "npm:^4.2.0"
+    dnd-timeline: "npm:^3.1.1"
     electron-updater: "npm:^6.1.7"
     glob: "npm:^10.4.5"
     immer: "npm:^10.1.1"
@@ -11682,6 +11683,17 @@ __metadata:
     fs-extra: "npm:^10.1.0"
     js-yaml: "npm:^4.1.0"
   checksum: 10c0/09b1eb3b1fa53b75d76a94622349969a962214aaa444282353cdb4e079c766c8dfd05b0d368c4335284615c3b6f49a516aa2f874dec39e5a3da60b2f8a0f156a
+  languageName: node
+  linkType: hard
+
+"dnd-timeline@npm:^3.1.1":
+  version: 3.1.1
+  resolution: "dnd-timeline@npm:3.1.1"
+  dependencies:
+    "@dnd-kit/core": "npm:^6.1.0"
+    "@dnd-kit/utilities": "npm:^3.2.2"
+    resize-observer-polyfill: "npm:^1.5.1"
+  checksum: 10c0/4cb4cf5e7ecddc7a9c4b8bb2ccb4ba67902dbc483953857a0511b78eafcc390b860b9f483d586d33239e29e42cd236b2ef49a282beb871f6bb9da3a7321349d6
   languageName: node
   linkType: hard
 
@@ -20098,6 +20110,13 @@ __metadata:
   dependencies:
     pe-library: "npm:^0.4.1"
   checksum: 10c0/1d21438d22ca9010611b8db3d0b122122b9d3588fa6e608eaadca38ab86d5d1c0348f7656a9c2e7f2609c30db62d1f62ddc9184e7e11920d47d2c238b1587847
+  languageName: node
+  linkType: hard
+
+"resize-observer-polyfill@npm:^1.5.1":
+  version: 1.5.1
+  resolution: "resize-observer-polyfill@npm:1.5.1"
+  checksum: 10c0/5e882475067f0b97dc07e0f37c3e335ac5bc3520d463f777cec7e894bb273eddbfecb857ae668e6fb6881fd6f6bb7148246967172139302da50fa12ea3a15d95
   languageName: node
   linkType: hard
 

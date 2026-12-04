@@ -10,6 +10,8 @@ import type {
 } from '../addons/settings/AddonSettingsSchema'
 import type {
   AddonFormEvaluationResponse,
+  AddonObserverSectionSummary,
+  AddonObserverTimelineSnapshot,
   AddonOperationalListResponse,
   AddonResolvedDependencyEntry,
   AddonResolveOptionsResponse,
@@ -586,6 +588,17 @@ export interface IAddonsAPI {
       limit?: number
     }>,
   ): Promise<ViewModel<AddonOperationalListResponse>>
+  getObserverSnapshots(
+    payload: IRequest<{
+      workspaceId: string
+    }>,
+  ): Promise<ViewModel<readonly AddonObserverSectionSummary[]>>
+  getObserverTimeline(
+    payload: IRequest<{
+      workspaceId: string
+      date: string
+    }>,
+  ): Promise<ViewModel<AddonObserverTimelineSnapshot>>
   executeOperationalAction(
     payload: IRequest<{
       addonId: string
@@ -665,6 +678,32 @@ export interface RawKeyInputEvent {
 }
 export type ThemeMode = 'light' | 'dark' | 'system'
 
+export interface NavigateMainWindowTimeEntryDraft {
+  readonly startDate: string
+  readonly endDate: string
+  readonly durationSeconds: number
+  readonly comments: string
+  readonly taskId?: string
+}
+
+export interface NavigateMainWindowAddonSettings {
+  readonly addonId: string
+  readonly initialCapability?:
+    | 'auth'
+    | 'dataSource'
+    | 'watcher'
+    | 'calendar'
+    | 'punch'
+    | 'theme'
+    | 'general'
+}
+
+export interface NavigateMainWindowPayload {
+  readonly path?: string
+  readonly pendingTimeEntryDraft?: NavigateMainWindowTimeEntryDraft
+  readonly openAddonSettings?: NavigateMainWindowAddonSettings
+}
+
 export interface ISystemAPI {
   getAppVersion(): Promise<string>
   getSdkVersion(): Promise<string>
@@ -688,6 +727,9 @@ export interface ISystemAPI {
   startKeyboardInterception(): Promise<void>
   stopKeyboardInterception(): Promise<void>
   toggleTheme(payload: IRequest<{ theme: ThemeMode }>): Promise<void>
+  navigateMainWindow?(
+    payload: IRequest<NavigateMainWindowPayload>,
+  ): Promise<void>
 }
 
 export interface IUpdaterAPI {

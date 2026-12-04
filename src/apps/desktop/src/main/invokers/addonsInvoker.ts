@@ -77,6 +77,10 @@ export const addonsInvoker: IAddonsAPI = {
     IpcInvoker.invoke('ADDON_RESOLVE_SETTINGS_OPTIONS', payload),
   getOperationalList: (payload) =>
     IpcInvoker.invoke('ADDON_GET_OPERATIONAL_LIST', payload),
+  getObserverSnapshots: (payload) =>
+    IpcInvoker.invoke('ADDON_GET_OBSERVER_SNAPSHOTS', payload),
+  getObserverTimeline: (payload) =>
+    IpcInvoker.invoke('ADDON_GET_OBSERVER_TIMELINE', payload),
   executeOperationalAction: (payload) =>
     IpcInvoker.invoke('ADDON_EXECUTE_OPERATIONAL_ACTION', payload),
   evaluateSettingsForm: (payload) =>

@@ -1,5 +1,6 @@
 'use client'
 
+import type { NavigateMainWindowPayload } from '@rastrokit/application'
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
@@ -16,6 +17,8 @@ import { useHostBridge } from '@/hooks'
 import { useAutoUpdater } from '@/hooks/use-auto-updater'
 import { GlobalConflictResolutionDialog } from '@/pages/time-entries/components/conflict-resolution-dialog'
 import { DataSourceConnectionsProvider } from '@/providers'
+import { useAddonSettingsDialogStore } from '@/stores/addonSettingsDialogStore'
+import { usePendingTimeEntryDraftStore } from '@/stores/pendingTimeEntryDraftStore'
 import { useSettingsModalStore } from '@/stores/settingsModalStore'
 import { SyncProvider } from '@/stores/syncStore'
 
@@ -58,6 +61,41 @@ export function AppLayout() {
 
     return () => unsub?.()
   }, [bridge, navigate, location.pathname])
+
+  useEffect(() => {
+    if (!bridge?.events?.on) return
+
+    const unsub = bridge.events.on<NavigateMainWindowPayload>(
+      'app:navigate-main-window',
+      (payload) => {
+        if (!payload) return
+
+        if (payload.pendingTimeEntryDraft) {
+          usePendingTimeEntryDraftStore
+            .getState()
+            .setDraft(payload.pendingTimeEntryDraft)
+        }
+
+        if (payload.path) {
+          navigate(payload.path)
+        }
+
+        if (payload.openAddonSettings && bridge.addons?.listInstalled) {
+          const target = payload.openAddonSettings
+          void bridge.addons.listInstalled().then((response) => {
+            if (!response?.isSuccess || !response.data) return
+            const addon = response.data.find((a) => a.id === target.addonId)
+            if (!addon) return
+            useAddonSettingsDialogStore
+              .getState()
+              .open(addon, target.initialCapability)
+          })
+        }
+      },
+    )
+
+    return () => unsub?.()
+  }, [bridge, navigate])
 
   const routeWorkspaceId = location.pathname.match(/\/workspaces\/([^/]+)/)?.[1]
   const currentWorkspaceId = activeWorkspaceId || routeWorkspaceId

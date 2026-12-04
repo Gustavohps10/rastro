@@ -13,6 +13,7 @@ import {
   Backlog,
   Error,
   Metrics,
+  Monitoring,
   Notes,
   NotFound,
   TimeEntries,
@@ -112,6 +113,7 @@ export const router = createHashRouter([
                     ],
                   },
                   { path: 'my-metric', element: <Metrics /> },
+                  { path: 'watch', element: <Monitoring /> },
                   { path: 'analytics', element: <Analytics /> },
                   { path: 'analytics/:pageId', element: <Analytics /> },
                   {

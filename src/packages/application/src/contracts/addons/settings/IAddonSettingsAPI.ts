@@ -92,6 +92,7 @@ export interface AddonOperationalItem {
   readonly itemId: string
   readonly title: string
   readonly subtitle?: string
+  readonly iconUrl?: string
   readonly status: 'pending' | 'resolved' | 'interrupted' | 'error'
   readonly reason?: string
   readonly timestamp: string
@@ -168,6 +169,75 @@ export type AddonSettingsFormEvaluatorHandler = (
   | Promise<Either<AppError, AddonFormEvaluationResponse>>
   | Either<AppError, AddonFormEvaluationResponse>
 
+export interface AddonObserverSnapshotRequest {
+  readonly scope: AddonVaultScope
+}
+
+export interface AddonObserverSnapshot {
+  readonly status: 'active' | 'paused' | 'idle' | 'error'
+  readonly statusLabel: string
+  readonly items: readonly AddonOperationalItem[]
+  readonly recentItems?: readonly AddonOperationalItem[]
+}
+
+export interface AddonObserverSectionSummary extends AddonObserverSnapshot {
+  readonly addonId: string
+  readonly addonName: string
+  readonly addonIconUrl?: string
+}
+
+export type AddonObserverSnapshotProvider = (
+  request: AddonObserverSnapshotRequest,
+) =>
+  | Promise<Either<AppError, AddonObserverSnapshot>>
+  | Either<AppError, AddonObserverSnapshot>
+
+export interface AddonObserverTimelineItem {
+  readonly itemId: string
+  readonly title: string
+  readonly subtitle?: string
+  readonly iconUrl?: string
+  readonly startedAt: string
+  readonly endedAt: string
+  readonly durationSeconds: number
+  readonly availableActions: readonly AddonOperationalActionDefinition[]
+}
+
+export interface AddonObserverTimelineRequest {
+  readonly scope: AddonVaultScope
+  readonly date: string
+}
+
+export interface AddonObserverTimelineResponse {
+  readonly items: readonly AddonObserverTimelineItem[]
+}
+
+export interface AddonObserverTimelineTrackSummary {
+  readonly addonId: string
+  readonly addonName: string
+  readonly addonIconUrl?: string
+  readonly totalSeconds: number
+  readonly items: readonly AddonObserverTimelineItem[]
+}
+
+export interface SystemIdleIntervalSummary {
+  readonly startedAt: string
+  readonly endedAt: string
+  readonly durationSeconds: number
+}
+
+export interface AddonObserverTimelineSnapshot {
+  readonly date: string
+  readonly tracks: readonly AddonObserverTimelineTrackSummary[]
+  readonly idleIntervals: readonly SystemIdleIntervalSummary[]
+}
+
+export type AddonObserverTimelineProvider = (
+  request: AddonObserverTimelineRequest,
+) =>
+  | Promise<Either<AppError, AddonObserverTimelineResponse>>
+  | Either<AppError, AddonObserverTimelineResponse>
+
 export interface AddonSettingsRegisterOptions {
   readonly onApply?: AddonSettingsApplyHandler
   readonly onValidate?: AddonSettingsValidateHandler
@@ -184,6 +254,8 @@ export interface AddonSettingsRegisterOptions {
     AddonSettingsOperationalActionHandler
   >
   readonly formEvaluators?: Record<string, AddonSettingsFormEvaluatorHandler>
+  readonly observerSnapshotProvider?: AddonObserverSnapshotProvider
+  readonly observerTimelineProvider?: AddonObserverTimelineProvider
 }
 
 export type AddonSettingsSchemaProvider =

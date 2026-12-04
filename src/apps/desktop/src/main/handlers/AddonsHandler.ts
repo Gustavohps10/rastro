@@ -2,6 +2,8 @@ import type {
   AddonEvaluateFormRequest,
   AddonExecuteOperationalActionRequest,
   AddonFormEvaluationResponse,
+  AddonObserverSectionSummary,
+  AddonObserverTimelineSnapshot,
   AddonOperationalListRequest,
   AddonOperationalListResponse,
   AddonResolveOptionsRequest,
@@ -483,6 +485,29 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
       return { isSuccess: false, statusCode: 404, error: 'LOADER_NOT_FOUND' }
     await this.ensureAddonActive(body.addonId)
     const result = await this.addonLoader.getOperationalList(body.addonId, body)
+    return createResponseViewModel(result)
+  }
+
+  public async getObserverSnapshots(
+    event: IpcMainInvokeEvent,
+    { body }: IRequest<{ workspaceId: string }>,
+  ): Promise<ViewModel<readonly AddonObserverSectionSummary[]>> {
+    if (!event || !this.addonLoader)
+      return { isSuccess: false, statusCode: 404, error: 'LOADER_NOT_FOUND' }
+    const result = await this.addonLoader.getObserverSnapshots(body.workspaceId)
+    return createResponseViewModel(result)
+  }
+
+  public async getObserverTimeline(
+    event: IpcMainInvokeEvent,
+    { body }: IRequest<{ workspaceId: string; date: string }>,
+  ): Promise<ViewModel<AddonObserverTimelineSnapshot>> {
+    if (!event || !this.addonLoader)
+      return { isSuccess: false, statusCode: 404, error: 'LOADER_NOT_FOUND' }
+    const result = await this.addonLoader.getObserverTimeline(
+      body.workspaceId,
+      body.date,
+    )
     return createResponseViewModel(result)
   }
 

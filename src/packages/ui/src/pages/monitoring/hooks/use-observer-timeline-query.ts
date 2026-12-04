@@ -1,0 +1,86 @@
+import type { AddonObserverTimelineSnapshot } from '@rastrokit/application'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+
+import { useHostBridge } from '@/hooks'
+
+export const OBSERVER_TIMELINE_UPDATED_CHANNEL = 'addons:observer-updated'
+export const OBSERVER_TIMELINE_LIVE_REFETCH_MS = 15_000
+
+export interface ObserverTimelineUpdatedEvent {
+  readonly workspaceId?: string
+  readonly date?: string
+}
+
+export interface UseObserverTimelineQueryOptions {
+  readonly isLive?: boolean
+  readonly refetchIntervalMs?: number
+}
+
+export function getObserverTimelineQueryKey(
+  workspaceId: string | undefined,
+  dateKey: string,
+): readonly [string, string | undefined, string] {
+  return ['observer-timeline', workspaceId, dateKey]
+}
+
+export function useObserverTimelineQuery(
+  workspaceId: string | undefined,
+  dateKey: string,
+  options?: UseObserverTimelineQueryOptions,
+) {
+  const bridge = useHostBridge()
+  const queryClient = useQueryClient()
+  const isLive = options?.isLive === true
+  const refetchIntervalMs =
+    options?.refetchIntervalMs !== undefined
+      ? options.refetchIntervalMs
+      : OBSERVER_TIMELINE_LIVE_REFETCH_MS
+
+  const query = useQuery<AddonObserverTimelineSnapshot | null>({
+    queryKey: getObserverTimelineQueryKey(workspaceId, dateKey),
+    enabled: Boolean(workspaceId),
+    staleTime: 0,
+    gcTime: 10 * 60_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: isLive ? refetchIntervalMs : false,
+    refetchIntervalInBackground: false,
+    queryFn: async () => {
+      if (!workspaceId) return null
+
+      const response = await bridge.addons.getObserverTimeline({
+        body: { workspaceId, date: dateKey },
+      })
+
+      if (!response?.isSuccess || !response.data) {
+        return null
+      }
+
+      return response.data
+    },
+  })
+
+  useEffect(() => {
+    if (!workspaceId || !bridge.events?.on) return
+
+    const unsubscribe = bridge.events.on<ObserverTimelineUpdatedEvent>(
+      OBSERVER_TIMELINE_UPDATED_CHANNEL,
+      (payload) => {
+        if (payload?.workspaceId && payload.workspaceId !== workspaceId) {
+          return
+        }
+
+        void queryClient.invalidateQueries({
+          queryKey: ['observer-timeline', workspaceId],
+        })
+      },
+    )
+
+    return () => {
+      unsubscribe()
+    }
+  }, [bridge, workspaceId, queryClient])
+
+  return query
+}

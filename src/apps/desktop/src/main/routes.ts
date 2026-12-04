@@ -6,6 +6,7 @@ import {
   DiagnosticSnapshot,
   IDataSourceResolver,
   IServiceProvider,
+  type NavigateMainWindowPayload,
   SanitizedDiagnosticReport,
 } from '@rastrokit/application'
 import { isBoolean } from '@rastrokit/shared/helpers'
@@ -365,6 +366,12 @@ export function openIpcRoutes(
   IpcHandler.register('ADDON_GET_OPERATIONAL_LIST', (e, req) =>
     addonsHandler.getOperationalList(e, req),
   )
+  IpcHandler.register('ADDON_GET_OBSERVER_SNAPSHOTS', (e, req) =>
+    addonsHandler.getObserverSnapshots(e, req),
+  )
+  IpcHandler.register('ADDON_GET_OBSERVER_TIMELINE', (e, req) =>
+    addonsHandler.getObserverTimeline(e, req),
+  )
   IpcHandler.register('ADDON_EXECUTE_OPERATIONAL_ACTION', (e, req) =>
     addonsHandler.executeOperationalAction(e, req),
   )
@@ -493,6 +500,29 @@ export function openIpcRoutes(
       if (win && !win.isDestroyed()) {
         win.show()
       }
+      return Promise.resolve()
+    },
+  )
+
+  IpcHandler.register(
+    'SYSTEM_NAVIGATE_MAIN_WINDOW',
+    (event, req: IRequest<NavigateMainWindowPayload>) => {
+      const mainWin = getWindowByType(event, 'main')
+      if (!mainWin || mainWin.isDestroyed()) {
+        return Promise.resolve()
+      }
+
+      if (mainWin.isMinimized()) {
+        mainWin.restore()
+      }
+
+      mainWin.show()
+      mainWin.focus()
+
+      if (req?.body) {
+        mainWin.webContents.send('app:navigate-main-window', req.body)
+      }
+
       return Promise.resolve()
     },
   )

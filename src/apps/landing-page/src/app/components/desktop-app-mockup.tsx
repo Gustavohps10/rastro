@@ -280,6 +280,9 @@ const mockBridgeClient: IHostBridge = {
     resolveSettingsOptions: async () =>
       mockSuccess({ availability: 'empty', options: [], hasMore: false }),
     getOperationalList: async () => mockSuccess({ items: [], hasMore: false }),
+    getObserverSnapshots: async () => mockSuccess([]),
+    getObserverTimeline: async ({ body }) =>
+      mockSuccess({ date: body.date, tracks: [], idleIntervals: [] }),
     executeOperationalAction: async () => mockSuccess(undefined),
     evaluateSettingsForm: async () => mockSuccess({}),
     reapplySettings: async () =>

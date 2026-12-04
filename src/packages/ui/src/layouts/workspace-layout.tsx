@@ -1,5 +1,6 @@
 import {
   ChartColumnBig,
+  Eye,
   LayoutDashboard,
   ListTodo,
   Puzzle,
@@ -64,6 +65,9 @@ export function WorkspaceLayout() {
         { label: 'Pessoal' },
         { label: 'Meus Apontamentos', icon: Timer },
       ]
+    }
+    if (location.pathname.includes('/watch')) {
+      return [...base, { label: 'Pessoal' }, { label: 'Observar', icon: Eye }]
     }
     if (location.pathname.includes('activities')) {
       return [

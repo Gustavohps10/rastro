@@ -10,5 +10,7 @@ export type AddonSystemEvents = Pick<
   | 'timer:update'
   | 'workspace:changed'
   | 'addon:settings:saved'
+  | 'system:idle'
+  | 'system:active'
 >
 export interface IAddonEventsAPI extends IEventsAPI<AddonSystemEvents> {}

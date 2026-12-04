@@ -1,8 +1,18 @@
 import { EventEmitter } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
+import os from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import type {
+  AddonObserverSectionSummary,
+  AddonObserverSnapshotProvider,
+  AddonObserverTimelineItem,
+  AddonObserverTimelineProvider,
+  AddonObserverTimelineSnapshot,
+  AddonObserverTimelineTrackSummary,
+  SystemIdleIntervalSummary,
+} from '@rastrokit/application'
 import {
   AddonCapabilityOwnershipValidator,
   AddonConnectionAuthenticator,
@@ -113,6 +123,10 @@ import {
   GuardedTimeEntryProvider,
 } from '../data-sources/GuardedDataSourceProviders'
 import { AddonBindingLifetime, AddonLifetime } from '../lifecycle/AddonLifetime'
+import {
+  FileObserverTimelineRepository,
+  type IObserverTimelineRepository,
+} from '../observer-timeline/FileObserverTimelineRepository'
 import { AddonScopedVault } from '../vault/AddonScopedVault'
 import { isLocalSdkDevelopmentAddon } from './is-local-sdk-development-addon'
 
@@ -327,6 +341,17 @@ export class AddonLoader implements IAddonReloader {
     string,
     Record<string, AddonSettingsFormEvaluatorHandler>
   >()
+  private addonObserverSnapshotProviders = new Map<
+    string,
+    AddonObserverSnapshotProvider
+  >()
+  private addonObserverTimelineProviders = new Map<
+    string,
+    AddonObserverTimelineProvider
+  >()
+  private activeIdleStartedAtMs: number | null = null
+  private readonly recordedIdleIntervals: SystemIdleIntervalSummary[] = []
+  private readonly observerTimelineRepository: IObserverTimelineRepository
   public readonly dataSourceRegistry = new MemoryRegistry<
     IDataSource & { id?: string }
   >()
@@ -395,8 +420,60 @@ export class AddonLoader implements IAddonReloader {
       (addonId) => this.vaultFor(addonId),
       ownershipValidator,
     )
+    let observerTimelineBaseDir = join(os.tmpdir(), 'rastro-observer-timeline')
+    try {
+      observerTimelineBaseDir = join(
+        app.getPath('userData'),
+        'observer-timeline',
+      )
+    } catch {
+      // Fallback for unit-test environments where Electron app is unavailable
+    }
+    this.observerTimelineRepository = new FileObserverTimelineRepository(
+      observerTimelineBaseDir,
+    )
     this.registerThemeCommands()
     this.restoreActiveTheme()
+    this.systemEventEmitter.on('system:idle', (payload) => {
+      if (this.activeIdleStartedAtMs !== null) return
+      const idleMs = Math.max(0, (payload?.idleMinutes ?? 1) * 60_000)
+      this.activeIdleStartedAtMs = Date.now() - idleMs
+      this.emitObserverTimelineUpdated(
+        this.activeWorkspaceId ?? undefined,
+        this.toLocalDateKey(Date.now()),
+      )
+    })
+    this.systemEventEmitter.on('system:active', () => {
+      if (this.activeIdleStartedAtMs === null) return
+      const startedAtMs = this.activeIdleStartedAtMs
+      const endedAtMs = Date.now()
+      this.activeIdleStartedAtMs = null
+      const durationSeconds = Math.max(
+        1,
+        Math.round((endedAtMs - startedAtMs) / 1000),
+      )
+      const idleInterval: SystemIdleIntervalSummary = {
+        startedAt: new Date(startedAtMs).toISOString(),
+        endedAt: new Date(endedAtMs).toISOString(),
+        durationSeconds,
+      }
+      this.recordedIdleIntervals.push(idleInterval)
+      if (this.recordedIdleIntervals.length > 200) {
+        this.recordedIdleIntervals.shift()
+      }
+      const dateKey = this.toLocalDateKey(startedAtMs)
+      if (this.activeWorkspaceId) {
+        void this.observerTimelineRepository.appendIdleInterval(
+          this.activeWorkspaceId,
+          dateKey,
+          idleInterval,
+        )
+      }
+      this.emitObserverTimelineUpdated(
+        this.activeWorkspaceId ?? undefined,
+        dateKey,
+      )
+    })
     this.systemEventEmitter.on('connection:disconnected', (payload) => {
       if (payload && payload.workspaceId && payload.connectionInstanceId) {
         this.notifyConnectionBindingChanged(
@@ -959,6 +1036,18 @@ export class AddonLoader implements IAddonReloader {
         if (options?.formEvaluators !== undefined) {
           this.addonSettingsFormEvaluators.set(addonId, options.formEvaluators)
         }
+        if (options?.observerSnapshotProvider !== undefined) {
+          this.addonObserverSnapshotProviders.set(
+            addonId,
+            options.observerSnapshotProvider,
+          )
+        }
+        if (options?.observerTimelineProvider !== undefined) {
+          this.addonObserverTimelineProviders.set(
+            addonId,
+            options.observerTimelineProvider,
+          )
+        }
         lifetime.track(() => {
           this.addonSettingsSchemas.delete(addonId)
           this.addonSettingsApplyHandlers.delete(addonId)
@@ -967,6 +1056,8 @@ export class AddonLoader implements IAddonReloader {
           this.addonSettingsOperationalListProviders.delete(addonId)
           this.addonSettingsOperationalActionHandlers.delete(addonId)
           this.addonSettingsFormEvaluators.delete(addonId)
+          this.addonObserverSnapshotProviders.delete(addonId)
+          this.addonObserverTimelineProviders.delete(addonId)
         })
       },
       getSchema: (context) => {
@@ -2241,6 +2332,221 @@ export class AddonLoader implements IAddonReloader {
       }
       return Either.failure(AppError.Internal('RESOLVE_OPTIONS_FAILED'))
     }
+  }
+
+  public async getObserverSnapshots(
+    workspaceId: string,
+  ): Promise<Either<AppError, readonly AddonObserverSectionSummary[]>> {
+    const sections: AddonObserverSectionSummary[] = []
+
+    for (const [
+      addonId,
+      provider,
+    ] of this.addonObserverSnapshotProviders.entries()) {
+      if (!this.hasActiveAddon(addonId)) continue
+
+      const meta = this.addonMetadata.get(addonId)
+      const addonName = meta?.name ?? addonId
+      const addonIconUrl = meta?.iconUrl
+
+      try {
+        const result = await provider({
+          scope: { kind: 'workspace', workspaceId },
+        })
+        if (result.isFailure()) continue
+
+        const section: AddonObserverSectionSummary = {
+          addonId,
+          addonName,
+          ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
+          status: result.success.status,
+          statusLabel: result.success.statusLabel,
+          items: result.success.items,
+          ...(result.success.recentItems !== undefined
+            ? { recentItems: result.success.recentItems }
+            : {}),
+        }
+        sections.push(section)
+      } catch {
+        sections.push({
+          addonId,
+          addonName,
+          ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
+          status: 'error',
+          statusLabel: 'Erro ao consultar',
+          items: [],
+        })
+      }
+    }
+
+    return Either.success(sections)
+  }
+
+  private toLocalDateKey(ms: number): string {
+    const date = new Date(ms)
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+
+  private emitObserverTimelineUpdated(
+    workspaceId?: string,
+    date?: string,
+  ): void {
+    try {
+      const windows = BrowserWindow.getAllWindows()
+      for (const win of windows) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('addons:observer-updated', {
+            workspaceId,
+            date,
+          })
+        }
+      }
+    } catch {
+      // Ignore broadcast errors when Electron windows are unavailable
+    }
+  }
+
+  public async getObserverTimeline(
+    workspaceId: string,
+    date: string,
+  ): Promise<Either<AppError, AddonObserverTimelineSnapshot>> {
+    const persisted = await this.observerTimelineRepository.readDay(
+      workspaceId,
+      date,
+    )
+
+    const mergedByAddon = new Map<
+      string,
+      {
+        addonId: string
+        addonName: string
+        addonIconUrl?: string
+        itemsById: Map<string, AddonObserverTimelineItem>
+      }
+    >()
+
+    for (const track of persisted.tracks) {
+      const itemsById = new Map<string, AddonObserverTimelineItem>()
+      for (const item of track.items) {
+        itemsById.set(item.itemId, item)
+      }
+      mergedByAddon.set(track.addonId, {
+        addonId: track.addonId,
+        addonName: track.addonName,
+        addonIconUrl: track.addonIconUrl,
+        itemsById,
+      })
+    }
+
+    for (const [
+      addonId,
+      provider,
+    ] of this.addonObserverTimelineProviders.entries()) {
+      if (!this.hasActiveAddon(addonId)) continue
+
+      const meta = this.addonMetadata.get(addonId)
+      const addonName = meta?.name ?? addonId
+      const addonIconUrl = meta?.iconUrl
+
+      try {
+        const result = await provider({
+          scope: { kind: 'workspace', workspaceId },
+          date,
+        })
+        if (result.isFailure()) continue
+
+        await this.observerTimelineRepository.appendBlocks(
+          workspaceId,
+          date,
+          addonId,
+          addonName,
+          addonIconUrl,
+          result.success.items,
+        )
+
+        let entry = mergedByAddon.get(addonId)
+        if (!entry) {
+          entry = {
+            addonId,
+            addonName,
+            addonIconUrl,
+            itemsById: new Map(),
+          }
+          mergedByAddon.set(addonId, entry)
+        }
+
+        if (entry.addonIconUrl === undefined && addonIconUrl !== undefined) {
+          entry.addonIconUrl = addonIconUrl
+        }
+
+        for (const item of result.success.items) {
+          entry.itemsById.set(item.itemId, item)
+        }
+      } catch {
+        // Ignore transient timeline read errors for individual addons
+      }
+    }
+
+    const tracks: AddonObserverTimelineTrackSummary[] = []
+    for (const entry of mergedByAddon.values()) {
+      const items = Array.from(entry.itemsById.values()).sort(
+        (a, b) =>
+          new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+      )
+      const totalSeconds = items.reduce(
+        (acc, item) => acc + item.durationSeconds,
+        0,
+      )
+      tracks.push({
+        addonId: entry.addonId,
+        addonName: entry.addonName,
+        ...(entry.addonIconUrl !== undefined
+          ? { addonIconUrl: entry.addonIconUrl }
+          : {}),
+        totalSeconds,
+        items,
+      })
+    }
+
+    const idleByKey = new Map<string, SystemIdleIntervalSummary>()
+    for (const interval of persisted.idleIntervals) {
+      idleByKey.set(`${interval.startedAt}:${interval.endedAt}`, interval)
+    }
+    for (const interval of this.recordedIdleIntervals) {
+      const keyDate = this.toLocalDateKey(
+        new Date(interval.startedAt).getTime(),
+      )
+      if (keyDate !== date) continue
+      idleByKey.set(`${interval.startedAt}:${interval.endedAt}`, interval)
+    }
+
+    const idleIntervals = Array.from(idleByKey.values()).sort(
+      (a, b) =>
+        new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+    )
+
+    if (this.activeIdleStartedAtMs !== null) {
+      if (this.toLocalDateKey(this.activeIdleStartedAtMs) === date) {
+        const nowMs = Date.now()
+        idleIntervals.push({
+          startedAt: new Date(this.activeIdleStartedAtMs).toISOString(),
+          endedAt: new Date(nowMs).toISOString(),
+          durationSeconds: Math.max(
+            1,
+            Math.round((nowMs - this.activeIdleStartedAtMs) / 1000),
+          ),
+        })
+      }
+    }
+
+    return Either.success({
+      date,
+      tracks,
+      idleIntervals,
+    })
   }
 
   public async getOperationalList(

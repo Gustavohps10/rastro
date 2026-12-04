@@ -16,7 +16,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,7 @@ import { SafeAddonLogo } from './addons-manager-view'
 export interface AddonSettingsDialogProps {
   addon: AddonManifestViewModel | null
   open: boolean
+  initialCapability?: AddonCapabilityId | null
   onOpenChange: (open: boolean) => void
 }
 
@@ -223,11 +224,23 @@ export class AddonSettingsErrorBoundary extends React.Component<
 export function AddonSettingsDialog({
   addon,
   open,
+  initialCapability = null,
   onOpenChange,
 }: AddonSettingsDialogProps) {
   const capabilities = useMemo(() => resolveAddonCapabilities(addon), [addon])
 
   const [activeCapabilityId, setActiveCapabilityId] = useState<string>('')
+
+  useEffect(() => {
+    if (!open) return
+
+    if (initialCapability) {
+      setActiveCapabilityId(initialCapability)
+      return
+    }
+
+    setActiveCapabilityId('')
+  }, [open, addon?.id, initialCapability])
 
   const currentCapability = useMemo(() => {
     if (activeCapabilityId) {

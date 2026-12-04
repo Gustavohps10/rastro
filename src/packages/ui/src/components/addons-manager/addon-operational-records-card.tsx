@@ -345,37 +345,46 @@ export function AddonOperationalRecordsCard({
                 className="border-border/60 bg-card/60 shadow-none"
               >
                 <CardHeader className="flex flex-row items-start justify-between p-3.5 pb-2">
-                  <div className="min-w-0 flex-1 pr-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-foreground truncate text-xs font-semibold">
-                        {item.title}
-                      </span>
-                      <Badge
-                        variant={resolveStatusVariant(item.status)}
-                        className="text-[10px]"
-                        data-testid={`addon-operational-status-${item.itemId}`}
-                      >
-                        {resolveStatusLabel(item.status)}
-                      </Badge>
-                      {durationLabel && (
-                        <span className="text-muted-foreground flex items-center gap-1 font-mono text-[10px]">
-                          <Clock className="size-3" />
-                          {durationLabel}
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5 pr-2">
+                    {item.iconUrl && (
+                      <img
+                        src={item.iconUrl}
+                        alt=""
+                        className="mt-0.5 size-6 shrink-0 rounded object-contain"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-foreground truncate text-xs font-semibold">
+                          {item.title}
                         </span>
+                        <Badge
+                          variant={resolveStatusVariant(item.status)}
+                          className="text-[10px]"
+                          data-testid={`addon-operational-status-${item.itemId}`}
+                        >
+                          {resolveStatusLabel(item.status)}
+                        </Badge>
+                        {durationLabel && (
+                          <span className="text-muted-foreground flex items-center gap-1 font-mono text-[10px]">
+                            <Clock className="size-3" />
+                            {durationLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.subtitle && (
+                        <p className="text-muted-foreground mt-0.5 text-xs">
+                          {item.subtitle}
+                        </p>
+                      )}
+
+                      {item.reason && (
+                        <p className="text-destructive mt-0.5 text-[11px]">
+                          {item.reason}
+                        </p>
                       )}
                     </div>
-
-                    {item.subtitle && (
-                      <p className="text-muted-foreground mt-0.5 text-xs">
-                        {item.subtitle}
-                      </p>
-                    )}
-
-                    {item.reason && (
-                      <p className="text-destructive mt-0.5 text-[11px]">
-                        {item.reason}
-                      </p>
-                    )}
                   </div>
 
                   <span className="text-muted-foreground shrink-0 font-mono text-[10px]">

@@ -80,7 +80,7 @@ Na desativação e em falha parcial de ativação, o host remove comandos, sideb
 
 Comandos são registrados no namespace `<addonId>:<commandId>`. Dentro do addon, `commands.execute` recebe o ID local. A exceção explícita é o comando nativo `theme:set`, que resolve o ID local do tema no namespace do próprio addon. `executeAction` recebe addon e ID local da ação, resolvendo somente comandos desse proprietário. `executeCommand` recebe o ID qualificado; aliases antigos funcionam somente quando são unívocos. IDs idênticos entre addons não sobrescrevem handlers. Sidebar e temas recebem namespace pelo host; `getItems` da registry entregue ao addon retorna apenas suas contribuições. Seleção antiga de tema é resolvida quando seu proprietário é unívoco. Timerbar mantém a regra existente de um item por addon.
 
-Eventos públicos garantidos: `timer:start`, `timer:pause`, `timer:resume`, `timer:stop`, `timer:update` e `workspace:changed`. São projeções transitórias. Não há promessa de tick por segundo, eventos de apontamentos, eventos de idle ou replay de eventos. Leia o estado explicitamente quando precisar recuperá-lo.
+Eventos públicos garantidos: `timer:start`, `timer:pause`, `timer:resume`, `timer:stop`, `timer:update`, `workspace:changed`, `system:idle` e `system:active`. São projeções transitórias. Não há promessa de tick por segundo, eventos de apontamentos ou replay de eventos. Leia o estado explicitamente quando precisar recuperá-lo.
 
 ## Exemplo e compatibilidade
 

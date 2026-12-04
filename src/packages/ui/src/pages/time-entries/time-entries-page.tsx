@@ -2,8 +2,8 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { ExpandedState } from '@tanstack/react-table'
-import { format, isSameDay, parseISO } from 'date-fns'
-import { useCallback, useMemo, useState } from 'react'
+import { endOfDay, format, isSameDay, parseISO, startOfDay } from 'date-fns'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { TaskLookup } from '@/components/task-lookup'
@@ -28,6 +28,7 @@ import {
   extractPureTaskId,
   SuggestionRow,
 } from '@/pages/time-entries/lib/time-entries-utils'
+import { usePendingTimeEntryDraftStore } from '@/stores/pendingTimeEntryDraftStore'
 
 export interface TimeEntriesProps {
   className?: string
@@ -94,6 +95,75 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   const [collapsedRows, setCollapsedRows] = useState<Record<string, boolean>>(
     {},
   )
+  const [scrollToEntryId, setScrollToEntryId] = useState<string | null>(null)
+
+  const pendingDraft = usePendingTimeEntryDraftStore((s) => s.draft)
+  const consumePendingDraft = usePendingTimeEntryDraftStore(
+    (s) => s.consumeDraft,
+  )
+
+  useEffect(() => {
+    if (!pendingDraft || isLoading) return
+
+    const consumed = consumePendingDraft()
+    if (!consumed) return
+
+    const draftDate = parseISO(consumed.startDate)
+    const isDayVisible = daysInRange.some((day) => isSameDay(day, draftDate))
+
+    if (!isDayVisible) {
+      handleRangeChange({
+        from: startOfDay(draftDate),
+        to: endOfDay(draftDate),
+      })
+    }
+
+    const createdDraftId = handleAddNewEntry(
+      draftDate,
+      consumed.taskId ? { id: consumed.taskId } : undefined,
+      consumed,
+    )
+    setScrollToEntryId(createdDraftId)
+  }, [
+    pendingDraft,
+    isLoading,
+    consumePendingDraft,
+    daysInRange,
+    handleRangeChange,
+    handleAddNewEntry,
+  ])
+
+  useEffect(() => {
+    if (!scrollToEntryId) return
+
+    const rowElement = document.querySelector<HTMLElement>(
+      `tr[data-entry-id="${scrollToEntryId}"]`,
+    )
+    if (!rowElement) return
+
+    if (typeof rowElement.scrollIntoView === 'function') {
+      rowElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+
+    if (typeof rowElement.animate === 'function') {
+      rowElement.animate(
+        [
+          { backgroundColor: 'rgba(14, 165, 233, 0.22)' },
+          { backgroundColor: 'transparent' },
+        ],
+        { duration: 1400, easing: 'ease-out' },
+      )
+    }
+
+    const firstEditableField = rowElement.querySelector<HTMLElement>(
+      'input:not([disabled]), textarea:not([disabled])',
+    )
+    if (firstEditableField && typeof firstEditableField.focus === 'function') {
+      firstEditableField.focus()
+    }
+
+    setScrollToEntryId(null)
+  }, [scrollToEntryId, draftEntries, daysInRange])
 
   // Compute expanded rows synchronously: all groups expanded by default on frame zero,
   // unless explicitly collapsed by user interaction.

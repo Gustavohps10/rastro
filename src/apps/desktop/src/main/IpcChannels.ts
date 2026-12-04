@@ -19,6 +19,7 @@ export const IpcChannels = {
   SYSTEM_GET_SETTINGS: 'system:get-settings',
   SYSTEM_SAVE_SETTINGS: 'system:save-settings',
   SYSTEM_TOGGLE_THEME: 'system:toggle:theme',
+  SYSTEM_NAVIGATE_MAIN_WINDOW: 'system:navigate-main-window',
 
   METADATA_PULL: 'metadata:pull',
 
@@ -84,6 +85,8 @@ export const IpcChannels = {
   ADDON_EXECUTE_ACTION: 'addon:execute-action',
   ADDON_RESOLVE_SETTINGS_OPTIONS: 'addon:resolve-settings-options',
   ADDON_GET_OPERATIONAL_LIST: 'addon:get-operational-list',
+  ADDON_GET_OBSERVER_SNAPSHOTS: 'addon:get-observer-snapshots',
+  ADDON_GET_OBSERVER_TIMELINE: 'addon:get-observer-timeline',
   ADDON_EXECUTE_OPERATIONAL_ACTION: 'addon:execute-operational-action',
   ADDON_EVALUATE_SETTINGS_FORM: 'addon:evaluate-settings-form',
   ADDON_REAPPLY_SETTINGS: 'addon:reapply-settings',

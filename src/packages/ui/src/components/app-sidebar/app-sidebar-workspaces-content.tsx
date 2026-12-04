@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartColumnBig,
   ChevronRight,
+  Eye,
   FolderGit2,
   Layers,
   LayoutDashboard,
@@ -72,6 +73,11 @@ const personalItems: NavItem[] = [
     title: 'Meus Apontamentos',
     path: 'time-entries',
     icon: Timer,
+  },
+  {
+    title: 'Observar',
+    path: 'watch',
+    icon: Eye,
   },
   {
     title: 'Métricas',

@@ -95,6 +95,7 @@ import { useTimeEntryStore } from '@/stores/timeEntryStore'
 import { TimerHistory } from './details/timer-history'
 import { TimerOverview } from './details/timer-overview'
 import { TimerSettings } from './details/timer-settings'
+import { ObserverStatusPopover } from './observer-status-popover'
 import { useActiveTimer } from './useActiveTimer'
 
 const mockActivities: Array<{
@@ -1265,6 +1266,10 @@ export const UltimateTimeTracker = ({
 
         <UltimateTimeTracker.Block id="overview">
           <UltimateTimeTracker.OverviewBlock />
+        </UltimateTimeTracker.Block>
+
+        <UltimateTimeTracker.Block id="observers">
+          <UltimateTimeTracker.ObserversBlock />
         </UltimateTimeTracker.Block>
 
         <UltimateTimeTracker.Block id="actions">
@@ -2694,4 +2699,9 @@ UltimateTimeTracker.ToolsBlock = function ToolsBlock() {
       </div>
     </div>
   )
+}
+
+UltimateTimeTracker.ObserversBlock = function ObserversBlock() {
+  const { isVertical, isMini } = useTrackerContext()
+  return <ObserverStatusPopover isVertical={isVertical} isMini={isMini} />
 }

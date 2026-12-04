@@ -88,6 +88,8 @@ import { openIpcRoutes } from '@/main/routes'
 import { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 import { DesktopCredentialRecovery } from '@/main/services/credentials/DesktopCredentialRecovery'
 import { LocalRuntimeDispatcher } from '@/main/services/local-runtime/LocalRuntimeDispatcher'
+import { ElectronSystemIdleProbe } from '@/main/services/system/ElectronSystemIdleProbe'
+import { SystemIdleMonitor } from '@/main/services/system/SystemIdleMonitor'
 import { TaskLookupService } from '@/main/services/tasks/TaskLookupService'
 import { UpdaterService } from '@/main/services/updates/UpdaterService'
 import { getSettings } from '@/main/settings'
@@ -722,6 +724,17 @@ if (gotTheLock) {
         localRuntime.acceptsGeneration(generation),
       )
 
+      const systemIdleMonitor = new SystemIdleMonitor(
+        new ElectronSystemIdleProbe(),
+        addonLoader.systemEventEmitter,
+        () => Date.now(),
+        {
+          idleThresholdSeconds: 300,
+          pollIntervalMs: 15_000,
+        },
+      )
+      systemIdleMonitor.start()
+
       const eventEmitter = new ElectronJobEventEmitter(() => mainWindow)
 
       if (!app.isPackaged && process.env.PLAYWRIGHT_TEST === '1') {
@@ -1049,6 +1062,7 @@ if (gotTheLock) {
           return
         }
         diagnosticsService.dispose()
+        systemIdleMonitor.dispose()
         timerRuntime.dispose()
         updaterService.stopAutoCheck()
         if (process.platform === 'win32' && nativeOverlay) {

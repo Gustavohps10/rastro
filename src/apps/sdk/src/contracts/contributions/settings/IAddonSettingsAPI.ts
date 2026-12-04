@@ -35,6 +35,13 @@ export type {
 } from '@rastrokit/application'
 
 import type {
+  AddonObserverSnapshot,
+  AddonObserverSnapshotProvider,
+  AddonObserverSnapshotRequest,
+  AddonObserverTimelineItem,
+  AddonObserverTimelineProvider,
+  AddonObserverTimelineRequest,
+  AddonObserverTimelineResponse,
   AddonSettingsContext,
   AddonSettingsFormEvaluatorHandler,
   AddonSettingsOperationalActionHandler,
@@ -43,6 +50,16 @@ import type {
   AddonSettingsSchemaProvider,
   AddonSettingsValidateHandler,
 } from '@rastrokit/application'
+
+export type {
+  AddonObserverSnapshot,
+  AddonObserverSnapshotProvider,
+  AddonObserverSnapshotRequest,
+  AddonObserverTimelineItem,
+  AddonObserverTimelineProvider,
+  AddonObserverTimelineRequest,
+  AddonObserverTimelineResponse,
+}
 
 export interface AddonSettingsApplyContext {
   readonly scope: AddonVaultScope
@@ -72,6 +89,8 @@ export interface AddonSettingsRegisterOptions {
     AddonSettingsOperationalActionHandler
   >
   readonly formEvaluators?: Record<string, AddonSettingsFormEvaluatorHandler>
+  readonly observerSnapshotProvider?: AddonObserverSnapshotProvider
+  readonly observerTimelineProvider?: AddonObserverTimelineProvider
 }
 
 export interface IAddonSettingsAPI {

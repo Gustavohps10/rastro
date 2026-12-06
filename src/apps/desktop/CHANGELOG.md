@@ -1,5 +1,26 @@
 ﻿# @rastrokit/desktop
 
+## 0.18.0
+
+### Minor Changes
+
+- e8450fb: Expose `ICoreObserverAPI` (`core.observer.getTimeline`) and `ICoreAddonsAPI` (`core.addons`) on `ICoreAPI`, and add optional `metadata` to `AddonObserverTimelineItem` for future watcher context enrichment.
+- e8450fb: Standardize addon capabilities and Core connection listing across all layers:
+
+  - Rename the `watcher` capability to `observer` (`AddonCapability`, `VALID_ADDON_CAPABILITIES`, `isObserver`) and keep `@rastrokit/shared/helpers/addonCapabilities.ts` as the single source of truth.
+  - Replace singular untyped `capability?: string` with plural `capabilities: readonly AddonCapability[]` on `ConnectionProfileDescriptor` (required and validated against manifest capabilities in `AddonLoader`) and `CoreConnection`, while typing query filters as singular `capability?: AddonCapability`.
+  - Consolidate connection projection and filtering into `ListCoreConnectionsService`, removing duplicated resolution/fallback logic from `CoreHandler`, `AddonCoreCapabilities`, and UI controls.
+  - Remove dead `addon-generic-capability-panel.tsx` and duplicate `AddonTier` declarations.
+
+### Patch Changes
+
+- Updated dependencies [e8450fb]
+- Updated dependencies [e8450fb]
+  - @rastrokit/application@2.6.0
+  - @rastrokit/shared@1.8.0
+  - @rastrokit/adapters@1.6.0
+  - @rastrokit/ui@1.17.0
+
 ## 0.17.0
 
 ### Minor Changes

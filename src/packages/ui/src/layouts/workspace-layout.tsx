@@ -23,7 +23,6 @@ import {
 import { AppSidebarDefaultHeader } from '@/components/app-sidebar/app-sidebar-default-header'
 import { Footer } from '@/components/footer'
 import { UltimateTimeTracker } from '@/components/time-bar/ultimate-entry-bar'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { useCurrentWidgetPosition } from '@/hooks/use-timer-settings'
 import { TimeEntryProvider } from '@/stores/timeEntryStore'
@@ -63,7 +62,7 @@ export function WorkspaceLayout() {
       return [
         ...base,
         { label: 'Pessoal' },
-        { label: 'Meus Apontamentos', icon: Timer },
+        { label: 'Entrada de Tempo', icon: Timer },
       ]
     }
     if (location.pathname.includes('/watch')) {
@@ -73,7 +72,7 @@ export function WorkspaceLayout() {
       return [
         ...base,
         { label: 'Pessoal' },
-        { label: 'Minhas Tarefas', icon: ListTodo },
+        { label: 'Tarefas', icon: ListTodo },
       ]
     }
     if (location.pathname.includes('calendar')) {
@@ -166,14 +165,14 @@ export function WorkspaceLayout() {
                 {/* CENTRO */}
                 <div
                   data-testid="workspace-content"
-                  className="bg-muted/10 min-w-0 flex-1"
+                  className="bg-muted/10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                 >
-                  <ScrollArea className="h-full">
-                    <section className="px-4 py-4">
+                  <div className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+                    <section className="w-full min-w-0 px-4 py-3">
                       <Outlet />
                     </section>
                     <Footer />
-                  </ScrollArea>
+                  </div>
                 </div>
 
                 {/* 3. DIREITA */}

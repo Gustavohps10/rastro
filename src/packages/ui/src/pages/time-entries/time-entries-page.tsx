@@ -364,7 +364,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   return (
     <div
       className={cn(
-        'flex h-full flex-col gap-6 px-6',
+        'flex h-full flex-col gap-4',
         compact && 'gap-3 px-2',
         className,
       )}

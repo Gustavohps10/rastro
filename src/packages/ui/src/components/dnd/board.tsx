@@ -24,6 +24,7 @@ import {
   isDraggingACard,
   isDraggingAColumn,
   TBoard,
+  TCard,
   TColumn,
 } from './data'
 import { blockBoardPanningAttr } from './data-attributes'
@@ -108,10 +109,14 @@ export function Board({
   board,
   enableAddColumns,
   onAddColumn,
+  onTaskClick,
+  onAddTask,
 }: {
   board: TBoard
   enableAddColumns?: boolean
   onAddColumn?: (name: string) => Promise<void> | void
+  onTaskClick?: (task: TCard['task']) => void
+  onAddTask?: (columnId: string) => void
 }) {
   const [data, setData] = useState(board)
   useEffect(() => {
@@ -487,14 +492,20 @@ export function Board({
 
   return (
     <div
-      className={`flex h-full flex-col ${settings.isBoardMoreObvious ? 'px-32 py-20' : ''}`}
+      className={`flex h-full min-h-[calc(100vh-14rem)] w-full min-w-0 flex-col ${settings.isBoardMoreObvious ? 'px-32 py-20' : ''}`}
     >
       <div
-        className={`flex h-full [scrollbar-width:thin] [scrollbar-color:theme(colors.sky.600)_theme(colors.sky.800)] flex-row gap-3 overflow-x-auto p-3 ${settings.isBoardMoreObvious ? 'rounded border-2 border-dashed' : ''}`}
+        data-testid="kanban-board-scroll"
+        className={`flex h-full min-h-[calc(100vh-14rem)] w-full min-w-0 [scrollbar-width:thin] flex-row items-start gap-3 overflow-x-auto p-3 ${settings.isBoardMoreObvious ? 'rounded border-2 border-dashed' : ''}`}
         ref={scrollableRef}
       >
         {data.columns.map((column) => (
-          <Column key={column.id} column={column} />
+          <Column
+            key={column.id}
+            column={column}
+            onTaskClick={onTaskClick}
+            onAddTask={onAddTask}
+          />
         ))}
         {enableAddColumns && <AddColumn onAdd={onAddColumn} />}
       </div>

@@ -4,6 +4,7 @@ import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 export type TCard = {
   task: SyncTaskRxDBDTO
   metadata: SyncMetadataRxDBDTO
+  providerLogoUrl?: string
 }
 
 export type TColumn = {

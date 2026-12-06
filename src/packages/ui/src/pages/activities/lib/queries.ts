@@ -24,8 +24,7 @@ export interface GetTasksSchema {
   estimatedHours: number[]
 }
 
-function getMemberTaskSelector(
-  memberIds: string[],
+function getWorkspaceTaskSelector(
   scope?: ConnectionScope,
 ): MangoQuery<SyncTaskRxDBDTO> {
   const selector: MangoQuery<SyncTaskRxDBDTO>['selector'] = {
@@ -36,37 +35,24 @@ function getMemberTaskSelector(
     selector.connectionInstanceId = { $in: scope.ids }
   }
 
-  if (memberIds.length > 0) {
-    selector.$or = [
-      { 'author.id': { $in: memberIds } },
-      { 'assignedTo.id': { $in: memberIds } },
-      ...memberIds.map((id) => ({
-        participants: { $elemMatch: { id: { $eq: id } } },
-      })),
-    ]
-  }
-
   return { selector }
 }
 
 /**
- * Busca todas as tarefas de um usuário (para agregações).
+ * Busca todas as tarefas do escopo do workspace (para agregações).
  */
-async function getAllUserTasks(
+async function getAllWorkspaceTasks(
   db: AppDatabase,
-  memberIds: string[],
   scope?: ConnectionScope,
 ): Promise<SyncTaskRxDBDTO[]> {
   if (scope && isNoneScope(scope)) {
     return []
   }
 
-  const { selector } = getMemberTaskSelector(memberIds, scope)
+  const { selector } = getWorkspaceTaskSelector(scope)
   const allDocs = await db.tasks.find({ selector }).exec()
 
-  // Converte DeepReadonlyObject[] para SyncTaskRxDBDTO[]
-  const readonlyData = allDocs.map((doc) => doc.toJSON())
-  return JSON.parse(JSON.stringify(readonlyData)) as SyncTaskRxDBDTO[]
+  return allDocs.map((doc) => doc.toJSON() as SyncTaskRxDBDTO)
 }
 
 /**
@@ -130,7 +116,6 @@ async function getMetadata(
 
 export async function getTasks(
   db: AppDatabase,
-  memberIds: string[],
   input: GetTasksSchema,
   scope?: ConnectionScope,
 ) {
@@ -140,16 +125,19 @@ export async function getTasks(
 
   try {
     const offset = (input.page - 1) * input.perPage
-    const { selector: userSelector } = getMemberTaskSelector(memberIds, scope)
+    const { selector: baseSelector } = getWorkspaceTaskSelector(scope)
 
     const selector: MangoQuery<SyncTaskRxDBDTO>['selector'] = {
-      ...userSelector,
+      ...baseSelector,
     }
 
-    if (input.title) {
-      // CORREÇÃO: O tipo $regex do RxDB espera uma string.
-      // Usamos '(?i)' no início da string para habilitar case-insensitivity.
-      selector.title = { $regex: '(?i)' + input.title }
+    const trimmedTitle = input.title?.trim()
+    if (trimmedTitle && trimmedTitle.length > 0) {
+      const escaped = trimmedTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      selector.$or = [
+        { title: { $regex: escaped, $options: 'i' } },
+        { sourceId: { $regex: escaped, $options: 'i' } },
+      ]
     }
 
     if (input.status?.length > 0) {
@@ -171,7 +159,7 @@ export async function getTasks(
         ? input.sort.map((item) => ({
             [item.id]: item.desc ? 'desc' : 'asc',
           }))
-        : [{ updatedAt: 'desc' }]
+        : [{ createdAt: 'desc' }]
 
     const tasksDocs = await db.tasks
       .find({
@@ -190,9 +178,7 @@ export async function getTasks(
 
     const pageCount = Math.ceil(total / input.perPage)
 
-    const data = JSON.parse(
-      JSON.stringify(tasksDocs.map((doc) => doc.toJSON())),
-    ) as SyncTaskRxDBDTO[]
+    const data = tasksDocs.map((doc) => doc.toJSON() as SyncTaskRxDBDTO)
 
     return { data, pageCount }
   } catch (err) {
@@ -203,7 +189,6 @@ export async function getTasks(
 
 export async function getTaskStatusCounts(
   db: AppDatabase,
-  memberIds: string[],
   scope?: ConnectionScope,
 ) {
   if (scope && isNoneScope(scope)) {
@@ -211,7 +196,7 @@ export async function getTaskStatusCounts(
   }
 
   const [tasks, metadata] = await Promise.all([
-    getAllUserTasks(db, memberIds, scope),
+    getAllWorkspaceTasks(db, scope),
     getMetadata(db, scope),
   ])
 
@@ -221,8 +206,8 @@ export async function getTaskStatusCounts(
   })
 
   for (const task of tasks) {
-    if (counts[task.status.name] !== undefined) {
-      counts[task.status.name]++
+    if (task.status?.name) {
+      counts[task.status.name] = (counts[task.status.name] ?? 0) + 1
     }
   }
   return counts
@@ -230,7 +215,6 @@ export async function getTaskStatusCounts(
 
 export async function getTaskPriorityCounts(
   db: AppDatabase,
-  memberIds: string[],
   scope?: ConnectionScope,
 ) {
   if (scope && isNoneScope(scope)) {
@@ -238,7 +222,7 @@ export async function getTaskPriorityCounts(
   }
 
   const [tasks, metadata] = await Promise.all([
-    getAllUserTasks(db, memberIds, scope),
+    getAllWorkspaceTasks(db, scope),
     getMetadata(db, scope),
   ])
 
@@ -248,8 +232,8 @@ export async function getTaskPriorityCounts(
   })
 
   for (const task of tasks) {
-    if (task.priority && counts[task.priority.name] !== undefined) {
-      counts[task.priority.name]++
+    if (task.priority?.name) {
+      counts[task.priority.name] = (counts[task.priority.name] ?? 0) + 1
     }
   }
   return counts
@@ -257,14 +241,13 @@ export async function getTaskPriorityCounts(
 
 export async function getEstimatedHoursRange(
   db: AppDatabase,
-  memberIds: string[],
   scope?: ConnectionScope,
 ) {
   if (scope && isNoneScope(scope)) {
     return { min: 0, max: 0 }
   }
 
-  const tasks = await getAllUserTasks(db, memberIds, scope)
+  const tasks = await getAllWorkspaceTasks(db, scope)
   if (tasks.length === 0) return { min: 0, max: 0 }
 
   let min = 0

@@ -3,18 +3,17 @@
 import type { ColumnDef, Row } from '@tanstack/react-table'
 import {
   ArrowUpDown,
-  BookmarkX,
-  BoxIcon,
   CalendarIcon,
   CircleDashed,
   Clock,
   Ellipsis,
+  ExternalLink,
+  Eye,
   Text,
-  User,
 } from 'lucide-react'
 import * as React from 'react'
 
-import type { DataTableRowAction } from '@/@types/data-table'
+import { SafeAddonLogo } from '@/components/addons-manager/addons-manager-view'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,36 +22,36 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { formatDate } from '@/lib/format'
-import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
+import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
 interface StatusOption {
-  id: string
-  name: string
+  readonly id: string
+  readonly name: string
 }
 
 interface PriorityOption {
-  id: string
-  name: string
+  readonly id: string
+  readonly name: string
 }
 
 interface GetTasksTableColumnsProps {
-  allstatus: StatusOption[]
-  allPriorities: PriorityOption[]
-  statusCounts: Record<string, number>
-  priorityCounts: Record<string, number>
-  estimatedHoursRange: { min: number; max: number }
-  setRowAction: React.Dispatch<
-    React.SetStateAction<DataTableRowAction<SyncTaskRxDBDTO> | null>
-  >
+  readonly allstatus: readonly StatusOption[]
+  readonly allPriorities: readonly PriorityOption[]
+  readonly statusCounts: Record<string, number>
+  readonly priorityCounts: Record<string, number>
+  readonly estimatedHoursRange: { readonly min: number; readonly max: number }
+  readonly providerLogoByDataSourceId: ReadonlyMap<string, string>
+  readonly onInspectTask: (task: SyncTaskRxDBDTO) => void
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 export function getTasksTableColumns({
@@ -61,7 +60,8 @@ export function getTasksTableColumns({
   statusCounts,
   priorityCounts,
   estimatedHoursRange,
-  setRowAction,
+  providerLogoByDataSourceId,
+  onInspectTask,
 }: GetTasksTableColumnsProps): ColumnDef<SyncTaskRxDBDTO>[] {
   return [
     {
@@ -87,17 +87,49 @@ export function getTasksTableColumns({
       ),
       enableSorting: false,
       enableHiding: false,
-      size: 40,
+      size: 36,
     },
     {
-      id: 'id',
-      accessorKey: 'id',
+      id: 'sourceId',
+      accessorKey: 'sourceId',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Tarefa" />
       ),
-      cell: ({ row }) => <div className="w-20">{row.getValue('id')}</div>,
-      enableSorting: false,
+      cell: ({ row }) => {
+        const task = row.original
+        const logoUrl = providerLogoByDataSourceId.get(task.dataSourceId)
+
+        return (
+          <button
+            type="button"
+            data-testid={`backlog-task-id-${task.sourceId}`}
+            onClick={() => onInspectTask(task)}
+            className="hover:text-primary flex cursor-pointer items-center gap-1.5 text-left transition-colors"
+          >
+            <span
+              data-testid={`backlog-task-provider-icon-${task.sourceId}`}
+              className="bg-muted/60 border-border/60 flex size-4.5 shrink-0 items-center justify-center overflow-hidden rounded-sm border p-0.5"
+              title={task.dataSourceId}
+            >
+              <SafeAddonLogo
+                src={logoUrl}
+                alt={task.dataSourceId}
+                className="size-full object-contain"
+                fallbackIconClassName="size-2.5 text-muted-foreground"
+              />
+            </span>
+            <span className="text-muted-foreground font-mono text-xs font-medium tabular-nums">
+              #{task.sourceId}
+            </span>
+          </button>
+        )
+      },
+      meta: {
+        label: 'Tarefa',
+      },
+      enableSorting: true,
       enableHiding: false,
+      size: 112,
     },
     {
       id: 'title',
@@ -106,19 +138,31 @@ export function getTasksTableColumns({
         <DataTableColumnHeader column={column} label="Título" />
       ),
       cell: ({ row }) => {
-        const projectName = row.original.projectName
+        const task = row.original
+
         return (
-          <div className="flex items-center gap-2">
-            {projectName && <Badge variant="outline">{projectName}</Badge>}
-            <span className="max-w-125 truncate font-medium">
-              {row.getValue('title')}
+          <button
+            type="button"
+            onClick={() => onInspectTask(task)}
+            className="group/title flex w-full min-w-0 cursor-pointer items-center gap-2 text-left"
+          >
+            {task.projectName && (
+              <Badge
+                variant="outline"
+                className="bg-muted/40 text-muted-foreground border-border/60 max-w-[180px] shrink-0 truncate rounded-sm px-1.5 py-0 text-[10px] font-normal"
+              >
+                {task.projectName}
+              </Badge>
+            )}
+            <span className="text-foreground group-hover/title:text-primary max-w-[460px] truncate text-[13px] font-medium transition-colors">
+              {task.title}
             </span>
-          </div>
+          </button>
         )
       },
       meta: {
         label: 'Título',
-        placeholder: 'Buscar títulos...',
+        placeholder: 'Buscar por #ID ou título...',
         variant: 'text',
         icon: Text,
       },
@@ -126,18 +170,20 @@ export function getTasksTableColumns({
     },
     {
       id: 'status',
-      accessorFn: (row) => row.status.name,
+      accessorFn: (row) => row.status?.name ?? '',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Status" />
       ),
       cell: ({ row }) => {
-        const status = row.original.status
-        if (!status) return null
-        const Icon = BoxIcon
+        const statusName = row.original.status?.name
+        if (!statusName) return null
+
         return (
-          <Badge variant="outline" className="py-1 [&>svg]:size-3.5">
-            <Icon />
-            <span className="capitalize">{status.name}</span>
+          <Badge
+            variant="secondary"
+            className="bg-muted/70 text-foreground/90 border-border/60 h-5 max-w-[150px] truncate rounded-sm border px-2 text-[11px] font-medium"
+          >
+            {statusName}
           </Badge>
         )
       },
@@ -145,10 +191,9 @@ export function getTasksTableColumns({
         label: 'Status',
         variant: 'multiSelect',
         options: allstatus.map((status) => ({
-          label: status.name.charAt(0).toUpperCase() + status.name.slice(1),
+          label: status.name,
           value: status.name,
           count: statusCounts[status.name] || 0,
-          icon: BoxIcon,
         })),
         icon: CircleDashed,
       },
@@ -157,18 +202,20 @@ export function getTasksTableColumns({
     },
     {
       id: 'priority',
-      accessorFn: (row) => row.priority?.name,
+      accessorFn: (row) => row.priority?.name ?? '',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Prioridade" />
       ),
       cell: ({ row }) => {
-        const priority = row.original.priority
-        if (!priority) return null
-        const Icon = BookmarkX
+        const priorityName = row.original.priority?.name
+        if (!priorityName) return null
+
         return (
-          <Badge variant="outline" className="py-1 [&>svg]:size-3.5">
-            <Icon />
-            <span className="capitalize">{priority.name}</span>
+          <Badge
+            variant="outline"
+            className="bg-muted/40 text-muted-foreground border-border/60 h-5 max-w-[110px] truncate rounded-sm px-2 text-[11px] font-normal"
+          >
+            {priorityName}
           </Badge>
         )
       },
@@ -176,10 +223,9 @@ export function getTasksTableColumns({
         label: 'Prioridade',
         variant: 'multiSelect',
         options: allPriorities.map((priority) => ({
-          label: priority.name.charAt(0).toUpperCase() + priority.name.slice(1),
+          label: priority.name,
           value: priority.name,
           count: priorityCounts[priority.name] || 0,
-          icon: BookmarkX,
         })),
         icon: ArrowUpDown,
       },
@@ -188,22 +234,33 @@ export function getTasksTableColumns({
     },
     {
       id: 'assignedTo',
-      accessorFn: (row) => row.assignedTo?.name,
+      accessorFn: (row) => row.assignedTo?.name ?? '',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Atribuído a" />
+        <DataTableColumnHeader column={column} label="Responsável" />
       ),
-      cell: ({ cell }) => {
-        const assignedTo = cell.getValue<string>()
+      cell: ({ row }) => {
+        const assigneeName = row.original.assignedTo?.name
+        if (!assigneeName) {
+          return (
+            <span className="text-muted-foreground/60 text-xs italic">
+              Sem responsável
+            </span>
+          )
+        }
+
         return (
-          <div className="flex items-center gap-2">
-            <User className="text-muted-foreground size-3.5" />
-            <span className="truncate">{assignedTo || 'N/A'}</span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="bg-primary/15 text-primary flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold">
+              {getInitials(assigneeName)}
+            </span>
+            <span className="text-muted-foreground max-w-[140px] truncate text-xs">
+              {assigneeName}
+            </span>
           </div>
         )
       },
       meta: {
-        label: 'Atribuído a',
-        placeholder: 'Buscar por pessoa...',
+        label: 'Responsável',
       },
       enableSorting: true,
       enableColumnFilter: false,
@@ -213,12 +270,14 @@ export function getTasksTableColumns({
       accessorFn: (row) =>
         row.estimatedTimes?.reduce((acc, curr) => acc + curr.hours, 0) || 0,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Horas estimadas" />
+        <DataTableColumnHeader column={column} label="Estimado" />
       ),
       cell: ({ cell }) => {
         const estimatedHours = cell.getValue<number>()
         return (
-          <div className="w-20 text-right">{estimatedHours.toFixed(2)}</div>
+          <div className="text-muted-foreground w-16 text-right font-mono text-xs tabular-nums">
+            {estimatedHours.toFixed(2)}h
+          </div>
         )
       },
       meta: {
@@ -235,11 +294,15 @@ export function getTasksTableColumns({
       id: 'spentHours',
       accessorKey: 'spentHours',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Horas gastas" />
+        <DataTableColumnHeader column={column} label="Gasto" />
       ),
       cell: ({ cell }) => {
         const spentHours = cell.getValue<number>() || 0
-        return <div className="w-20 text-right">{spentHours.toFixed(2)}</div>
+        return (
+          <div className="text-muted-foreground w-16 text-right font-mono text-xs tabular-nums">
+            {spentHours.toFixed(2)}h
+          </div>
+        )
       },
       meta: {
         label: 'Horas gastas',
@@ -254,7 +317,11 @@ export function getTasksTableColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Criada em" />
       ),
-      cell: ({ cell }) => formatDate(cell.getValue<string>()),
+      cell: ({ cell }) => (
+        <span className="text-muted-foreground font-mono text-xs tabular-nums">
+          {formatDate(cell.getValue<string>())}
+        </span>
+      ),
       meta: {
         label: 'Criada em',
         variant: 'dateRange',
@@ -266,58 +333,36 @@ export function getTasksTableColumns({
     {
       id: 'actions',
       cell: function Cell({ row }: { row: Row<SyncTaskRxDBDTO> }) {
-        const [isUpdatePending, startUpdateTransition] = React.useTransition()
+        const task = row.original
+
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                aria-label="Abrir menu"
+                aria-label="Abrir menu da tarefa"
                 variant="ghost"
-                className="data-[state=open]:bg-muted flex size-8 p-0"
+                className="data-[state=open]:bg-muted flex size-8 cursor-pointer p-0"
               >
                 <Ellipsis className="size-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem
-                onSelect={() => setRowAction({ row, variant: 'update' })}
+                className="cursor-pointer gap-2"
+                onSelect={() => onInspectTask(task)}
               >
-                Editar
+                <Eye className="size-3.5" />
+                Ver detalhes
               </DropdownMenuItem>
 
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Alterar status</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={row.original.status.id}
-                    onValueChange={(value) => {
-                      const newStatus = allstatus.find((s) => s.id === value)
-                      if (!newStatus) return
-                      startUpdateTransition(() => {
-                        // updateTask(...)
-                      })
-                    }}
-                  >
-                    {allstatus.map((status) => (
-                      <DropdownMenuRadioItem
-                        key={status.id}
-                        value={status.id}
-                        className="capitalize"
-                        disabled={isUpdatePending}
-                      >
-                        {status.name}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => setRowAction({ row, variant: 'delete' })}
-              >
-                Excluir
-              </DropdownMenuItem>
+              {task.url && (
+                <DropdownMenuItem asChild className="cursor-pointer gap-2">
+                  <a href={task.url} target="_blank" rel="noreferrer">
+                    <ExternalLink className="size-3.5" />
+                    Abrir no provedor
+                  </a>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )

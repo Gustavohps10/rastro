@@ -393,10 +393,15 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
       path: testInfo.outputPath('task-lookup-advanced.png'),
     })
 
-    // Interage com o filtro de status
-    const statusFilter = page.locator(
-      '[data-testid="task-lookup-status-filter"]',
-    )
+    // Abre a sidebar acoplada à direita clicando na etiqueta "Filtros"
+    const filtersTab = page.locator('[data-testid="task-lookup-filters-tab"]')
+    await expect(filtersTab).toBeVisible()
+    await filtersTab.click()
+
+    // Interage com o filtro multi-select de status da conexão
+    const statusFilter = page
+      .locator('[data-testid="task-lookup-status-filter"]')
+      .first()
     await expect(statusFilter).toBeVisible()
     await statusFilter.click()
 
@@ -404,6 +409,7 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     const statusOption = page.getByRole('option', { name: /In Progress/i })
     await expect(statusOption).toBeVisible()
     await statusOption.click()
+    await page.keyboard.press('Escape')
 
     // Verifica que a lista de tarefas reage ao filtro
     await expect(taskRows.first()).toBeVisible({ timeout: 10000 })

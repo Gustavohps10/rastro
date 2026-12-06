@@ -23,7 +23,7 @@ export const tasksSearchParamsParsers = {
   page: parseAsInteger.withDefault(1),
   perPage: parseAsInteger.withDefault(10),
   sort: getSortingStateParser<SyncTaskRxDBDTO>().withDefault([
-    { id: 'updatedAt', desc: true },
+    { id: 'createdAt', desc: true },
   ]),
   title: parseAsString.withDefault(''),
   status: parseAsArrayOf(parseAsString).withDefault([]),

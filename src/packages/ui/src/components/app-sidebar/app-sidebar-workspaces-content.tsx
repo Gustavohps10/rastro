@@ -70,7 +70,14 @@ export interface NavItem {
 
 const personalItems: NavItem[] = [
   {
-    title: 'Meus Apontamentos',
+    title: 'Tarefas',
+    path: 'activities',
+    icon: ListTodoIcon,
+    isBlocked: false,
+    blockedReason: 'Em breve',
+  },
+  {
+    title: 'Entrada de Tempo',
     path: 'time-entries',
     icon: Timer,
   },
@@ -89,13 +96,6 @@ const personalItems: NavItem[] = [
     path: 'analytics',
     icon: Workflow,
     isPro: false,
-  },
-  {
-    title: 'Minhas Tarefas',
-    path: 'activities',
-    icon: ListTodoIcon,
-    isBlocked: false,
-    blockedReason: 'Em breve',
   },
   {
     title: 'Calendário',

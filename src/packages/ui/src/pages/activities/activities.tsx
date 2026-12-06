@@ -8,22 +8,21 @@ import {
 } from '@tanstack/react-query'
 import {
   CableIcon,
-  CalendarIcon,
   CopyIcon,
   CopyPlusIcon,
   MoveRightIcon,
   PencilIcon,
   TrashIcon,
-  UserIcon,
 } from 'lucide-react'
 import { Suspense, useCallback, useMemo, useState } from 'react'
-import { DeepReadonly, MangoQuerySelector, RxDocument } from 'rxdb'
+import { DeepReadonly, MangoQuerySelector } from 'rxdb'
 import { toast } from 'sonner'
 
 import { Loader } from '@/components'
 import AutomationModal from '@/components/automation-modal'
 import { Board } from '@/components/dnd/board'
 import { TBoard, TCard, TColumn } from '@/components/dnd/data'
+import { TaskLookup } from '@/components/task-lookup'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,12 +33,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { useProviderLogos } from '@/hooks/use-provider-logos'
 import { useWorkspaceConnectionsFilter } from '@/hooks/use-workspace-connections-filter'
 import { connectionScopeKey, isNoneScope } from '@/lib/connection-scope'
 import { KanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-column-schema'
@@ -49,9 +47,13 @@ import {
   SyncMetadataRxDBDTO,
 } from '@/local-db/schemas/metadata-sync-schema'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
+import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
+import { TaskDetailDialog } from '@/pages/activities/components/task-detail-dialog'
 import { AppDatabase, useSyncStore } from '@/stores/syncStore'
 
-type TaskWithTimeEntries = SyncTaskRxDBDTO & { timeEntries: any[] }
+type TaskWithTimeEntries = SyncTaskRxDBDTO & {
+  timeEntries: SyncTimeEntryRxDBDTO[]
+}
 
 const getRandomInt = (min: number, max: number) => {
   return Math.floor(Math.random() * (max - min + 1)) + min
@@ -184,11 +186,13 @@ function useOptimizedBoard({
   kanbanRelations,
   tasks,
   metadata,
+  providerLogoByDataSourceId,
 }: {
   kanbanColumns: DeepReadonly<KanbanColumnRxDBDTO[]>
   kanbanRelations: DeepReadonly<TaskKanbanColumnRxDBDTO[]>
   tasks: TaskWithTimeEntries[]
   metadata: DeepReadonly<SyncMetadataRxDBDTO> | null
+  providerLogoByDataSourceId: ReadonlyMap<string, string>
 }): TBoard {
   return useMemo(() => {
     const tasksMap = new Map<string, TaskWithTimeEntries>()
@@ -212,6 +216,7 @@ function useOptimizedBoard({
       list.push({
         task: task as SyncTaskRxDBDTO,
         metadata: (metadata ?? {}) as SyncMetadataRxDBDTO,
+        providerLogoUrl: providerLogoByDataSourceId.get(task.dataSourceId),
       })
     })
 
@@ -233,7 +238,13 @@ function useOptimizedBoard({
     })
 
     return { columns }
-  }, [kanbanColumns, kanbanRelations, tasks, metadata])
+  }, [
+    kanbanColumns,
+    kanbanRelations,
+    tasks,
+    metadata,
+    providerLogoByDataSourceId,
+  ])
 }
 
 function KanbanBoard({
@@ -247,14 +258,25 @@ function KanbanBoard({
   const { mutate: addColumn } = useInsertColumnMutation(db)
   const deleteColumnMutation = useDeleteColumnMutation(db)
   const reorderColumnsMutation = useReorderColumnsMutation(db)
+  const providerLogoByDataSourceId = useProviderLogos()
 
-  // Estados para gerenciar o Modal de Automação por Coluna
+  // Estados para gerenciar o Modal de Automação por Coluna, TaskLookup e Modal de Detalhes da Tarefa (Portal único)
   const [automationModalOpen, setAutomationModalOpen] = useState(false)
   const [selectedColumnId, setSelectedColumnId] = useState<string | null>(null)
+  const [addTaskColumnId, setAddTaskColumnId] = useState<string | null>(null)
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
 
   const handleOpenAutomations = useCallback((columnId: string) => {
     setSelectedColumnId(columnId)
     setAutomationModalOpen(true)
+  }, [])
+
+  const handleOpenAddTask = useCallback((columnId: string) => {
+    setAddTaskColumnId(columnId)
+  }, [])
+
+  const handleTaskClick = useCallback((task: SyncTaskRxDBDTO) => {
+    setSelectedTaskId(task.id)
   }, [])
 
   const { data: kanbanColumns } = useSuspenseQuery({
@@ -290,15 +312,27 @@ function KanbanBoard({
   const dbName = db?.name ? db.name : 'no-db'
   const isNone = isNoneScope(scope)
 
+  const relationTaskIds = useMemo(
+    () => Array.from(new Set(kanbanRelations.map((rel) => rel.taskId))),
+    [kanbanRelations],
+  )
+
   const { data: tasks } = useSuspenseQuery({
-    queryKey: ['tasks', dbName, connectionScopeKey(scope)],
+    queryKey: [
+      'tasks',
+      'kanban',
+      dbName,
+      connectionScopeKey(scope),
+      relationTaskIds,
+    ],
     queryFn: async (): Promise<TaskWithTimeEntries[]> => {
-      if (isNone) return []
+      if (isNone || relationTaskIds.length === 0) return []
       const tasksCol = db.collections?.tasks ?? db.tasks
       if (!tasksCol || db.closed) return []
 
       const selector: MangoQuerySelector<SyncTaskRxDBDTO> = {
         _deleted: { $ne: true },
+        id: { $in: relationTaskIds },
       }
 
       if (scope.kind === 'subset') {
@@ -306,35 +340,43 @@ function KanbanBoard({
       }
 
       const taskDocs = await tasksCol.find({ selector }).exec()
+      if (taskDocs.length === 0) return []
+
       const timeEntriesCol = db.collections?.timeEntries ?? db.timeEntries
-      const tasksWithTimeEntries = await Promise.all(
-        taskDocs.map(async (t: RxDocument<SyncTaskRxDBDTO>) => {
-          const obj = t.toJSON()
-          const timeSelector: Record<string, unknown> = {
-            _deleted: { $ne: true },
-            'task.id': { $eq: obj.id },
+      const timeEntriesByTaskId = new Map<string, SyncTimeEntryRxDBDTO[]>()
+
+      if (timeEntriesCol) {
+        const timeDocs = await timeEntriesCol
+          .find({
+            selector: {
+              _deleted: { $ne: true },
+              'task.id': { $in: relationTaskIds },
+            },
+          })
+          .exec()
+
+        for (const doc of timeDocs) {
+          const entry = doc.toJSON() as SyncTimeEntryRxDBDTO
+          const taskId = entry.task?.id
+          if (!taskId) continue
+
+          const list = timeEntriesByTaskId.get(taskId)
+          if (list) {
+            list.push(entry)
+            continue
           }
 
-          if (obj.connectionInstanceId) {
-            timeSelector.connectionInstanceId = {
-              $eq: obj.connectionInstanceId,
-            }
-          }
+          timeEntriesByTaskId.set(taskId, [entry])
+        }
+      }
 
-          const timeDocs = timeEntriesCol
-            ? await timeEntriesCol
-                .find({
-                  selector: timeSelector,
-                })
-                .exec()
-            : []
-          return {
-            ...obj,
-            timeEntries: timeDocs.map((d) => d.toJSON()),
-          }
-        }),
-      )
-      return JSON.parse(JSON.stringify(tasksWithTimeEntries))
+      return taskDocs.map((doc) => {
+        const taskObj = doc.toJSON() as SyncTaskRxDBDTO
+        return {
+          ...taskObj,
+          timeEntries: timeEntriesByTaskId.get(taskObj.id) ?? [],
+        }
+      })
     },
   })
 
@@ -440,11 +482,64 @@ function KanbanBoard({
     }
   }, [columnForDeletion, deleteColumnMutation])
 
+  const selectedTask = useMemo(() => {
+    if (!selectedTaskId) return null
+    return tasks.find((task) => task.id === selectedTaskId) ?? null
+  }, [tasks, selectedTaskId])
+
+  const handleSelectTaskForColumn = useCallback(
+    async (task: SyncTaskRxDBDTO) => {
+      if (!addTaskColumnId || db.closed) return
+
+      const relCol = db.collections?.kanbanTaskColumns ?? db.kanbanTaskColumns
+      if (!relCol) return
+
+      const now = new Date().toISOString()
+      const columnCardsCount = kanbanRelations.filter(
+        (rel) => rel.columnId === addTaskColumnId,
+      ).length
+
+      const existing = await relCol
+        .findOne({ selector: { taskId: task.id } })
+        .exec()
+
+      if (existing) {
+        await existing.patch({
+          _deleted: false,
+          columnId: addTaskColumnId,
+          inWorkspace: true,
+          position: columnCardsCount,
+          updatedAt: now,
+        })
+      }
+
+      if (!existing) {
+        await relCol.insert({
+          _id: crypto.randomUUID(),
+          _deleted: false,
+          taskId: task.id,
+          columnId: addTaskColumnId,
+          inWorkspace: true,
+          position: columnCardsCount,
+          createdAt: now,
+          updatedAt: now,
+        })
+      }
+
+      setAddTaskColumnId(null)
+      await queryClient.invalidateQueries({ queryKey: ['kanbanRelations'] })
+      await queryClient.invalidateQueries({ queryKey: ['tasks', 'kanban'] })
+      toast.success(`Tarefa #${task.sourceId} adicionada à coluna!`)
+    },
+    [addTaskColumnId, db, kanbanRelations, queryClient],
+  )
+
   const board = useOptimizedBoard({
     kanbanColumns,
     kanbanRelations,
     tasks,
     metadata,
+    providerLogoByDataSourceId,
   })
 
   const boardWithActions: TBoard = useMemo(() => {
@@ -537,8 +632,8 @@ function KanbanBoard({
   ])
 
   return (
-    <>
-      {/* Modal de Automação injetado globalmente na página, mas controlado pelo clique na coluna */}
+    <div className="flex h-full min-w-0 flex-col">
+      {/* Modal de Automação injetado globalmente na página */}
       <Suspense fallback={null}>
         {selectedColumnId && (
           <AutomationModal
@@ -551,11 +646,49 @@ function KanbanBoard({
         )}
       </Suspense>
 
-      <Board
-        board={boardWithActions}
-        enableAddColumns
-        onAddColumn={handleAddColumn}
+      {/* Modal único em Portal para buscar/adicionar tarefa na coluna */}
+      <TaskLookup
+        open={addTaskColumnId !== null}
+        onOpenChange={(open) => {
+          if (!open) setAddTaskColumnId(null)
+        }}
+        onSelect={(task) => {
+          void handleSelectTaskForColumn(task)
+        }}
       />
+
+      {/* Modal único em Portal para detalhes completos e journals da tarefa */}
+      <TaskDetailDialog
+        task={selectedTask}
+        timeEntries={selectedTask?.timeEntries ?? []}
+        providerLogoUrl={
+          selectedTask
+            ? providerLogoByDataSourceId.get(selectedTask.dataSourceId)
+            : undefined
+        }
+        open={selectedTask !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTaskId(null)
+        }}
+      />
+
+      <div
+        data-testid="kanban-canvas"
+        className="border-border/60 bg-muted/15 min-h-[calc(100vh-14rem)] w-full min-w-0 flex-1 cursor-grab overflow-hidden rounded-lg border select-none active:cursor-grabbing"
+        style={{
+          backgroundImage:
+            'radial-gradient(color-mix(in oklab, var(--muted-foreground) 24%, transparent) 1px, transparent 1px)',
+          backgroundSize: '18px 18px',
+        }}
+      >
+        <Board
+          board={boardWithActions}
+          enableAddColumns
+          onAddColumn={handleAddColumn}
+          onTaskClick={handleTaskClick}
+          onAddTask={handleOpenAddTask}
+        />
+      </div>
 
       <AlertDialog
         open={isDeleteAlertOpen}
@@ -587,7 +720,7 @@ function KanbanBoard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   )
 }
 
@@ -598,48 +731,10 @@ function KanbanBoardContent() {
   return <KanbanBoard db={db} workspace={workspace} />
 }
 
-function KanbanToolbar() {
-  return (
-    <div className="mb-4 flex shrink-0 items-center gap-3">
-      <Input
-        type="search"
-        placeholder="Buscar tarefas..."
-        className="h-9 w-64"
-      />
-      <Button variant="outline" size="sm" className="h-9">
-        <UserIcon className="mr-2 h-4 w-4" /> Pessoa
-      </Button>
-      <Button variant="outline" size="sm" className="h-9">
-        <CalendarIcon className="mr-2 h-4 w-4" /> Data
-      </Button>
-      <Button variant="outline" size="sm" className="h-9">
-        Filtro
-      </Button>
-      <div className="ml-4 flex items-center -space-x-2">
-        <Avatar className="border-background h-8 w-8 border-2">
-          <AvatarImage src="https://github.com/shadcn.png" alt="@shadcn" />
-          <AvatarFallback>CN</AvatarFallback>
-        </Avatar>
-        <Avatar className="border-background h-8 w-8 border-2">
-          <AvatarFallback>U2</AvatarFallback>
-        </Avatar>
-        <Avatar className="border-background h-8 w-8 border-2">
-          <AvatarFallback>U3</AvatarFallback>
-        </Avatar>
-      </div>
-    </div>
-  )
-}
-
 export function Activities() {
   return (
-    <>
-      <KanbanToolbar />
-      <Suspense fallback={<KanbanSkeleton />}>
-        <div className="w-[calc(100vw-300px-72px-2rem)] cursor-grab overflow-auto rounded-md select-none active:cursor-grabbing">
-          <KanbanBoardContent />
-        </div>
-      </Suspense>
-    </>
+    <Suspense fallback={<KanbanSkeleton />}>
+      <KanbanBoardContent />
+    </Suspense>
   )
 }

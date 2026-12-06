@@ -30,6 +30,7 @@ import {
   isColumnData,
   isDraggingACard,
   isDraggingAColumn,
+  TCard,
   TCardData,
   TColumn,
 } from './data'
@@ -62,13 +63,32 @@ const stateStyles: { [Key in TColumnState['type']]: string } = {
 
 const idle = { type: 'idle' } satisfies TColumnState
 
-const CardList = memo(function CardList({ column }: { column: TColumn }) {
+const CardList = memo(function CardList({
+  column,
+  onTaskClick,
+}: {
+  column: TColumn
+  onTaskClick?: (task: TCard['task']) => void
+}) {
   return column.cards.map((card) => (
-    <Card key={card.task.id} card={card} columnId={column.id} />
+    <Card
+      key={card.task.id}
+      card={card}
+      columnId={column.id}
+      onTaskClick={onTaskClick}
+    />
   ))
 })
 
-export function Column({ column }: { column: TColumn }) {
+export function Column({
+  column,
+  onTaskClick,
+  onAddTask,
+}: {
+  column: TColumn
+  onTaskClick?: (task: TCard['task']) => void
+  onAddTask?: (columnId: string) => void
+}) {
   const scrollableRef = useRef<HTMLDivElement | null>(null)
   const outerFullHeightRef = useRef<HTMLDivElement | null>(null)
   const headerRef = useRef<HTMLDivElement | null>(null)
@@ -268,11 +288,11 @@ export function Column({ column }: { column: TColumn }) {
 
   return (
     <div
-      className="flex w-72 flex-shrink-0 flex-col select-none"
+      className="flex w-[320px] flex-shrink-0 flex-col select-none"
       ref={outerFullHeightRef}
     >
       <div
-        className={`group bg-card flex max-h-full flex-col rounded-lg text-zinc-50 shadow-sm ${stateStyles[state.type]}`}
+        className={`group border-border/60 bg-card/80 flex max-h-full flex-col rounded-lg border shadow-xs backdrop-blur-xs ${stateStyles[state.type]}`}
         ref={innerRef}
         {...{ [blockBoardPanningAttr]: true }}
       >
@@ -282,19 +302,22 @@ export function Column({ column }: { column: TColumn }) {
           }`}
         >
           <div
-            className="flex flex-row items-center justify-between px-3 py-2"
+            className="flex flex-row items-center justify-between px-3 pt-2.5 pb-1.5"
             ref={headerRef}
           >
             {!isEditing && (
-              <div className="pl-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <div
-                  className="text-foreground hover:bg-background hover:border-primary/40 box-border cursor-text rounded-sm border-2 border-transparent px-2 pl-2 text-sm leading-tight font-semibold transition-colors transition-shadow select-none"
+                  className="text-foreground hover:bg-background hover:border-primary/40 box-border cursor-text truncate rounded-sm border-2 border-transparent px-1.5 py-0.5 text-[13px] leading-tight font-semibold transition-colors select-none"
                   role="button"
                   aria-label="Column title (double click to edit)"
                   onDoubleClick={startEditing}
                 >
-                  {column.title} 
+                  {column.title}
                 </div>
+                <span className="bg-muted/70 text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums">
+                  {column.cards.length}
+                </span>
               </div>
             )}
             {isEditing && (
@@ -365,17 +388,22 @@ export function Column({ column }: { column: TColumn }) {
               )}
           </div>
           <div
-            className="flex [scrollbar-width:thin] [scrollbar-color:theme(colors.slate.600)_theme(colors.slate.700)] flex-col gap-y-3.5 overflow-y-auto px-3 py-3 [overflow-anchor:none]"
+            className="flex [scrollbar-width:thin] flex-col gap-y-2 overflow-y-auto px-2 py-2 [overflow-anchor:none]"
             ref={scrollableRef}
           >
-            <CardList column={column} /> 
+            <CardList column={column} onTaskClick={onTaskClick} />
             {state.type === 'is-card-over' && !state.isOverChildCard ? (
               <div className="shrink-0 py-1">
                 <CardShadow dragging={state.dragging} /> 
               </div>
             ) : null}
-            <button className="text-muted-foreground hover:bg-primary/10 dark:hover:bg-primary/10 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium">
-              <PlusIcon size={16} />  Adicionar
+            <button
+              type="button"
+              data-testid={`kanban-column-add-task-${column.id}`}
+              onClick={() => onAddTask?.(column.id)}
+              className="text-muted-foreground hover:bg-primary/10 dark:hover:bg-primary/10 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium"
+            >
+              <PlusIcon size={16} /> Adicionar
             </button>
           </div>
         </div>

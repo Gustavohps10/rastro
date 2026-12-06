@@ -1,13 +1,14 @@
 'use client'
 
-import { use, useMemo, useState } from 'react'
+import { use, useCallback, useMemo, useState } from 'react'
 
-import type { DataTableRowAction, QueryKeys } from '@/@types/data-table'
+import type { QueryKeys } from '@/@types/data-table'
 import { DataTable } from '@/components/data-table/data-table'
 import { DataTableSortList } from '@/components/data-table/data-table-sort-list'
 import { DataTableToolbar } from '@/components/data-table/data-table-toolbar'
 import { useDataTable } from '@/hooks/use-data-table'
-import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
+import { useProviderLogos } from '@/hooks/use-provider-logos'
+import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
 import type {
   getAllPriorities,
@@ -17,10 +18,11 @@ import type {
   getTasks,
   getTaskStatusCounts,
 } from '../lib/queries'
+import { TaskDetailDialog } from './task-detail-dialog'
 import { getTasksTableColumns } from './tasks-table-columns'
 
 interface TasksTableProps {
-  promises: Promise<
+  readonly promises: Promise<
     [
       Awaited<ReturnType<typeof getTasks>>,
       Awaited<ReturnType<typeof getTaskStatusCounts>>,
@@ -30,12 +32,10 @@ interface TasksTableProps {
       Awaited<ReturnType<typeof getAllPriorities>>,
     ]
   >
-  queryKeys?: Partial<QueryKeys>
+  readonly queryKeys?: Partial<QueryKeys>
 }
 
 export function TasksTable({ promises, queryKeys }: TasksTableProps) {
-  // const { enableAdvancedFilter, filterFlag } = useFeatureFlags()
-
   const [
     { data, pageCount },
     statusCounts,
@@ -45,8 +45,12 @@ export function TasksTable({ promises, queryKeys }: TasksTableProps) {
     allPriorities,
   ] = use(promises)
 
-  const [rowAction, setRowAction] =
-    useState<DataTableRowAction<SyncTaskRxDBDTO> | null>(null)
+  const providerLogoByDataSourceId = useProviderLogos()
+  const [selectedTask, setSelectedTask] = useState<SyncTaskRxDBDTO | null>(null)
+
+  const handleInspectTask = useCallback((task: SyncTaskRxDBDTO) => {
+    setSelectedTask(task)
+  }, [])
 
   const columns = useMemo(
     () =>
@@ -56,7 +60,8 @@ export function TasksTable({ promises, queryKeys }: TasksTableProps) {
         estimatedHoursRange,
         allstatus,
         allPriorities,
-        setRowAction,
+        providerLogoByDataSourceId,
+        onInspectTask: handleInspectTask,
       }),
     [
       statusCounts,
@@ -64,16 +69,17 @@ export function TasksTable({ promises, queryKeys }: TasksTableProps) {
       estimatedHoursRange,
       allstatus,
       allPriorities,
+      providerLogoByDataSourceId,
+      handleInspectTask,
     ],
   )
 
-  const { table, shallow, debounceMs, throttleMs } = useDataTable({
+  const { table } = useDataTable({
     data,
     columns,
     pageCount,
-    // enableAdvancedFilter,
     initialState: {
-      sorting: [{ id: 'updatedAt', desc: true }],
+      sorting: [{ id: 'createdAt', desc: true }],
       columnPinning: { right: ['actions'] },
     },
     queryKeys,
@@ -83,25 +89,26 @@ export function TasksTable({ promises, queryKeys }: TasksTableProps) {
   })
 
   return (
-    <>
+    <div className="flex w-full min-w-0 flex-col">
       <DataTable table={table}>
         <DataTableToolbar table={table}>
           <DataTableSortList table={table} align="end" />
         </DataTableToolbar>
       </DataTable>
 
-      {/* <UpdateTaskSheet
-        open={rowAction?.variant === 'update'}
-        onOpenChange={() => setRowAction(null)}
-        task={rowAction?.row.original ?? null}
-      /> */}
-      {/* <DeleteTasksDialog
-        open={rowAction?.variant === 'delete'}
-        onOpenChange={() => setRowAction(null)}
-        tasks={rowAction?.row.original ? [rowAction?.row.original] : []}
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      /> */}
-    </>
+      <TaskDetailDialog
+        task={selectedTask}
+        timeEntries={selectedTask?.timeEntries ?? []}
+        providerLogoUrl={
+          selectedTask
+            ? providerLogoByDataSourceId.get(selectedTask.dataSourceId)
+            : undefined
+        }
+        open={selectedTask !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTask(null)
+        }}
+      />
+    </div>
   )
 }

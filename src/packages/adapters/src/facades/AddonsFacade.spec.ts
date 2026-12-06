@@ -44,7 +44,7 @@ tier: plus
 sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 size: 4096
 capabilities:
-  - watcher
+  - observer
 author: Rastro Official
 shortDescription: Integração com Discord
 description: Plugin oficial Plus do Discord
@@ -69,14 +69,13 @@ changelog:
         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
       )
       expect(result.success.size).toBe(4096)
-      expect(result.success.capabilities).toEqual(['watcher'])
+      expect(result.success.capabilities).toEqual(['observer'])
       expect(result.success.screenshots).toHaveLength(1)
       expect(result.success.screenshots?.[0].caption).toBe('Tela 1')
     }
   })
 
   it.each([
-    '[]',
     '[Watcher]',
     '[dataSource, dataSource]',
     '[{kind: dataSource}]',
@@ -90,6 +89,20 @@ changelog:
       `id: invalid-addon\ncapabilities: ${capabilities}`,
     )
     expect(result.isFailure()).toBe(true)
+  })
+
+  it('accepts empty capabilities list for general addons', async () => {
+    const facade = new AddonsFacade(
+      new HardDiskStorage('./storage'),
+      createMockLicensingFacade(),
+    )
+    const result = await facade.parseManifest(
+      `id: general-addon\ncapabilities: []`,
+    )
+    expect(result.isSuccess()).toBe(true)
+    if (result.isSuccess()) {
+      expect(result.success.capabilities).toEqual([])
+    }
   })
 
   it('should route Plus catalog download URLs through licensingFacade and verify SHA-256', async () => {
@@ -168,7 +181,7 @@ iconUrl: https://example.com/icon.png
         id: 'rastro-watcher-discord',
         name: 'Discord Presence',
         version: '1.0.0',
-        capabilities: ['watcher'],
+        capabilities: ['observer'],
         author: 'Rastro',
         description: 'Discord watcher',
         downloadUrl: 'https://example.com/discord.tladdon',

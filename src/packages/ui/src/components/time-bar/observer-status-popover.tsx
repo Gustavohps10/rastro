@@ -456,14 +456,14 @@ export function ObserverStatusPopover({
           body: {
             openAddonSettings: {
               addonId: addon.id,
-              initialCapability: 'watcher',
+              initialCapability: 'observer',
             },
           },
         })
         return
       }
 
-      openAddonSettingsDialog(addon, 'watcher')
+      openAddonSettingsDialog(addon, 'observer')
     },
     [installedAddonsById, isWidgetWindow, bridge, openAddonSettingsDialog],
   )

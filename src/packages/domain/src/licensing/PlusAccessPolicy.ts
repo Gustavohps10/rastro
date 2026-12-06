@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export type AddonTier = 'free' | 'plus'
+export const VALID_ADDON_TIERS: readonly AddonTier[] = ['free', 'plus']
 export type AddonExecutionClassification = 'free' | 'plus' | 'unknown'
 export const OFFLINE_AUTHORIZATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 export const CLOCK_LEEWAY_MS = 60 * 1000

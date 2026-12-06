@@ -43,6 +43,7 @@ import {
   IWorkspacesRepository,
   LicensingService,
   LinkConnectionService,
+  ListCoreConnectionsService,
   ListTaskService,
   ListTimeEntriesService,
   ListWorkspacesService,
@@ -199,6 +200,7 @@ export class ContainerBuilder {
       createWorkspaceService: asClass(CreateWorkspaceService).scoped(),
       listWorkspacesService: asClass(ListWorkspacesService).scoped(),
       linkConnectionService: asClass(LinkConnectionService).scoped(),
+      listCoreConnectionsService: asClass(ListCoreConnectionsService).scoped(),
       connectionLifecycleCoordinator: asClass(
         ConnectionLifecycleCoordinator,
       ).scoped(),

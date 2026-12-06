@@ -1,18 +1,16 @@
+import type { AddonTier } from '@rastrokit/domain'
 import type { AddonCapability } from '@rastrokit/shared/helpers'
+export { type AddonTier, VALID_ADDON_TIERS } from '@rastrokit/domain'
 export {
   type AddonCapability,
   hasCapability,
   isAddonCapability,
   isAnalytics,
   isDataSource,
+  isObserver,
   isTheme,
-  isWatcher,
   VALID_ADDON_CAPABILITIES,
 } from '@rastrokit/shared/helpers'
-
-export type AddonTier = 'free' | 'plus'
-
-export const VALID_ADDON_TIERS: AddonTier[] = ['free', 'plus']
 
 export interface AddonScreenshot {
   url: string

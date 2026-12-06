@@ -38,6 +38,7 @@ function fixture(
     connectionProfileId: 'primary',
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
   })
   workspace.connectAuthorization(
     'connection',
@@ -59,6 +60,7 @@ function fixture(
     connectionProfileId: 'foreign-profile',
     cardinality: 'multi',
     default: false,
+    capabilities: ['observer'],
   })
   const repository: IWorkspacesRepository = {
     getById: async (id) => {
@@ -94,6 +96,7 @@ function fixture(
     connectionProfileId: 'primary',
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
     roles: [
       {
         authorizationRole: 'primary',
@@ -335,6 +338,7 @@ describe('Public core read capabilities', () => {
           displayName: 'Name Test',
           avatarUrl: null,
         },
+        capabilities: ['dataSource'],
       },
     ])
     expect(core.runtime).not.toHaveProperty('queryCore')
@@ -394,6 +398,28 @@ describe('Public core read capabilities', () => {
       connectionInstanceId: 'foreign-connection',
     })
     expect(foreign.isFailure()).toBe(true)
+
+    const allInWorkspace = await core.connections.list(workspace.id, {
+      scope: 'workspace',
+    })
+    expect(allInWorkspace.isSuccess()).toBe(true)
+    if (allInWorkspace.isFailure())
+      return expect.fail(allInWorkspace.failure.messageKey)
+    expect(
+      allInWorkspace.success.map((connection) => connection.addonId),
+    ).toEqual(['provider', 'other-addon'])
+
+    const foreignPublic = await core.connections.get(
+      {
+        workspaceId: workspace.id,
+        connectionInstanceId: 'foreign-connection',
+      },
+      { scope: 'workspace' },
+    )
+    expect(foreignPublic.isSuccess()).toBe(true)
+    if (foreignPublic.isSuccess()) {
+      expect(foreignPublic.success.addonId).toBe('other-addon')
+    }
   })
   it('reads a destination owned by another addon in the same workspace without granting connection ownership', async () => {
     const { core, queryCore, workspace } = fixture()
@@ -554,6 +580,7 @@ describe('Public core read capabilities', () => {
       connectionProfileId: 'primary',
       cardinality: 'multi',
       default: false,
+      capabilities: ['dataSource'],
     })
     const operation = vi.fn(async () => Either.success())
 

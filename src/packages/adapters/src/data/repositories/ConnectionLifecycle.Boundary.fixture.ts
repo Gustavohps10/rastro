@@ -92,6 +92,7 @@ export const boundaryProfile: ConnectionProfileDescriptor = {
   connectionProfileId: 'discord-presence',
   cardinality: 'single',
   default: true,
+  capabilities: ['observer'],
   roles: [
     {
       authorizationRole: 'primary',

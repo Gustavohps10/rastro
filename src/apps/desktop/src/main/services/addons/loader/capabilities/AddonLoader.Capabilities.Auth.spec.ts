@@ -10,7 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLoader } from './AddonLoader.Capabilities.fixture'
 
 const profiles: ConnectionProfileDescriptor[] = [
-  { connectionProfileId: 'account', cardinality: 'single', default: true },
+  {
+    connectionProfileId: 'account',
+    cardinality: 'single',
+    default: true,
+    capabilities: ['observer'],
+  },
 ]
 
 const authenticator = {
@@ -88,7 +93,7 @@ describe('Auth capability contributions', () => {
       'unregister',
     )
     const loader = createLoader()
-    loader.registerManifestCapabilities('addon', ['auth', 'watcher'])
+    loader.registerManifestCapabilities('addon', ['auth', 'observer'])
     const context = loader.createContext('addon')
 
     expect(

@@ -8,7 +8,11 @@ import {
   IWorkspacesRepository,
   PagedResultDTO,
 } from '@rastrokit/application'
-import { ConnectionIdentity, Workspace } from '@rastrokit/domain'
+import {
+  ConnectionIdentity,
+  type ConnectionProfileDescriptor,
+  Workspace,
+} from '@rastrokit/domain'
 import {
   DataSourceContext,
   Either,
@@ -270,15 +274,12 @@ class TestAddonDataSource implements IDataSource {
   }
 }
 
-function testConnectionProfile(): {
-  connectionProfileId: string
-  cardinality: 'multi'
-  default: boolean
-} {
+function testConnectionProfile(): ConnectionProfileDescriptor {
   return {
     connectionProfileId: 'primary',
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
   }
 }
 

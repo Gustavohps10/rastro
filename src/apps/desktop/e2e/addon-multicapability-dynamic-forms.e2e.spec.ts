@@ -30,7 +30,7 @@ test.describe('E2E - Addons com Múltiplas Capacidades e Forms Dinâmicos Reativ
     )
     const themeTab = page.locator('[data-testid="addon-capability-tab-theme"]')
     const watcherTab = page.locator(
-      '[data-testid="addon-capability-tab-watcher"]',
+      '[data-testid="addon-capability-tab-observer"]',
     )
 
     await expect(authTab).toBeVisible({ timeout: 10000 })

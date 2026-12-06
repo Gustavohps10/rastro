@@ -1,7 +1,10 @@
 import { ConnectionProfileDescriptor } from '@rastrokit/domain'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
-export type ConnectionSlotReservation = ConnectionProfileDescriptor & {
+export type ConnectionSlotReservation = Pick<
+  ConnectionProfileDescriptor,
+  'connectionProfileId' | 'cardinality' | 'default'
+> & {
   reservationId: string
   workspaceId: string
   addonId: string

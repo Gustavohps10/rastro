@@ -93,9 +93,9 @@ export function validateAddon(addonDir: string): ValidationResult {
   }
 
   const rawCapabilities = extractCapabilities(manifest)
-  if (rawCapabilities.length === 0) {
+  if (!Array.isArray(manifest.capabilities)) {
     errors.push(
-      `Campo "capabilities" é obrigatório. Deve conter ao menos uma capacidade: ${VALID_ADDON_CAPABILITIES.join(', ')}`,
+      `Campo "capabilities" deve ser uma lista (pode ser vazia para addons gerais). Capacidades válidas: ${VALID_ADDON_CAPABILITIES.join(', ')}`,
     )
   }
   const seenCapabilities = new Set<string>()

@@ -201,6 +201,7 @@ export interface AddonObserverTimelineItem {
   readonly endedAt: string
   readonly durationSeconds: number
   readonly availableActions: readonly AddonOperationalActionDefinition[]
+  readonly metadata?: Readonly<Record<string, AddonSettingScalarValue>>
 }
 
 export interface AddonObserverTimelineRequest {

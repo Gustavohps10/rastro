@@ -334,6 +334,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Binding Lifetime & Co
           cardinality: 'single',
           status: 'connected',
           identity: null,
+          capabilities: ['observer'],
           authorizationRole: 'secondary',
         },
         {
@@ -344,6 +345,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Binding Lifetime & Co
           cardinality: 'single',
           status: 'connected',
           identity: null,
+          capabilities: ['observer'],
         },
       ]
 
@@ -387,7 +389,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Binding Lifetime & Co
         author: 'Test',
         shortDescription: 'Desc',
         description: 'Long desc',
-        capabilities: ['watcher'],
+        capabilities: ['observer'],
       })
 
       const mismatchedResult = await loader.getAddonSettings('settings-addon', {
@@ -423,7 +425,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Binding Lifetime & Co
         kind: 'capability',
         workspaceId: 'ws-settings',
         connectionInstanceId: 'conn-profile-a',
-        capabilityId: 'watcher',
+        capabilityId: 'observer',
       })
       expect(matchedResult.isSuccess()).toBe(true)
     })
@@ -553,7 +555,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Binding Lifetime & Co
         author: 'Test',
         shortDescription: 'Desc',
         description: 'Long desc',
-        capabilities: ['watcher'],
+        capabilities: ['observer'],
       }
 
       const mockAddon: IAddon = {

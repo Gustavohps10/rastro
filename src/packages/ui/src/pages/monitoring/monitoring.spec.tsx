@@ -76,7 +76,7 @@ describe('Monitoring page integration & interactive E2E', () => {
           id: 'window-watcher',
           name: 'Window Watcher',
           version: '1.0.0',
-          capabilities: ['watcher'],
+          capabilities: ['observer'],
         },
       ],
     })
@@ -373,7 +373,7 @@ describe('Monitoring page integration & interactive E2E', () => {
       'window-watcher',
     )
     expect(useAddonSettingsDialogStore.getState().initialCapability).toBe(
-      'watcher',
+      'observer',
     )
     expect(screen.getByText('devenv')).toBeTruthy()
 

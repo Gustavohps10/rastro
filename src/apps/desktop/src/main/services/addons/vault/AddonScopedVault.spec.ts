@@ -469,7 +469,7 @@ describe('Explicit addon vault scopes', () => {
       kind: 'capability',
       workspaceId: 'ws-multi',
       connectionInstanceId: 'conn-1',
-      capabilityId: 'watcher',
+      capabilityId: 'observer',
     }
     const cap2: import('@rastrokit/application').AddonVaultScope = {
       kind: 'capability',

@@ -33,6 +33,7 @@ import {
   emptyAddonStorageRepository,
   emptyWorkspaceReferenceRegistry,
 } from '../core/addon-workspace-reference-test-fixture'
+import { NoOpAddonCatalogGateway } from '../core/IAddonCatalogGateway'
 import { AddonLoader, NoOpLoadFailuresNotifier } from './AddonLoader'
 
 const unavailableRuntime: ILocalRuntimeAPI = {
@@ -88,6 +89,7 @@ describe('AddonLoader - Version Locking & Compatibility at Runtime', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
 
     // Cria diretório temporário para simular addon no disco

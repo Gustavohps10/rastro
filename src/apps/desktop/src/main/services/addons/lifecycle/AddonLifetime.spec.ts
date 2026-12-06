@@ -22,6 +22,7 @@ import {
   emptyAddonStorageRepository,
   emptyWorkspaceReferenceRegistry,
 } from '../core/addon-workspace-reference-test-fixture'
+import { NoOpAddonCatalogGateway } from '../core/IAddonCatalogGateway'
 import { AddonLoader, NoOpLoadFailuresNotifier } from '../loader/AddonLoader'
 import { AddonLifetime } from './AddonLifetime'
 vi.mock('electron', () => ({
@@ -82,6 +83,7 @@ describe('Addon ownership and lifecycle', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
     const first = new ProbeAddon('first')
     const second = new ProbeAddon('second')
@@ -130,6 +132,7 @@ describe('Addon ownership and lifecycle', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
     const addon = new ProbeAddon('probe')
     vi.spyOn(addon, 'activate').mockImplementation((context) => {
@@ -172,6 +175,7 @@ it('releases availability subscriptions and registrations even when deactivate f
     new ElectronHttpClientFactory(EMPTY_HTTP_CONFIG, new NodeFetchTransport()),
     emptyAddonStorageRepository,
     NoOpLoadFailuresNotifier,
+    new NoOpAddonCatalogGateway(),
   )
   const addon = new ProbeAddon('probe')
   await loader.activateAddon('probe', addon)
@@ -199,6 +203,7 @@ it('keeps reused datasource definitions owned by distinct addons without mutatin
     new ElectronHttpClientFactory(EMPTY_HTTP_CONFIG, new NodeFetchTransport()),
     emptyAddonStorageRepository,
     NoOpLoadFailuresNotifier,
+    new NoOpAddonCatalogGateway(),
   )
   const source: IDataSource = {
     createInstance: vi.fn<IDataSource['createInstance']>(),
@@ -237,6 +242,7 @@ it('preserves the built-in theme command while resolving addon themes by their o
     new ElectronHttpClientFactory(EMPTY_HTTP_CONFIG, new NodeFetchTransport()),
     emptyAddonStorageRepository,
     NoOpLoadFailuresNotifier,
+    new NoOpAddonCatalogGateway(),
   )
   const first = new ProbeAddon('first')
   const second = new ProbeAddon('second')
@@ -264,6 +270,7 @@ it('never resolves another addon alias when the selected addon has no such actio
     new ElectronHttpClientFactory(EMPTY_HTTP_CONFIG, new NodeFetchTransport()),
     emptyAddonStorageRepository,
     NoOpLoadFailuresNotifier,
+    new NoOpAddonCatalogGateway(),
   )
   const first = new ProbeAddon('first')
   const second = new ProbeAddon('second')

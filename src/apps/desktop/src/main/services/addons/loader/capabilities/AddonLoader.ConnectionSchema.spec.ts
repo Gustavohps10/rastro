@@ -25,6 +25,7 @@ describe('AddonLoader account schemas', () => {
                   connectionProfileId: 'account',
                   cardinality: 'single',
                   default: true,
+                  capabilities: ['observer'],
                 },
               ])
               .isSuccess(),
@@ -44,7 +45,7 @@ describe('AddonLoader account schemas', () => {
         author: 'Test',
         shortDescription: 'Test',
         description: 'Test',
-        capabilities: ['auth', 'watcher'],
+        capabilities: ['auth', 'observer'],
       },
     )
     expect(loader.getDataSource('watcher')).toBeUndefined()

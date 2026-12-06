@@ -63,6 +63,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'primary',
           cardinality: 'single',
           default: true,
+          capabilities: ['dataSource'],
         },
       ]),
     )
@@ -257,6 +258,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'primary',
           cardinality: 'single',
           default: true,
+          capabilities: ['dataSource'],
         },
       ]),
     )
@@ -381,6 +383,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'primary',
           cardinality: 'single',
           default: true,
+          capabilities: ['dataSource'],
         },
       ]),
     )
@@ -433,6 +436,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'primary',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource'],
         },
       ]),
     )
@@ -506,6 +510,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'multi-profile',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource'],
         },
       ]),
     )
@@ -588,6 +593,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'multi-profile',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource'],
         },
       }),
       coordinator.create({
@@ -598,6 +604,7 @@ describe('connection reservation integration', () => {
           connectionProfileId: 'multi-profile',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource'],
         },
       }),
     ])

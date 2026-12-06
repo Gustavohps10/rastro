@@ -169,7 +169,7 @@ describe('CredentialReferenceFactory', () => {
         kind: 'capability',
         workspaceId: 'ws-1',
         connectionInstanceId: 'conn-1',
-        capabilityId: 'watcher',
+        capabilityId: 'observer',
       },
       'apiKey',
     )
@@ -233,7 +233,7 @@ describe('CredentialReferenceFactory', () => {
         kind: 'capability',
         workspaceId: 'ws-1',
         connectionInstanceId: 'conn-1',
-        capabilityId: 'watcher',
+        capabilityId: 'observer',
       },
       'apiKey',
       'op-2',

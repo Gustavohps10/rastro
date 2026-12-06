@@ -69,7 +69,7 @@ describe('DataSourceConnectionsProvider capability selection', () => {
         downloads: 0,
         stars: 0,
         installed: true,
-        capabilities: ['watcher'],
+        capabilities: ['observer'],
       },
     ]
     client.setQueryData(['plugins', 'installed'], addons)

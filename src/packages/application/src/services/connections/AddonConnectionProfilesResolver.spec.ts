@@ -12,11 +12,26 @@ describe('AddonConnectionProfilesResolver account schemas', () => {
   it('isolates schemas by addon and connection profile without any datasource', async () => {
     const resolver = new AddonConnectionProfilesResolver()
     resolver.registerProfiles('watcher', [
-      { connectionProfileId: 'personal', cardinality: 'single', default: true },
-      { connectionProfileId: 'work', cardinality: 'multi', default: false },
+      {
+        connectionProfileId: 'personal',
+        cardinality: 'single',
+        default: true,
+        capabilities: ['observer'],
+      },
+      {
+        connectionProfileId: 'work',
+        cardinality: 'multi',
+        default: false,
+        capabilities: ['observer'],
+      },
     ])
     resolver.registerProfiles('other', [
-      { connectionProfileId: 'personal', cardinality: 'single', default: true },
+      {
+        connectionProfileId: 'personal',
+        cardinality: 'single',
+        default: true,
+        capabilities: ['observer'],
+      },
     ])
     expect(
       resolver.registerSchema('watcher', 'personal', accessSchema).isSuccess(),
@@ -44,7 +59,12 @@ describe('AddonConnectionProfilesResolver account schemas', () => {
       resolver.registerSchema('watcher', 'personal', accessSchema).isFailure(),
     ).toBe(true)
     resolver.registerProfiles('watcher', [
-      { connectionProfileId: 'personal', cardinality: 'single', default: true },
+      {
+        connectionProfileId: 'personal',
+        cardinality: 'single',
+        default: true,
+        capabilities: ['observer'],
+      },
     ])
     resolver.registerSchema('watcher', 'personal', accessSchema)
     resolver.unregisterSchema('watcher', 'personal')
@@ -57,7 +77,12 @@ describe('AddonConnectionProfilesResolver account schemas', () => {
       (await resolver.getConnectionSchema('watcher', 'personal')).isFailure(),
     ).toBe(true)
     resolver.registerProfiles('watcher', [
-      { connectionProfileId: 'personal', cardinality: 'single', default: true },
+      {
+        connectionProfileId: 'personal',
+        cardinality: 'single',
+        default: true,
+        capabilities: ['observer'],
+      },
     ])
     expect(
       (await resolver.getConnectionSchema('watcher', 'personal')).isFailure(),

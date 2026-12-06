@@ -4,12 +4,11 @@ import {
   type IAddonConnectionProfilesRegistry,
   type ICoreCacheTransport,
   type IWorkspacesRepository,
+  ListCoreConnectionsService,
 } from '@rastrokit/application'
 import { Workspace } from '@rastrokit/domain'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { describe, expect, it, vi } from 'vitest'
-
-import type { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 
 import { CoreHandler } from './CoreHandler'
 
@@ -19,11 +18,13 @@ function createFixture() {
     connectionProfileId: 'profile-a',
     cardinality: 'single',
     default: true,
+    capabilities: ['dataSource', 'analytics'],
   })
   ws.createConnection('conn-2', 'addon-b', {
     connectionProfileId: 'profile-b',
     cardinality: 'multi',
     default: false,
+    capabilities: ['observer'],
   })
 
   const workspacesRepository: IWorkspacesRepository = {
@@ -47,7 +48,7 @@ function createFixture() {
             connectionProfileId: 'profile-a',
             cardinality: 'single',
             default: true,
-            capability: 'dataSource',
+            capabilities: ['dataSource', 'analytics'],
           },
         ])
       }
@@ -56,7 +57,7 @@ function createFixture() {
           connectionProfileId: 'profile-b',
           cardinality: 'multi',
           default: false,
-          capability: 'watcher',
+          capabilities: ['observer'],
         },
       ])
     }),
@@ -140,12 +141,12 @@ function createFixture() {
     onStateChanged: vi.fn(() => () => {}),
   }
 
-  const handler = new CoreHandler(
+  const listCoreConnectionsService = new ListCoreConnectionsService(
     workspacesRepository,
     profilesResolver,
-    localRuntime,
-    { dataSourceRegistry: { getItems: () => [] } } as unknown as AddonLoader,
   )
+
+  const handler = new CoreHandler(listCoreConnectionsService, localRuntime)
 
   return { handler, ws, workspacesRepository, profilesResolver, localRuntime }
 }
@@ -160,8 +161,8 @@ describe('CoreHandler', () => {
     })
     expect(all.isSuccess).toBe(true)
     expect(all.data).toHaveLength(2)
-    expect(all.data?.[0].capability).toBe('dataSource')
-    expect(all.data?.[1].capability).toBe('watcher')
+    expect(all.data?.[0].capabilities).toEqual(['dataSource', 'analytics'])
+    expect(all.data?.[1].capabilities).toEqual(['observer'])
 
     const filtered = await handler.listConnections(mockEvent, {
       body: { workspaceId: ws.id, capability: 'dataSource' },
@@ -169,7 +170,14 @@ describe('CoreHandler', () => {
     expect(filtered.isSuccess).toBe(true)
     expect(filtered.data).toHaveLength(1)
     expect(filtered.data?.[0].connectionInstanceId).toBe('conn-1')
-    expect(filtered.data?.[0].capability).toBe('dataSource')
+    expect(filtered.data?.[0].capabilities).toEqual(['dataSource', 'analytics'])
+
+    const filteredAnalytics = await handler.listConnections(mockEvent, {
+      body: { workspaceId: ws.id, capability: 'analytics' },
+    })
+    expect(filteredAnalytics.isSuccess).toBe(true)
+    expect(filteredAnalytics.data).toHaveLength(1)
+    expect(filteredAnalytics.data?.[0].connectionInstanceId).toBe('conn-1')
   })
 
   it('lists tasks with cursor pagination', async () => {

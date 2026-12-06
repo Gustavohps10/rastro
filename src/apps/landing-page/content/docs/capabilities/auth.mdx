@@ -4,12 +4,12 @@ description: Declare account connections independently of task integrations.
 icon: KeyRound
 ---
 
-The `auth` capability lets an addon offer account connections within a workspace. It can accompany any other capability. Redmine uses `auth` and `dataSource`; Discord uses `auth` and `watcher`. A theme that only changes colors uses `theme` alone.
+The `auth` capability lets an addon offer account connections within a workspace. It can accompany any other capability. Redmine uses `auth` and `dataSource`; Discord uses `auth` and `observer`. A theme that only changes colors uses `theme` alone.
 
 ```yaml
 capabilities:
   - auth
-  - watcher
+  - observer
 requiredApiVersion: '>=0.12.0'
 ```
 

@@ -51,6 +51,7 @@ test.describe('E2E - Configuração de Mapeamento Pós-Autenticação em Instân
           connectionProfileId: 'fake-main',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource', 'analytics'],
         },
       ],
     })

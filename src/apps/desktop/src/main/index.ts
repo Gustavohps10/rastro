@@ -32,7 +32,11 @@ import {
   IOAuthAttemptCoordinator,
   IUnlinkConnectionUseCase,
 } from '@rastrokit/application'
-import { IAddonsFacade, ILicensingFacade } from '@rastrokit/application'
+import {
+  IAddonsFacade,
+  IImportAddonUseCase,
+  ILicensingFacade,
+} from '@rastrokit/application'
 import { ContainerBuilder, PlatformDependencies } from '@rastrokit/IoC'
 import { AddonLoadFailuresSnapshot } from '@rastrokit/shared/view-models'
 import {
@@ -74,6 +78,7 @@ import { AddonsHandler } from '@/main/handlers/AddonsHandler'
 import { AnalyticsWarehouseHandler } from '@/main/handlers/AnalyticsWarehouseHandler'
 import { MetadataHandler } from '@/main/handlers/MetadataHandler'
 import { WorkspacesHandler } from '@/main/handlers/WorkspacesHandler'
+import { IpcChannels } from '@/main/IpcChannels'
 import {
   findRastroDeepLink,
   getOAuthCallbackProtocol,
@@ -85,6 +90,7 @@ import {
 } from '@/main/rastro-protocol'
 import { DataSourceResolver } from '@/main/resolvers/data-source-resolver'
 import { openIpcRoutes } from '@/main/routes'
+import { DesktopAddonCatalogGateway } from '@/main/services/addons/core/DesktopAddonCatalogGateway'
 import { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 import { DesktopCredentialRecovery } from '@/main/services/credentials/DesktopCredentialRecovery'
 import { LocalRuntimeDispatcher } from '@/main/services/local-runtime/LocalRuntimeDispatcher'
@@ -704,6 +710,33 @@ if (gotTheLock) {
         electronHttpClientFactory,
         new SQLiteAddonStorageRepository(userDataPath),
         onLoadFailuresChanged,
+        new DesktopAddonCatalogGateway(
+          serviceProvider.resolve<IAddonsFacade>('addonsFacade'),
+          serviceProvider.resolve<IImportAddonUseCase>('importAddonService'),
+          {
+            activateAddonFromDisk: async (addonId, addonPath) => {
+              await addonLoader.loadAndActivateFromDisk(addonId, addonPath)
+            },
+            deactivateAddon: async (addonId) => {
+              await addonLoader.deactivateAddon(addonId)
+            },
+            clearLoadFailure: (addonId) => {
+              addonLoader.clearLoadFailure(addonId)
+            },
+            hasActiveAddon: (addonId) => addonLoader.hasActiveAddon(addonId),
+            notifyInstalledChanged: () => {
+              for (const webContent of webContents.getAllWebContents()) {
+                try {
+                  if (!webContent.isDestroyed()) {
+                    webContent.send(IpcChannels.ADDONS_INSTALLED_CHANGED)
+                  }
+                } catch {
+                  // Ignore broadcast errors when renderer windows are closed
+                }
+              }
+            },
+          },
+        ),
       )
       globalAddonLoader = addonLoader
 

@@ -95,6 +95,7 @@ export default class FakeDataSourceAddon implements IAddon {
         connectionProfileId: 'fake-main',
         cardinality: 'multi',
         default: true,
+        capabilities: ['dataSource', 'analytics'],
         allowedAuthProfileIds: ['fake-main'],
         defaultAuthProfileId: 'fake-main',
         roles: [
@@ -200,7 +201,7 @@ export default class FakeDataSourceAddon implements IAddon {
         if (isConnected) {
           return [
             {
-              id: 'watcher',
+              id: 'observer',
               kind: 'capability',
               label: 'Observador Fake',
               description: 'Monitoramento simulado de eventos em tempo real.',
@@ -241,7 +242,7 @@ export default class FakeDataSourceAddon implements IAddon {
 
         return [
           {
-            id: 'watcher',
+            id: 'observer',
             kind: 'capability',
             label: 'Observador Fake',
             description: 'Monitoramento simulado de eventos em tempo real.',

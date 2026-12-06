@@ -11,6 +11,10 @@ import type {
   AddonObserverTimelineProvider,
   AddonObserverTimelineSnapshot,
   AddonObserverTimelineTrackSummary,
+  CoreAddonUpdateSettingsRequest,
+  CoreObserverTimelineRequest,
+  ICoreAddonsAPI,
+  ICoreObserverAPI,
   SystemIdleIntervalSummary,
 } from '@rastrokit/application'
 import {
@@ -116,6 +120,7 @@ import { getSettings, saveSettings } from '@/main/settings'
 
 import sdkPkg from '../../../../../../sdk/package.json'
 import { GuardedAnalyticsProvider } from '../analytics/GuardedAnalyticsProvider'
+import type { IAddonCatalogGateway } from '../core/IAddonCatalogGateway'
 import {
   GuardedMemberProvider,
   GuardedMetadataProvider,
@@ -391,6 +396,7 @@ export class AddonLoader implements IAddonReloader {
     private readonly httpClientFactory: IHttpClientFactory,
     private readonly addonStorageRepository: IAddonStorageRepository,
     private readonly onLoadFailuresChanged: OnLoadFailuresChangedNotifier,
+    private readonly addonCatalogGateway: IAddonCatalogGateway,
   ) {
     const capabilityOwnershipValidator = new AddonCapabilityOwnershipValidator(
       (addonId, capabilityId) => {
@@ -841,7 +847,7 @@ export class AddonLoader implements IAddonReloader {
         )
         const lifetime = this.lifetimes.get(addonId)
         for (const cap of enabledCaps) {
-          if (cap === 'watcher' && previousWorkspaceId) {
+          if (cap === 'observer' && previousWorkspaceId) {
             lifetime?.stopWorkspaceCapabilityBindings(previousWorkspaceId, cap)
           }
         }
@@ -1278,6 +1284,20 @@ export class AddonLoader implements IAddonReloader {
             AppError.ValidationError('CONNECTION_PROFILES_INVALID'),
           )
 
+        const declaredCaps = this.addonCapabilities.get(addonId) ?? []
+
+        for (const profile of profiles) {
+          for (const cap of profile.capabilities) {
+            if (!declaredCaps.includes(cap)) {
+              return Either.failure(
+                AppError.Unauthorized(
+                  'CONNECTION_PROFILE_CAPABILITY_NOT_DECLARED',
+                ),
+              )
+            }
+          }
+        }
+
         this.profilesResolver.registerProfiles(addonId, profiles)
         lifetime.track(() => {
           this.profilesResolver.unregisterProfiles(addonId)
@@ -1378,6 +1398,45 @@ export class AddonLoader implements IAddonReloader {
 
     const addonHttpClient = this.httpClientFactory.createClient({})
 
+    const observerApi: ICoreObserverAPI = {
+      getTimeline: async (request: CoreObserverTimelineRequest) => {
+        const snapshotResult = await this.getObserverTimeline(
+          request.workspaceId,
+          request.date,
+        )
+        if (snapshotResult.isFailure()) return snapshotResult
+
+        if (!request.addonId) return snapshotResult
+
+        const filteredTracks = snapshotResult.success.tracks.filter(
+          (track) => track.addonId === request.addonId,
+        )
+
+        return Either.success({
+          ...snapshotResult.success,
+          tracks: filteredTracks,
+        })
+      },
+    }
+
+    const addonsApi: ICoreAddonsAPI = {
+      listInstalled: () => this.addonCatalogGateway.listInstalled(),
+      listCatalog: () => this.addonCatalogGateway.listCatalog(),
+      install: (targetAddonId: string) =>
+        this.addonCatalogGateway.install(targetAddonId),
+      uninstall: (targetAddonId: string) =>
+        this.addonCatalogGateway.uninstall(targetAddonId),
+      getSettings: (targetAddonId: string, scope: AddonVaultScope) =>
+        this.getAddonSettings(targetAddonId, scope),
+      updateSettings: (request: CoreAddonUpdateSettingsRequest) =>
+        this.saveAddonSettings(
+          request.addonId,
+          request.scope,
+          request.expectedRevision,
+          request.values,
+        ),
+    }
+
     return {
       core: {
         runtime: lifetime.availability(addonCore.runtime),
@@ -1388,6 +1447,8 @@ export class AddonLoader implements IAddonReloader {
         members: addonCore.members,
         timer,
         timeEntries,
+        observer: observerApi,
+        addons: addonsApi,
       },
       contributions: {
         commands: scopedCommands,
@@ -2905,8 +2966,7 @@ function parseDiskManifestCapabilities(
 ): Either<AppError, AddonCapability[]> {
   if (
     !hasProperty(parsed, 'capabilities') ||
-    !Array.isArray(parsed.capabilities) ||
-    parsed.capabilities.length === 0
+    !Array.isArray(parsed.capabilities)
   )
     return Either.failure(
       AppError.ValidationError('ADDON_CAPABILITIES_REQUIRED'),

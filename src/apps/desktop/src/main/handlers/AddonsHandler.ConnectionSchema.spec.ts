@@ -26,8 +26,18 @@ describe('AddonsHandler account schema transport', () => {
   it('reads the explicitly selected profile without consulting a datasource loader', async () => {
     const profiles = new AddonConnectionProfilesResolver()
     profiles.registerProfiles('auth-only', [
-      { connectionProfileId: 'manual', cardinality: 'multi', default: true },
-      { connectionProfileId: 'oauth', cardinality: 'single', default: false },
+      {
+        connectionProfileId: 'manual',
+        cardinality: 'multi',
+        default: true,
+        capabilities: ['dataSource'],
+      },
+      {
+        connectionProfileId: 'oauth',
+        cardinality: 'single',
+        default: false,
+        capabilities: ['observer'],
+      },
     ])
     const schema: AddonSettingsSchema = [
       { id: 'token', label: 'Token', type: 'password', scope: 'credential' },

@@ -688,7 +688,7 @@ describe('Browser workspace owner lifecycle', () => {
             version: '1.0.0',
             stars: 0,
             installed: true,
-            capabilities: ['watcher'],
+            capabilities: ['observer'],
           },
           {
             id: 'redmine',

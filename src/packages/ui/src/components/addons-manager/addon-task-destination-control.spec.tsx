@@ -115,6 +115,7 @@ describe('AddonTaskDestinationControl', () => {
         displayName: 'Redmine Produção',
         avatarUrl: null,
       },
+      capabilities: ['dataSource'],
     },
     {
       workspaceId: 'ws-1',
@@ -128,6 +129,7 @@ describe('AddonTaskDestinationControl', () => {
         displayName: 'Redmine Homolog',
         avatarUrl: null,
       },
+      capabilities: ['dataSource'],
     },
   ]
 
@@ -322,10 +324,10 @@ describe('AddonTaskDestinationControl', () => {
       hasMore: false,
     }
 
-    const listTasks = vi
-      .fn()
-      .mockResolvedValueOnce({ isSuccess: true, data: page1 })
-      .mockResolvedValueOnce({ isSuccess: true, data: page2 })
+    const listTasks = vi.fn(async (req?: { body?: { cursor?: string } }) => ({
+      isSuccess: true,
+      data: req?.body?.cursor === '1001' ? page2 : page1,
+    }))
 
     vi.mocked(useHostBridge).mockReturnValue({
       events: { on: vi.fn(() => vi.fn()) },

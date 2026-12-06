@@ -249,7 +249,7 @@ describe('SaveAddonSettingsService', () => {
         kind: 'capability',
         workspaceId: 'ws-1',
         connectionInstanceId: 'conn-1',
-        capabilityId: 'watcher',
+        capabilityId: 'observer',
       },
       expectedRevision: 2,
       schema,

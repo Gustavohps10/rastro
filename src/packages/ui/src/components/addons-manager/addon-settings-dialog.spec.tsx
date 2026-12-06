@@ -56,9 +56,9 @@ describe('Settings capabilities', () => {
     expect(
       resolveAddonCapabilities({
         ...addon,
-        capabilities: ['auth', 'watcher'],
+        capabilities: ['auth', 'observer'],
       }).map((item) => item.id),
-    ).toEqual(['auth', 'watcher'])
+    ).toEqual(['auth', 'observer'])
     expect(
       resolveAddonCapabilities({ ...addon, capabilities: ['dataSource'] }).map(
         (item) => item.id,

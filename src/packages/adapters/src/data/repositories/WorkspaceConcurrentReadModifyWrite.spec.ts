@@ -37,6 +37,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
         connectionProfileId: 'multi-profile',
         cardinality: 'multi',
         default: true,
+        capabilities: ['dataSource'],
       },
     )
     expect(linkResult.isSuccess()).toBe(true)
@@ -93,6 +94,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
       connectionProfileId: 'multi-profile',
       cardinality: 'multi',
       default: false,
+      capabilities: ['dataSource'],
     })
     expect(linkBResult.isSuccess()).toBe(true)
 
@@ -107,6 +109,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
         connectionProfileId: 'multi-profile',
         cardinality: 'multi',
         default: false,
+        capabilities: ['dataSource'],
       })
       const retry = await repository.update(freshWs2)
       expect(retry.isSuccess()).toBe(true)
@@ -143,6 +146,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
       connectionProfileId: 'multi-profile',
       cardinality: 'multi',
       default: true,
+      capabilities: ['dataSource'],
     })
 
     const createResult = await repository.create(initialWorkspace)
@@ -172,6 +176,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
       connectionProfileId: 'multi-profile',
       cardinality: 'multi',
       default: false,
+      capabilities: ['dataSource'],
     })
     const saveFlow2 = await repository.update(ws2)
     if (saveFlow2.isFailure()) {
@@ -184,6 +189,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
         connectionProfileId: 'multi-profile',
         cardinality: 'multi',
         default: false,
+        capabilities: ['dataSource'],
       })
       const retry = await repository.update(freshWs2)
       expect(retry.isSuccess()).toBe(true)
@@ -212,6 +218,7 @@ describe('Deterministic Workspace Read-Modify-Write Concurrency', () => {
       connectionProfileId: 'multi-profile',
       cardinality: 'multi',
       default: true,
+      capabilities: ['dataSource'],
     })
     initialWorkspace.connectAuthorization('connection-A', {
       authorizationId: 'auth-A',

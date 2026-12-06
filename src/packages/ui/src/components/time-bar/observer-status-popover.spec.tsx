@@ -140,7 +140,7 @@ describe('ObserverStatusPopover', () => {
           id: 'window-watcher',
           name: 'Window Watcher',
           version: '1.0.0',
-          capabilities: ['watcher'],
+          capabilities: ['observer'],
         },
       ],
     })
@@ -183,7 +183,7 @@ describe('ObserverStatusPopover', () => {
       'window-watcher',
     )
     expect(useAddonSettingsDialogStore.getState().initialCapability).toBe(
-      'watcher',
+      'observer',
     )
 
     // Reopen and click Apontar on lane -> queues prefilled draft for TimeEntries edit mode
@@ -237,7 +237,7 @@ describe('ObserverStatusPopover', () => {
       body: {
         openAddonSettings: {
           addonId: 'window-watcher',
-          initialCapability: 'watcher',
+          initialCapability: 'observer',
         },
       },
     })

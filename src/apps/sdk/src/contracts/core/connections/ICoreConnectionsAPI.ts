@@ -5,6 +5,9 @@ export type {
   CoreConnectionAuthorizationRequest,
   CoreConnectionAuthorizationResponse,
   CoreConnectionCreateInput,
+  CoreConnectionGetOptions,
+  CoreConnectionListFilter,
+  CoreConnectionReadScope,
   CoreConnectionScope,
   ICoreConnectionsAPI,
 } from '@rastrokit/application'

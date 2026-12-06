@@ -28,7 +28,7 @@ describe('validateAddon', () => {
       name: 'Presence Addon',
       version: '1.0.0',
       author: 'Author',
-      capabilities: ['auth', 'watcher'],
+      capabilities: ['auth', 'observer'],
     })
 
     const result = validateAddon('mock-dir')
@@ -64,7 +64,7 @@ describe('validateAddon', () => {
     const result = validateAddon('mock-dir')
     expect(result.valid).toBe(false)
     expect(result.errors).toContain(
-      'Capacidade inválida "invalidCapability". Capacidades válidas são: auth, dataSource, analytics, watcher, calendar, punch, theme',
+      'Capacidade inválida "invalidCapability". Capacidades válidas são: auth, dataSource, analytics, observer, calendar, punch, theme',
     )
   })
 })

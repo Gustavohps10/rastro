@@ -19,6 +19,7 @@ function profileWithRoles(): ConnectionProfileDescriptor {
     connectionProfileId: 'service-connection',
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
     roles: [
       {
         authorizationRole: 'read',

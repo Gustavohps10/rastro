@@ -48,6 +48,7 @@ describe('LinkConnectionService', () => {
             connectionProfileId: 'primary',
             cardinality: 'multi',
             default: true,
+            capabilities: ['dataSource'],
           },
         ]),
       ),
@@ -99,6 +100,7 @@ describe('LinkConnectionService', () => {
         connectionProfileId: 'primary',
         cardinality: 'multi',
         default: true,
+        capabilities: ['dataSource'],
       },
     })
 

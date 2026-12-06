@@ -26,6 +26,7 @@ describe('DisconnectAddonConnectionService', () => {
       connectionProfileId: 'primary',
       cardinality: 'multi',
       default: true,
+      capabilities: ['dataSource'],
     })
 
     workspacesRepositoryMock = {

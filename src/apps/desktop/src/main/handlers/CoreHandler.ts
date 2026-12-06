@@ -7,31 +7,29 @@ import {
   type CoreTaskListRequest,
   type CoreTaskPage,
   type CoreTaskReference,
-  type IAddonConnectionProfilesRegistry,
   type ICoreCacheTransport,
-  type IWorkspacesRepository,
+  type IListCoreConnectionsUseCase,
   type LocalMetadataSnapshot,
   type SaveLocalMetadataRequest,
   type TaskReferenceLookupRequest,
 } from '@rastrokit/application'
 import {
+  type AddonCapability,
   AppError,
   createResponseViewModel,
   Either,
+  isAddonCapability,
   isNonEmptyString,
 } from '@rastrokit/shared/helpers'
 import { IRequest } from '@rastrokit/shared/transport'
 import { ViewModel } from '@rastrokit/shared/view-models'
 
 import { HandlerBase } from '@/main/handlers/HandlerBase'
-import { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 
 export class CoreHandler implements HandlerBase<CoreHandler> {
   constructor(
-    private readonly workspacesRepository: IWorkspacesRepository,
-    private readonly profilesResolver: IAddonConnectionProfilesRegistry,
+    private readonly listCoreConnectionsService: IListCoreConnectionsUseCase,
     private readonly localRuntime: ICoreCacheTransport,
-    private readonly addonLoader: AddonLoader,
   ) {}
 
   public async listTaskReferences(
@@ -103,7 +101,7 @@ export class CoreHandler implements HandlerBase<CoreHandler> {
 
   public async listConnections(
     event: Electron.IpcMainInvokeEvent,
-    { body }: IRequest<{ workspaceId: string; capability?: string }>,
+    { body }: IRequest<{ workspaceId: string; capability?: AddonCapability }>,
   ): Promise<ViewModel<CoreConnection[]>> {
     if (!event || !body || !isNonEmptyString(body.workspaceId)) {
       return createResponseViewModel(
@@ -111,78 +109,25 @@ export class CoreHandler implements HandlerBase<CoreHandler> {
       )
     }
 
-    const wsResult = await this.workspacesRepository.getById(body.workspaceId)
-    if (wsResult.isFailure()) {
-      return createResponseViewModel(wsResult.forwardFailure())
-    }
-    const workspace = wsResult.success
-    if (workspace === undefined) {
-      return createResponseViewModel(
-        Either.failure(AppError.NotFound('WORKSPACE_NOT_FOUND')),
-      )
-    }
+    let capability: AddonCapability | undefined = undefined
 
-    const connections: CoreConnection[] = []
-    for (const conn of workspace.connections) {
-      let capability: string | undefined = undefined
-      const profilesResult = await this.profilesResolver.getConnectionProfiles(
-        conn.addonId,
-      )
-      if (profilesResult.isSuccess()) {
-        const matchingProfile = profilesResult.success.find(
-          (p) => p.connectionProfileId === conn.connectionProfileId,
+    if (body.capability !== undefined) {
+      if (!isAddonCapability(body.capability)) {
+        return createResponseViewModel(
+          Either.failure(AppError.ValidationError('CAPABILITY_INVALID')),
         )
-        if (
-          matchingProfile !== undefined &&
-          matchingProfile.capability !== undefined
-        ) {
-          capability = matchingProfile.capability
-        }
-      }
-      if (capability === undefined) {
-        const isDataSource = this.addonLoader.dataSourceRegistry
-          .getItems()
-          .some((ds) => ds.id === conn.addonId)
-        if (isDataSource) {
-          capability = 'dataSource'
-        }
       }
 
-      if (body.capability !== undefined && capability !== body.capability) {
-        continue
-      }
-
-      let avatarUrl: string | null = null
-      if (
-        conn.identity !== undefined &&
-        conn.identity.kind !== 'installation' &&
-        conn.identity.avatarUrl !== undefined
-      ) {
-        avatarUrl = conn.identity.avatarUrl
-      }
-
-      let identity: CoreConnection['identity'] = null
-      if (conn.identity !== undefined) {
-        identity = {
-          kind: conn.identity.kind,
-          displayName: conn.identity.displayName,
-          avatarUrl,
-        }
-      }
-
-      connections.push({
-        workspaceId: workspace.id,
-        connectionInstanceId: conn.id,
-        addonId: conn.addonId,
-        connectionProfileId: conn.connectionProfileId,
-        cardinality: conn.cardinality,
-        status: conn.status,
-        capability,
-        identity,
-      })
+      capability = body.capability
     }
 
-    return createResponseViewModel(Either.success(connections))
+    const result = await this.listCoreConnectionsService.execute({
+      workspaceId: body.workspaceId,
+      scope: 'workspace',
+      capability,
+    })
+
+    return createResponseViewModel(result)
   }
 
   public async listTasks(

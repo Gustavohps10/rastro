@@ -5,7 +5,6 @@ import type {
   CoreTask,
   LocalRuntimeSyncStatus,
 } from '@rastrokit/application'
-import { isDataSource } from '@rastrokit/shared/helpers'
 import type { MetadataItem } from '@rastrokit/shared/view-models'
 import {
   QueryClient,
@@ -143,24 +142,9 @@ function AddonTaskDestinationControlInner({
       return
     }
 
-    const connectedOnly = response.data.filter((c) => {
-      if (c.status !== 'connected') return false
-      if (c.capability === 'dataSource') return true
-      if (c.capability !== undefined) return false
-
-      if (
-        catalog &&
-        catalog.installedPlugins &&
-        catalog.installedPlugins.length > 0
-      ) {
-        const plugin = catalog.installedPlugins.find((p) => p.id === c.addonId)
-        if (plugin) {
-          return isDataSource(plugin.capabilities)
-        }
-      }
-
-      return false
-    })
+    const connectedOnly = response.data.filter(
+      (c) => c.status === 'connected' && c.capabilities.includes('dataSource'),
+    )
 
     setConnections(connectedOnly)
     setIsLoadingConnections(false)

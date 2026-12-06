@@ -99,7 +99,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       .click()
     await page
       .getByTestId('addon-capability-tab-rooms-observer-tab')
-      .or(page.getByTestId('addon-capability-tab-watcher'))
+      .or(page.getByTestId('addon-capability-tab-observer'))
       .first()
       .click()
     await page.getByTestId(`addon-workspace-tab-${workspace.id}`).click()
@@ -175,7 +175,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     // 4. Selecionar aba da capacidade de observador declarada no manifesto
     const watcherTab = page
       .locator('[data-testid="addon-capability-tab-rooms-observer-tab"]')
-      .or(page.locator('[data-testid="addon-capability-tab-watcher"]'))
+      .or(page.locator('[data-testid="addon-capability-tab-observer"]'))
     await expect(watcherTab.first()).toBeVisible({ timeout: 10000 })
     await watcherTab.first().click()
 
@@ -424,7 +424,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
 
     const watcherTab = page
       .locator('[data-testid="addon-capability-tab-rooms-observer-tab"]')
-      .or(page.locator('[data-testid="addon-capability-tab-watcher"]'))
+      .or(page.locator('[data-testid="addon-capability-tab-observer"]'))
     await expect(watcherTab.first()).toBeVisible({ timeout: 10000 })
     await watcherTab.first().click()
 
@@ -520,7 +520,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
 
     const watcherTab = page
       .locator('[data-testid="addon-capability-tab-rooms-observer-tab"]')
-      .or(page.locator('[data-testid="addon-capability-tab-watcher"]'))
+      .or(page.locator('[data-testid="addon-capability-tab-observer"]'))
     await expect(watcherTab.first()).toBeVisible({ timeout: 10000 })
     await watcherTab.first().click()
 
@@ -694,7 +694,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
 
     const watcherTab = page
       .locator('[data-testid="addon-capability-tab-rooms-observer-tab"]')
-      .or(page.locator('[data-testid="addon-capability-tab-watcher"]'))
+      .or(page.locator('[data-testid="addon-capability-tab-observer"]'))
     await expect(watcherTab.first()).toBeVisible({ timeout: 10000 })
     await watcherTab.first().click()
 
@@ -820,7 +820,9 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     const restartedWatcherTab = restartedWindow
       .locator('[data-testid="addon-capability-tab-rooms-observer-tab"]')
       .or(
-        restartedWindow.locator('[data-testid="addon-capability-tab-watcher"]'),
+        restartedWindow.locator(
+          '[data-testid="addon-capability-tab-observer"]',
+        ),
       )
     await expect(restartedWatcherTab.first()).toBeVisible({ timeout: 10000 })
     await restartedWatcherTab.first().click()
@@ -947,13 +949,13 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       await installedTabBtn.click()
 
       const configureBtn = win.locator(
-        '[data-testid="addon-configure-btn-rastro-discord"]',
+        '[data-testid="addon-configure-btn-mistertick-discord"]',
       )
       await expect(configureBtn).toBeVisible({ timeout: 10000 })
       await configureBtn.click()
 
       const watcherTab = win.locator(
-        '[data-testid="addon-capability-tab-watcher"]',
+        '[data-testid="addon-capability-tab-observer"]',
       )
       await expect(watcherTab.first()).toBeVisible({ timeout: 10000 })
       await watcherTab.first().click()
@@ -1340,13 +1342,13 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       await installedTabBtn.click()
 
       const configureBtn = win.locator(
-        '[data-testid="addon-configure-btn-rastro-discord"]',
+        '[data-testid="addon-configure-btn-mistertick-discord"]',
       )
       await expect(configureBtn).toBeVisible({ timeout: 10000 })
       await configureBtn.click()
 
       const watcherTab = win.locator(
-        '[data-testid="addon-capability-tab-watcher"]',
+        '[data-testid="addon-capability-tab-observer"]',
       )
       await expect(watcherTab.first()).toBeVisible({ timeout: 10000 })
       await watcherTab.first().click()

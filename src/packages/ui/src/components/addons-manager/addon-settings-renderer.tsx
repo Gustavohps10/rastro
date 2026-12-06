@@ -259,6 +259,25 @@ function WorkspaceSubSidebarSettingsManager({
     return firstWorkspace(workspaces)
   }, [workspaces, selectedWorkspaceId, activeRouteWorkspaceId])
 
+  if (activeCapability === 'general') {
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <ScopedAddonSettingsRenderer
+          key={JSON.stringify({
+            addonId,
+            scope: 'addon',
+            activeCapability,
+          })}
+          addonId={addonId}
+          activeCapability={activeCapability}
+          addon={resolvedAddon}
+          scope={{ kind: 'addon' }}
+          hideHeader={hideHeader}
+        />
+      </div>
+    )
+  }
+
   if (isLoadingWorkspaces) {
     return (
       <div
@@ -629,11 +648,30 @@ function ScopedAddonSettingsRenderer({
     },
     onSuccess: async (res, input) => {
       if (res.isSuccess) {
-        toast.success('Configurações salvas com sucesso!')
         delete draftsByScope.current[JSON.stringify(input.scope)]
-        queryClient.invalidateQueries({
-          queryKey: ['addon-settings', addonId, input.scope],
-        })
+        if (res.data) {
+          queryClient.setQueryData<AddonSettingsView>(
+            ['addon-settings', addonId, input.scope],
+            res.data,
+          )
+        }
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ['addon-settings', addonId, input.scope],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['addon-schema', addonId, input.scope],
+          }),
+        ])
+        if (res.data?.applicationStatus === 'failed') {
+          const appErr =
+            res.data.applicationError && res.data.applicationError.length > 0
+              ? res.data.applicationError
+              : 'As configurações foram salvas, mas falharam ao ser aplicadas.'
+          toast.error(appErr)
+          return
+        }
+        toast.success('Configurações salvas com sucesso!')
         return
       }
 
@@ -767,6 +805,9 @@ function ScopedAddonSettingsRenderer({
         queryClient.invalidateQueries({
           queryKey: ['addon-settings', addonId, scope],
         })
+        queryClient.invalidateQueries({
+          queryKey: ['addon-schema', addonId, scope],
+        })
         return
       }
 
@@ -777,11 +818,17 @@ function ScopedAddonSettingsRenderer({
             : 'Falha ao aplicar configurações'
         toast.error(appErr)
         queryClient.setQueryData<AddonSettingsView>(settingsQueryKey, res.data)
+        queryClient.invalidateQueries({
+          queryKey: ['addon-schema', addonId, scope],
+        })
         return
       }
 
       queryClient.invalidateQueries({
         queryKey: ['addon-settings', addonId, scope],
+      })
+      queryClient.invalidateQueries({
+        queryKey: ['addon-schema', addonId, scope],
       })
     },
   })

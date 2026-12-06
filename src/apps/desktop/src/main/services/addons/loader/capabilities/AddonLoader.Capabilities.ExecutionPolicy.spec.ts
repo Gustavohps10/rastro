@@ -178,6 +178,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
         connectionProfileId: 'prof-c',
         cardinality: 'multi',
         default: true,
+        capabilities: ['dataSource'],
         roles: [
           {
             authorizationRole: 'primary',
@@ -435,7 +436,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
           author: 'Test',
           shortDescription: 'Desc',
           description: 'Long desc',
-          capabilities: ['watcher', 'dataSource'],
+          capabilities: ['observer', 'dataSource'],
         },
       )
 
@@ -445,7 +446,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
         'hybrid-addon',
         'ws-1',
         'conn-1',
-        'watcher',
+        'observer',
       )
       const dsBindingWs1 = loader.getAddonBindingLifetime(
         'hybrid-addon',
@@ -522,6 +523,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
           cardinality: 'single',
           status: 'connected',
           identity: null,
+          capabilities: ['observer'],
         },
       ]
       const customCore: ICoreAddonCapabilities = {
@@ -603,7 +605,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
           author: 'Test',
           shortDescription: 'Desc',
           description: 'Long desc',
-          capabilities: ['watcher', 'dataSource'],
+          capabilities: ['observer', 'dataSource'],
         },
       )
 
@@ -622,7 +624,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
         kind: 'capability' as const,
         workspaceId: 'ws-1',
         connectionInstanceId: 'conn-1',
-        capabilityId: 'watcher',
+        capabilityId: 'observer',
       }
 
       // 1st save: enableFeature = false (rev 0 -> 1)
@@ -737,6 +739,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
           cardinality: 'single',
           status: 'connected',
           identity: null,
+          capabilities: ['observer'],
         },
       ]
       const customCore: ICoreAddonCapabilities = {
@@ -841,7 +844,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
           author: 'Test',
           shortDescription: 'Desc',
           description: 'Long desc',
-          capabilities: ['watcher'],
+          capabilities: ['observer'],
         },
       )
 
@@ -866,7 +869,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
         kind: 'capability' as const,
         workspaceId: 'ws-1',
         connectionInstanceId: 'conn-1',
-        capabilityId: 'watcher',
+        capabilityId: 'observer',
       }
 
       // Case A: apply1 (rev 1) held at barrier -> apply2 (rev 2) completes -> release apply1 with SUCCESS
@@ -993,6 +996,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
         connectionProfileId: 'profile-1',
         cardinality: 'multi',
         default: true,
+        capabilities: ['dataSource'],
       })
 
       const disconnectService: IDisconnectAddonConnectionUseCase = {

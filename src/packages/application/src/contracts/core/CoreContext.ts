@@ -1,4 +1,8 @@
-import type { AppError, Either } from '@rastrokit/shared/helpers'
+import type {
+  AddonCapability,
+  AppError,
+  Either,
+} from '@rastrokit/shared/helpers'
 
 import type { MetadataDTO } from '../../dtos/MetadataDTO'
 import type { ConnectionCredentialPayload } from '../strategies/IAuthenticationStrategy'
@@ -27,7 +31,7 @@ export interface CoreConnection extends CoreConnectionScope {
   cardinality: 'single' | 'multi'
   status: 'connected' | 'disabled' | 'disconnected' | 'archived'
   identity: CoreConnectionIdentity | null
-  capability?: string
+  capabilities: readonly AddonCapability[]
 }
 export interface CoreConnectionIdentity {
   kind: 'human' | 'bot' | 'installation'

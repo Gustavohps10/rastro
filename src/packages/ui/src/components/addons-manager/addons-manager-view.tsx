@@ -64,7 +64,7 @@ export interface OfficialCapabilityItem {
 export const OFFICIAL_CAPABILITIES: OfficialCapabilityItem[] = [
   { id: 'auth', label: 'Autenticação', icon: KeyRound },
   { id: 'dataSource', label: 'Fontes De Dados', icon: Database },
-  { id: 'watcher', label: 'Observadores', icon: GlobeIcon },
+  { id: 'observer', label: 'Observadores', icon: GlobeIcon },
   { id: 'calendar', label: 'Calendários', icon: Calendar },
   { id: 'punch', label: 'Ponto Eletrônico', icon: Clock },
   { id: 'theme', label: 'Temas', icon: Palette },

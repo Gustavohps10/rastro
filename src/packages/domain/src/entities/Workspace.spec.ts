@@ -1,28 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ConnectionProfileDescriptor } from './ConnectionProfileDescriptor'
 import { ConnectionIdentity, Workspace } from './Workspace'
 
-function multiProfile(profileId: string): {
-  connectionProfileId: string
-  cardinality: 'multi'
-  default: boolean
-} {
+function multiProfile(profileId: string): ConnectionProfileDescriptor {
   return {
     connectionProfileId: profileId,
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
   }
 }
 
-function singleProfile(profileId: string): {
-  connectionProfileId: string
-  cardinality: 'single'
-  default: boolean
-} {
+function singleProfile(profileId: string): ConnectionProfileDescriptor {
   return {
     connectionProfileId: profileId,
     cardinality: 'single',
     default: true,
+    capabilities: ['dataSource'],
   }
 }
 

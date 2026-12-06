@@ -1,4 +1,8 @@
-import type { AppError, Either } from '@rastrokit/shared/helpers'
+import type {
+  AddonCapability,
+  AppError,
+  Either,
+} from '@rastrokit/shared/helpers'
 
 import type {
   ConnectionCredentialOperation,
@@ -10,12 +14,26 @@ import type {
   CoreConnectionScope,
 } from './CoreContext'
 
+export type CoreConnectionReadScope = 'own' | 'workspace'
+
+export interface CoreConnectionListFilter {
+  readonly capability?: AddonCapability
+  readonly scope?: CoreConnectionReadScope
+}
+
+export interface CoreConnectionGetOptions {
+  readonly scope?: CoreConnectionReadScope
+}
+
 export interface ICoreConnectionsReadAPI {
   list(
     workspaceId: string,
-    filter?: { capability?: string },
+    filter?: CoreConnectionListFilter,
   ): Promise<Either<AppError, CoreConnection[]>>
-  get(scope: CoreConnectionScope): Promise<Either<AppError, CoreConnection>>
+  get(
+    scope: CoreConnectionScope,
+    options?: CoreConnectionGetOptions,
+  ): Promise<Either<AppError, CoreConnection>>
 }
 export interface ICoreConnectionsAPI extends ICoreConnectionsReadAPI {
   create(

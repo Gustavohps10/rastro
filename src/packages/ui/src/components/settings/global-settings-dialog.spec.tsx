@@ -179,6 +179,7 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
           connectionProfileId: 'redmine-account',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource'],
         },
       ],
     })
@@ -388,7 +389,7 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
           version: '0.2.0',
           creator: 'Rastro',
           description: 'Captura automática de chamadas de voz.',
-          capabilities: ['auth', 'watcher'],
+          capabilities: ['auth', 'observer'],
         },
       ],
     })
@@ -403,7 +404,7 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
     fireEvent.click(configureBtn)
 
     const authCapBtn = await screen.findByTestId('addon-capability-tab-auth')
-    const watcherCapBtn = screen.getByTestId('addon-capability-tab-watcher')
+    const watcherCapBtn = screen.getByTestId('addon-capability-tab-observer')
     expect(authCapBtn).toBeTruthy()
     expect(watcherCapBtn).toBeTruthy()
     expect(await screen.findByTestId('addon-workspaces-sidebar')).toBeTruthy()

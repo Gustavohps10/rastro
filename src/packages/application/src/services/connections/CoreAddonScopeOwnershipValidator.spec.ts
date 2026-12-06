@@ -56,6 +56,7 @@ describe('CoreAddonScopeOwnershipValidator', () => {
     cardinality: 'single',
     status: 'connected',
     identity: null,
+    capabilities: ['observer'],
   }
 
   const otherAddonConnection: CoreConnection = {
@@ -66,13 +67,14 @@ describe('CoreAddonScopeOwnershipValidator', () => {
     cardinality: 'single',
     status: 'connected',
     identity: null,
+    capabilities: ['observer'],
   }
 
   const reader = new MockConnectionsReader([
     existingConnection,
     otherAddonConnection,
   ])
-  const capValidator = new MockCapabilityValidator(['watcher', 'calendar'])
+  const capValidator = new MockCapabilityValidator(['observer', 'calendar'])
 
   const validator = new CoreAddonScopeOwnershipValidator(
     () => reader,
@@ -157,7 +159,7 @@ describe('CoreAddonScopeOwnershipValidator', () => {
       kind: 'capability',
       workspaceId: 'ws-1',
       connectionInstanceId: 'conn-1',
-      capabilityId: 'watcher',
+      capabilityId: 'observer',
     })
     expect(validCap.isSuccess()).toBe(true)
 

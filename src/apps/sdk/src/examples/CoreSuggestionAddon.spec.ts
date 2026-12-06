@@ -114,6 +114,17 @@ function createMockContext(overrides?: {
             } as unknown as TimeEntryRecordDTO),
         ),
       } as any,
+      observer: {
+        getTimeline: vi.fn(),
+      },
+      addons: {
+        listInstalled: vi.fn(),
+        listCatalog: vi.fn(),
+        install: vi.fn(),
+        uninstall: vi.fn(),
+        getSettings: vi.fn(),
+        updateSettings: vi.fn(),
+      },
     },
     contributions: {} as any,
     host: {} as any,

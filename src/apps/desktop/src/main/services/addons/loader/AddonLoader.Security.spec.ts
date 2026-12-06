@@ -31,6 +31,7 @@ import {
   emptyAddonStorageRepository,
   emptyWorkspaceReferenceRegistry,
 } from '../core/addon-workspace-reference-test-fixture'
+import { NoOpAddonCatalogGateway } from '../core/IAddonCatalogGateway'
 import { AddonLoader, NoOpLoadFailuresNotifier } from './AddonLoader'
 
 vi.mock('electron', () => ({
@@ -100,6 +101,7 @@ describe('AddonLoader security', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
     const activated = await loader.activateAddon(addonId, {
       activate: (context) =>
@@ -174,6 +176,7 @@ describe('AddonLoader security', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
     const addonId = 'password-scope-security'
     const activated = await loader.activateAddon(addonId, {
@@ -256,6 +259,7 @@ describe('AddonLoader security', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
     expect(await loader.loadAndActivateFromDisk('unknown', directory)).toBe(
       false,

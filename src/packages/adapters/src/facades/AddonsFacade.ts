@@ -525,7 +525,6 @@ export class AddonsFacade implements IAddonsFacade {
 
     if (!hasProperty(doc, 'capabilities') || !isArray(doc.capabilities))
       return null
-    if (doc.capabilities.length === 0) return null
     const capabilities: AddonCapability[] = []
     for (const capability of doc.capabilities) {
       if (

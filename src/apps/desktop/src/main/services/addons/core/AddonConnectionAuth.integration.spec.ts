@@ -39,6 +39,7 @@ import {
   emptyWorkspaceReferenceRegistry,
 } from './addon-workspace-reference-test-fixture'
 import { AddonCoreCapabilities } from './AddonCoreCapabilities'
+import { NoOpAddonCatalogGateway } from './IAddonCatalogGateway'
 
 function setupIntegrationFixture() {
   const created = Workspace.create({ name: 'Integration Fixture Workspace' })
@@ -50,6 +51,7 @@ function setupIntegrationFixture() {
     connectionProfileId: 'custom-service',
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
     allowedAuthProfileIds: ['custom-service', 'api-key-auth'],
     roles: [
       {
@@ -472,9 +474,13 @@ describe('M07 host unit: addon connection auth via registry', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
 
-    addonLoader.registerManifestCapabilities('rastro-discord', ['auth'])
+    addonLoader.registerManifestCapabilities('rastro-discord', [
+      'auth',
+      'observer',
+    ])
     const addonContext = addonLoader.createContext('rastro-discord')
 
     addonContext.contributions.connections.registerProfiles([
@@ -482,6 +488,7 @@ describe('M07 host unit: addon connection auth via registry', () => {
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
         default: true,
+        capabilities: ['observer'],
         roles: [
           {
             authorizationRole: 'primary',
@@ -730,15 +737,20 @@ describe('M07 host unit: addon connection auth via registry', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
 
-    addonLoader.registerManifestCapabilities('rastro-discord', ['auth'])
+    addonLoader.registerManifestCapabilities('rastro-discord', [
+      'auth',
+      'observer',
+    ])
     const addonContext = addonLoader.createContext('rastro-discord')
     addonContext.contributions.connections.registerProfiles([
       {
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
         default: true,
+        capabilities: ['observer'],
         roles: [
           {
             authorizationRole: 'primary',
@@ -938,15 +950,20 @@ describe('M07 host unit: addon connection auth via registry', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
 
-    addonLoader.registerManifestCapabilities('rastro-discord', ['auth'])
+    addonLoader.registerManifestCapabilities('rastro-discord', [
+      'auth',
+      'observer',
+    ])
     const addonContext = addonLoader.createContext('rastro-discord')
     addonContext.contributions.connections.registerProfiles([
       {
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
         default: true,
+        capabilities: ['observer'],
         roles: [
           {
             authorizationRole: 'primary',
@@ -1229,15 +1246,20 @@ describe('M07 host unit: addon connection auth via registry', () => {
       ),
       emptyAddonStorageRepository,
       NoOpLoadFailuresNotifier,
+      new NoOpAddonCatalogGateway(),
     )
 
-    addonLoader.registerManifestCapabilities('rastro-discord', ['auth'])
+    addonLoader.registerManifestCapabilities('rastro-discord', [
+      'auth',
+      'observer',
+    ])
     const addonContext = addonLoader.createContext('rastro-discord')
     addonContext.contributions.connections.registerProfiles([
       {
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
         default: true,
+        capabilities: ['observer'],
         roles: [
           {
             authorizationRole: 'primary',

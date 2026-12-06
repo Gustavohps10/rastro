@@ -384,7 +384,7 @@ export default class AlphaDataSourceAddon implements IAddon {
     const profiles = context.contributions.connections.registerProfiles([
       {
         connectionProfileId: 'alpha-main',
-        capability: 'dataSource',
+        capabilities: ['dataSource'],
         cardinality: 'multi',
         default: true,
         allowedAuthProfileIds: ['alpha-main'],

@@ -26,6 +26,7 @@ import {
   emptyAddonStorageRepository,
   emptyWorkspaceReferenceRegistry,
 } from '../core/addon-workspace-reference-test-fixture'
+import { NoOpAddonCatalogGateway } from '../core/IAddonCatalogGateway'
 import { AddonLoader, OnLoadFailuresChangedNotifier } from './AddonLoader'
 
 vi.mock('electron', () => ({
@@ -67,6 +68,7 @@ describe('AddonLoader - Load Failures Classification, Revisioning & Lifecycle', 
       ),
       emptyAddonStorageRepository,
       notifier,
+      new NoOpAddonCatalogGateway(),
     )
   }
 

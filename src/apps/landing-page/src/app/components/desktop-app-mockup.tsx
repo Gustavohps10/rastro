@@ -234,6 +234,7 @@ const mockBridgeClient: IHostBridge = {
           connectionProfileId: 'redmine-instance',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource', 'analytics'],
         },
       ]),
     getMappingFields: async () => mockSuccess([]),

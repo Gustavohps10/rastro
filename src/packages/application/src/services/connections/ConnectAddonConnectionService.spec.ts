@@ -29,6 +29,7 @@ describe('ConnectAddonConnectionService', () => {
     connectionProfileId: 'primary',
     cardinality: 'multi',
     default: true,
+    capabilities: ['dataSource'],
     roles: [
       {
         authorizationRole: 'primary',

@@ -97,6 +97,7 @@ test('T04 Electron bridge accepts only one concurrent link for a single profile'
       connectionProfileId: profileId,
       cardinality: 'single',
       default: true,
+      capabilities: ['dataSource', 'analytics'],
       allowedAuthProfileIds: ['fake-main'],
       defaultAuthProfileId: 'fake-main',
       roles: [

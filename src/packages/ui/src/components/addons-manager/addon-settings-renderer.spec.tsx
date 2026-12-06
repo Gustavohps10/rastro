@@ -501,4 +501,85 @@ describe('AddonSettingsRenderer', () => {
     // Field hidden by visibility: false
     expect(screen.queryByText('Notas Secretas')).not.toBeInTheDocument()
   })
+
+  it('refetches dynamic schema after saving settings so info-cards update immediately', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    let portLabel = '47821'
+    let saved: AddonSettingsView = {
+      schemaVersion: 1,
+      revision: 1,
+      values: { port: 47821 },
+      credentialStates: {},
+      applicationStatus: 'applied',
+    }
+    const getSchema = vi.fn(async () => ({
+      isSuccess: true,
+      data: [
+        {
+          id: 'statusCard',
+          type: 'info-card',
+          label: 'Status',
+          display: {
+            title: `Endpoint :${portLabel}`,
+          },
+        },
+        {
+          id: 'port',
+          type: 'number',
+          label: 'Porta',
+          defaultValue: 47821,
+        },
+      ] as AddonSettingsSchema,
+    }))
+    const saveSettings = vi.fn(
+      async ({
+        body,
+      }: {
+        body: { patch: Record<string, string | number | boolean> }
+      }) => {
+        portLabel = String(body.patch['port'] ?? 47822)
+        saved = {
+          ...saved,
+          revision: saved.revision + 1,
+          values: { ...saved.values, ...body.patch },
+        }
+        return { isSuccess: true, data: saved }
+      },
+    )
+
+    vi.mocked(useHostBridge).mockReturnValue({
+      addons: {
+        getSchema,
+        getSettings: vi.fn(async () => ({ isSuccess: true, data: saved })),
+        listInstalled: vi.fn(async () => ({ isSuccess: true, data: [] })),
+        saveSettings,
+      },
+    } as unknown as ReturnType<typeof useHostBridge>)
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AddonSettingsRenderer
+          addonId="rastrokit-mcp"
+          activeCapability="general"
+          hideHeader={true}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Endpoint :47821')).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('addon-workspaces-sidebar'),
+    ).not.toBeInTheDocument()
+
+    const portInput = screen.getByDisplayValue('47821')
+    fireEvent.change(portInput, { target: { value: '47822' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByText('Endpoint :47822')).toBeInTheDocument()
+    expect(getSchema).toHaveBeenCalledWith({
+      body: { addonId: 'rastrokit-mcp', scope: { kind: 'addon' } },
+    })
+  })
 })

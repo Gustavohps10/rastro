@@ -4,9 +4,9 @@ description: Observe activity and turn events into time-entry suggestions.
 icon: Eye
 ---
 
-The `watcher` capability lets an addon observe activity and suggest time entries from it. For example, an addon can observe a voice call or events from an external service.
+The `observer` capability lets an addon observe activity and suggest time entries from it. For example, an addon can observe a voice call or events from an external service.
 
-Declare `watcher` in the manifest. If the service requires a connected account, also declare `auth` and register its authentication. A data source is not required just to hold credentials. The example below uses both capabilities.
+Declare `observer` in the manifest. If the service requires a connected account, also declare `auth` and register its authentication. A data source is not required just to hold credentials. The example below uses both capabilities.
 
 ```yaml
 id: example-addon
@@ -17,7 +17,7 @@ shortDescription: SDK example
 description: Example using the published SDK
 capabilities:
   - auth
-  - watcher
+  - observer
 requiredApiVersion: '>=0.11.0'
 ```
 

@@ -490,7 +490,7 @@ export function Monitoring() {
     (addonId: string) => {
       const addon = installedAddonsById.get(addonId)
       if (!addon) return
-      openAddonSettingsDialog(addon, 'watcher')
+      openAddonSettingsDialog(addon, 'observer')
     },
     [installedAddonsById, openAddonSettingsDialog],
   )

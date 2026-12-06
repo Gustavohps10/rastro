@@ -2,8 +2,8 @@ import type { AddonCapability, AddonManifestViewModel } from '@rastrokit/sdk'
 import {
   hasCapability,
   isDataSource,
+  isObserver,
   isTheme,
-  isWatcher,
 } from '@rastrokit/shared/helpers'
 import {
   AlertTriangle,
@@ -76,9 +76,9 @@ export function resolveAddonCapabilities(
     })
   }
 
-  if (isWatcher(addon.capabilities)) {
+  if (isObserver(addon.capabilities)) {
     capabilities.push({
-      id: 'watcher',
+      id: 'observer',
       label: 'Observador',
       icon: GlobeIcon,
       description:

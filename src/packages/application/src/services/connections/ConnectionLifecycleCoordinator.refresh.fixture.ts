@@ -198,6 +198,7 @@ export const profile: ConnectionProfileDescriptor = {
   connectionProfileId: 'discord-profile',
   cardinality: 'single',
   default: true,
+  capabilities: ['observer'],
   roles: [
     {
       authorizationRole: 'primary',

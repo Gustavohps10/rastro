@@ -93,6 +93,7 @@ describe('WorkspaceAddonConnectionsManager', () => {
           connectionProfileId: 'primary',
           cardinality: 'single',
           default: true,
+          capabilities: ['dataSource'],
         },
       ],
     })
@@ -173,7 +174,7 @@ describe('WorkspaceAddonConnectionsManager', () => {
       }
       mockBridge.addons.listInstalled.mockResolvedValue({
         isSuccess: true,
-        data: [{ id: 'watcher', capabilities: ['auth', 'watcher'] }],
+        data: [{ id: 'watcher', capabilities: ['auth', 'observer'] }],
       })
       mockBridge.addons.getSchema.mockResolvedValue({
         isSuccess: true,
@@ -195,6 +196,7 @@ describe('WorkspaceAddonConnectionsManager', () => {
             connectionProfileId: 'account',
             cardinality: 'single',
             default: true,
+            capabilities: ['dataSource'],
             allowedAuthProfileIds: ['token-auth'],
             defaultAuthProfileId: 'token-auth',
             roles,
@@ -263,7 +265,7 @@ describe('WorkspaceAddonConnectionsManager', () => {
   )
 
   it.each([
-    { capability: 'watcher', view: 'auth' },
+    { capability: 'observer', view: 'auth' },
     { capability: 'dataSource', view: 'auth' },
     { capability: 'dataSource', view: undefined },
   ])(

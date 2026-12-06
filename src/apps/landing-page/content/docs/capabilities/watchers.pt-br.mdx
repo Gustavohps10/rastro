@@ -4,9 +4,9 @@ description: Observe atividades e transforme eventos em sugestões de apontament
 icon: Eye
 ---
 
-A capacidade `watcher` permite acompanhar atividades e sugerir apontamentos a partir delas. Um addon pode, por exemplo, observar uma chamada de voz ou eventos de um serviço externo.
+A capacidade `observer` permite acompanhar atividades e sugerir apontamentos a partir delas. Um addon pode, por exemplo, observar uma chamada de voz ou eventos de um serviço externo.
 
-Declare `watcher` no manifesto. Se o serviço exigir uma conta conectada, declare também `auth` e registre sua autenticação. Não é necessário oferecer uma fonte de dados apenas para guardar credenciais. O exemplo abaixo usa as duas capacidades.
+Declare `observer` no manifesto. Se o serviço exigir uma conta conectada, declare também `auth` e registre sua autenticação. Não é necessário oferecer uma fonte de dados apenas para guardar credenciais. O exemplo abaixo usa as duas capacidades.
 
 ```yaml
 id: example-addon
@@ -17,7 +17,7 @@ shortDescription: SDK example
 description: Example using the published SDK
 capabilities:
   - auth
-  - watcher
+  - observer
 requiredApiVersion: '>=0.11.0'
 ```
 

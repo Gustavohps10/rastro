@@ -24,7 +24,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Contracts & Manifests
     it('accepts manifest with 0 dataSources or 1 dataSource', () => {
       const loader = createLoader()
       const zeroDsResult = loader.registerManifestCapabilities('zero-ds', [
-        'watcher',
+        'observer',
       ])
       expect(zeroDsResult.isSuccess()).toBe(true)
 
@@ -55,7 +55,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Contracts & Manifests
         author: 'Tests',
         shortDescription: '',
         description: '',
-        capabilities: ['watcher'],
+        capabilities: ['observer'],
       }
       const addon: IAddon = { activate: vi.fn(), deactivate: vi.fn() }
       expect(await loader.activateAddon('replacement', addon, manifest)).toBe(
@@ -84,7 +84,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Contracts & Manifests
         author: 'Test',
         shortDescription: 'Short desc',
         description: 'Long description',
-        capabilities: ['watcher', 'theme'],
+        capabilities: ['observer', 'theme'],
       }
 
       const dummyAddon: IAddon = {
@@ -100,7 +100,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Contracts & Manifests
       expect(activated).toBe(true)
       expect(dummyAddon.activate).toHaveBeenCalled()
       expect(
-        loader.isOperationSupported('valid-addon', 'watcher', 'watch'),
+        loader.isOperationSupported('valid-addon', 'observer', 'watch'),
       ).toBe(true)
       expect(
         loader.isOperationSupported('valid-addon', 'theme', 'applyTheme'),

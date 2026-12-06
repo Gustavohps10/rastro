@@ -30,6 +30,7 @@ function fixture() {
           connectionProfileId: 'reader',
           cardinality: 'multi',
           default: true,
+          capabilities: ['dataSource'],
         })
         .isSuccess(),
     ).toBe(true)

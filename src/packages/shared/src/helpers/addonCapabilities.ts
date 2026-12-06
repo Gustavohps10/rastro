@@ -2,7 +2,7 @@ export type AddonCapability =
   | 'auth'
   | 'dataSource'
   | 'analytics'
-  | 'watcher'
+  | 'observer'
   | 'calendar'
   | 'punch'
   | 'theme'
@@ -11,7 +11,7 @@ export const VALID_ADDON_CAPABILITIES: readonly AddonCapability[] = [
   'auth',
   'dataSource',
   'analytics',
-  'watcher',
+  'observer',
   'calendar',
   'punch',
   'theme',
@@ -35,10 +35,10 @@ export function isDataSource(
   return hasCapability(capabilities, 'dataSource')
 }
 
-export function isWatcher(
+export function isObserver(
   capabilities: readonly AddonCapability[] | undefined | null,
 ): boolean {
-  return hasCapability(capabilities, 'watcher')
+  return hasCapability(capabilities, 'observer')
 }
 
 export function isTheme(

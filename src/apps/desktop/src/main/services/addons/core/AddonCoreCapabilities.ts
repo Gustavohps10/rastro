@@ -9,6 +9,8 @@ import type {
   CoreConnectionAuthorizationRequest,
   CoreConnectionAuthorizationResponse,
   CoreConnectionCreateInput,
+  CoreConnectionGetOptions,
+  CoreConnectionListFilter,
   CoreConnectionScope,
   CoreWorkspace,
   IAddonAuthenticatorRegistry,
@@ -29,6 +31,7 @@ import type {
   WorkspaceConnectionDTO,
 } from '@rastrokit/application'
 import {
+  ListCoreConnectionsService,
   validateCoreCacheQuery,
   validateCoreScope,
 } from '@rastrokit/application'
@@ -39,7 +42,13 @@ import {
   isValidConnectionProfileDescriptors,
   type Workspace,
 } from '@rastrokit/domain'
-import { AppError, Either, isNonEmptyString } from '@rastrokit/shared/helpers'
+import {
+  type AddonCapability,
+  AppError,
+  Either,
+  isAddonCapability,
+  isNonEmptyString,
+} from '@rastrokit/shared/helpers'
 import type { ISystemEventEmitter } from '@rastrokit/shared/transport'
 
 /** Exposes product capabilities, without repository entities or provider secrets. */
@@ -50,6 +59,7 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
   readonly tasks: ICoreReadAPI['tasks']
   readonly metadata: ICoreReadAPI['metadata']
   readonly members: ICoreMembersAPI
+  private readonly listCoreConnectionsService: ListCoreConnectionsService
 
   constructor(
     private readonly repository: IWorkspacesRepository,
@@ -67,6 +77,10 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
     private readonly taskLookupService: IListTasksUseCase,
     private readonly defaultOAuthRedirectUri: string,
   ) {
+    this.listCoreConnectionsService = new ListCoreConnectionsService(
+      this.repository,
+      this.profilesResolver,
+    )
     this.runtime = {
       getState: () => transport.getState(),
       onStateChanged: (listener) => transport.onStateChanged(listener),
@@ -80,8 +94,8 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
       },
     }
     this.connections = {
-      list: (workspaceId) => this.listConnections(workspaceId),
-      get: (scope) => this.getConnection(scope),
+      list: (workspaceId, filter) => this.listConnections(workspaceId, filter),
+      get: (scope, options) => this.getConnection(scope, options),
       create: (input) => this.createConnection(input),
       createAuthorizationRequest: (scope) =>
         this.createAuthorizationRequest(scope),
@@ -232,27 +246,53 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
       return Either.failure(AppError.Internal('CORE_READ_FAILED'))
     }
   }
+  private async resolveConnectionCapabilities(
+    addonId: string,
+    connectionProfileId: string,
+  ): Promise<readonly AddonCapability[]> {
+    const profilesResult =
+      await this.profilesResolver.getConnectionProfiles(addonId)
+    if (profilesResult.isFailure()) return []
+
+    const matchingProfile = profilesResult.success.find(
+      (profile) => profile.connectionProfileId === connectionProfileId,
+    )
+    if (matchingProfile === undefined) return []
+
+    return [...matchingProfile.capabilities]
+  }
+
   private async listConnections(
     workspaceId: string,
+    filter?: CoreConnectionListFilter,
   ): Promise<Either<AppError, CoreConnection[]>> {
-    const result = await this.findWorkspace(workspaceId)
-    if (result.isFailure()) return result.forwardFailure()
-    return Either.success(
-      result.success.connections
-        .filter((connection) => connection.addonId === this.addonId)
-        .map((connection) => toCoreConnection(workspaceId, connection))
-        .sort((a, b) =>
-          compareIds(a.connectionInstanceId, b.connectionInstanceId),
-        ),
-    )
+    if (
+      filter?.capability !== undefined &&
+      !isAddonCapability(filter.capability)
+    ) {
+      return Either.failure(AppError.ValidationError('CAPABILITY_INVALID'))
+    }
+
+    return this.listCoreConnectionsService.execute({
+      workspaceId,
+      ownerAddonId: this.addonId,
+      scope: filter?.scope ?? 'own',
+      capability: filter?.capability,
+    })
   }
+
   private async getConnection(
     scope: CoreConnectionScope,
+    options?: CoreConnectionGetOptions,
   ): Promise<Either<AppError, CoreConnection>> {
     const valid = validateCoreScope(scope)
     if (valid.isFailure()) return valid.forwardFailure()
-    const result = await this.listConnections(scope.workspaceId)
+
+    const listFilter: CoreConnectionListFilter | undefined =
+      options?.scope !== undefined ? { scope: options.scope } : undefined
+    const result = await this.listConnections(scope.workspaceId, listFilter)
     if (result.isFailure()) return result.forwardFailure()
+
     const connection = result.success.find(
       (item) => item.connectionInstanceId === scope.connectionInstanceId,
     )
@@ -285,7 +325,15 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
       return Either.failure(
         AppError.Internal('CONNECTION_CREATE_NOT_COMMITTED'),
       )
-    return Either.success(toCoreConnection(input.workspaceId, connection))
+
+    const capabilities = await this.resolveConnectionCapabilities(
+      connection.addonId,
+      connection.connectionProfileId,
+    )
+
+    return Either.success(
+      toCoreConnection(input.workspaceId, connection, capabilities),
+    )
   }
   private async createAuthorizationRequest(
     scope: CoreConnectionScope,
@@ -656,7 +704,15 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
       return Either.failure(
         AppError.Internal('CONNECTION_RESTORE_NOT_COMMITTED'),
       )
-    return Either.success(toCoreConnection(scope.workspaceId, connection))
+
+    const capabilities = await this.resolveConnectionCapabilities(
+      connection.addonId,
+      connection.connectionProfileId,
+    )
+
+    return Either.success(
+      toCoreConnection(scope.workspaceId, connection, capabilities),
+    )
   }
   private async connectionAuthenticationContext(
     scope: CoreConnectionScope,
@@ -808,6 +864,7 @@ function toWorkspace(workspace: Workspace): CoreWorkspace {
 function toCoreConnection(
   workspaceId: string,
   connection: Workspace['connections'][number] | WorkspaceConnectionDTO,
+  capabilities: readonly AddonCapability[],
 ): CoreConnection {
   let identity: CoreConnection['identity'] = null
   let avatarUrl: string | null = null
@@ -832,6 +889,7 @@ function toCoreConnection(
     cardinality: connection.cardinality,
     status: connection.status,
     identity,
+    capabilities,
   }
 }
 

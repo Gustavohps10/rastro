@@ -688,14 +688,7 @@ export interface NavigateMainWindowTimeEntryDraft {
 
 export interface NavigateMainWindowAddonSettings {
   readonly addonId: string
-  readonly initialCapability?:
-    | 'auth'
-    | 'dataSource'
-    | 'watcher'
-    | 'calendar'
-    | 'punch'
-    | 'theme'
-    | 'general'
+  readonly initialCapability?: AddonCapability | 'general'
 }
 
 export interface NavigateMainWindowPayload {
@@ -758,7 +751,7 @@ export interface ICoreBridgeAPI {
     request: IRequest<SaveLocalMetadataRequest>,
   ): Promise<ViewModel<LocalMetadataSnapshot>>
   listConnections(
-    request: IRequest<{ workspaceId: string; capability?: string }>,
+    request: IRequest<{ workspaceId: string; capability?: AddonCapability }>,
   ): Promise<ViewModel<CoreConnection[]>>
 
   listTasks(

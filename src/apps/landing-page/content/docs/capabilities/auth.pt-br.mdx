@@ -4,12 +4,12 @@ description: Declare conexões de contas sem depender de uma integração de tar
 icon: KeyRound
 ---
 
-A capacidade `auth` permite que o addon ofereça conexões de contas em um workspace. Ela pode acompanhar qualquer outra capacidade. O Redmine usa `auth` e `dataSource`; o Discord usa `auth` e `watcher`. Um tema que só altera cores usa apenas `theme`.
+A capacidade `auth` permite que o addon ofereça conexões de contas em um workspace. Ela pode acompanhar qualquer outra capacidade. O Redmine usa `auth` e `dataSource`; o Discord usa `auth` e `observer`. Um tema que só altera cores usa apenas `theme`.
 
 ```yaml
 capabilities:
   - auth
-  - watcher
+  - observer
 requiredApiVersion: '>=0.12.0'
 ```
 

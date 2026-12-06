@@ -37,6 +37,7 @@ import {
   emptyAddonStorageRepository,
   emptyWorkspaceReferenceRegistry,
 } from '../../core/addon-workspace-reference-test-fixture'
+import { NoOpAddonCatalogGateway } from '../../core/IAddonCatalogGateway'
 import { AddonLoader, NoOpLoadFailuresNotifier } from '../AddonLoader'
 
 const credentials = emptyAddonCredentialsVault()
@@ -120,6 +121,7 @@ function createLoader(
     new ElectronHttpClientFactory(EMPTY_HTTP_CONFIG, new NodeFetchTransport()),
     emptyAddonStorageRepository,
     NoOpLoadFailuresNotifier,
+    new NoOpAddonCatalogGateway(),
   )
 }
 

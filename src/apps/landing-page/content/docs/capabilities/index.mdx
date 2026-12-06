@@ -6,7 +6,7 @@ icon: Blocks
 
 A **capability** describes a feature your addon offers. Rastro reads this information to decide where the addon can be used. For example, a task integration uses `dataSource`, while a visual theme uses `theme`.
 
-List the features in `capabilities` in manifest.yaml. The accepted names are `auth`, `dataSource`, `analytics`, `watcher`, `calendar`, `punch` and `theme`; use their exact spelling. The list must have at least one value and no duplicates. An addon can offer more than one feature.
+List the features in `capabilities` in manifest.yaml. The accepted names are `auth`, `dataSource`, `analytics`, `observer`, `calendar`, `punch` and `theme`; use their exact spelling. The list must have at least one value and no duplicates. An addon can offer more than one feature.
 
 Use `requiredApiVersion` to declare the compatible application API. Menus, commands and settings are registered by the addon code. To connect external accounts, also declare `auth` and register its profiles and authenticators during activation.
 

@@ -190,7 +190,7 @@ async function ensureSeedWorkspaces(
       const discordConnId = 'rastro-discord-c1'
       const discordAuthId = `seed-auth-${discordConnId}`
       const discordCredRef = CredentialReferenceFactory.create({
-        ownerId: 'rastro-discord',
+        ownerId: 'mistertick-discord',
         workspaceId: rawWs.id,
         connectionId: discordConnId,
         authorizationId: discordAuthId,
@@ -198,7 +198,7 @@ async function ensureSeedWorkspaces(
       connections.push({
         id: discordConnId,
         status: 'connected',
-        addonId: 'rastro-discord',
+        addonId: 'mistertick-discord',
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
         generation: 1,
@@ -262,7 +262,7 @@ async function ensureSeedWorkspaces(
           authorizationId: `seed-auth-${c.id}`,
         })
         let credentialPayload = JSON.stringify({ apiKey: 'fake-api-key' })
-        if (c.addonId === 'rastro-discord') {
+        if (c.addonId === 'mistertick-discord') {
           credentialPayload = JSON.stringify({
             accessToken: 'test-discord-oauth-token',
             discordUser: JSON.stringify({
@@ -468,7 +468,7 @@ function ensureTestAddon(
       existsSync(discordSourceDir) &&
       existsSync(join(discordSourceDir, 'dist', 'index.js'))
     ) {
-      const targetDiscordDir = join(addonsDir, 'rastro-discord')
+      const targetDiscordDir = join(addonsDir, 'mistertick-discord')
       cleanDirectoryIfExists(targetDiscordDir)
       mkdirSync(join(targetDiscordDir, 'dist'), { recursive: true })
       copyFileSync(
@@ -478,8 +478,8 @@ function ensureTestAddon(
       writeFileSync(
         join(targetDiscordDir, 'package.json'),
         JSON.stringify({
-          name: 'rastro-discord',
-          version: '0.5.1',
+          name: 'mistertick-discord',
+          version: '0.7.0',
           type: 'module',
           main: 'dist/index.js',
         }),

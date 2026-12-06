@@ -57,6 +57,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
       connectionProfileId: 'primary',
       cardinality: 'single',
       default: true,
+      capabilities: ['dataSource'],
     })
     expect(createConnResult.isSuccess()).toBe(true)
 
@@ -125,6 +126,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
       connectionProfileId: 'secondary',
       cardinality: 'multi',
       default: false,
+      capabilities: ['dataSource'],
     })
 
     const updateResult = await repository.update(workspace)
@@ -144,6 +146,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
       connectionProfileId: 'primary',
       cardinality: 'single',
       default: true,
+      capabilities: ['dataSource'],
     })
 
     await repository.create(workspace)
@@ -187,6 +190,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
         connectionProfileId: 'primary',
         cardinality: 'single',
         default: true,
+        capabilities: ['dataSource'],
       },
     )
     expect(createConnResult.isSuccess()).toBe(true)
@@ -237,6 +241,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
         connectionProfileId: 'custom-profile',
         cardinality: 'multi',
         default: false,
+        capabilities: ['dataSource'],
       },
     )
     expect(createConn1.isSuccess()).toBe(true)
@@ -297,6 +302,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
         connectionProfileId: 'app-profile',
         cardinality: 'single',
         default: true,
+        capabilities: ['dataSource'],
       },
     )
     expect(createConn2.isSuccess()).toBe(true)
@@ -360,6 +366,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
         connectionProfileId: 'primary',
         cardinality: 'single',
         default: true,
+        capabilities: ['dataSource'],
       },
     )
     expect(createConnResult.isSuccess()).toBe(true)
@@ -410,6 +417,7 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
         connectionProfileId: 'multi-profile',
         cardinality: 'multi',
         default: true,
+        capabilities: ['dataSource'],
       },
     )
     expect(createConnResult.isSuccess()).toBe(true)

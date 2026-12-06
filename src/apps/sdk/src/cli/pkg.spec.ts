@@ -59,7 +59,7 @@ function createAddon(tier: 'free' | 'plus' | undefined): string {
     'name: Discord Presence',
     'version: 0.1.0',
     'capabilities:',
-    '  - watcher',
+    '  - observer',
     'author: Rastro',
     'shortDescription: Discord IPC',
     'description: Discord IPC integration',

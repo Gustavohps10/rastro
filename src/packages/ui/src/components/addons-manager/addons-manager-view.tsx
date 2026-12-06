@@ -37,7 +37,6 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -460,7 +459,7 @@ export function AddonsManagerView({
     }
 
     return (
-      <ScrollArea className="flex-1 p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-bold tracking-tight">
@@ -535,16 +534,16 @@ export function AddonsManagerView({
             </div>
           ))}
         </div>
-      </ScrollArea>
+      </div>
     )
   }
 
   const renderBrowseView = () => {
     return (
-      <div className="flex h-full min-h-0">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Seção do Meio: Lista de cards */}
-        <div className="bg-muted/5 flex w-[320px] shrink-0 flex-col border-r xl:w-[380px]">
-          <div className="border-b p-3">
+        <div className="bg-muted/5 flex min-h-0 w-[320px] shrink-0 flex-col overflow-hidden border-r xl:w-[380px]">
+          <div className="shrink-0 border-b p-3">
             <div className="relative">
               <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
               <Input
@@ -556,7 +555,10 @@ export function AddonsManagerView({
             </div>
           </div>
 
-          <ScrollArea className="flex-1">
+          <div
+            data-testid="addons-browse-list-scroll"
+            className="min-h-0 flex-1 overflow-y-auto"
+          >
             <div className="space-y-1.5 p-2.5">
               {filteredAvailableList.map((addon) => {
                 const isSelected = activeBrowseAddon?.id === addon.id
@@ -641,11 +643,14 @@ export function AddonsManagerView({
                 </div>
               )}
             </div>
-          </ScrollArea>
+          </div>
         </div>
 
         {/* Detalhes / Instalação */}
-        <div className="bg-background flex min-w-0 flex-1 flex-col overflow-auto p-6">
+        <div
+          data-testid="addons-browse-details-scroll"
+          className="bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-6"
+        >
           {activeBrowseAddon ? (
             <div className="max-w-xl space-y-6">
               <div className="flex items-start gap-3">
@@ -983,7 +988,7 @@ export function AddonsManagerView({
 
   const renderUpdatesView = () => {
     return (
-      <div className="flex h-full flex-col overflow-auto p-6 lg:p-8">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 lg:p-8">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold">Atualizações Disponíveis</h2>
@@ -1101,14 +1106,14 @@ export function AddonsManagerView({
       <div className="flex h-full min-h-0 flex-1 flex-row overflow-hidden">
         {/* Left Navigation Tree (apenas quando não embutido em modal com sidebar unificada) */}
         {!hideSidebar && (
-          <div className="bg-muted/30 flex h-full w-[200px] shrink-0 flex-col border-r xl:w-[240px]">
-            <div className="border-b p-4">
+          <div className="bg-muted/30 flex min-h-0 w-[200px] shrink-0 flex-col overflow-hidden border-r xl:w-[240px]">
+            <div className="shrink-0 border-b p-4">
               <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
                 <PuzzleIcon className="text-primary h-5 w-5" />
                 Addons
               </h2>
             </div>
-            <ScrollArea className="flex-1">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="space-y-6 p-3">
                 <div className="space-y-1">
                   <h3 className="text-muted-foreground/70 mb-2 px-2 text-xs font-bold tracking-wider uppercase">
@@ -1136,7 +1141,7 @@ export function AddonsManagerView({
                   )}
                 </div>
               </div>
-            </ScrollArea>
+            </div>
           </div>
         )}
 

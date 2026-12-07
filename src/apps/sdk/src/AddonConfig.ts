@@ -19,6 +19,7 @@ export type AddonConfig = {
   iconUrl?: string
   sourceUrl?: string
   homepage?: string
+  allowedDomains?: string[]
   screenshots?: AddonScreenshot[]
   downloadUrl?: string
   sha256?: string

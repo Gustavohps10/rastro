@@ -195,6 +195,17 @@ export function syncManifest(
     cleanManifest.tier = tier
   }
 
+  if (
+    Array.isArray(existingManifest.allowedDomains) &&
+    existingManifest.allowedDomains.length > 0
+  ) {
+    cleanManifest.allowedDomains = [...existingManifest.allowedDomains]
+  }
+
+  if (existingManifest.main) {
+    cleanManifest.main = existingManifest.main
+  }
+
   if (screenshots.length > 0) {
     cleanManifest.screenshots = screenshots
   }

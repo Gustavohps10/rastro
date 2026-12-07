@@ -10,7 +10,7 @@ import {
   Settings,
 } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
@@ -71,6 +71,27 @@ function RailIndicators({ isActive, isHovered }: IndicatorProps) {
   )
 }
 
+function resolveWorkspaceSwitchPath(
+  currentPathname: string,
+  targetWorkspaceId: string,
+): string {
+  if (!currentPathname.startsWith('/workspaces/')) {
+    return `/workspaces/${targetWorkspaceId}`
+  }
+
+  const parts = currentPathname.split('/')
+  const subParts = parts.slice(3).filter(Boolean)
+  if (subParts.length === 0) {
+    return `/workspaces/${targetWorkspaceId}`
+  }
+
+  if (subParts[0] === 'analytics') {
+    return `/workspaces/${targetWorkspaceId}/analytics`
+  }
+
+  return `/workspaces/${targetWorkspaceId}/${subParts.join('/')}`
+}
+
 export function AppRail({
   onNewWorkspaceClick,
   onSettingsClick,
@@ -81,6 +102,7 @@ export function AppRail({
   onAddonsClick?: () => void
 }) {
   const { workspaces } = useWorkspace()
+  const location = useLocation()
   const bridge = useHostBridge()
   const { setSelectedWorkspaceId } = useTimerSettings()
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -116,47 +138,51 @@ export function AppRail({
       <div className="flex w-full flex-1 flex-col items-center space-y-3 overflow-x-hidden overflow-y-auto">
         {workspaces
           .filter((w) => w.status === 'configured')
-          .map((workspace) => (
-            <NavLink
-              key={workspace.id}
-              to={`/workspaces/${workspace.id}`}
-              onClick={() => {
-                setSelectedWorkspaceId(workspace.id)
-                bridge.events.emit('workspace:switched', {
-                  workspaceId: workspace.id,
-                })
-              }}
-              onMouseEnter={() => setHoveredId(workspace.id)}
-              className={({ isActive }) =>
-                cn(
-                  'group bg-background text-muted-foreground hover:text-foreground relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg shadow-sm transition-colors duration-150',
-                  isActive && 'text-foreground',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <RailIndicators
-                    isActive={isActive}
-                    isHovered={hoveredId === workspace.id}
-                  />
+          .map((workspace) => {
+            const targetPath = resolveWorkspaceSwitchPath(
+              location.pathname,
+              workspace.id,
+            )
+            const isWorkspaceActive =
+              location.pathname === `/workspaces/${workspace.id}` ||
+              location.pathname.startsWith(`/workspaces/${workspace.id}/`)
 
-                  <div className="h-full w-full overflow-hidden rounded-lg">
-                    <Avatar className="bg-background h-full w-full rounded-lg border-none">
-                      <AvatarImage
-                        src={workspace.avatarUrl}
-                        alt={workspace.name}
-                        className="h-full w-full object-cover"
-                      />
-                      <AvatarFallback className="bg-muted text-muted-foreground flex h-full w-full items-center justify-center rounded-lg">
-                        <LayoutGridIcon className="size-5" />
-                      </AvatarFallback>
-                    </Avatar>
-                  </div>
-                </>
-              )}
-            </NavLink>
-          ))}
+            return (
+              <NavLink
+                key={workspace.id}
+                to={targetPath}
+                onClick={() => {
+                  setSelectedWorkspaceId(workspace.id)
+                  bridge.events.emit('workspace:switched', {
+                    workspaceId: workspace.id,
+                  })
+                }}
+                onMouseEnter={() => setHoveredId(workspace.id)}
+                className={cn(
+                  'group bg-background text-muted-foreground hover:text-foreground relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg shadow-sm transition-colors duration-150',
+                  isWorkspaceActive && 'text-foreground',
+                )}
+              >
+                <RailIndicators
+                  isActive={isWorkspaceActive}
+                  isHovered={hoveredId === workspace.id}
+                />
+
+                <div className="h-full w-full overflow-hidden rounded-lg">
+                  <Avatar className="bg-background h-full w-full rounded-lg border-none">
+                    <AvatarImage
+                      src={workspace.avatarUrl}
+                      alt={workspace.name}
+                      className="h-full w-full object-cover"
+                    />
+                    <AvatarFallback className="bg-muted text-muted-foreground flex h-full w-full items-center justify-center rounded-lg">
+                      <LayoutGridIcon className="size-5" />
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+              </NavLink>
+            )
+          })}
 
         <hr className="border-border w-8 shrink-0 border-t" />
 

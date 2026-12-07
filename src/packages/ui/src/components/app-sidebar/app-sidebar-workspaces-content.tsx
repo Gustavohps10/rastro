@@ -1,28 +1,23 @@
 import type { SidebarMenuItem as AddonSidebarMenuItem } from '@rastrokit/sdk'
 import {
-  Brain,
   CalendarDays,
   ChartColumnBig,
   ChevronRight,
   Eye,
   FolderGit2,
   Layers,
-  LayoutDashboard,
   ListTodo,
   ListTodoIcon,
   Lock,
   type LucideIcon,
   Puzzle as PuzzleIcon,
-  Scale,
   Timer,
-  User,
   Workflow,
 } from 'lucide-react'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useParams } from 'react-router-dom'
+import { NavLink, useLocation, useMatch, useParams } from 'react-router-dom'
 
-import { Badge } from '@/components/ui/badge'
 import {
   Collapsible,
   CollapsibleContent,
@@ -61,7 +56,6 @@ export interface NavItem {
   title: string
   path: string
   icon: React.ComponentType<{ className?: string }>
-  isPro?: boolean
   isBlocked?: boolean
   blockedReason?: string
   onClick?: () => void
@@ -95,7 +89,6 @@ const personalItems: NavItem[] = [
     title: 'Analytics',
     path: 'analytics',
     icon: Workflow,
-    isPro: false,
   },
   {
     title: 'Calendário',
@@ -103,33 +96,6 @@ const personalItems: NavItem[] = [
     icon: CalendarDays,
     isBlocked: false,
     blockedReason: 'Em breve',
-  },
-]
-
-const teamItems: NavItem[] = [
-  {
-    title: 'Visão Geral',
-    path: 'team',
-    icon: LayoutDashboard,
-    isPro: true,
-  },
-  {
-    title: 'Membros',
-    path: 'members',
-    icon: User,
-    isPro: true,
-  },
-  {
-    title: 'Carga de Trabalho',
-    path: 'workload',
-    icon: Scale,
-    isPro: true,
-  },
-  {
-    title: 'Insights IA',
-    path: 'insights',
-    icon: Brain,
-    isPro: true,
   },
 ]
 
@@ -148,6 +114,8 @@ function SidebarNavItem({
 }: SidebarNavItemProps) {
   const { open } = useSidebar()
   const location = useLocation()
+  const targetPath = `/workspaces/${workspaceId}/${item.path}`
+  const isRouteActive = Boolean(useMatch({ path: targetPath, end }))
 
   if (item.isBlocked) {
     return <SidebarBlockedNavItem item={item} />
@@ -165,19 +133,19 @@ function SidebarNavItem({
   // Caso tenha subitens e a sidebar esteja colapsada (Modo Ícones) -> Abrir Popover/DropdownMenu
   if (hasChildren && !open) {
     return (
-      <SidebarMenuItem>
+      <SidebarMenuItem className="flex w-full justify-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               className={cn(
-                'hover:bg-muted/60 text-muted-foreground hover:text-foreground flex h-8.5 w-full cursor-pointer items-center justify-center rounded-md p-0 text-sm transition-colors',
+                'hover:bg-muted/60 text-muted-foreground hover:text-foreground mx-auto flex size-8 cursor-pointer items-center justify-center rounded-md p-0 text-sm transition-colors',
                 isChildActive &&
                   'bg-muted/80 text-foreground font-medium shadow-2xs',
               )}
             >
               <Icon
                 className={cn(
-                  'size-4 transition-colors',
+                  'size-4 shrink-0 transition-colors',
                   isChildActive ? 'text-primary' : 'opacity-70',
                 )}
               />
@@ -210,7 +178,6 @@ function SidebarNavItem({
                   >
                     <ChildIcon className="size-3.5 opacity-70" />
                     <span>{child.title}</span>
-                    {child.isPro && <ProBadge />}
                   </NavLink>
                 </DropdownMenuItem>
               )
@@ -264,27 +231,33 @@ function SidebarNavItem({
 
   if (item.onClick) {
     return (
-      <SidebarMenuItem className={nested && open ? 'ml-2' : undefined}>
+      <SidebarMenuItem
+        className={cn(
+          nested && open ? 'ml-2' : undefined,
+          !open && 'flex w-full justify-center',
+        )}
+      >
         <TooltipProvider delayDuration={150}>
           <Tooltip>
             <TooltipTrigger asChild>
               <SidebarMenuButton
                 onClick={item.onClick}
                 className={cn(
-                  'hover:bg-muted/60 text-muted-foreground hover:text-foreground flex h-8.5 w-full cursor-pointer items-center rounded-md px-2.5 text-sm transition-colors',
-                  open ? 'justify-between' : 'justify-center p-0',
+                  'hover:bg-muted/60 text-muted-foreground hover:text-foreground flex cursor-pointer items-center rounded-md text-sm transition-colors',
+                  open
+                    ? 'h-8.5 w-full justify-between px-2.5'
+                    : 'mx-auto size-8 justify-center p-0',
                 )}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon className="size-4 opacity-70" />
+                  <Icon className="size-4 shrink-0 opacity-70" />
                   {open && <span>{item.title}</span>}
                 </div>
-                {open && item.isPro && <ProBadge />}
               </SidebarMenuButton>
             </TooltipTrigger>
             {!open && (
               <TooltipContent side="right" className="text-xs">
-                {item.title} {item.isPro && '(PRO)'}
+                {item.title}
               </TooltipContent>
             )}
           </Tooltip>
@@ -294,45 +267,42 @@ function SidebarNavItem({
   }
 
   return (
-    <SidebarMenuItem className={nested && open ? 'ml-2' : undefined}>
+    <SidebarMenuItem
+      className={cn(
+        nested && open ? 'ml-2' : undefined,
+        !open && 'flex w-full justify-center',
+      )}
+    >
       <TooltipProvider delayDuration={150}>
         <Tooltip>
           <TooltipTrigger asChild>
-            <SidebarMenuButton asChild>
-              <NavLink
-                to={`/workspaces/${workspaceId}/${item.path}`}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'hover:bg-muted/60 flex h-8.5 items-center rounded-md px-2.5 text-sm font-normal transition-colors select-none',
-                    open ? 'justify-between' : 'justify-center p-0',
-                    isActive
-                      ? 'bg-muted/80 text-foreground font-medium shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <div className="flex items-center gap-2.5">
-                      <Icon
-                        className={cn(
-                          'size-4 shrink-0 transition-colors',
-                          isActive ? 'text-primary' : 'opacity-70',
-                        )}
-                      />
-                      {open && <span className="truncate">{item.title}</span>}
-                    </div>
-
-                    {open && item.isPro && <ProBadge />}
-                  </>
-                )}
+            <SidebarMenuButton
+              asChild
+              isActive={isRouteActive}
+              className={cn(
+                'hover:bg-muted/60 flex items-center rounded-md text-sm font-normal transition-colors select-none',
+                open
+                  ? 'h-8.5 w-full justify-start gap-2.5 px-2.5'
+                  : 'mx-auto size-8 justify-center p-0',
+                isRouteActive
+                  ? 'bg-muted/80 text-foreground font-medium shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <NavLink to={targetPath} end={end}>
+                <Icon
+                  className={cn(
+                    'size-4 shrink-0 transition-colors',
+                    isRouteActive ? 'text-primary' : 'opacity-70',
+                  )}
+                />
+                {open && <span className="truncate">{item.title}</span>}
               </NavLink>
             </SidebarMenuButton>
           </TooltipTrigger>
           {!open && (
             <TooltipContent side="right" className="text-xs">
-              {item.title} {item.isPro && '(PRO)'}
+              {item.title}
             </TooltipContent>
           )}
         </Tooltip>
@@ -350,19 +320,23 @@ function SidebarBlockedNavItem({ item }: SidebarBlockedNavItemProps) {
   const Icon = item.icon
 
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem
+      className={!open ? 'flex w-full justify-center' : undefined}
+    >
       <TooltipProvider delayDuration={150}>
         <Tooltip>
           <TooltipTrigger asChild>
             <SidebarMenuButton
               disabled
               className={cn(
-                'text-muted-foreground/40 flex h-8.5 cursor-not-allowed items-center rounded-md px-2.5 text-sm select-none hover:bg-transparent',
-                open ? 'justify-between' : 'justify-center p-0',
+                'text-muted-foreground/40 flex cursor-not-allowed items-center rounded-md text-sm select-none hover:bg-transparent',
+                open
+                  ? 'h-8.5 justify-between px-2.5'
+                  : 'mx-auto size-8 justify-center p-0',
               )}
             >
               <div className="flex items-center gap-2.5">
-                <Icon className="size-4 opacity-40" />
+                <Icon className="size-4 shrink-0 opacity-40" />
                 {open && <span>{item.title}</span>}
               </div>
 
@@ -381,17 +355,6 @@ function SidebarBlockedNavItem({ item }: SidebarBlockedNavItemProps) {
   )
 }
 
-function ProBadge() {
-  return (
-    <Badge
-      variant="secondary"
-      className="h-4 border-amber-500/20 bg-amber-500/10 px-1.5 font-mono text-[9px] font-bold tracking-wider text-amber-600 uppercase dark:text-amber-400"
-    >
-      PRO
-    </Badge>
-  )
-}
-
 interface SidebarNavItemsProps {
   items: NavItem[]
   workspaceId: string | undefined
@@ -405,8 +368,10 @@ function SidebarNavItems({
   end = false,
   nested = false,
 }: SidebarNavItemsProps) {
+  const { open } = useSidebar()
+
   return (
-    <SidebarMenu className="gap-0.5">
+    <SidebarMenu className={cn('gap-1', !open && 'items-center')}>
       {items.map((item) => (
         <SidebarNavItem
           key={item.path || item.title}
@@ -429,13 +394,13 @@ function SidebarSection({ title, children }: SidebarSectionProps) {
   const { open } = useSidebar()
 
   return (
-    <SidebarGroup className="py-1">
+    <SidebarGroup className={cn('py-1', !open && 'px-0')}>
       {open ? (
         <SidebarGroupLabel className="text-muted-foreground/70 px-2.5 py-1.5 font-mono text-xs font-semibold tracking-wider uppercase">
           {title}
         </SidebarGroupLabel>
       ) : (
-        <div className="bg-border/50 mx-2 my-1 h-px" />
+        <div className="bg-border/50 mx-auto my-1 h-px w-5" />
       )}
 
       <SidebarGroupContent className="pt-0.5">{children}</SidebarGroupContent>
@@ -491,7 +456,7 @@ function SidebarAddonSection({
 
   return (
     <SidebarSection title="Addons">
-      <SidebarMenu className="gap-0.5">
+      <SidebarMenu className={cn('gap-1', !open && 'items-center')}>
         {addonMenus.map((menu) => {
           const Icon = resolveIcon(menu.icon)
           const hasChildren = Boolean(menu.children && menu.children.length > 0)
@@ -507,19 +472,22 @@ function SidebarAddonSection({
           // 1. Caso com filhos e sidebar colapsada (Modo Ícones) -> DropdownMenu Popover flutuante
           if (hasChildren && !open) {
             return (
-              <SidebarMenuItem key={menu.id}>
+              <SidebarMenuItem
+                key={menu.id}
+                className="flex w-full justify-center"
+              >
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <SidebarMenuButton
                       className={cn(
-                        'hover:bg-muted/60 text-muted-foreground hover:text-foreground flex h-8.5 w-full cursor-pointer items-center justify-center rounded-md p-0 text-sm transition-colors',
+                        'hover:bg-muted/60 text-muted-foreground hover:text-foreground mx-auto flex size-8 cursor-pointer items-center justify-center rounded-md p-0 text-sm transition-colors',
                         isChildActive &&
                           'bg-muted/80 text-foreground font-medium shadow-2xs',
                       )}
                     >
                       <Icon
                         className={cn(
-                          'size-4 transition-colors',
+                          'size-4 shrink-0 transition-colors',
                           isChildActive ? 'text-primary' : 'opacity-70',
                         )}
                       />
@@ -630,40 +598,45 @@ function SidebarAddonSection({
           }
 
           // 3. Item simples sem filhos
+          const addonTargetPath = `/workspaces/${workspaceId}${menu.href ?? ''}`
+          const isAddonActive =
+            location.pathname === addonTargetPath ||
+            location.pathname.startsWith(`${addonTargetPath}/`)
+
           return (
-            <SidebarMenuItem key={menu.id}>
+            <SidebarMenuItem
+              key={menu.id}
+              className={!open ? 'flex w-full justify-center' : undefined}
+            >
               <TooltipProvider delayDuration={150}>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <SidebarMenuButton asChild>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isAddonActive}
+                      className={cn(
+                        'hover:bg-muted/60 flex items-center rounded-md text-sm font-normal transition-colors select-none',
+                        open
+                          ? 'h-8.5 w-full justify-start gap-2.5 px-2.5'
+                          : 'mx-auto size-8 justify-center p-0',
+                        isAddonActive
+                          ? 'bg-muted/80 text-foreground font-medium shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
                       <NavLink
                         to={{
-                          pathname: `/workspaces/${workspaceId}${menu.href ?? ''}`,
+                          pathname: addonTargetPath,
                           search: location.search,
                         }}
-                        className={({ isActive }) =>
-                          cn(
-                            'hover:bg-muted/60 flex h-8.5 items-center rounded-md px-2.5 text-sm font-normal transition-colors select-none',
-                            open ? 'gap-2.5' : 'justify-center p-0',
-                            isActive
-                              ? 'bg-muted/80 text-foreground font-medium shadow-2xs'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )
-                        }
                       >
-                        {({ isActive }) => (
-                          <>
-                            <Icon
-                              className={cn(
-                                'size-4 shrink-0 transition-colors',
-                                isActive ? 'text-primary' : 'opacity-70',
-                              )}
-                            />
-                            {open && (
-                              <span className="truncate">{menu.label}</span>
-                            )}
-                          </>
-                        )}
+                        <Icon
+                          className={cn(
+                            'size-4 shrink-0 transition-colors',
+                            isAddonActive ? 'text-primary' : 'opacity-70',
+                          )}
+                        />
+                        {open && <span className="truncate">{menu.label}</span>}
                       </NavLink>
                     </SidebarMenuButton>
                   </TooltipTrigger>
@@ -691,10 +664,6 @@ export function AppSidebarWorkspacesContent() {
     <div className="flex flex-col gap-1.5 py-1">
       <SidebarSection title="Pessoal">
         <SidebarNavItems items={personalItems} workspaceId={workspaceId} />
-      </SidebarSection>
-
-      <SidebarSection title="Gestão de Time">
-        <SidebarNavItems items={teamItems} workspaceId={workspaceId} />
       </SidebarSection>
 
       <SidebarAddonSection workspaceId={workspaceId} />

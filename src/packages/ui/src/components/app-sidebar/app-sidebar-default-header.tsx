@@ -49,8 +49,8 @@ export function AppSidebarDefaultHeader() {
 
   if (!open) {
     return (
-      <SidebarHeader className="z-40 gap-1.5 p-1 pb-1">
-        <div className="flex w-full items-center justify-center py-1">
+      <SidebarHeader className="z-40 flex flex-col items-center gap-1 px-0 py-1.5">
+        <div className="flex w-full items-center justify-center py-0.5">
           <TooltipProvider delayDuration={200}>
             <Tooltip>
               <TooltipTrigger asChild>

@@ -33,7 +33,7 @@ export function AppSidebarQuickActions({
     return (
       <div
         className={cn(
-          'flex flex-col items-center gap-1 py-1 select-none',
+          'flex w-full flex-col items-center gap-1 py-0.5 select-none',
           className,
         )}
         {...props}

@@ -4,7 +4,7 @@ import { syncStatusIndicator } from './fixtures/sync-status'
 test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', () => {
   test('deve exibir sidebar reordenada, canvas pontilhado, adicionar tarefa na coluna, abrir modal de detalhes e listar todas tarefas no Backlog', async ({
     page,
-  }) => {
+  }, testInfo) => {
     // 1. Navega para o primeiro workspace configurado e aguarda sync inicial
     const workspaceLink = page.locator('nav a[href*="/workspaces/"]').first()
     await expect(workspaceLink).toBeVisible({ timeout: 15000 })
@@ -246,16 +246,55 @@ test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', (
     await detailDialog.getByRole('button', { name: 'Fechar' }).click()
     await expect(detailDialog).not.toBeVisible({ timeout: 5000 })
 
-    // 10. Valida que recolher a sidebar não quebra o layout horizontal do Backlog
+    // 10. Valida que recolher a sidebar não quebra o layout horizontal do Backlog,
+    // persiste em localStorage e mantém os ícones perfeitamente alinhados no eixo central
+    await page.screenshot({
+      path: testInfo.outputPath('sidebar-expanded.png'),
+    })
     const sidebarToggle = page.locator('[data-sidebar="trigger"]').first()
     if (await sidebarToggle.isVisible()) {
       await sidebarToggle.click()
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              () =>
+                document.querySelector('aside')?.getBoundingClientRect()
+                  .width ?? 0,
+            ),
+          { timeout: 5000 },
+        )
+        .toBeLessThan(70)
+      await page.screenshot({
+        path: testInfo.outputPath('sidebar-collapsed.png'),
+      })
       const overflowAfterCollapse = await page.evaluate(
         () =>
           document.documentElement.scrollWidth >
           document.documentElement.clientWidth,
       )
       expect(overflowAfterCollapse).toBe(false)
+
+      const persistedOpen = await page.evaluate(() =>
+        window.localStorage.getItem('rastro:sidebar:open'),
+      )
+      expect(persistedOpen).toBe('false')
+
+      const iconCenters = await page.evaluate(() => {
+        const aside = document.querySelector('aside')
+        if (!aside) return []
+        const buttons = Array.from(aside.querySelectorAll('a, button')).filter(
+          (el) => el.getBoundingClientRect().width > 0,
+        )
+        return buttons.map((el) => {
+          const rect = el.getBoundingClientRect()
+          return Math.round(rect.left + rect.width / 2)
+        })
+      })
+      expect(iconCenters.length).toBeGreaterThan(2)
+      const minCenter = Math.min(...iconCenters)
+      const maxCenter = Math.max(...iconCenters)
+      expect(maxCenter - minCenter).toBeLessThanOrEqual(1)
     }
   })
 })

@@ -50,6 +50,11 @@ export function AppLayout() {
 
         if (currentPath.startsWith('/workspaces/')) {
           const parts = currentPath.split('/')
+          const subParts = parts.slice(3).filter(Boolean)
+          if (subParts[0] === 'analytics') {
+            navigate(`/workspaces/${workspaceId}/analytics`)
+            return
+          }
           // ['', 'workspaces', ':workspaceId', ...subpath]
           parts[2] = workspaceId
           navigate(parts.join('/'))

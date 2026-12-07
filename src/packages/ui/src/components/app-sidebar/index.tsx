@@ -1,6 +1,5 @@
 import * as React from 'react'
 
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   SidebarContent,
   SidebarFooter,
@@ -16,13 +15,13 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
     <aside
       className={cn(
         'border-border/60 bg-sidebar text-sidebar-foreground z-30 flex h-full shrink-0 flex-col overflow-hidden border-r transition-[width] duration-200 ease-in-out select-none',
-        open ? 'w-[240px]' : 'w-[54px]',
+        open ? 'w-[240px]' : 'w-[44px]',
       )}
     >
       <div
         className={cn(
           'flex h-full flex-col overflow-hidden transition-[width] duration-200 ease-in-out',
-          open ? 'w-[240px]' : 'w-[54px]',
+          open ? 'w-[240px]' : 'w-[44px]',
         )}
       >
         {children}
@@ -41,8 +40,8 @@ export function AppSidebarContent({
   children?: React.ReactNode
 }) {
   return (
-    <SidebarContent className="z-40">
-      <ScrollArea className="h-full">{children}</ScrollArea>
+    <SidebarContent className="z-40 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      {children}
     </SidebarContent>
   )
 }

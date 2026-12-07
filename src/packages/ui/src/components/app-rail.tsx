@@ -160,7 +160,7 @@ export function AppRail({
                     workspaceId: workspace.id,
                   })
 
-                  if (targetPath !== baseWorkspacePath) {
+                  if (!isWorkspaceActive && targetPath !== baseWorkspacePath) {
                     event.preventDefault()
                     navigate(targetPath)
                   }

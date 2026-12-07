@@ -9,14 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAddonLoadFailures } from '@/hooks/use-addon-load-failures'
 import type { ConnectionScope } from '@/lib/connection-scope'
-import {
-  getAllPriorities,
-  getAllstatus,
-  getEstimatedHoursRange,
-  getTaskPriorityCounts,
-  getTasks,
-  getTaskStatusCounts,
-} from '@/pages/activities/lib/queries'
+import { getTasks } from '@/pages/activities/lib/queries'
 import type { AppDatabase } from '@/stores/syncStore'
 
 const state = vi.hoisted(() => ({
@@ -136,9 +129,10 @@ afterEach(async () => {
 })
 
 describe('Production hooks + QueryClient + real RxDB memory', () => {
-  it('executes the six real backlog queries, merging A+B metadata and preserving member AND connection scope', async () => {
+  it('executes multi-connection backlog getTasks preserving connection scope, per-connection filters and onlyMyTasks', async () => {
     const database = db as unknown as AppDatabase
     const scope: ConnectionScope = { kind: 'subset', ids: ['conn-a', 'conn-b'] }
+    const connectionIds = ['conn-a', 'conn-b', 'conn-c']
     const input = {
       page: 1,
       perPage: 10,
@@ -148,56 +142,70 @@ describe('Production hooks + QueryClient + real RxDB memory', () => {
       createdAt: [],
       estimatedHours: [],
     }
-    const [page, statuses, priorities, hours, statusCatalog, priorityCatalog] =
-      await Promise.all([
-        getTasks(database, ['shared-member'], input, scope),
-        getTaskStatusCounts(database, ['shared-member'], scope),
-        getTaskPriorityCounts(database, ['shared-member'], scope),
-        getEstimatedHoursRange(database, ['shared-member'], scope),
-        getAllstatus(database, scope),
-        getAllPriorities(database, scope),
-      ])
+
+    const page = await getTasks(database, input, {
+      scope,
+      connectionIds,
+      filtersByConnection: {},
+      onlyMyTasks: false,
+      memberIdsByConnection: {
+        'conn-a': 'shared-member',
+        'conn-b': 'shared-member',
+      },
+    })
     expect(page.data.map((task) => task.id).sort()).toEqual([
       'conn-a::shared',
       'conn-b::shared',
     ])
     expect(page.pageCount).toBe(1)
-    expect(statuses).toEqual({
-      'Shared status': 0,
-      'Status a': 1,
-      'Status b': 1,
-    })
-    expect(priorities).toEqual({
-      'Shared priority': 0,
-      'Priority a': 1,
-      'Priority b': 1,
-    })
-    expect(hours).toEqual({ min: 1, max: 2 })
-    expect(statusCatalog.map((item) => item.id)).toEqual([
-      'common-status',
-      'status-a',
-      'status-b',
-    ])
-    expect(priorityCatalog.map((item) => item.id)).toEqual([
-      'common-priority',
-      'priority-a',
-      'priority-b',
-    ])
-    const wrongMember = await getTasks(database, ['other-member'], input, scope)
-    expect(wrongMember).toEqual({ data: [], pageCount: 0 })
+    expect(page.total).toBe(2)
 
-    const finds = [vi.spyOn(db.tasks, 'find'), vi.spyOn(db.metadata, 'find')]
-    expect(
-      await Promise.all([
-        getTasks(database, ['shared-member'], input, none),
-        getTaskStatusCounts(database, ['shared-member'], none),
-        getTaskPriorityCounts(database, ['shared-member'], none),
-        getEstimatedHoursRange(database, ['shared-member'], none),
-        getAllstatus(database, none),
-        getAllPriorities(database, none),
-      ]),
-    ).toEqual([{ data: [], pageCount: 0 }, {}, {}, { min: 0, max: 0 }, [], []])
-    for (const find of finds) expect(find).not.toHaveBeenCalled()
+    const isolatedPage = await getTasks(database, input, {
+      scope,
+      connectionIds,
+      filtersByConnection: {
+        'conn-a': {
+          enabled: true,
+          statusIds: ['status-a'],
+          priorityIds: [],
+          trackerIds: [],
+          roleIds: [],
+        },
+        'conn-b': {
+          enabled: false,
+          statusIds: [],
+          priorityIds: [],
+          trackerIds: [],
+          roleIds: [],
+        },
+      },
+      onlyMyTasks: false,
+      memberIdsByConnection: {},
+    })
+    expect(isolatedPage.data.map((task) => task.id)).toEqual(['conn-a::shared'])
+
+    const wrongMember = await getTasks(database, input, {
+      scope,
+      connectionIds,
+      filtersByConnection: {},
+      onlyMyTasks: true,
+      memberIdsByConnection: {
+        'conn-a': 'other-member',
+        'conn-b': 'other-member',
+      },
+    })
+    expect(wrongMember).toEqual({ data: [], pageCount: 0, total: 0 })
+
+    const findSpy = vi.spyOn(db.tasks, 'find')
+    const nonePage = await getTasks(database, input, {
+      scope: none,
+      connectionIds,
+      filtersByConnection: {},
+      onlyMyTasks: false,
+      memberIdsByConnection: {},
+    })
+    expect(nonePage).toEqual({ data: [], pageCount: 0, total: 0 })
+    expect(findSpy).not.toHaveBeenCalled()
   })
   for (const scenario of [
     {

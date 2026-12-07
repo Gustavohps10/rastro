@@ -1,5 +1,11 @@
 # @rastrokit/sdk
 
+## 0.18.1
+
+### Patch Changes
+
+- 71992dd: Preserve `allowedDomains` and `main` fields in `rastro sync` (`syncManifest`) so web-session addons keep their domain allowlist when packaging.
+
 ## 0.18.0
 
 ### Minor Changes

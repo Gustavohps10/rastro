@@ -3,6 +3,7 @@ import type { IAddonCommandsAPI } from './commands'
 import type { IAddonConnectionsContributionAPI } from './connections'
 import type { IAddonDataSourcesAPI } from './data-sources'
 import type { IAddonMenusAPI } from './menus'
+import type { IAddonPunchAPI } from './punch'
 import type { IAddonSettingsAPI } from './settings'
 import type { IAddonThemesAPI } from './themes'
 
@@ -14,5 +15,6 @@ export interface IAddonContributionsAPI {
   readonly settings: IAddonSettingsAPI
   readonly dataSources: IAddonDataSourcesAPI
   readonly connections: IAddonConnectionsContributionAPI
+  readonly punch: IAddonPunchAPI
   readonly themes: IAddonThemesAPI
 }

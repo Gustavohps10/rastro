@@ -117,6 +117,16 @@ function createMockContext(overrides?: {
       observer: {
         getTimeline: vi.fn(),
       },
+      punch: {
+        getDay: vi.fn(),
+        listDays: vi.fn(),
+        recordMark: vi.fn(),
+        deleteMark: vi.fn(),
+        listProviders: vi.fn(),
+        syncRange: vi.fn(),
+        getBalance: vi.fn(),
+        triggerRemotePunch: vi.fn(),
+      },
       addons: {
         listInstalled: vi.fn(),
         listCatalog: vi.fn(),

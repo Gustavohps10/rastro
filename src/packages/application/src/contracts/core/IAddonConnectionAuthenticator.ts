@@ -70,6 +70,17 @@ export type AddonConnectionAuthenticator =
         configuration: ConnectionConfigPayload,
       ): Promise<Either<AppError, AuthenticationResult>>
     }
+  | {
+      readonly method: 'webSession'
+      readonly authProfileId: string
+      readonly supportsRefresh: false
+      readonly supportsRevocation: true
+      authenticate(
+        scope: CoreConnectionScope,
+        configuration: ConnectionConfigPayload,
+      ): Promise<Either<AppError, AuthenticationResult>>
+      revokeSession(scope: CoreConnectionScope): Promise<Either<AppError, void>>
+    }
   | ({
       readonly method: 'oauth'
       readonly authProfileId: string

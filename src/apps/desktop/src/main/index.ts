@@ -948,6 +948,16 @@ if (gotTheLock) {
         optimizer.watchWindowShortcuts(browserWindow)
 
         browserWindow.webContents.setWindowOpenHandler((details) => {
+          if (browserWindow.windowType === 'auth') {
+            if (
+              details.url.startsWith('http://') ||
+              details.url.startsWith('https://')
+            ) {
+              void browserWindow.loadURL(details.url)
+            }
+            return { action: 'deny' }
+          }
+
           if (
             details.url.startsWith('http://') ||
             details.url.startsWith('https://')
@@ -958,6 +968,8 @@ if (gotTheLock) {
         })
 
         browserWindow.webContents.on('will-navigate', (navEvent, url) => {
+          if (browserWindow.windowType === 'auth') return
+
           if (url.startsWith('http://') || url.startsWith('https://')) {
             const isDevServer =
               is.dev &&

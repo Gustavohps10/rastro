@@ -29,7 +29,9 @@ import {
 import { AddonsHandler } from '@/main/handlers/AddonsHandler'
 import { AnalyticsWarehouseHandler } from '@/main/handlers/AnalyticsWarehouseHandler'
 import { MetadataHandler } from '@/main/handlers/MetadataHandler'
+import { PunchHandler } from '@/main/handlers/PunchHandler'
 import { WorkspacesHandler } from '@/main/handlers/WorkspacesHandler'
+import type { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 import { getSettings, saveSettings } from '@/main/settings'
 
 import sdkPkg from '../../../sdk/package.json'
@@ -74,6 +76,8 @@ export function openIpcRoutes(
   const diagnosticsHandler =
     serviceProvider.resolve<DiagnosticsHandler>('diagnosticsHandler')
   const coreHandler = serviceProvider.resolve<CoreHandler>('coreHandler')
+  const addonLoader = serviceProvider.resolve<AddonLoader>('addonLoader')
+  const punchHandler = new PunchHandler(addonLoader.getPunchService())
 
   function isAuthorizedDiagnosticsClient(
     event: Electron.IpcMainInvokeEvent,
@@ -399,6 +403,30 @@ export function openIpcRoutes(
   )
   IpcHandler.register('CORE_LOCAL_METADATA_SAVE', (e, req) =>
     coreHandler.saveLocalMetadata(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_GET_DAY', (e, req) =>
+    punchHandler.getDay(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_LIST_DAYS', (e, req) =>
+    punchHandler.listDays(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_RECORD_MARK', (e, req) =>
+    punchHandler.recordMark(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_DELETE_MARK', (e, req) =>
+    punchHandler.deleteMark(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_LIST_PROVIDERS', () =>
+    punchHandler.listProviders(),
+  )
+  IpcHandler.register('CORE_PUNCH_SYNC_RANGE', (e, req) =>
+    punchHandler.syncRange(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_GET_BALANCE', (e, req) =>
+    punchHandler.getBalance(e, req),
+  )
+  IpcHandler.register('CORE_PUNCH_TRIGGER_REMOTE', (e, req) =>
+    punchHandler.triggerRemote(e, req),
   )
   IpcHandler.register('ADDON_EXECUTE_ACTION', (e, req) =>
     addonsHandler.executeAction(e, req),

@@ -13,8 +13,12 @@ import type {
   AddonObserverTimelineTrackSummary,
   CoreAddonUpdateSettingsRequest,
   CoreObserverTimelineRequest,
+  IAddonPunchAPI,
+  IAddonWebSessionAPI,
   ICoreAddonsAPI,
   ICoreObserverAPI,
+  ICorePunchAPI,
+  IPunchProvider,
   SystemIdleIntervalSummary,
 } from '@rastrokit/application'
 import {
@@ -119,6 +123,9 @@ import { parseRastroDeepLink } from '@/main/rastro-protocol'
 import { getSettings, saveSettings } from '@/main/settings'
 
 import sdkPkg from '../../../../../../sdk/package.json'
+import { CorePunchService } from '../../punch/CorePunchService'
+import { OsGeolocationProvider } from '../../punch/OsGeolocationProvider'
+import { PunchProviderRegistry } from '../../punch/PunchProviderRegistry'
 import { GuardedAnalyticsProvider } from '../analytics/GuardedAnalyticsProvider'
 import type { IAddonCatalogGateway } from '../core/IAddonCatalogGateway'
 import {
@@ -133,6 +140,10 @@ import {
   type IObserverTimelineRepository,
 } from '../observer-timeline/FileObserverTimelineRepository'
 import { AddonScopedVault } from '../vault/AddonScopedVault'
+import {
+  createElectronWebSessionRuntimeAdapter,
+  ElectronAddonWebSession,
+} from '../web-session/ElectronAddonWebSession'
 import { isLocalSdkDevelopmentAddon } from './is-local-sdk-development-addon'
 
 export class MemoryRegistry<T extends { id?: string }> implements IRegistry<T> {
@@ -357,6 +368,10 @@ export class AddonLoader implements IAddonReloader {
   private activeIdleStartedAtMs: number | null = null
   private readonly recordedIdleIntervals: SystemIdleIntervalSummary[] = []
   private readonly observerTimelineRepository: IObserverTimelineRepository
+  private readonly addonAllowedDomains = new Map<string, readonly string[]>()
+  private readonly punchProviderRegistry = new PunchProviderRegistry()
+  private readonly punchService: CorePunchService
+  private readonly webSessionRuntime = createElectronWebSessionRuntimeAdapter()
   public readonly dataSourceRegistry = new MemoryRegistry<
     IDataSource & { id?: string }
   >()
@@ -437,6 +452,10 @@ export class AddonLoader implements IAddonReloader {
     }
     this.observerTimelineRepository = new FileObserverTimelineRepository(
       observerTimelineBaseDir,
+    )
+    this.punchService = new CorePunchService(
+      this.punchProviderRegistry,
+      new OsGeolocationProvider(),
     )
     this.registerThemeCommands()
     this.restoreActiveTheme()
@@ -745,6 +764,10 @@ export class AddonLoader implements IAddonReloader {
       }
     }
     this.addonCapabilities.set(addonId, [...capabilities])
+  }
+
+  public getPunchService(): ICorePunchAPI {
+    return this.punchService
   }
 
   public disableCapability(addonId: string, capabilityId: string): void {
@@ -1349,7 +1372,8 @@ export class AddonLoader implements IAddonReloader {
 
         if (
           authenticator.method !== 'credentials' &&
-          authenticator.method !== 'oauth'
+          authenticator.method !== 'oauth' &&
+          authenticator.method !== 'webSession'
         )
           return Either.failure(
             AppError.ValidationError('UNSUPPORTED_AUTHENTICATION_METHOD'),
@@ -1437,6 +1461,39 @@ export class AddonLoader implements IAddonReloader {
         ),
     }
 
+    const punchContributions: IAddonPunchAPI = {
+      register: (provider: IPunchProvider) => {
+        if (!lifetime.isActive()) {
+          return Either.failure(AppError.Unauthorized('ADDON_INACTIVE'))
+        }
+
+        if (!this.isOperationSupported(addonId, 'punch', 'register')) {
+          return Either.failure(AppError.Http(403, 'PUNCH_CAPABILITY_REQUIRED'))
+        }
+
+        const result = this.punchProviderRegistry.register(addonId, provider)
+        if (result.isFailure()) return result
+
+        lifetime.track(() => {
+          this.punchProviderRegistry.unregister(addonId, provider.id)
+        })
+        return Either.success()
+      },
+      unregister: (providerId: string) => {
+        if (!lifetime.isActive()) return
+        this.punchProviderRegistry.unregister(addonId, providerId)
+      },
+    }
+
+    const declaredDomains = this.addonAllowedDomains.get(addonId)
+    const allowedDomains: readonly string[] =
+      declaredDomains !== undefined ? declaredDomains : []
+    const webSession: IAddonWebSessionAPI = new ElectronAddonWebSession(
+      addonId,
+      allowedDomains,
+      this.webSessionRuntime,
+    )
+
     return {
       core: {
         runtime: lifetime.availability(addonCore.runtime),
@@ -1448,6 +1505,7 @@ export class AddonLoader implements IAddonReloader {
         timer,
         timeEntries,
         observer: observerApi,
+        punch: this.punchService,
         addons: addonsApi,
       },
       contributions: {
@@ -1457,6 +1515,7 @@ export class AddonLoader implements IAddonReloader {
         dataSources: dataSourceRegistryProxy,
         analytics: analyticsContributions,
         connections: connectionContributions,
+        punch: punchContributions,
         themes: lifetime.registry(addonId, this.themesRegistry),
       },
       host: {
@@ -1465,6 +1524,7 @@ export class AddonLoader implements IAddonReloader {
         vault,
         storage: this.storageFor(addonId),
         oauth,
+        webSession,
         http: addonHttpClient,
       },
       http: addonHttpClient,
@@ -1571,6 +1631,9 @@ export class AddonLoader implements IAddonReloader {
 
     if (this.activeAddons.has(addonId)) await this.deactivateAddon(addonId)
     this.applyManifestCapabilities(addonId, manifest?.capabilities)
+    if (Array.isArray(manifest?.allowedDomains)) {
+      this.addonAllowedDomains.set(addonId, [...manifest.allowedDomains])
+    }
     const context = this.createContext(addonId)
 
     try {
@@ -1793,6 +1856,7 @@ export class AddonLoader implements IAddonReloader {
       const fileUrl = pathToFileURL(targetEntry).href
 
       let parsedCapabilities: AddonCapability[] | undefined
+      let parsedAllowedDomains: string[] | undefined
       const manifestPathYaml = join(addonFolderPath, 'manifest.yaml')
       const manifestPathYml = join(addonFolderPath, 'manifest.yml')
       const manifestPathJson = join(addonFolderPath, 'manifest.json')
@@ -1822,6 +1886,11 @@ export class AddonLoader implements IAddonReloader {
               return false
             }
             parsedCapabilities = capabilitiesResult.success
+            if (Array.isArray(parsed.allowedDomains)) {
+              parsedAllowedDomains = parsed.allowedDomains.filter(
+                (entry): entry is string => isNonEmptyString(entry),
+              )
+            }
           }
         }
         if (!metaName && existsSync(manifestPathYml)) {
@@ -1847,6 +1916,11 @@ export class AddonLoader implements IAddonReloader {
               return false
             }
             parsedCapabilities = capabilitiesResult.success
+            if (Array.isArray(parsed.allowedDomains)) {
+              parsedAllowedDomains = parsed.allowedDomains.filter(
+                (entry): entry is string => isNonEmptyString(entry),
+              )
+            }
           }
         }
         if (!metaName && existsSync(manifestPathJson)) {
@@ -1872,6 +1946,11 @@ export class AddonLoader implements IAddonReloader {
               return false
             }
             parsedCapabilities = capabilitiesResult.success
+            if (Array.isArray(parsed.allowedDomains)) {
+              parsedAllowedDomains = parsed.allowedDomains.filter(
+                (entry): entry is string => isNonEmptyString(entry),
+              )
+            }
           }
         }
       } catch (manifestReadErr) {
@@ -1922,6 +2001,7 @@ export class AddonLoader implements IAddonReloader {
           shortDescription: '',
           description: '',
           capabilities: parsedCapabilities,
+          allowedDomains: parsedAllowedDomains,
         }
       }
 

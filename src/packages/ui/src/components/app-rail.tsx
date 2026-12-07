@@ -10,7 +10,7 @@ import {
   Settings,
 } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
@@ -103,6 +103,7 @@ export function AppRail({
 }) {
   const { workspaces } = useWorkspace()
   const location = useLocation()
+  const navigate = useNavigate()
   const bridge = useHostBridge()
   const { setSelectedWorkspaceId } = useTimerSettings()
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -147,15 +148,22 @@ export function AppRail({
               location.pathname === `/workspaces/${workspace.id}` ||
               location.pathname.startsWith(`/workspaces/${workspace.id}/`)
 
+            const baseWorkspacePath = `/workspaces/${workspace.id}`
+
             return (
               <NavLink
                 key={workspace.id}
-                to={targetPath}
-                onClick={() => {
+                to={baseWorkspacePath}
+                onClick={(event) => {
                   setSelectedWorkspaceId(workspace.id)
                   bridge.events.emit('workspace:switched', {
                     workspaceId: workspace.id,
                   })
+
+                  if (targetPath !== baseWorkspacePath) {
+                    event.preventDefault()
+                    navigate(targetPath)
+                  }
                 }}
                 onMouseEnter={() => setHoveredId(workspace.id)}
                 className={cn(

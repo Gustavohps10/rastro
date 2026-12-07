@@ -9,6 +9,8 @@ import { automationsSchema } from '@/local-db/schemas/automations-schema'
 import { kanbanColumnsSchema } from '@/local-db/schemas/kanban-column-schema'
 import { kanbanTaskColumnsSchema } from '@/local-db/schemas/kanban-task-columns-schema'
 import { metadataSyncSchema } from '@/local-db/schemas/metadata-sync-schema'
+import { punchBalancesSchema } from '@/local-db/schemas/punch-balances-schema'
+import { punchDaysSchema } from '@/local-db/schemas/punch-days-schema'
 import { tasksSyncSchema } from '@/local-db/schemas/tasks-sync-schema'
 import { timeEntriesSyncSchema } from '@/local-db/schemas/time-entries-sync-schema'
 
@@ -268,6 +270,16 @@ export const getOrCreateDatabase = async (
         },
         automations: {
           schema: automationsSchema,
+        },
+        punchDays: {
+          schema: punchDaysSchema,
+          migrationStrategies: {
+            1: (document) => document,
+            2: (document) => document,
+          },
+        },
+        punchBalances: {
+          schema: punchBalancesSchema,
         },
       })
       console.log('[SYNC][db] addCollections OK', { name: dbName })

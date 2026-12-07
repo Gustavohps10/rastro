@@ -6,6 +6,8 @@ import { AutomationRxDBDTO } from '@/local-db/schemas/automations-schema'
 import { KanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-column-schema'
 import { TaskKanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-task-columns-schema'
 import { SyncMetadataRxDBDTO } from '@/local-db/schemas/metadata-sync-schema'
+import { PunchBalanceRxDBDTO } from '@/local-db/schemas/punch-balances-schema'
+import { PunchDayRxDBDTO } from '@/local-db/schemas/punch-days-schema'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
 
@@ -30,6 +32,8 @@ export type AppCollections = {
   kanbanColumns: RxCollection<KanbanColumnRxDBDTO>
   kanbanTaskColumns: RxCollection<TaskKanbanColumnRxDBDTO>
   automations: RxCollection<AutomationRxDBDTO>
+  punchDays: RxCollection<PunchDayRxDBDTO>
+  punchBalances: RxCollection<PunchBalanceRxDBDTO>
 }
 
 export type AppDatabase = RxDatabase<AppCollections>

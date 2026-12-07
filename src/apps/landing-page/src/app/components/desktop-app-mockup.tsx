@@ -467,6 +467,39 @@ const mockBridgeClient: IHostBridge = {
         },
       },
     }),
+    punchGetDay: async ({ body }) =>
+      mockSuccess({
+        date: body.date,
+        marks: [],
+        workedSeconds: 0,
+        breakSeconds: 0,
+        dayStatus: 'normal',
+      }),
+    punchListDays: async () => mockSuccess([]),
+    punchRecordMark: async ({ body }) =>
+      mockSuccess({
+        date: body.date,
+        marks: [],
+        workedSeconds: 0,
+        breakSeconds: 0,
+        dayStatus: 'normal',
+      }),
+    punchDeleteMark: async ({ body }) =>
+      mockSuccess({
+        date: body.date,
+        marks: [],
+        workedSeconds: 0,
+        breakSeconds: 0,
+        dayStatus: 'normal',
+      }),
+    punchListProviders: async () => mockSuccess([]),
+    punchSyncRange: async () => mockSuccess([]),
+    punchGetBalance: async () => mockSuccess(null),
+    punchTriggerRemote: async () => ({
+      isSuccess: false,
+      statusCode: 503,
+      error: 'REMOTE_PUNCH_NOT_SUPPORTED',
+    }),
   },
   events: {
     on: () => () => {},

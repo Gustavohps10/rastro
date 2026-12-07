@@ -1,6 +1,7 @@
 import {
   ChartColumnBig,
   Eye,
+  Fingerprint,
   LayoutDashboard,
   ListTodo,
   Puzzle,
@@ -77,6 +78,13 @@ export function WorkspaceLayout() {
     }
     if (location.pathname.includes('calendar')) {
       return [...base, { label: 'Pessoal' }, { label: 'Calendário' }]
+    }
+    if (location.pathname.includes('punch')) {
+      return [
+        ...base,
+        { label: 'Pessoal' },
+        { label: 'Ponto', icon: Fingerprint },
+      ]
     }
     if (location.pathname.includes('addons')) {
       return [

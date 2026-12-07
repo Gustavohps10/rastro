@@ -135,6 +135,32 @@ export class ConnectAddonConnectionService implements IConnectAddonConnectionUse
       })
     }
 
+    if (authenticator.method === 'webSession') {
+      const result = await this.connectionLifecycleCoordinator.connect({
+        workspaceId: input.workspaceId,
+        connectionInstanceId: input.connectionInstanceId,
+        addonId: targetAddonId,
+        profile,
+        method: 'authorized',
+        authorizationRole: authInput.authorizationRole,
+        authProfileId: authInput.authProfileId,
+        configuration: authInput.configuration,
+        authenticate: async () => {
+          return authenticator.authenticate(
+            {
+              workspaceId: input.workspaceId,
+              connectionInstanceId: input.connectionInstanceId,
+            },
+            authInput.configuration,
+          )
+        },
+      })
+      if (result.isFailure()) return result.forwardFailure()
+      return Either.success({
+        identity: result.success.identity,
+      })
+    }
+
     if (authenticator.method !== 'credentials') {
       return Either.failure(
         AppError.ValidationError('UNSUPPORTED_AUTHENTICATION_METHOD'),

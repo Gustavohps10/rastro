@@ -39,6 +39,7 @@ export interface IAddonManifest {
   iconUrl?: string
   sourceUrl?: string
   homepage?: string
+  allowedDomains?: readonly string[]
   tags?: string[]
   screenshots?: AddonScreenshot[]
   downloadUrl?: string

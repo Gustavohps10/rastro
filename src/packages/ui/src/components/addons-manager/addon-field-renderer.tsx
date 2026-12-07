@@ -11,8 +11,8 @@ import {
   type ConfiguredFieldMapping,
 } from '@rastrokit/application'
 import { useQueryClient } from '@tanstack/react-query'
-import { Folder, Loader2, SlidersHorizontal } from 'lucide-react'
-import { ReactNode, useState } from 'react'
+import { Folder, Loader2, Lock, SlidersHorizontal } from 'lucide-react'
+import { ReactNode, useEffect, useState } from 'react'
 
 import {
   MappingConfigModal,
@@ -169,6 +169,16 @@ function AddonFieldControl({
     isLoading: boolean
     result?: AddonActionResponse
   }>({ isOpen: false, isLoading: false })
+  const [isEditingCredential, setIsEditingCredential] = useState(false)
+
+  useEffect(() => {
+    if (
+      credentialConfigured &&
+      (value === undefined || value === null || value === '')
+    ) {
+      setIsEditingCredential(false)
+    }
+  }, [credentialConfigured, value])
 
   let fieldValue: AddonSettingValue | undefined = value
   if (fieldValue === undefined && field.scope !== 'credential') {
@@ -709,38 +719,109 @@ function AddonFieldControl({
     )
   }
 
+  const isMaskedCredential =
+    field.type === 'password' &&
+    field.scope === 'credential' &&
+    credentialConfigured &&
+    !isEditingCredential &&
+    (fieldValue === undefined ||
+      fieldValue === null ||
+      String(fieldValue).length === 0)
+
+  if (isMaskedCredential) {
+    return (
+      <div className="flex flex-col gap-1.5 py-2">
+        <label className="text-sm font-medium">{field.label}</label>
+        <div
+          data-testid={`addon-field-configured-${field.id}`}
+          className="border-border/80 bg-muted/25 flex h-9 items-center justify-between gap-2 rounded-md border px-3"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Lock className="text-muted-foreground size-3.5 shrink-0" />
+            <span
+              aria-label="Credencial configurada no Vault"
+              className="text-foreground/80 font-mono text-sm tracking-widest select-none"
+            >
+              ••••••••••••
+            </span>
+            <Badge
+              variant="outline"
+              className="text-muted-foreground border-border/80 h-5 px-1.5 text-[10px] font-normal"
+            >
+              Configurada
+            </Badge>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 shrink-0 px-2 text-xs"
+            disabled={disabled}
+            onClick={() => setIsEditingCredential(true)}
+            data-testid={`addon-field-edit-credential-${field.id}`}
+          >
+            Alterar
+          </Button>
+        </div>
+        {field.description && (
+          <p className="text-muted-foreground text-xs">{field.description}</p>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-1.5 py-2">
       <label className="text-sm font-medium">{field.label}</label>
-      <Input
-        type={
-          field.type === 'password'
-            ? 'password'
-            : field.type === 'number'
-              ? 'number'
-              : 'text'
-        }
-        disabled={disabled}
-        value={
-          fieldValue !== undefined && fieldValue !== null
-            ? String(fieldValue)
-            : ''
-        }
-        onChange={(e) => {
-          const val = e.target.value
-          if (field.type === 'number') {
-            onChange(field.id, val === '' ? '' : Number(val))
-            return
+      <div className="flex items-center gap-2">
+        <Input
+          type={
+            field.type === 'password'
+              ? 'password'
+              : field.type === 'number'
+                ? 'number'
+                : 'text'
           }
-          onChange(field.id, val)
-        }}
-        placeholder={
-          field.scope === 'credential' && credentialConfigured
-            ? 'Credencial configurada; deixe em branco para manter'
-            : field.placeholder
-        }
-        data-testid={`addon-field-input-${field.id}`}
-      />
+          disabled={disabled}
+          value={
+            fieldValue !== undefined && fieldValue !== null
+              ? String(fieldValue)
+              : ''
+          }
+          onChange={(e) => {
+            const val = e.target.value
+            if (field.type === 'number') {
+              onChange(field.id, val === '' ? '' : Number(val))
+              return
+            }
+            onChange(field.id, val)
+          }}
+          placeholder={
+            field.scope === 'credential' && credentialConfigured
+              ? 'Digite o novo valor ou cancele para manter'
+              : field.placeholder
+          }
+          data-testid={`addon-field-input-${field.id}`}
+        />
+        {field.type === 'password' &&
+          field.scope === 'credential' &&
+          credentialConfigured &&
+          isEditingCredential && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 shrink-0 text-xs"
+              disabled={disabled}
+              onClick={() => {
+                onChange(field.id, '')
+                setIsEditingCredential(false)
+              }}
+            >
+              Cancelar
+            </Button>
+          )}
+      </div>
       {field.description && (
         <p className="text-muted-foreground text-xs">{field.description}</p>
       )}

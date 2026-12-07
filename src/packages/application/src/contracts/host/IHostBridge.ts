@@ -85,6 +85,18 @@ import type {
   SaveLocalMetadataRequest,
   TaskReferenceLookupRequest,
 } from '../core/CoreContext'
+import type {
+  CorePunchBalance,
+  CorePunchDay,
+  CorePunchDeleteMarkRequest,
+  CorePunchGetBalanceRequest,
+  CorePunchGetDayRequest,
+  CorePunchListDaysRequest,
+  CorePunchProviderSummary,
+  CorePunchRecordMarkRequest,
+  CorePunchSyncRangeRequest,
+  CorePunchTriggerRemoteRequest,
+} from '../core/ICorePunchAPI'
 export type {
   CoreConnection,
   CoreConnectionScope,
@@ -763,6 +775,36 @@ export interface ICoreBridgeAPI {
   getMetadata(
     request: IRequest<CoreConnectionScope>,
   ): Promise<ViewModel<CoreMetadata>>
+
+  punchGetDay(
+    request: IRequest<CorePunchGetDayRequest>,
+  ): Promise<ViewModel<CorePunchDay>>
+
+  punchListDays(
+    request: IRequest<CorePunchListDaysRequest>,
+  ): Promise<ViewModel<readonly CorePunchDay[]>>
+
+  punchRecordMark(
+    request: IRequest<CorePunchRecordMarkRequest>,
+  ): Promise<ViewModel<CorePunchDay>>
+
+  punchDeleteMark(
+    request: IRequest<CorePunchDeleteMarkRequest>,
+  ): Promise<ViewModel<CorePunchDay>>
+
+  punchListProviders(): Promise<ViewModel<readonly CorePunchProviderSummary[]>>
+
+  punchSyncRange(
+    request: IRequest<CorePunchSyncRangeRequest>,
+  ): Promise<ViewModel<readonly CorePunchDay[]>>
+
+  punchGetBalance(
+    request: IRequest<CorePunchGetBalanceRequest>,
+  ): Promise<ViewModel<CorePunchBalance | null>>
+
+  punchTriggerRemote(
+    request: IRequest<CorePunchTriggerRemoteRequest>,
+  ): Promise<ViewModel<CorePunchDay>>
 }
 
 export interface IHostBridge {

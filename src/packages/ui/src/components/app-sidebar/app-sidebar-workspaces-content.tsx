@@ -4,6 +4,7 @@ import {
   ChartColumnBig,
   ChevronRight,
   Eye,
+  Fingerprint,
   FolderGit2,
   Layers,
   ListTodo,
@@ -74,6 +75,11 @@ const personalItems: NavItem[] = [
     title: 'Entrada de Tempo',
     path: 'time-entries',
     icon: Timer,
+  },
+  {
+    title: 'Ponto',
+    path: 'punch',
+    icon: Fingerprint,
   },
   {
     title: 'Observar',

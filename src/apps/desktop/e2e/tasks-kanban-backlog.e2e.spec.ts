@@ -166,6 +166,30 @@ test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', (
     await detailDialog.getByRole('button', { name: 'Fechar' }).click()
     await expect(detailDialog).not.toBeVisible({ timeout: 5000 })
 
+    // 7b. Transforma a segunda coluna em Automática (Bloqueada), valida preview, cards populados e ausência de + Adicionar
+    const secondColMenuBtn = page
+      .locator('[data-testid^="kanban-column-menu-"]')
+      .nth(1)
+    await expect(secondColMenuBtn).toBeVisible({ timeout: 5000 })
+    await secondColMenuBtn.click()
+    await page.getByRole('button', { name: 'Configurar coluna' }).click()
+
+    const ruleDialog = page.getByTestId('kanban-column-rule-dialog')
+    await expect(ruleDialog).toBeVisible({ timeout: 5000 })
+    await ruleDialog.getByTestId('kanban-rule-mode-automatic').click()
+    await expect(
+      ruleDialog.getByTestId('kanban-rule-preview-count'),
+    ).toContainText(/[1-9]\d* tarefas? correspond/, { timeout: 5000 })
+    await ruleDialog.getByTestId('kanban-rule-save-btn').click()
+    await expect(ruleDialog).not.toBeVisible({ timeout: 5000 })
+
+    await expect(
+      page.locator('[data-testid^="kanban-column-auto-badge-"]').first(),
+    ).toBeVisible({ timeout: 10000 })
+    await expect(
+      page.locator('[data-testid^="kanban-column-locked-footer-"]').first(),
+    ).toContainText('Bloqueada (automática)')
+
     // 8. Alterna para Backlog e valida que lista as tarefas do workspace
     const backlogTab = page.locator('a:has-text("Backlog")').first()
     await expect(backlogTab).toBeVisible({ timeout: 10000 })
@@ -195,6 +219,26 @@ test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', (
       timeout: 5000,
     })
     await page.keyboard.press('Escape')
+
+    // Valida abertura da sidebar lateral de filtros por conexão no Backlog
+    const backlogFiltersBtn = page.getByTestId('backlog-filters-toggle-btn')
+    await expect(backlogFiltersBtn).toBeVisible({ timeout: 5000 })
+    await backlogFiltersBtn.click()
+
+    const backlogSidebar = page.getByTestId('task-lookup-filters-sidebar')
+    await expect(backlogSidebar).toBeVisible({ timeout: 5000 })
+    const backlogConnToggle = backlogSidebar
+      .locator('[data-testid^="task-lookup-connection-toggle-"]')
+      .first()
+    await expect(backlogConnToggle).toBeVisible({ timeout: 5000 })
+    await backlogConnToggle.click()
+    await expect(page.locator('[data-testid^="backlog-task-id-"]')).toHaveCount(
+      0,
+      { timeout: 5000 },
+    )
+    await backlogConnToggle.click()
+    await expect(firstBacklogIdBtn).toBeVisible({ timeout: 10000 })
+    await backlogFiltersBtn.click()
 
     // Valida abertura do TaskDetailDialog clicando na tarefa no Backlog
     await firstBacklogIdBtn.click()

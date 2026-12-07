@@ -94,6 +94,7 @@ export function CardShadow({ dragging }: { dragging: DOMRect }) {
 export const CardDisplay = memo(function CardDisplay({
   card,
   onTaskClick,
+  locked = false,
   state,
   outerRef,
   innerRef,
@@ -101,6 +102,7 @@ export const CardDisplay = memo(function CardDisplay({
 }: {
   card: TCard
   onTaskClick?: (task: TCard['task']) => void
+  locked?: boolean
   state: TCardState
   outerRef?: React.MutableRefObject<HTMLDivElement | null>
   innerRef?: MutableRefObject<HTMLDivElement | null>
@@ -162,14 +164,16 @@ export const CardDisplay = memo(function CardDisplay({
         {/* Linha 1: Identidade à esquerda (Drag + Ícone do Provedor + #ID) e Status neutro à direita */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <div
-              ref={handleRef}
-              onClick={(event) => event.stopPropagation()}
-              className="text-muted-foreground/40 group-hover/card:text-muted-foreground hover:text-foreground -ml-1 cursor-grab p-0.5 transition-colors active:cursor-grabbing"
-              aria-label="Arrastar tarefa"
-            >
-              <GripVertical className="size-3.5" />
-            </div>
+            {!locked && (
+              <div
+                ref={handleRef}
+                onClick={(event) => event.stopPropagation()}
+                className="text-muted-foreground/40 group-hover/card:text-muted-foreground hover:text-foreground -ml-1 cursor-grab p-0.5 transition-colors active:cursor-grabbing"
+                aria-label="Arrastar tarefa"
+              >
+                <GripVertical className="size-3.5" />
+              </div>
+            )}
 
             <div
               data-testid={`kanban-card-provider-icon-${task.sourceId}`}
@@ -282,10 +286,12 @@ export const Card = memo(function Card({
   card,
   columnId,
   onTaskClick,
+  locked = false,
 }: {
   card: TCard
   columnId: string
   onTaskClick?: (task: TCard['task']) => void
+  locked?: boolean
 }) {
   const outerRef = useRef<HTMLDivElement | null>(null)
   const innerRef = useRef<HTMLDivElement | null>(null)
@@ -293,6 +299,8 @@ export const Card = memo(function Card({
   const [state, setState] = useState<TCardState>(idle)
 
   useEffect(() => {
+    if (locked) return
+
     const outer = outerRef.current
     const inner = innerRef.current
     const handle = handleRef.current
@@ -385,7 +393,7 @@ export const Card = memo(function Card({
         },
       }),
     )
-  }, [card, columnId])
+  }, [card, columnId, locked])
 
   return (
     <>
@@ -395,6 +403,7 @@ export const Card = memo(function Card({
         handleRef={handleRef}
         state={state}
         card={card}
+        locked={locked}
         onTaskClick={onTaskClick}
       />
       {state.type === 'preview'

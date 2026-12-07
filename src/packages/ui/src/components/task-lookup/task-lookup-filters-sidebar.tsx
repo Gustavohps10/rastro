@@ -107,16 +107,18 @@ interface TaskLookupFiltersSidebarProps {
   connections: readonly TaskLookupConnectionOption[]
   metadataByConnection: ConnectionMetadataById
   filtersByConnection: Record<string, ConnectionFilterState>
-  sortOrder: TaskLookupSortOrder
+  sortOrder?: TaskLookupSortOrder
   onlyMyTasks: boolean
   activeFilterCount: number
-  onSortOrderChange: (order: TaskLookupSortOrder) => void
+  showSort?: boolean
+  onSortOrderChange?: (order: TaskLookupSortOrder) => void
   onOnlyMyTasksChange: (value: boolean) => void
   onUpdateConnectionFilter: (
     connectionId: string,
     updater: (prev: ConnectionFilterState) => ConnectionFilterState,
   ) => void
   onResetAll: () => void
+  className?: string
 }
 
 export function TaskLookupFiltersSidebar({
@@ -124,13 +126,15 @@ export function TaskLookupFiltersSidebar({
   connections,
   metadataByConnection,
   filtersByConnection,
-  sortOrder,
+  sortOrder = 'desc',
   onlyMyTasks,
   activeFilterCount,
+  showSort = true,
   onSortOrderChange,
   onOnlyMyTasksChange,
   onUpdateConnectionFilter,
   onResetAll,
+  className,
 }: TaskLookupFiltersSidebarProps) {
   const enabledCount = connections.filter(
     (connection) =>
@@ -146,6 +150,7 @@ export function TaskLookupFiltersSidebar({
         open
           ? 'border-border/40 w-[300px] border-l opacity-100'
           : 'pointer-events-none w-0 border-l-0 opacity-0',
+        className,
       )}
     >
       {/* Sidebar Header */}
@@ -176,37 +181,39 @@ export function TaskLookupFiltersSidebar({
             Geral
           </h3>
 
-          <div className="space-y-1">
-            <span className="text-muted-foreground block text-[11px] font-medium">
-              Ordenação
-            </span>
-            <Select
-              value={sortOrder}
-              onValueChange={(value) => {
-                if (value === 'desc' || value === 'asc') {
-                  onSortOrderChange(value)
-                }
-              }}
-            >
-              <SelectTrigger
-                data-testid="task-lookup-sort-select"
-                className="bg-background border-border/60 h-8 w-full text-xs font-medium shadow-none focus:ring-0"
+          {showSort && onSortOrderChange && (
+            <div className="space-y-1">
+              <span className="text-muted-foreground block text-[11px] font-medium">
+                Ordenação
+              </span>
+              <Select
+                value={sortOrder}
+                onValueChange={(value) => {
+                  if (value === 'desc' || value === 'asc') {
+                    onSortOrderChange(value)
+                  }
+                }}
               >
-                <div className="flex items-center gap-1.5">
-                  <Clock className="text-muted-foreground size-3.5 shrink-0" />
-                  <SelectValue placeholder="Ordenar por" />
-                </div>
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="desc" className="text-xs">
-                  Mais recentes primeiro
-                </SelectItem>
-                <SelectItem value="asc" className="text-xs">
-                  Mais antigas primeiro
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+                <SelectTrigger
+                  data-testid="task-lookup-sort-select"
+                  className="bg-background border-border/60 h-8 w-full text-xs font-medium shadow-none focus:ring-0"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="text-muted-foreground size-3.5 shrink-0" />
+                    <SelectValue placeholder="Ordenar por" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="desc" className="text-xs">
+                    Mais recentes primeiro
+                  </SelectItem>
+                  <SelectItem value="asc" className="text-xs">
+                    Mais antigas primeiro
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <label className="border-border/60 bg-background hover:bg-accent/30 flex cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition-colors">
             <span className="text-foreground flex items-center gap-2 text-xs font-medium">

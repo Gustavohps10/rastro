@@ -148,7 +148,7 @@ export function Board({
           )
           const home: TColumn | undefined = data.columns[homeColumnIndex]
 
-          if (!home) {
+          if (!home || home.isAutomatic) {
             return
           }
           const cardIndexInHome = home.cards.findIndex(

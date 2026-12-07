@@ -1,16 +1,7 @@
 'use client'
 
 import type { ColumnDef, Row } from '@tanstack/react-table'
-import {
-  ArrowUpDown,
-  CalendarIcon,
-  CircleDashed,
-  Clock,
-  Ellipsis,
-  ExternalLink,
-  Eye,
-  Text,
-} from 'lucide-react'
+import { CalendarIcon, Ellipsis, ExternalLink, Eye, Text } from 'lucide-react'
 import * as React from 'react'
 
 import { SafeAddonLogo } from '@/components/addons-manager/addons-manager-view'
@@ -27,22 +18,7 @@ import {
 import { formatDate } from '@/lib/format'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
-interface StatusOption {
-  readonly id: string
-  readonly name: string
-}
-
-interface PriorityOption {
-  readonly id: string
-  readonly name: string
-}
-
 interface GetTasksTableColumnsProps {
-  readonly allstatus: readonly StatusOption[]
-  readonly allPriorities: readonly PriorityOption[]
-  readonly statusCounts: Record<string, number>
-  readonly priorityCounts: Record<string, number>
-  readonly estimatedHoursRange: { readonly min: number; readonly max: number }
   readonly providerLogoByDataSourceId: ReadonlyMap<string, string>
   readonly onInspectTask: (task: SyncTaskRxDBDTO) => void
 }
@@ -55,11 +31,6 @@ function getInitials(name: string): string {
 }
 
 export function getTasksTableColumns({
-  allstatus,
-  allPriorities,
-  statusCounts,
-  priorityCounts,
-  estimatedHoursRange,
   providerLogoByDataSourceId,
   onInspectTask,
 }: GetTasksTableColumnsProps): ColumnDef<SyncTaskRxDBDTO>[] {
@@ -189,15 +160,8 @@ export function getTasksTableColumns({
       },
       meta: {
         label: 'Status',
-        variant: 'multiSelect',
-        options: allstatus.map((status) => ({
-          label: status.name,
-          value: status.name,
-          count: statusCounts[status.name] || 0,
-        })),
-        icon: CircleDashed,
       },
-      enableColumnFilter: true,
+      enableColumnFilter: false,
       enableSorting: true,
     },
     {
@@ -221,15 +185,8 @@ export function getTasksTableColumns({
       },
       meta: {
         label: 'Prioridade',
-        variant: 'multiSelect',
-        options: allPriorities.map((priority) => ({
-          label: priority.name,
-          value: priority.name,
-          count: priorityCounts[priority.name] || 0,
-        })),
-        icon: ArrowUpDown,
       },
-      enableColumnFilter: true,
+      enableColumnFilter: false,
       enableSorting: true,
     },
     {
@@ -282,12 +239,8 @@ export function getTasksTableColumns({
       },
       meta: {
         label: 'Horas estimadas',
-        variant: 'range',
-        range: [estimatedHoursRange.min, estimatedHoursRange.max],
-        unit: 'h',
-        icon: Clock,
       },
-      enableColumnFilter: true,
+      enableColumnFilter: false,
       enableSorting: true,
     },
     {

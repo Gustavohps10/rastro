@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MangoQuerySelector } from 'rxdb'
 
 import type { TaskConnectionOption } from '@/components/task-connection-select'
 import { getTaskConnectionOption } from '@/components/task-connection-select'
@@ -46,6 +45,7 @@ import { useDataSourceConnections } from '@/contexts/DataSourceConnectionsContex
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { useHostBridge } from '@/hooks'
 import { useRemoteTaskSearch } from '@/hooks/use-remote-task-search'
+import { buildMultiConnectionTaskSelector } from '@/lib/multi-connection-task-query'
 import { mapCoreTaskToRxDB } from '@/lib/tasks-enrichment'
 import { cn } from '@/lib/utils'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
@@ -429,94 +429,16 @@ export function TaskLookup({
 
         if (!db) return emptyLookupPage()
 
-        const andConditions: MangoQuerySelector<SyncTaskRxDBDTO>[] = [
-          { _deleted: { $ne: true } },
-        ]
+        const selector = buildMultiConnectionTaskSelector({
+          connectionIds: enabledConnections.map((connection) => connection.id),
+          filtersByConnection,
+          onlyMyTasks,
+          memberIdsByConnection,
+          currentUserId,
+          searchTerm: debouncedSearch,
+        })
 
-        if (debouncedSearch) {
-          const literal = debouncedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-          andConditions.push({
-            $or: [
-              { title: { $regex: literal, $options: 'i' } },
-              { sourceId: { $regex: literal, $options: 'i' } },
-            ],
-          })
-        }
-
-        const connectionBranches: MangoQuerySelector<SyncTaskRxDBDTO>[] = []
-
-        for (const connection of enabledConnections) {
-          const filter = getConnectionFilterState(
-            filtersByConnection,
-            connection.id,
-          )
-          const branchConditions: MangoQuerySelector<SyncTaskRxDBDTO>[] = [
-            { connectionInstanceId: connection.id },
-          ]
-
-          if (filter.statusIds.length > 0) {
-            branchConditions.push({
-              'status.id': { $in: filter.statusIds },
-            })
-          }
-
-          if (filter.priorityIds.length > 0) {
-            branchConditions.push({
-              'priority.id': { $in: filter.priorityIds },
-            })
-          }
-
-          if (filter.trackerIds.length > 0) {
-            branchConditions.push({
-              'tracker.id': { $in: filter.trackerIds },
-            })
-          }
-
-          if (filter.roleIds.length > 0) {
-            branchConditions.push({
-              participants: {
-                $elemMatch: { 'role.id': { $in: filter.roleIds } },
-              },
-            })
-          }
-
-          if (onlyMyTasks) {
-            let memberId = memberIdsByConnection[connection.id]
-            if (!memberId && currentUserId && currentUserId !== 'me') {
-              memberId = currentUserId
-            }
-
-            if (!memberId) continue
-
-            branchConditions.push({
-              $or: [
-                { participants: { $elemMatch: { id: memberId } } },
-                { 'assignedTo.id': memberId },
-              ],
-            })
-          }
-
-          if (branchConditions.length === 1) {
-            connectionBranches.push(branchConditions[0])
-            continue
-          }
-
-          connectionBranches.push({ $and: branchConditions })
-        }
-
-        if (connectionBranches.length === 0) return emptyLookupPage()
-
-        if (connectionBranches.length === 1) {
-          andConditions.push(connectionBranches[0])
-        }
-
-        if (connectionBranches.length > 1) {
-          andConditions.push({ $or: connectionBranches })
-        }
-
-        const selector: MangoQuerySelector<SyncTaskRxDBDTO> = {
-          $and: andConditions,
-        }
+        if (!selector) return emptyLookupPage()
 
         const docs = await db.tasks
           .find({
@@ -726,7 +648,7 @@ export function TaskLookup({
           <DialogTitle className="sr-only">Buscar tarefas</DialogTitle>
 
           {/* Main Modal Card: Left List + Docked Right Sidebar */}
-          <div className="bg-card/95 border-border/50 flex min-w-0 flex-1 overflow-hidden rounded-lg border shadow-2xl backdrop-blur-xl">
+          <div className="bg-card/95 border-border/50 relative z-10 flex min-w-0 flex-1 overflow-hidden rounded-lg border shadow-2xl backdrop-blur-xl">
             {/* Left Column: Clean Search + Virtualized List + Footer */}
             <div className="flex min-w-0 flex-1 flex-col">
               {/* Clean Search Header */}
@@ -938,8 +860,8 @@ export function TaskLookup({
             />
           </div>
 
-          {/* Right-Edge Docked Tab ("Etiqueta à direita do modal") */}
-          <div className="-ml-px flex shrink-0 items-start pt-14">
+          {/* Right-Edge Docked Tab ("Etiqueta atrás do modal") */}
+          <div className="relative z-0 -ml-1 flex shrink-0 items-start pt-14">
             <button
               type="button"
               data-testid="task-lookup-filters-tab"
@@ -947,8 +869,8 @@ export function TaskLookup({
               onClick={() => setFiltersSidebarOpen((prev) => !prev)}
               title="Expandir ou recolher filtros por conexão"
               className={cn(
-                'border-border/50 bg-card/95 hover:bg-accent/70 text-foreground flex cursor-pointer flex-col items-center gap-2 rounded-r-lg border border-l-0 px-2 py-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors select-none',
-                filtersSidebarOpen && 'bg-accent/50',
+                'border-border/60 bg-muted/95 hover:bg-accent text-foreground flex cursor-pointer flex-col items-center gap-2 rounded-r-lg border border-l-0 py-3 pr-2 pl-3 text-xs font-semibold shadow-md transition-colors select-none',
+                filtersSidebarOpen && 'bg-accent',
               )}
             >
               <SlidersHorizontal className="text-muted-foreground size-3.5 shrink-0" />

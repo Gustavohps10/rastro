@@ -256,6 +256,12 @@ export const getOrCreateDatabase = async (
         },
         kanbanColumns: {
           schema: kanbanColumnsSchema,
+          migrationStrategies: {
+            1: (document) => ({
+              ...document,
+              mode: 'manual',
+            }),
+          },
         },
         kanbanTaskColumns: {
           schema: kanbanTaskColumnsSchema,

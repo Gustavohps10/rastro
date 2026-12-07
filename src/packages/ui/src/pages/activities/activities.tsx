@@ -7,11 +7,11 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import {
-  CableIcon,
   CopyIcon,
   CopyPlusIcon,
   MoveRightIcon,
   PencilIcon,
+  SlidersHorizontal,
   TrashIcon,
 } from 'lucide-react'
 import { Suspense, useCallback, useMemo, useState } from 'react'
@@ -19,7 +19,6 @@ import { DeepReadonly, MangoQuerySelector } from 'rxdb'
 import { toast } from 'sonner'
 
 import { Loader } from '@/components'
-import AutomationModal from '@/components/automation-modal'
 import { Board } from '@/components/dnd/board'
 import { TBoard, TCard, TColumn } from '@/components/dnd/data'
 import { TaskLookup } from '@/components/task-lookup'
@@ -36,10 +35,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useDataSourceConnections } from '@/contexts/DataSourceConnectionsContext'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { useProviderLogos } from '@/hooks/use-provider-logos'
 import { useWorkspaceConnectionsFilter } from '@/hooks/use-workspace-connections-filter'
 import { connectionScopeKey, isNoneScope } from '@/lib/connection-scope'
+import { buildMultiConnectionTaskSelector } from '@/lib/multi-connection-task-query'
 import { KanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-column-schema'
 import { TaskKanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-task-columns-schema'
 import {
@@ -48,8 +49,16 @@ import {
 } from '@/local-db/schemas/metadata-sync-schema'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
+import {
+  KanbanColumnRuleDialog,
+  type KanbanColumnRuleSavePayload,
+} from '@/pages/activities/components/kanban-column-rule-dialog'
 import { TaskDetailDialog } from '@/pages/activities/components/task-detail-dialog'
-import { AppDatabase, useSyncStore } from '@/stores/syncStore'
+import {
+  AppDatabase,
+  useConnectionsWithSync,
+  useSyncStore,
+} from '@/stores/syncStore'
 
 type TaskWithTimeEntries = SyncTaskRxDBDTO & {
   timeEntries: SyncTimeEntryRxDBDTO[]
@@ -185,12 +194,14 @@ function useOptimizedBoard({
   kanbanColumns,
   kanbanRelations,
   tasks,
+  autoTaskIdsByColumn,
   metadata,
   providerLogoByDataSourceId,
 }: {
   kanbanColumns: DeepReadonly<KanbanColumnRxDBDTO[]>
   kanbanRelations: DeepReadonly<TaskKanbanColumnRxDBDTO[]>
   tasks: TaskWithTimeEntries[]
+  autoTaskIdsByColumn: ReadonlyMap<string, string[]>
   metadata: DeepReadonly<SyncMetadataRxDBDTO> | null
   providerLogoByDataSourceId: ReadonlyMap<string, string>
 }): TBoard {
@@ -207,7 +218,14 @@ function useOptimizedBoard({
     const columnTasksMap = new Map<string, TCard[]>()
     kanbanColumns.forEach((col) => columnTasksMap.set(col.id, []))
 
+    const automaticColumnIds = new Set(
+      kanbanColumns
+        .filter((col) => col.mode === 'automatic')
+        .map((col) => col.id),
+    )
+
     kanbanRelations.forEach((rel) => {
+      if (automaticColumnIds.has(rel.columnId)) return
       const task = tasksMap.get(rel.taskId)
       if (!task) return
       const list = columnTasksMap.get(rel.columnId)
@@ -221,6 +239,32 @@ function useOptimizedBoard({
     })
 
     const columns: TColumn[] = kanbanColumns.map((col) => {
+      const isAutomatic = col.mode === 'automatic'
+
+      if (isAutomatic) {
+        const autoIds = autoTaskIdsByColumn.get(col.id) ?? []
+        const autoCards: TCard[] = []
+
+        for (const taskId of autoIds) {
+          const task = tasksMap.get(taskId)
+          if (!task) continue
+          autoCards.push({
+            task: task as SyncTaskRxDBDTO,
+            metadata: (metadata ?? {}) as SyncMetadataRxDBDTO,
+            providerLogoUrl: providerLogoByDataSourceId.get(task.dataSourceId),
+          })
+        }
+
+        return {
+          id: col.id,
+          title: col.name,
+          position: col.order,
+          cards: autoCards,
+          isLoading: false,
+          isAutomatic: true,
+        }
+      }
+
       const cards = columnTasksMap.get(col.id) ?? []
       cards.sort((a, b) => {
         const pa = relationsMap.get(a.task.id)?.position ?? 0
@@ -234,6 +278,7 @@ function useOptimizedBoard({
         position: col.order,
         cards,
         isLoading: false,
+        isAutomatic: false,
       }
     })
 
@@ -242,6 +287,7 @@ function useOptimizedBoard({
     kanbanColumns,
     kanbanRelations,
     tasks,
+    autoTaskIdsByColumn,
     metadata,
     providerLogoByDataSourceId,
   ])
@@ -259,17 +305,48 @@ function KanbanBoard({
   const deleteColumnMutation = useDeleteColumnMutation(db)
   const reorderColumnsMutation = useReorderColumnsMutation(db)
   const providerLogoByDataSourceId = useProviderLogos()
+  const syncConnections = useConnectionsWithSync()
+  const { dataSourceConnections: dsConnections } = useDataSourceConnections()
 
-  // Estados para gerenciar o Modal de Automação por Coluna, TaskLookup e Modal de Detalhes da Tarefa (Portal único)
-  const [automationModalOpen, setAutomationModalOpen] = useState(false)
-  const [selectedColumnId, setSelectedColumnId] = useState<string | null>(null)
+  // Estados para gerenciar o Modal de Regra por Coluna, TaskLookup e Modal de Detalhes da Tarefa (Portal único)
+  const [ruleDialogColumnId, setRuleDialogColumnId] = useState<string | null>(
+    null,
+  )
   const [addTaskColumnId, setAddTaskColumnId] = useState<string | null>(null)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
 
-  const handleOpenAutomations = useCallback((columnId: string) => {
-    setSelectedColumnId(columnId)
-    setAutomationModalOpen(true)
+  const handleOpenColumnRule = useCallback((columnId: string) => {
+    setRuleDialogColumnId(columnId)
   }, [])
+
+  const memberIdsByConnection = useMemo(() => {
+    const map: Record<string, string | null | undefined> = {}
+
+    syncConnections.forEach((conn) => {
+      if (conn.member?.id) {
+        map[conn.connectionId] = String(conn.member.id)
+      }
+    })
+
+    workspace.connections?.forEach((conn) => {
+      if (conn.member?.id && !map[conn.id]) {
+        map[conn.id] = String(conn.member.id)
+      }
+    })
+
+    dsConnections.forEach((conn) => {
+      if (conn.member?.id && !map[conn.connectionId]) {
+        map[conn.connectionId] = String(conn.member.id)
+      }
+    })
+
+    return map
+  }, [syncConnections, workspace.connections, dsConnections])
+
+  const allWorkspaceConnectionIds = useMemo(
+    () => dsConnections.map((conn) => conn.connectionId),
+    [dsConnections],
+  )
 
   const handleOpenAddTask = useCallback((columnId: string) => {
     setAddTaskColumnId(columnId)
@@ -317,30 +394,108 @@ function KanbanBoard({
     [kanbanRelations],
   )
 
-  const { data: tasks } = useSuspenseQuery({
+  const autoColumns = useMemo(
+    () =>
+      kanbanColumns.filter(
+        (col) => col.mode === 'automatic' && col.autoRule !== undefined,
+      ),
+    [kanbanColumns],
+  )
+
+  const autoColumnsSignature = useMemo(
+    () => autoColumns.map((col) => `${col.id}:${col.updatedAt}`).join('|'),
+    [autoColumns],
+  )
+
+  const { data: kanbanTasksBundle } = useSuspenseQuery({
     queryKey: [
       'tasks',
       'kanban',
       dbName,
       connectionScopeKey(scope),
       relationTaskIds,
+      autoColumnsSignature,
+      allWorkspaceConnectionIds.join(','),
     ],
-    queryFn: async (): Promise<TaskWithTimeEntries[]> => {
-      if (isNone || relationTaskIds.length === 0) return []
+    queryFn: async (): Promise<{
+      tasks: TaskWithTimeEntries[]
+      autoTaskIdsByColumn: Map<string, string[]>
+    }> => {
+      const emptyResult = {
+        tasks: [] as TaskWithTimeEntries[],
+        autoTaskIdsByColumn: new Map<string, string[]>(),
+      }
+
+      if (isNone) return emptyResult
+      if (relationTaskIds.length === 0 && autoColumns.length === 0) {
+        return emptyResult
+      }
+
       const tasksCol = db.collections?.tasks ?? db.tasks
-      if (!tasksCol || db.closed) return []
+      if (!tasksCol || db.closed) return emptyResult
 
-      const selector: MangoQuerySelector<SyncTaskRxDBDTO> = {
-        _deleted: { $ne: true },
-        id: { $in: relationTaskIds },
+      const taskMap = new Map<string, SyncTaskRxDBDTO>()
+
+      if (relationTaskIds.length > 0) {
+        const selector: MangoQuerySelector<SyncTaskRxDBDTO> = {
+          _deleted: { $ne: true },
+          id: { $in: relationTaskIds },
+        }
+
+        if (scope.kind === 'subset') {
+          selector.connectionInstanceId = { $in: scope.ids }
+        }
+
+        const manualDocs = await tasksCol.find({ selector }).exec()
+        for (const doc of manualDocs) {
+          const taskObj = doc.toJSON() as SyncTaskRxDBDTO
+          taskMap.set(taskObj.id, taskObj)
+        }
       }
 
-      if (scope.kind === 'subset') {
-        selector.connectionInstanceId = { $in: scope.ids }
+      const autoTaskIdsByColumn = new Map<string, string[]>()
+      const scopedConnectionIds =
+        scope.kind === 'subset'
+          ? allWorkspaceConnectionIds.filter((id) => scope.ids.includes(id))
+          : allWorkspaceConnectionIds
+
+      for (const col of autoColumns) {
+        const rule = col.autoRule
+        if (!rule) continue
+
+        const selector = buildMultiConnectionTaskSelector({
+          connectionIds: scopedConnectionIds,
+          filtersByConnection: rule.connections,
+          onlyMyTasks: rule.onlyMyTasks,
+          memberIdsByConnection,
+        })
+
+        if (!selector) {
+          autoTaskIdsByColumn.set(col.id, [])
+          continue
+        }
+
+        const autoDocs = await tasksCol
+          .find({
+            selector,
+            sort: [{ updatedAt: rule.sortOrder }],
+          })
+          .exec()
+
+        const ids: string[] = []
+        for (const doc of autoDocs) {
+          const taskObj = doc.toJSON() as SyncTaskRxDBDTO
+          ids.push(taskObj.id)
+          taskMap.set(taskObj.id, taskObj)
+        }
+
+        autoTaskIdsByColumn.set(col.id, ids)
       }
 
-      const taskDocs = await tasksCol.find({ selector }).exec()
-      if (taskDocs.length === 0) return []
+      const allTaskIds = Array.from(taskMap.keys())
+      if (allTaskIds.length === 0) {
+        return { tasks: [], autoTaskIdsByColumn }
+      }
 
       const timeEntriesCol = db.collections?.timeEntries ?? db.timeEntries
       const timeEntriesByTaskId = new Map<string, SyncTimeEntryRxDBDTO[]>()
@@ -350,7 +505,7 @@ function KanbanBoard({
           .find({
             selector: {
               _deleted: { $ne: true },
-              'task.id': { $in: relationTaskIds },
+              'task.id': { $in: allTaskIds },
             },
           })
           .exec()
@@ -370,15 +525,19 @@ function KanbanBoard({
         }
       }
 
-      return taskDocs.map((doc) => {
-        const taskObj = doc.toJSON() as SyncTaskRxDBDTO
-        return {
+      const tasks: TaskWithTimeEntries[] = Array.from(taskMap.values()).map(
+        (taskObj) => ({
           ...taskObj,
           timeEntries: timeEntriesByTaskId.get(taskObj.id) ?? [],
-        }
-      })
+        }),
+      )
+
+      return { tasks, autoTaskIdsByColumn }
     },
   })
+
+  const tasks = kanbanTasksBundle.tasks
+  const autoTaskIdsByColumn = kanbanTasksBundle.autoTaskIdsByColumn
 
   const { data: metadata } = useSuspenseQuery({
     queryKey: ['metadata', dbName, connectionScopeKey(scope)],
@@ -448,6 +607,7 @@ function KanbanBoard({
         order: maxOrder + 1,
         workspaceId: workspace.id,
         isActive: true,
+        mode: 'manual',
         createdAt: now,
         updatedAt: now,
       })
@@ -474,7 +634,7 @@ function KanbanBoard({
       setLoadingColumnId(columnForDeletion.id)
       await deleteColumnMutation.mutateAsync(columnForDeletion.id)
       setIsDeleteAlertOpen(false)
-    } catch (err) {
+    } catch {
       toast.error('Erro ao deletar coluna.')
     } finally {
       setIsDeleting(false)
@@ -534,10 +694,39 @@ function KanbanBoard({
     [addTaskColumnId, db, kanbanRelations, queryClient],
   )
 
+  const selectedRuleColumn = useMemo(() => {
+    if (!ruleDialogColumnId) return null
+    return kanbanColumns.find((col) => col.id === ruleDialogColumnId) ?? null
+  }, [kanbanColumns, ruleDialogColumnId])
+
+  const handleSaveColumnRule = useCallback(
+    async ({ columnId, mode, autoRule }: KanbanColumnRuleSavePayload) => {
+      if (db.closed) return
+      const doc = await db.kanbanColumns.findOne(columnId).exec()
+      if (!doc) return
+
+      await doc.patch({
+        mode,
+        autoRule: mode === 'automatic' ? autoRule : undefined,
+        updatedAt: new Date().toISOString(),
+      })
+
+      await queryClient.invalidateQueries({ queryKey: ['kanbanColumns'] })
+      await queryClient.invalidateQueries({ queryKey: ['tasks', 'kanban'] })
+      toast.success(
+        mode === 'automatic'
+          ? 'Configuração da coluna automática salva!'
+          : 'Coluna alterada para modo manual!',
+      )
+    },
+    [db, queryClient],
+  )
+
   const board = useOptimizedBoard({
     kanbanColumns,
     kanbanRelations,
     tasks,
+    autoTaskIdsByColumn,
     metadata,
     providerLogoByDataSourceId,
   })
@@ -548,10 +737,16 @@ function KanbanBoard({
       columns: board.columns.map((col) => ({
         ...col,
         isLoading: col.id === loadingColumnId || isReordering,
+        onConfigureRule: handleOpenColumnRule,
         actions: [
           {
             title: 'Gerenciar Coluna',
             items: [
+              {
+                label: 'Configurar coluna',
+                icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+                onClick: (column: TColumn) => handleOpenColumnRule(column.id),
+              },
               {
                 label: 'Renomear',
                 icon: <PencilIcon className="h-3.5 w-3.5" />,
@@ -572,31 +767,26 @@ function KanbanBoard({
               },
             ],
           },
-          {
-            title: 'Cards',
-            items: [
-              {
-                label: 'Novo Card',
-                icon: <CopyPlusIcon className="h-3.5 w-3.5" />,
-                onClick: () => {},
-              },
-              {
-                label: 'Mover Todos os Cards',
-                icon: <MoveRightIcon className="h-3.5 w-3.5" />,
-                onClick: () => {},
-              },
-            ],
-          },
-          {
-            title: 'Avançado',
-            items: [
-              {
-                label: 'Automação',
-                icon: <CableIcon className="h-3.5 w-3.5" />,
-                onClick: (column: TColumn) => handleOpenAutomations(column.id),
-              },
-            ],
-          },
+          ...(col.isAutomatic
+            ? []
+            : [
+                {
+                  title: 'Cards',
+                  items: [
+                    {
+                      label: 'Adicionar Tarefa',
+                      icon: <CopyPlusIcon className="h-3.5 w-3.5" />,
+                      onClick: (column: TColumn) =>
+                        handleOpenAddTask(column.id),
+                    },
+                    {
+                      label: 'Mover Todos os Cards',
+                      icon: <MoveRightIcon className="h-3.5 w-3.5" />,
+                      onClick: () => {},
+                    },
+                  ],
+                },
+              ]),
         ],
         onChange: async (changedColumn: TColumn) => {
           const { id, title } = changedColumn
@@ -613,7 +803,7 @@ function KanbanBoard({
             }
             await queryClient.invalidateQueries({ queryKey: ['kanbanColumns'] })
             toast.success('Nome da coluna atualizado!')
-          } catch (err) {
+          } catch {
             toast.error('Falha ao atualizar nome.')
           } finally {
             setLoadingColumnId(null)
@@ -628,23 +818,21 @@ function KanbanBoard({
     loadingColumnId,
     isReordering,
     handleReorderColumns,
-    handleOpenAutomations,
+    handleOpenColumnRule,
+    handleOpenAddTask,
   ])
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      {/* Modal de Automação injetado globalmente na página */}
-      <Suspense fallback={null}>
-        {selectedColumnId && (
-          <AutomationModal
-            workspaceId={workspace.id}
-            columnId={selectedColumnId}
-            allColumns={kanbanColumns}
-            open={automationModalOpen}
-            onOpenChange={setAutomationModalOpen}
-          />
-        )}
-      </Suspense>
+      {/* Modal único em Portal para configurar coluna manual ou automática */}
+      <KanbanColumnRuleDialog
+        column={selectedRuleColumn}
+        open={selectedRuleColumn !== null}
+        onOpenChange={(open) => {
+          if (!open) setRuleDialogColumnId(null)
+        }}
+        onSave={handleSaveColumnRule}
+      />
 
       {/* Modal único em Portal para buscar/adicionar tarefa na coluna */}
       <TaskLookup

@@ -14,6 +14,8 @@ export type TColumn = {
   actions?: ColumnActionGroup[]
   position: number
   isLoading: boolean
+  isAutomatic?: boolean
+  onConfigureRule?: (columnId: string) => void
   onChange?: (column: TColumn) => void
 }
 

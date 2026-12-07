@@ -10,7 +10,7 @@ import { preserveOffsetOnSource } from '@atlaskit/pragmatic-drag-and-drop/elemen
 import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview'
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'
 import { unsafeOverflowAutoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/unsafe-overflow/element'
-import { Ellipsis, PlusIcon } from 'lucide-react'
+import { Ellipsis, Lock, PlusIcon, SlidersHorizontal } from 'lucide-react'
 import { memo, useContext, useEffect, useRef, useState } from 'react'
 import invariant from 'tiny-invariant'
 
@@ -75,6 +75,7 @@ const CardList = memo(function CardList({
       key={card.task.id}
       card={card}
       columnId={column.id}
+      locked={Boolean(column.isAutomatic)}
       onTaskClick={onTaskClick}
     />
   ))
@@ -204,6 +205,10 @@ export function Column({
         element: outer,
         getData: () => data,
         canDrop({ source }) {
+          if (column.isAutomatic) {
+            return isDraggingAColumn({ source })
+          }
+
           return isDraggingACard({ source }) || isDraggingAColumn({ source })
         },
         getIsSticky: () => true,
@@ -318,6 +323,18 @@ export function Column({
                 <span className="bg-muted/70 text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums">
                   {column.cards.length}
                 </span>
+                {column.isAutomatic && (
+                  <button
+                    type="button"
+                    data-testid={`kanban-column-auto-badge-${column.id}`}
+                    onClick={() => column.onConfigureRule?.(column.id)}
+                    title="Coluna automática bloqueada — clique para editar os filtros"
+                    className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold transition-colors"
+                  >
+                    <Lock className="size-2.5" />
+                    <span>Auto</span>
+                  </button>
+                )}
               </div>
             )}
             {isEditing && (
@@ -344,6 +361,7 @@ export function Column({
                       type="button"
                       size="icon"
                       variant="ghost"
+                      data-testid={`kanban-column-menu-${column.id}`}
                       className="text-foreground h-7 w-7 p-1"
                     >
                       <Ellipsis size={16} /> 
@@ -397,14 +415,35 @@ export function Column({
                 <CardShadow dragging={state.dragging} /> 
               </div>
             ) : null}
-            <button
-              type="button"
-              data-testid={`kanban-column-add-task-${column.id}`}
-              onClick={() => onAddTask?.(column.id)}
-              className="text-muted-foreground hover:bg-primary/10 dark:hover:bg-primary/10 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium"
-            >
-              <PlusIcon size={16} /> Adicionar
-            </button>
+            {!column.isAutomatic && (
+              <button
+                type="button"
+                data-testid={`kanban-column-add-task-${column.id}`}
+                onClick={() => onAddTask?.(column.id)}
+                className="text-muted-foreground hover:bg-primary/10 dark:hover:bg-primary/10 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium"
+              >
+                <PlusIcon size={16} /> Adicionar
+              </button>
+            )}
+            {column.isAutomatic && (
+              <div
+                data-testid={`kanban-column-locked-footer-${column.id}`}
+                className="border-border/40 text-muted-foreground flex items-center justify-between gap-2 border-t pt-2 text-[11px]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="size-3 opacity-70" />
+                  <span>Bloqueada (automática)</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => column.onConfigureRule?.(column.id)}
+                  className="hover:text-foreground inline-flex cursor-pointer items-center gap-1 font-medium transition-colors"
+                >
+                  <SlidersHorizontal className="size-3" />
+                  <span>Editar filtros</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

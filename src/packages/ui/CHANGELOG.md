@@ -1,5 +1,20 @@
 ﻿# @rastrokit/ui
 
+## 1.18.0
+
+### Minor Changes
+
+- aa45d39: Introduce locked automatic Kanban columns powered by per-connection multi-select filters with live match-count preview and RxDB schema v1 migration (removing legacy automation modal and hook), align Backlog filters with the same docked right-side per-connection filter sidebar and shared multi-connection query builder (removing single-connection toolbar filters and redundant full-table scans), and tuck the `TaskLookup` right-edge filter tab behind the modal border.
+- 719540f: Add provider-agnostic Punch API (`ICorePunchAPI`, `IPunchProvider`, `IAddonPunchAPI`) with time bank balances, optional OS geolocation, and offline-first remote punch queueing; add isolated Electron Web Session host authentication (`IAddonWebSessionAPI`); add RxDB `punchDays` and `punchBalances` collections, the Core Punch & Shift Reconciliation UI with Time Entries coverage overlay, masked Vault credential fields in addon settings, and preserve canonical workspace `href` in `AppRail`.
+
+### Patch Changes
+
+- 5cefb29: Remove PRO items from the workspace sidebar, fix collapsed/expanded icon alignment with a compact 44px collapsed width, persist sidebar open/collapsed state in `localStorage`, and preserve the active sub-route when switching workspaces in the app rail.
+- e217ad5: Unify global page spacing and sidebar navigation order, redesign the Kanban board (dotted canvas, contained horizontal scroll, provider-agnostic cards with provider logo, and N+1 query removal), refactor the Backlog table (`#sourceId` with provider logo, neutral badges, fluid layout on sidebar collapse, and fixed initial sort), add a single Portal `TaskDetailDialog` with journals, and rewrite `TaskLookup` with dynamic-height virtual scrolling and a docked right-side multi-select filter sidebar isolated per connection.
+- Updated dependencies [719540f]
+  - @rastrokit/application@2.7.0
+  - @rastrokit/sdk@0.18.0
+
 ## 1.17.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 ﻿# @rastrokit/ui
 
+## 1.18.1
+
+### Patch Changes
+
+- Updated dependencies [71992dd]
+  - @rastrokit/sdk@0.18.1
+
 ## 1.18.0
 
 ### Minor Changes

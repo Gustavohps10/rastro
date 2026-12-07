@@ -1,5 +1,12 @@
 ﻿# @rastrokit/desktop
 
+## 0.19.1
+
+### Patch Changes
+
+- @rastrokit/adapters@1.6.2
+- @rastrokit/ui@1.18.1
+
 ## 0.19.0
 
 ### Minor Changes

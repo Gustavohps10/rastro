@@ -70,10 +70,19 @@ describe('CreateWorkspaceService', () => {
 
     expect(result.isSuccess()).toBe(true)
     expect(result.success.name).toBe(input.name)
+    expect(result.success.status).toBe('configured')
+    expect(result.success.connections).toEqual([])
     expect(result.success.avatarUrl).toBeUndefined()
     expect(fileStorageMock.write).not.toHaveBeenCalled()
     expect(fileManagerMock.getMimeType).not.toHaveBeenCalled()
     expect(workspacesRepositoryMock.create).toHaveBeenCalledOnce()
+    expect(workspacesRepositoryMock.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: result.success.id,
+        status: 'configured',
+        connections: [],
+      }),
+    )
   })
 
   it('should create a workspace without description successfully', async () => {

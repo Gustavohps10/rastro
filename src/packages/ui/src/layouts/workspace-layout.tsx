@@ -134,7 +134,7 @@ export function WorkspaceLayout() {
         <main className="flex h-full flex-1 flex-col overflow-hidden">
           {/* Barra Superior Twenty com Sidebar Trigger e Breadcrumbs (topo contínuo de ponta a ponta) */}
           <div className="border-border/60 bg-background/95 z-20 flex h-9 shrink-0 items-center justify-between border-b px-3 backdrop-blur-sm select-none">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger className="hover:bg-muted/70 text-muted-foreground hover:text-foreground h-6.5 w-6.5 rounded-md transition-colors" />
               <div className="bg-border/60 h-3.5 w-px" />
               <PageHeaderBreadcrumb items={breadcrumbItems} />

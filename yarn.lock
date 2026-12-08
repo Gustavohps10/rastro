@@ -2121,6 +2121,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fastify/deepmerge@npm:^3.2.1":
+  version: 3.2.4
+  resolution: "@fastify/deepmerge@npm:3.2.4"
+  checksum: 10c0/3c6187e910c220de902ec09de7b51894e439a49431b4a8cdbabce07342f93411de8b12530365fc8fc4dd430e1a614b5d6bbd296854c4efeeed2352d37aad8763
+  languageName: node
+  linkType: hard
+
 "@firebase/ai@npm:1.4.1":
   version: 1.4.1
   resolution: "@firebase/ai@npm:1.4.1"
@@ -2679,7 +2686,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@floating-ui/react-dom@npm:^2.0.0, @floating-ui/react-dom@npm:^2.1.2, @floating-ui/react-dom@npm:^2.1.9":
+"@floating-ui/react-dom@npm:^2.0.0, @floating-ui/react-dom@npm:^2.1.2, @floating-ui/react-dom@npm:^2.1.8, @floating-ui/react-dom@npm:^2.1.9":
   version: 2.1.9
   resolution: "@floating-ui/react-dom@npm:2.1.9"
   dependencies:
@@ -2811,6 +2818,33 @@ __metadata:
   version: 0.1.1
   resolution: "@fumari/image-size@npm:0.1.1"
   checksum: 10c0/80f645cfffd67f3fd4e25897e2a0c1f65c0f4a786b512c48b0f0c897d5d6e19779b4b1467aae1e0012650bc1a9ee63478775cf93dc05a3de617c32278ce34624
+  languageName: node
+  linkType: hard
+
+"@gilbarbara/deep-equal@npm:^0.4.1":
+  version: 0.4.1
+  resolution: "@gilbarbara/deep-equal@npm:0.4.1"
+  checksum: 10c0/7b271db0f18a8b008e72eb6c5d5d900de17065a05cffd84be6d2989618a3161948ea67ec9583c937e83e9f8722af38426d31ffb3cdff3e9a4cc710901728a8a8
+  languageName: node
+  linkType: hard
+
+"@gilbarbara/hooks@npm:^0.11.0":
+  version: 0.11.0
+  resolution: "@gilbarbara/hooks@npm:0.11.0"
+  dependencies:
+    "@gilbarbara/deep-equal": "npm:^0.4.1"
+  peerDependencies:
+    react: 16.8 - 19
+  checksum: 10c0/0344b3dfbdd0d439e5ed852b4ad41ef66cfb8cad5a5699495f6154dd8074f478f58ec53c41358fe0c3230389f2862ba080bc48ffa2ff40d73b1e63341cb53f80
+  languageName: node
+  linkType: hard
+
+"@gilbarbara/types@npm:^0.2.2":
+  version: 0.2.2
+  resolution: "@gilbarbara/types@npm:0.2.2"
+  dependencies:
+    type-fest: "npm:^4.1.0"
+  checksum: 10c0/c998bfb41ff84b5640fcb0cd47d2bdf963c7d36792673edddc469d5a1752a5f7105697e79d34db69062562ae3506283c2474ca14785af652610d8abe17ddbef3
   languageName: node
   linkType: hard
 
@@ -5956,7 +5990,6 @@ __metadata:
     "@rastrokit/application": "workspace:*"
     "@rastrokit/sdk": "workspace:*"
     "@rastrokit/shared": "workspace:*"
-    "@stepperize/react": "npm:^6.1.0"
     "@tanstack/react-query": "npm:^5.77.2"
     "@tanstack/react-table": "npm:^8.21.3"
     "@tanstack/react-virtual": "npm:^3.13.12"
@@ -5992,6 +6025,7 @@ __metadata:
     react-day-picker: "npm:9.11.1"
     react-hook-form: "npm:^7.54.2"
     react-icons: "npm:^5.5.0"
+    react-joyride: "npm:^3.2.0"
     react-markdown: "npm:^10.0.0"
     recharts: "npm:^2.15.1"
     remark-gfm: "npm:^4.0.1"
@@ -6574,26 +6608,6 @@ __metadata:
   version: 0.3.0
   resolution: "@standard-schema/utils@npm:0.3.0"
   checksum: 10c0/6eb74cd13e52d5fc74054df51e37d947ef53f3ab9e02c085665dcca3c38c60ece8d735cebbdf18fbb13c775fbcb9becb3f53109b0e092a63f0f7389ce0993fd0
-  languageName: node
-  linkType: hard
-
-"@stepperize/core@npm:2.1.0":
-  version: 2.1.0
-  resolution: "@stepperize/core@npm:2.1.0"
-  peerDependencies:
-    typescript: ">=5.0.2"
-  checksum: 10c0/6b42916939dd7ac51ac97b1315df2514b8fc22873b53a35483a43f24ee4f7f6fd14d771f34c1362ba6b29bd313bd541d1b6fcba5bf754007b94f2849b250de1e
-  languageName: node
-  linkType: hard
-
-"@stepperize/react@npm:^6.1.0":
-  version: 6.1.0
-  resolution: "@stepperize/react@npm:6.1.0"
-  dependencies:
-    "@stepperize/core": "npm:2.1.0"
-  peerDependencies:
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/f459aa095aaada65dd6a4a29d9270cea403a68b5544c24951730eac87ff968a89668ebdea56878cad61e07f8be2f9ac8f420d5f1c756c41880b5c358a3c880a8
   languageName: node
   linkType: hard
 
@@ -15027,6 +15041,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"is-lite@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "is-lite@npm:2.0.0"
+  checksum: 10c0/fc53d48666dd4e60de42b7d31f13f4e1bd52e458318504582138b797243dfe3b12fa4f32a52c8cbec2164fcc56ce0447d37ec7d07e5e5a655db247c851f8a247
+  languageName: node
+  linkType: hard
+
 "is-map@npm:^2.0.3":
   version: 2.0.3
   resolution: "is-map@npm:2.0.3"
@@ -19536,6 +19557,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-innertext@npm:^1.1.5":
+  version: 1.1.5
+  resolution: "react-innertext@npm:1.1.5"
+  peerDependencies:
+    "@types/react": ">=0.0.0 <=99"
+    react: ">=0.0.0 <=99"
+  checksum: 10c0/45335918ac83334133a9fa0df4ce109e0d4a45d54b783a8eaec88811b36dd5c3bbb5d9a6af2da1eed518a6f325a6ffae4be7bd30878596e0ec1760b231a8e0ee
+  languageName: node
+  linkType: hard
+
 "react-is@npm:^16.13.1, react-is@npm:^16.7.0":
   version: 16.13.1
   resolution: "react-is@npm:16.13.1"
@@ -19554,6 +19585,27 @@ __metadata:
   version: 18.3.1
   resolution: "react-is@npm:18.3.1"
   checksum: 10c0/f2f1e60010c683479e74c63f96b09fb41603527cd131a9959e2aee1e5a8b0caf270b365e5ca77d4a6b18aae659b60a86150bb3979073528877029b35aecd2072
+  languageName: node
+  linkType: hard
+
+"react-joyride@npm:^3.2.0":
+  version: 3.2.0
+  resolution: "react-joyride@npm:3.2.0"
+  dependencies:
+    "@fastify/deepmerge": "npm:^3.2.1"
+    "@floating-ui/react-dom": "npm:^2.1.8"
+    "@gilbarbara/deep-equal": "npm:^0.4.1"
+    "@gilbarbara/hooks": "npm:^0.11.0"
+    "@gilbarbara/types": "npm:^0.2.2"
+    is-lite: "npm:^2.0.0"
+    react-innertext: "npm:^1.1.5"
+    scroll: "npm:^3.0.1"
+    scrollparent: "npm:^2.1.0"
+    use-sync-external-store: "npm:^1.6.0"
+  peerDependencies:
+    react: 16.8 - 19
+    react-dom: 16.8 - 19
+  checksum: 10c0/0f70a14db9064a411115b3d53e61b766786afc414bff38c8f9ccfc02be18b07b62aac61e30d6b432b46ae7d81d68f4bcd498cc74bb07e0d81d483c1f37f2aaee
   languageName: node
   linkType: hard
 
@@ -20625,6 +20677,20 @@ __metadata:
   dependencies:
     compute-scroll-into-view: "npm:^3.0.2"
   checksum: 10c0/1f46b090e1e04fcfdef1e384f6d7e615f9f84d4176faf4dbba7347cc0a6e491e5d578eaf4dbe9618dd3d8d38efafde58535b3e00f2a21ce4178c14be364850ff
+  languageName: node
+  linkType: hard
+
+"scroll@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "scroll@npm:3.0.1"
+  checksum: 10c0/5b0c98089be0edb43444c7604a4866a0a4c457ac6c3c559b23b9c19e48bb9f977a5876bfeba8e567740b70c05dab75a01cef1a935faf47fdb6a505b538b413ed
+  languageName: node
+  linkType: hard
+
+"scrollparent@npm:^2.1.0":
+  version: 2.1.0
+  resolution: "scrollparent@npm:2.1.0"
+  checksum: 10c0/b377ec5a461f6ed8021f0c3c6b0c76317341c33838f047e91387cdfe0ba4c28aa2a3855240458f9bcf1e18e6c8718540075eb1215fc094496300114f295b2e6b
   languageName: node
   linkType: hard
 
@@ -22096,6 +22162,13 @@ __metadata:
   version: 0.13.1
   resolution: "type-fest@npm:0.13.1"
   checksum: 10c0/0c0fa07ae53d4e776cf4dac30d25ad799443e9eef9226f9fddbb69242db86b08584084a99885cfa5a9dfe4c063ebdc9aa7b69da348e735baede8d43f1aeae93b
+  languageName: node
+  linkType: hard
+
+"type-fest@npm:^4.1.0":
+  version: 4.41.0
+  resolution: "type-fest@npm:4.41.0"
+  checksum: 10c0/f5ca697797ed5e88d33ac8f1fec21921839871f808dc59345c9cf67345bfb958ce41bd821165dbf3ae591cedec2bf6fe8882098dfdd8dc54320b859711a2c1e4
   languageName: node
   linkType: hard
 

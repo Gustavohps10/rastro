@@ -1,16 +1,11 @@
 'use client'
 
-import { HelpCircle, Minus, Square, X } from 'lucide-react'
+import { Minus, Square, X } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 
 import { NotificationsPopover } from '@/components/notifications/notifications-popover'
 import { RuntimeStatusIndicator } from '@/components/settings/system-diagnostics/runtime-status-indicator'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { HelpGuidePopover } from '@/components/workspace-addon-guide'
 import { useHostBridge } from '@/hooks'
 import { useEnvironment } from '@/hooks/use-environment'
 
@@ -142,22 +137,7 @@ export function TitleBar({ title, children }: TitleBarProps) {
           {/* Indicador Canônico de Indisponibilidade do Motor */}
           <RuntimeStatusIndicator />
 
-          <TooltipProvider delayDuration={300}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="text-muted-foreground/70 hover:text-foreground hover:bg-muted/80 pointer-events-auto flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm transition-colors"
-                  aria-label="Ajuda e Documentação"
-                >
-                  <HelpCircle className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-[10px]">
-                Ajuda e Atalhos
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <HelpGuidePopover />
 
           {isWindowsOrLinux && (
             <>

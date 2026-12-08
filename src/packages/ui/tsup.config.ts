@@ -81,7 +81,6 @@ export default defineConfig((options) => ({
     /^@hookform\//,
     /^@maskito\//,
     /^@faker-js\//,
-    /^@stepperize\//,
     /^@xyflow\//,
     /^nuqs\//,
     /^rxdb\//,

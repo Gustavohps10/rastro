@@ -24,10 +24,11 @@ import { dropWorkspaceStorage } from '@/stores/syncStore'
 export function DraftWorkspacesPanel({
   onOpenWorkspace,
 }: {
-  onOpenWorkspace: (id: string) => void
+  onOpenWorkspace: (id: string) => Promise<boolean>
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [openingId, setOpeningId] = useState<string | null>(null)
 
   const bridge = useHostBridge()
   const queryClient = useQueryClient()
@@ -35,11 +36,14 @@ export function DraftWorkspacesPanel({
 
   const draftWorkspaces = workspaces.filter((w) => w.status === 'draft')
 
-  const handleDeleteDraft = async (
-    e: React.MouseEvent,
-    workspaceId: string,
-  ) => {
-    e.stopPropagation()
+  async function handleOpenDraft(workspaceId: string) {
+    setOpeningId(workspaceId)
+    const opened = await onOpenWorkspace(workspaceId)
+    setOpeningId(null)
+    if (opened) setIsOpen(false)
+  }
+
+  const handleDeleteDraft = async (workspaceId: string) => {
     setDeletingId(workspaceId)
 
     try {
@@ -116,15 +120,12 @@ export function DraftWorkspacesPanel({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.9 }}
                         transition={{ delay: i * 0.03 }}
-                        className="group relative"
+                        className="group hover:bg-muted/60 relative flex items-center rounded-lg"
                       >
                         <button
-                          onClick={() => {
-                            onOpenWorkspace(workspace.id)
-                            setIsOpen(false)
-                          }}
-                          disabled={deletingId === workspace.id}
-                          className="hover:bg-muted/60 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-all active:scale-[0.98] disabled:opacity-50"
+                          onClick={() => void handleOpenDraft(workspace.id)}
+                          disabled={Boolean(deletingId || openingId)}
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-all disabled:opacity-50"
                         >
                           <div className="relative shrink-0">
                             <div className="bg-muted h-9 w-9 overflow-hidden rounded-lg border shadow-sm">
@@ -148,39 +149,29 @@ export function DraftWorkspacesPanel({
 
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm leading-none font-semibold">
-                              {workspace.name || 'Sem nome'}
+                              {workspace.name}
                             </p>
                             <p className="text-muted-foreground mt-1.5 flex items-center gap-1 text-[10px] font-medium">
                               <Clock className="size-3" />
-                              Configuração incompleta
+                              {openingId === workspace.id
+                                ? 'Abrindo…'
+                                : 'Retomar workspace'}
                             </p>
                           </div>
 
-                          <div className="flex items-center">
-                            <button
-                              onClick={(e) =>
-                                handleDeleteDraft(e, workspace.id)
-                              }
-                              className={cn(
-                                'hover:bg-destructive/10 hover:text-destructive flex h-7 w-7 items-center justify-center rounded-md transition-all group-hover:opacity-100 sm:opacity-0',
-                                deletingId === workspace.id && 'opacity-100',
-                              )}
-                              title="Remover rascunho"
-                            >
-                              {deletingId === workspace.id ? (
-                                <Loader2 className="size-3 animate-spin" />
-                              ) : (
-                                <Trash2 className="size-3.5" />
-                              )}
-                            </button>
-
-                            <ChevronRight
-                              className={cn(
-                                'text-muted-foreground/40 size-4 transition-all group-hover:translate-x-0.5',
-                                deletingId === workspace.id && 'hidden',
-                              )}
-                            />
-                          </div>
+                          <ChevronRight className="text-muted-foreground/40 size-4 shrink-0" />
+                        </button>
+                        <button
+                          onClick={() => void handleDeleteDraft(workspace.id)}
+                          disabled={Boolean(deletingId || openingId)}
+                          className="hover:bg-destructive/10 hover:text-destructive mr-2 flex size-7 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50"
+                          aria-label={`Remover rascunho ${workspace.name}`}
+                        >
+                          {deletingId === workspace.id ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="size-3.5" />
+                          )}
                         </button>
                       </motion.div>
                     ))}

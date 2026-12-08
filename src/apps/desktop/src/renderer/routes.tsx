@@ -2,7 +2,6 @@ import {
   ActivitiesLayout,
   AddonsLayout,
   AppLayout,
-  HomeLayout,
   TimeEntriesLayout,
   WidgetLayout,
   WorkspaceLayout,
@@ -21,6 +20,7 @@ import {
   TimeEntriesCalendar,
   TimeEntriesTimesheet,
   TimerWidget,
+  WorkspaceEntry,
   WorkspaceSettings,
 } from '@rastrokit/ui/pages'
 import { createHashRouter, Navigate } from 'react-router-dom'
@@ -65,20 +65,10 @@ export const router = createHashRouter([
       {
         errorElement: <Error />,
         children: [
+          { index: true, element: <WorkspaceEntry /> },
           {
-            path: '/',
-            element: <HomeLayout />,
-            children: [
-              {
-                errorElement: <Error />,
-                children: [
-                  { index: true, element: <div>Home</div> },
-                  { path: 'about', element: <div>About</div> },
-                  { path: 'contact', element: <div>Contact</div> },
-                  { path: '*', element: <NotFound /> },
-                ],
-              },
-            ],
+            path: 'workspaces',
+            element: <WorkspaceEntry autoRedirect={false} />,
           },
           {
             path: 'workspaces/:workspaceId',

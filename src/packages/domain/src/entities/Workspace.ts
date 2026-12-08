@@ -176,7 +176,7 @@ export class Workspace extends Entity {
       data.name.trim(),
       now,
       now,
-      'draft',
+      'configured',
       data.description?.trim(),
       data.avatarUrl?.trim(),
       [],

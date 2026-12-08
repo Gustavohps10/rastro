@@ -144,7 +144,7 @@ describe('Workspace Entity', () => {
       expect(workspace.name).toBe('My Rastro Workspace')
       expect(workspace.description).toBe('desc')
       expect(workspace.avatarUrl).toBe('https://avatar.com/img.png')
-      expect(workspace.status).toBe('draft')
+      expect(workspace.status).toBe('configured')
       expect(workspace.createdAt).toEqual(now)
       expect(workspace.updatedAt).toEqual(now)
       expect(workspace.connections).toEqual([])
@@ -796,14 +796,26 @@ describe('Workspace Entity', () => {
   })
 
   describe('Other behavior', () => {
-    it('should mark workspace as configured', () => {
-      const workspace = Workspace.create({
+    it('should open a stored draft with no connections as a configured workspace', () => {
+      const workspace = Workspace.hydrate({
+        id: 'ws-draft',
         name: 'Workspace',
-      }).success
+        status: 'draft',
+        description: undefined,
+        avatarUrl: undefined,
+        connections: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        revision: 1,
+      })
+
+      expect(workspace.status).toBe('draft')
 
       workspace.markAsConfigured()
 
       expect(workspace.status).toBe('configured')
+      expect(workspace.id).toBe('ws-draft')
+      expect(workspace.connections).toEqual([])
     })
 
     it('should handle zod field mapping', () => {

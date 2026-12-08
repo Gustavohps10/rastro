@@ -99,7 +99,16 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
   const { mutateAsync: create, isPending: isCreating } = useMutation({
     mutationFn: async (input: CreateWorkspaceInput) => {
       const response = await bridge.workspaces.create({ body: input })
-      if (!response.isSuccess) throw new Error(response.error)
+      if (!response.isSuccess || !response.data) {
+        if (response.error) {
+          toast.error(response.error)
+          return
+        }
+
+        toast.error('Falha ao criar workspace.')
+        return
+      }
+
       return response.data
     },
     onSuccess: (newWorkspace) => {
@@ -107,7 +116,11 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
 
       queryClient.setQueryData<WorkspaceViewModel[]>(
         workspaceKeys.all,
-        (prev) => (prev ? [...prev, newWorkspace] : [newWorkspace]),
+        (prev) => {
+          if (!prev) return [newWorkspace]
+          if (prev.some(({ id }) => id === newWorkspace.id)) return prev
+          return [...prev, newWorkspace]
+        },
       )
 
       toast.success('Workspace criado com sucesso.')

@@ -1,52 +1,42 @@
-import type { WorkspaceViewModel } from '@rastrokit/sdk'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { WorkspaceViewModel } from '@rastrokit/shared/view-models'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const mockCreate = vi.fn()
-const mockUpdateIdentity = vi.fn()
-const mockGetById = vi.fn()
-const mockMarkConfigured = vi.fn()
-const mockListInstalled = vi.fn()
-
-vi.mock('@/hooks/use-host-bridge', () => ({
-  useHostBridge: () => ({
-    workspaces: {
-      create: mockCreate,
-      updateIdentity: mockUpdateIdentity,
-      getById: mockGetById,
-      markWorkspaceAsConfigured: mockMarkConfigured,
-    },
-    addons: {
-      listInstalled: mockListInstalled,
-    },
-    events: { on: () => () => {}, emit: () => {} },
-  }),
-}))
 
 import { NewWorkspaceDialog } from '@/components/new-workspace-dialog'
 import {
   WorkspaceContext,
-  WorkspaceContextType,
+  type WorkspaceContextType,
 } from '@/contexts/WorkspaceContext'
 
-const backgroundWorkspace: WorkspaceViewModel = {
-  id: 'active-background-id',
-  name: 'Existing Background Workspace',
-  description: 'Background description',
+const create = vi.fn<WorkspaceContextType['create']>()
+const onWorkspaceCreated = vi.fn<(id: string) => void>()
+
+const existingWorkspace: WorkspaceViewModel = {
+  id: 'ws-existing',
+  name: 'Workspace existente',
+  description: 'Descrição existente',
   status: 'configured',
   connections: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 }
 
-const mockWorkspaceContextValue: WorkspaceContextType = {
-  workspace: backgroundWorkspace,
-  workspaces: [backgroundWorkspace],
+const newWorkspace: WorkspaceViewModel = {
+  id: 'ws-new',
+  name: 'Novo projeto',
+  status: 'configured',
+  connections: [],
+  createdAt: new Date(),
+  updatedAt: new Date(),
+}
+
+const context: WorkspaceContextType = {
+  workspace: existingWorkspace,
+  workspaces: [existingWorkspace],
   isLoading: false,
   isLoadingWorkspaces: false,
-  create: async () => undefined,
+  create,
   updateIdentity: async () => undefined,
   remove: async () => undefined,
   isCreating: false,
@@ -54,196 +44,89 @@ const mockWorkspaceContextValue: WorkspaceContextType = {
   isRemoving: false,
 }
 
-function TestContainer({
-  initialOpen = true,
-  workspaceId,
-  onWorkspaceCreated,
-}: {
-  initialOpen?: boolean
-  workspaceId?: string
-  onWorkspaceCreated?: (id: string) => void
-}) {
-  const [isOpen, setIsOpen] = useState(initialOpen)
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  })
+function TestDialog() {
+  const [isOpen, setIsOpen] = useState(true)
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <WorkspaceContext.Provider value={mockWorkspaceContextValue}>
-        <NewWorkspaceDialog
-          isOpen={isOpen}
-          setIsOpen={setIsOpen}
-          workspaceId={workspaceId}
-          onWorkspaceCreated={onWorkspaceCreated}
-        />
-      </WorkspaceContext.Provider>
-    </QueryClientProvider>
+    <WorkspaceContext.Provider value={context}>
+      <button onClick={() => setIsOpen(true)}>Reabrir formulário</button>
+      <NewWorkspaceDialog
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        onWorkspaceCreated={onWorkspaceCreated}
+      />
+    </WorkspaceContext.Provider>
   )
 }
 
-describe('NewWorkspaceDialog and StepperForm Isolation', () => {
+describe('NewWorkspaceDialog', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    mockListInstalled.mockResolvedValue({ isSuccess: true, data: [] })
+    create.mockReset()
+    create.mockResolvedValue(newWorkspace)
+    onWorkspaceCreated.mockClear()
   })
 
-  it('starts with empty fields and does not leak the active background workspace data', () => {
-    render(<TestContainer />)
+  it('creates and opens a workspace with just a name', async () => {
+    render(<TestDialog />)
 
-    const nameInput = screen.getByTestId('workspace-name-input')
-    const textarea = screen.getByPlaceholderText(
-      'Descreva o propósito deste workspace...',
-    )
+    const name = screen.getByRole('textbox', { name: 'Nome' })
+    expect(name).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: /Descrição/ })).toHaveValue('')
 
-    const nameValue =
-      nameInput instanceof HTMLInputElement ? nameInput.value : null
-    const textValue =
-      textarea instanceof HTMLTextAreaElement ? textarea.value : null
-
-    expect(nameValue).toBe('')
-    expect(textValue).toBe('')
-    expect(screen.queryByText('Existing Background Workspace')).toBeNull()
-  })
-
-  it('creates workspace on Step 1 and advances to Step 2 without closing or flickering', async () => {
-    const createdWorkspaceData: WorkspaceViewModel = {
-      id: 'brand-new-ws-id',
-      name: 'Brand New Workspace',
-      description: 'Brand new desc',
-      status: 'draft',
-      connections: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-
-    mockCreate.mockResolvedValue({
-      isSuccess: true,
-      data: createdWorkspaceData,
-    })
-
-    render(<TestContainer />)
-
-    const nameInput = screen.getByTestId('workspace-name-input')
-    fireEvent.change(nameInput, { target: { value: 'Brand New Workspace' } })
-
-    const nextBtn = screen.getByTestId('workspace-stepper-next-btn')
-    expect(nextBtn.textContent).toContain('Criar e Continuar')
-
-    fireEvent.click(nextBtn)
+    fireEvent.change(name, { target: { value: '  Novo projeto  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar workspace' }))
 
     await waitFor(() => {
-      expect(mockCreate).toHaveBeenCalledTimes(1)
+      expect(onWorkspaceCreated).toHaveBeenCalledWith(newWorkspace.id)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+    expect(create).toHaveBeenCalledExactlyOnceWith({
+      name: 'Novo projeto',
+      description: undefined,
+      avatarFile: undefined,
+    })
+  })
 
-    expect(mockCreate).toHaveBeenCalledWith({
-      body: {
-        name: 'Brand New Workspace',
-        description: '',
+  it('validates the name and keeps the form open when creation fails', async () => {
+    create.mockResolvedValue(undefined)
+    render(<TestDialog />)
+
+    const submit = screen.getByRole('button', { name: 'Criar workspace' })
+    fireEvent.click(submit)
+    expect(
+      await screen.findByText('Use pelo menos 3 caracteres.'),
+    ).toBeVisible()
+    expect(create).not.toHaveBeenCalled()
+
+    const name = screen.getByRole('textbox', { name: 'Nome' })
+    fireEvent.change(name, { target: { value: 'Novo projeto' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Descrição/ }), {
+      target: { value: 'Descrição opcional' },
+    })
+    fireEvent.click(submit)
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledExactlyOnceWith({
+        name: 'Novo projeto',
+        description: 'Descrição opcional',
         avatarFile: undefined,
-      },
-    })
-
-    // Dialog must stay open and advance to Step 2
-    await waitFor(() => {
-      expect(screen.getByText('Como deseja iniciar?')).toBeTruthy()
-    })
-
-    // Header now reflects the saved workspace
-    expect(screen.getByText('Brand New Workspace')).toBeTruthy()
+      }),
+    )
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(name).toHaveValue('Novo projeto')
+    expect(onWorkspaceCreated).not.toHaveBeenCalled()
   })
 
-  it('progresses to confirmation step and only activates on finalize', async () => {
-    const onCreated = vi.fn()
-    const createdWorkspaceData: WorkspaceViewModel = {
-      id: 'ws-finish-id',
-      name: 'Complete WS Flow',
-      description: '',
-      status: 'draft',
-      connections: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
+  it('clears unsaved data on cancel', () => {
+    render(<TestDialog />)
 
-    mockCreate.mockResolvedValue({
-      isSuccess: true,
-      data: createdWorkspaceData,
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), {
+      target: { value: 'Nome descartado' },
     })
-    mockMarkConfigured.mockResolvedValue({
-      isSuccess: true,
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reabrir formulário' }))
 
-    render(<TestContainer onWorkspaceCreated={onCreated} />)
-
-    // Step 1: Create
-    const nameInput = screen.getByTestId('workspace-name-input')
-    fireEvent.change(nameInput, { target: { value: 'Complete WS Flow' } })
-    fireEvent.click(screen.getByTestId('workspace-stepper-next-btn'))
-
-    await waitFor(() => {
-      expect(screen.getByText('Como deseja iniciar?')).toBeTruthy()
-    })
-
-    // Step 2: Source selection -> choose preset
-    const presetRadio = screen.getByText('Preset Local')
-    fireEvent.click(presetRadio)
-
-    // Advance to Step 3
-    fireEvent.click(screen.getByTestId('workspace-stepper-next-btn'))
-
-    await waitFor(() => {
-      expect(screen.getByText('Configurações Rápidas')).toBeTruthy()
-    })
-
-    // Advance to Step 4 (Confirmation)
-    fireEvent.click(screen.getByTestId('workspace-stepper-next-btn'))
-
-    // Step 4: Finish button
-    await waitFor(() => {
-      expect(screen.getByTestId('workspace-stepper-finish-btn')).toBeTruthy()
-    })
-
-    fireEvent.click(screen.getByTestId('workspace-stepper-finish-btn'))
-
-    await waitFor(() => {
-      expect(mockMarkConfigured).toHaveBeenCalledWith({
-        body: { workspaceId: 'ws-finish-id' },
-      })
-      expect(onCreated).toHaveBeenCalledWith('ws-finish-id')
-    })
-  })
-
-  it('loads draft workspace data and starts on step 2 when editing a draft workspace', async () => {
-    const draftWorkspace: WorkspaceViewModel = {
-      id: 'existing-draft-id',
-      name: 'My Existing Draft',
-      description: 'Draft description',
-      status: 'draft',
-      connections: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-
-    mockGetById.mockResolvedValue({
-      isSuccess: true,
-      data: draftWorkspace,
-    })
-
-    render(<TestContainer workspaceId="existing-draft-id" />)
-
-    await waitFor(() => {
-      expect(mockGetById).toHaveBeenCalledWith({
-        body: { workspaceId: 'existing-draft-id' },
-      })
-    })
-
-    // Stepper starts on source-selection (Step 2) when editing a draft
-    await waitFor(() => {
-      expect(screen.getByText('Como deseja iniciar?')).toBeTruthy()
-    })
-
-    expect(screen.getByText('My Existing Draft')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('')
+    expect(create).not.toHaveBeenCalled()
   })
 })

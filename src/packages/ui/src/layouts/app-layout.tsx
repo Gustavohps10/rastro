@@ -1,8 +1,11 @@
 'use client'
 
 import type { NavigateMainWindowPayload } from '@rastrokit/application'
+import type { WorkspaceViewModel } from '@rastrokit/shared/view-models'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import { AppRail } from '@/components/app-rail'
 import { DraftWorkspacesPanel } from '@/components/draft-workspace-panel'
@@ -12,9 +15,10 @@ import { GlobalSettingsDialog } from '@/components/settings/global-settings-dial
 import { UpdateModal } from '@/components/settings/update-modal'
 import { TitleBar } from '@/components/title-bar'
 import { Toaster } from '@/components/ui/sonner'
-import { WorkspaceProvider } from '@/contexts/WorkspaceContext'
+import { workspaceKeys, WorkspaceProvider } from '@/contexts/WorkspaceContext'
 import { useHostBridge } from '@/hooks'
 import { useAutoUpdater } from '@/hooks/use-auto-updater'
+import { useTimerSettings } from '@/hooks/use-timer-settings'
 import { GlobalConflictResolutionDialog } from '@/pages/time-entries/components/conflict-resolution-dialog'
 import { DataSourceConnectionsProvider } from '@/providers'
 import { useAddonSettingsDialogStore } from '@/stores/addonSettingsDialogStore'
@@ -27,13 +31,16 @@ export function AppLayout() {
   const isSettingsOpen = useSettingsModalStore((s) => s.isOpen)
   const openSettings = useSettingsModalStore((s) => s.openModal)
   const closeSettings = useSettingsModalStore((s) => s.closeModal)
-  const [editingDraftId, setEditingDraftId] = useState<string | undefined>()
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<
-    string | undefined
-  >()
   const navigate = useNavigate()
   const location = useLocation()
   const bridge = useHostBridge()
+  const queryClient = useQueryClient()
+  const setSelectedWorkspaceId = useTimerSettings(
+    (s) => s.setSelectedWorkspaceId,
+  )
+  const currentWorkspaceId = location.pathname.match(
+    /^\/workspaces\/([^/]+)/,
+  )?.[1]
 
   useAutoUpdater()
 
@@ -46,12 +53,14 @@ export function AppLayout() {
         if (!workspaceId) return
 
         const currentPath = location.pathname
-        if (currentPath.includes(`/workspaces/${workspaceId}`)) return
+        if (currentWorkspaceId === workspaceId) return
+
+        setSelectedWorkspaceId(workspaceId)
 
         if (currentPath.startsWith('/workspaces/')) {
           const parts = currentPath.split('/')
-          const subParts = parts.slice(3).filter(Boolean)
-          if (subParts[0] === 'analytics') {
+          const [section] = parts.slice(3).filter(Boolean)
+          if (section === 'analytics') {
             navigate(`/workspaces/${workspaceId}/analytics`)
             return
           }
@@ -65,7 +74,13 @@ export function AppLayout() {
     )
 
     return () => unsub?.()
-  }, [bridge, navigate, location.pathname])
+  }, [
+    bridge,
+    currentWorkspaceId,
+    navigate,
+    location.pathname,
+    setSelectedWorkspaceId,
+  ])
 
   useEffect(() => {
     if (!bridge?.events?.on) return
@@ -102,15 +117,43 @@ export function AppLayout() {
     return () => unsub?.()
   }, [bridge, navigate])
 
-  const routeWorkspaceId = location.pathname.match(/\/workspaces\/([^/]+)/)?.[1]
-  const currentWorkspaceId = activeWorkspaceId || routeWorkspaceId
-  const isWorkspaceActive = Boolean(
-    currentWorkspaceId && location.pathname.startsWith('/workspaces/'),
-  )
+  function openWorkspaceDialog() {
+    setWorkspaceDialogIsOpen(true)
+  }
 
-  function handleWorkspaceCreated(id: string) {
-    setActiveWorkspaceId(id)
+  function openWorkspace(id: string) {
+    setSelectedWorkspaceId(id)
     navigate(`/workspaces/${id}/time-entries`)
+  }
+
+  async function resumeDraft(id: string): Promise<boolean> {
+    const result = await bridge.workspaces
+      .markWorkspaceAsConfigured({
+        body: { workspaceId: id },
+      })
+      .catch(() => undefined)
+
+    if (!result?.isSuccess) {
+      if (result?.error) {
+        toast.error(result.error)
+        return false
+      }
+
+      toast.error('Não foi possível abrir o workspace.')
+      return false
+    }
+
+    queryClient.setQueryData<WorkspaceViewModel[]>(
+      workspaceKeys.all,
+      (workspaces) =>
+        workspaces?.map((workspace) => {
+          if (workspace.id !== id) return workspace
+          return { ...workspace, status: 'configured' }
+        }),
+    )
+    await queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(id) })
+    openWorkspace(id)
+    return true
   }
 
   return (
@@ -118,17 +161,13 @@ export function AppLayout() {
       <DataSourceConnectionsProvider>
         <SyncProvider>
           <div className="bg-background text-foreground flex h-screen w-screen flex-col overflow-hidden select-none">
-            <TitleBar>{isWorkspaceActive && <Header />}</TitleBar>
+            <TitleBar>{currentWorkspaceId && <Header />}</TitleBar>
 
             <main className="mt-1.5 flex min-h-0 flex-1 overflow-hidden">
               <NewWorkspaceDialog
                 isOpen={workspaceDialogIsOpen}
-                setIsOpen={(open) => {
-                  setWorkspaceDialogIsOpen(open)
-                  if (!open) setEditingDraftId(undefined)
-                }}
-                workspaceId={editingDraftId}
-                onWorkspaceCreated={handleWorkspaceCreated}
+                onClose={() => setWorkspaceDialogIsOpen(false)}
+                onWorkspaceCreated={openWorkspace}
               />
               <GlobalSettingsDialog
                 isOpen={isSettingsOpen}
@@ -139,24 +178,16 @@ export function AppLayout() {
               <UpdateModal />
               {/* Sidebar */}
               <AppRail
-                onNewWorkspaceClick={() => {
-                  setEditingDraftId(undefined)
-                  setWorkspaceDialogIsOpen(true)
-                }}
+                onNewWorkspaceClick={openWorkspaceDialog}
                 onSettingsClick={() => openSettings('about')}
                 onAddonsClick={() => openSettings('addons-browse')}
               />
 
               {/* Painel de drafts */}
-              <DraftWorkspacesPanel
-                onOpenWorkspace={(id) => {
-                  setEditingDraftId(id)
-                  setWorkspaceDialogIsOpen(true)
-                }}
-              />
+              <DraftWorkspacesPanel onOpenWorkspace={resumeDraft} />
 
               <section className="flex flex-1 overflow-hidden rounded-tl-md border-t border-l">
-                <Outlet />
+                <Outlet context={{ openWorkspaceDialog }} />
               </section>
             </main>
             <Toaster />

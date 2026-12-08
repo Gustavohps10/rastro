@@ -111,32 +111,44 @@ export function AppRail({
   return (
     <nav
       onMouseLeave={() => setHoveredId(null)}
-      className="relative flex h-full w-[72px] flex-col items-center space-y-3 py-4 select-none"
+      className="relative flex h-full w-[72px] shrink-0 flex-col items-center gap-3 py-4 select-none"
     >
       {/* Home */}
       <NavLink
-        to="/"
+        to="/workspaces"
         end
+        aria-label="Início"
+        title="Workspaces"
+        data-testid="app-rail-home-btn"
         onMouseEnter={() => setHoveredId('home')}
         className={({ isActive }) =>
-          cn(sidebarButtonVariants({ isActive }), 'shrink-0')
+          cn(
+            sidebarButtonVariants({
+              isActive: isActive || location.pathname === '/',
+            }),
+            'shrink-0',
+          )
         }
       >
-        {({ isActive }) => (
-          <>
-            <RailIndicators
-              isActive={isActive}
-              isHovered={hoveredId === 'home'}
-            />
-            <HomeIcon className="size-5" />
-          </>
-        )}
+        {({ isActive }) => {
+          const isHomeActive = isActive || location.pathname === '/'
+
+          return (
+            <>
+              <RailIndicators
+                isActive={isHomeActive}
+                isHovered={hoveredId === 'home'}
+              />
+              <HomeIcon className="size-5" />
+            </>
+          )
+        }}
       </NavLink>
 
       <hr className="border-border w-8 border-t" />
 
       {/* Workspaces */}
-      <div className="flex w-full flex-1 flex-col items-center space-y-3 overflow-x-hidden overflow-y-auto">
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-x-hidden overflow-y-auto">
         {workspaces
           .filter((w) => w.status === 'configured')
           .map((workspace) => {
@@ -154,6 +166,8 @@ export function AppRail({
               <NavLink
                 key={workspace.id}
                 to={baseWorkspacePath}
+                aria-label={workspace.name}
+                title={workspace.name}
                 onClick={(event) => {
                   setSelectedWorkspaceId(workspace.id)
                   bridge.events.emit('workspace:switched', {
@@ -191,8 +205,10 @@ export function AppRail({
               </NavLink>
             )
           })}
+      </div>
 
-        <hr className="border-border w-8 shrink-0 border-t" />
+      <div className="flex shrink-0 flex-col items-center gap-3">
+        <hr className="border-border w-8 border-t" />
 
         <button
           data-testid="app-rail-new-workspace-btn"
@@ -226,7 +242,7 @@ export function AppRail({
           onMouseEnter={() => setHoveredId('settings')}
           aria-label="Configurações"
           data-testid="app-rail-settings-btn"
-          className={cn(sidebarButtonVariants(), 'mt-auto mb-2 shrink-0')}
+          className={sidebarButtonVariants()}
         >
           <RailIndicators
             isActive={false}

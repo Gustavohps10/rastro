@@ -1,7 +1,9 @@
 {
-  "title": "SDK",
+  "title": "Documentação",
   "pages": [
-    "---Início---",
+    "---Para usar o Rastro---",
+    "getting-started",
+    "---Desenvolvimento de addons (SDK)---",
     "index",
     "quickstart",
     "---Contratos de addons---",

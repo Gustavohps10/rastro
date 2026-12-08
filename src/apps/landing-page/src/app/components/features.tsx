@@ -16,7 +16,7 @@ export interface FeatureItem {
 const FEATURES: FeatureItem[] = [
   {
     icon: <Activity className="size-5" />,
-    tag: 'Observability',
+    tag: 'Traceability',
     problem:
       'You never know where your engineering hours actually went at the end of the day',
     title: 'Deep Work metrics and focus tracking with minute granularity',

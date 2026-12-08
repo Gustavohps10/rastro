@@ -50,18 +50,18 @@
     "toggleTheme": "Toggle theme"
   },
   "hero": {
-    "badge": "Local-First Workflow & Observability",
+    "badge": "Local-First Workflow & Traceability",
     "titleLine1": "The \"Local-First\" Workflow",
-    "titleHighlight": "Observability",
+    "titleHighlight": "Traceability",
     "titleLine2": "Toolkit for Technical Teams",
-    "subtitle": "An instant local-first cockpit unifying tasks, time tracking, and workflow observability with zero friction.",
+    "subtitle": "An instant local-first cockpit unifying tasks, time tracking, and workflow traceability with zero friction.",
     "ctaDownload": "Download Desktop App",
-    "ctaExplore": "Explore Observability",
+    "ctaExplore": "Explore Traceability",
     "openCoreFree": "100% Local-First · Zero Cloud Lock-in · SQLite Persistence",
     "viewOnGithub": "View on GitHub",
     "100LocalFirstRxdb": "100% Local-First (RxDB)",
     "0msLatency": "0ms Latency",
-    "workflowObservability": "Workflow Observability",
+    "workflowObservability": "Workflow Traceability",
     "fullDataPrivacy": "Full Data Privacy"
   },
   "pricing": {
@@ -109,7 +109,7 @@
     "included": "What's included",
     "team": {
       "name": "Team Squads",
-      "description": "Shared visibility, effort allocation, and workflow observability for engineering teams.",
+      "description": "Shared visibility, effort allocation, and workflow traceability for engineering teams.",
       "workspaces": "Unlimited Workspaces & DataSources",
       "sync": "Automatic bi-directional task sync",
       "capacity": "Collective hours & capacity dashboard",
@@ -315,7 +315,7 @@
     "everythingIsSavedLocallyOnYour": "Everything is saved locally on your computer. Unify Jira & Redmine issues, private local tasks, meetings, and time entries in one single, responsive dashboard.",
     "twoWayBackgroundSync": "Two-way background sync:",
     "fetchAssignedTicketsAndPushTime": "Fetch assigned tickets and push time logs automatically back to your company's trackers without breaking your flow state.",
-    "deepWorkObservability": "Deep Work Observability:",
+    "deepWorkObservability": "Deep Work Traceability:",
     "measureUninterruptedCodingBlocksTrackContext": "Measure uninterrupted coding blocks, track context switches, and gain clear visibility into your technical day.",
     "localFirstOpenCoreBuiltWith": "Local-First · Open Core · Built with TypeScript & React"
   },
@@ -370,7 +370,7 @@
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
     "localFirstSecurity": "Local-First Security",
-    "theLocalFirstWorkflowObservabilityToolkit": "The local-first workflow observability toolkit for software engineering. Track hours with precision, unify tickets, and protect your technical flow state.",
+    "theLocalFirstWorkflowObservabilityToolkit": "The local-first workflow traceability toolkit for software engineering. Track hours with precision, unify tickets, and protect your technical flow state.",
     "2026RastroReleasedUnderThe": "© 2026 Rastro. Released under the MIT License.",
     "allSystemsOperationalLocalFirst": "All systems operational · Local-First"
   },
@@ -432,8 +432,8 @@
     "betaGroup": "Pre-releases / Beta"
   },
   "metadata": {
-    "title": "Rastro — The Local-First Workflow Observability Toolkit",
-    "description": "An instant local-first cockpit unifying tasks, time tracking, and workflow observability with zero friction."
+    "title": "Rastro — The Local-First Workflow Traceability Toolkit",
+    "description": "An instant local-first cockpit unifying tasks, time tracking, and workflow traceability with zero friction."
   },
   "docsUi": {
     "searchTrigger": "Search",

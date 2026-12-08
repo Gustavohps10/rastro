@@ -50,18 +50,18 @@
     "toggleTheme": "Alternar tema"
   },
   "hero": {
-    "badge": "Workflow Local-First & Observabilidade",
+    "badge": "Workflow Local-First & Rastreabilidade",
     "titleLine1": "O Toolkit \"Local-First\" de",
-    "titleHighlight": "Observabilidade",
+    "titleHighlight": "Rastreabilidade",
     "titleLine2": "de Fluxo de Trabalho para Times Técnicos",
-    "subtitle": "Um cockpit local-first instantâneo unificando tarefas, apontamento de horas e observabilidade com atrito zero.",
+    "subtitle": "Um cockpit local-first instantâneo unificando tarefas, apontamento de horas e rastreabilidade com atrito zero.",
     "ctaDownload": "Download do Aplicativo Desktop",
-    "ctaExplore": "Explorar Observabilidade",
+    "ctaExplore": "Explorar Rastreabilidade",
     "openCoreFree": "100% Local-First · Sem Lock-in na Nuvem · Persistência SQLite",
     "viewOnGithub": "Ver no GitHub",
     "100LocalFirstRxdb": "100% dados locais (RxDB)",
     "0msLatency": "Latência de 0 ms",
-    "workflowObservability": "Observabilidade do fluxo de trabalho",
+    "workflowObservability": "Rastreabilidade do fluxo de trabalho",
     "fullDataPrivacy": "Privacidade total dos dados"
   },
   "pricing": {
@@ -109,7 +109,7 @@
     "included": "O que está incluído",
     "team": {
       "name": "Squads de equipe",
-      "description": "Visibilidade compartilhada, alocação de esforço e observabilidade do fluxo de trabalho para equipes de engenharia.",
+      "description": "Visibilidade compartilhada, alocação de esforço e rastreabilidade do fluxo de trabalho para equipes de engenharia.",
       "workspaces": "Espaços de trabalho e fontes de dados ilimitados",
       "sync": "Sincronização bidirecional automática de tarefas",
       "capacity": "Painel de horas coletivas e capacidade",
@@ -315,7 +315,7 @@
     "everythingIsSavedLocallyOnYour": "Tudo fica salvo no seu computador. Reúna tickets do Jira e Redmine, tarefas privadas, reuniões e apontamentos em um único painel ágil.",
     "twoWayBackgroundSync": "Sincronização bidirecional em segundo plano:",
     "fetchAssignedTicketsAndPushTime": "Busque tickets atribuídos e envie apontamentos automaticamente aos gerenciadores da sua empresa sem interromper sua concentração.",
-    "deepWorkObservability": "Observabilidade do trabalho focado:",
+    "deepWorkObservability": "Rastreabilidade do trabalho focado:",
     "measureUninterruptedCodingBlocksTrackContext": "Meça blocos de programação sem interrupções, acompanhe trocas de contexto e tenha uma visão clara do seu dia técnico.",
     "localFirstOpenCoreBuiltWith": "Dados locais · Open Core · Desenvolvido com TypeScript e React"
   },
@@ -370,7 +370,7 @@
     "termsOfService": "Termos de serviço",
     "privacyPolicy": "Política de privacidade",
     "localFirstSecurity": "Segurança dos dados locais",
-    "theLocalFirstWorkflowObservabilityToolkit": "O toolkit de observabilidade do fluxo de trabalho com dados locais para engenharia de software. Aponte horas com precisão, reúna tickets e preserve sua concentração.",
+    "theLocalFirstWorkflowObservabilityToolkit": "O toolkit de rastreabilidade do fluxo de trabalho com dados locais para engenharia de software. Aponte horas com precisão, reúna tickets e preserve sua concentração.",
     "2026RastroReleasedUnderThe": "© 2026 Rastro. Distribuído sob a licença MIT.",
     "allSystemsOperationalLocalFirst": "Todos os sistemas operacionais · Dados locais"
   },
@@ -432,8 +432,8 @@
     "betaGroup": "Pré-lançamentos / Beta"
   },
   "metadata": {
-    "title": "Rastro — Observabilidade do fluxo de trabalho com dados locais",
-    "description": "Um painel local instantâneo que reúne tarefas, apontamento de horas e observabilidade do fluxo de trabalho sem atrito."
+    "title": "Rastro — Rastreabilidade do fluxo de trabalho com dados locais",
+    "description": "Um painel local instantâneo que reúne tarefas, apontamento de horas e rastreabilidade do fluxo de trabalho sem atrito."
   },
   "docsUi": {
     "searchTrigger": "Buscar",

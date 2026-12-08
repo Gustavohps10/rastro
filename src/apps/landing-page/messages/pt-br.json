@@ -29,7 +29,7 @@
     },
     "contact": {
       "title": "Contato",
-      "body": "Para solicitações de privacidade relacionadas ao Rastro, envie uma mensagem privada a <contact>Gustavo Henrique, mantenedor do projeto</contact>. Evite compartilhar senhas, chaves de licença ou dados confidenciais de trabalho."
+      "body": "Encontre <contact>Gustavo Henrique, mantenedor do projeto, no GitHub</contact>. Para fazer uma solicitação de privacidade, peça um canal privado nas <issues>issues do Rastro no GitHub</issues>. As issues são públicas. Mantenha dados pessoais, senhas, chaves de licença e dados confidenciais de trabalho fora da issue."
     }
   },
   "docs": {

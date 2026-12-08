@@ -29,7 +29,7 @@
     },
     "contact": {
       "title": "Contact",
-      "body": "For privacy requests about Rastro, send a private message to <contact>Gustavo Henrique, the project maintainer</contact>. Please avoid sharing passwords, license keys, or confidential work data."
+      "body": "You can find <contact>Gustavo Henrique, the project maintainer, on GitHub</contact>. To make a privacy request, ask for a private contact channel in <issues>Rastro's GitHub issues</issues>. Issues are public. Keep personal data, passwords, license keys, and confidential work data out of the issue."
     }
   },
   "docs": {

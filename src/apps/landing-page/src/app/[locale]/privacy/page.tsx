@@ -57,7 +57,15 @@ export default async function PrivacyPage() {
               {t.rich('contact.body', {
                 contact: (label) => (
                   <a
-                    href="https://www.linkedin.com/in/guhenriquesantos/"
+                    href="https://github.com/Gustavohps10"
+                    className="text-primary underline underline-offset-4"
+                  >
+                    {label}
+                  </a>
+                ),
+                issues: (label) => (
+                  <a
+                    href="https://github.com/Gustavohps10/rastro/issues"
                     className="text-primary underline underline-offset-4"
                   >
                     {label}

@@ -24,7 +24,7 @@ export function Footer() {
       title: t('resourcesDocs'),
       links: [
         { label: t('documentation'), href: '/docs' },
-        { label: t('quickstartGuide'), href: '/docs/quickstart' },
+        { label: t('quickstartGuide'), href: '/docs/getting-started' },
         { label: t('addonSdk'), href: '/docs/apis/vault-and-events' },
         {
           label: t('recoverLicense'),
@@ -50,7 +50,7 @@ export function Footer() {
           href: 'https://github.com/gustavohps10/rastro/blob/main/LICENSE',
           external: true,
         },
-        { label: t('termsOfService'), href: '#' },
+        { label: t('termsOfService'), href: '/terms' },
         { label: t('privacyPolicy'), href: '/privacy' },
         { label: t('localFirstSecurity'), href: '/#offline' },
       ],

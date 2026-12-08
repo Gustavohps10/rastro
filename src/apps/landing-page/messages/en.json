@@ -1,4 +1,33 @@
 {
+  "terms": {
+    "title": "Terms of service",
+    "updated": "Updated on December 8, 2026",
+    "intro": "These terms outline the basic rules for using Rastro Desktop, the website, and the addon catalog.",
+    "openCore": {
+      "title": "Free open-core application",
+      "body": "Rastro Desktop (open core) is distributed under the Apache 2.0 license and may be installed and used free of charge for personal or professional work in accordance with the license in the official repository."
+    },
+    "addons": {
+      "title": "Addons and third-party services",
+      "body": "Addons connect external services using your own accounts and permissions. You are responsible for reviewing the extensions you install and the credentials you share with external providers."
+    },
+    "data": {
+      "title": "Your local data",
+      "body": "Workspaces, tasks, time entries, and preferences are stored locally on your device. You are responsible for backups and for any data you choose to sync with external services."
+    },
+    "warranty": {
+      "title": "Disclaimer of warranty",
+      "body": "The software is provided as is, without warranty of uninterrupted third-party service availability or liability for indirect damages resulting from network outages, external integrations, or misuse."
+    },
+    "changes": {
+      "title": "Changes to these terms",
+      "body": "These terms may be updated as Rastro evolves or paid plans launch. The update date at the top of this page reflects the active version."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "Questions or feedback about these terms can be submitted in the <issues>official Rastro repository issues</issues>."
+    }
+  },
   "privacy": {
     "title": "Privacy policy",
     "updated": "Updated December 8, 2026",
@@ -366,12 +395,12 @@
     "githubRepository": "GitHub Repository",
     "reportAnIssue": "Report an Issue",
     "legalPrivacy": "Legal & Privacy",
-    "mitLicenseOpenSource": "MIT License (Open Source)",
+    "mitLicenseOpenSource": "Apache 2.0 License (Open Source)",
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy",
     "localFirstSecurity": "Local-First Security",
     "theLocalFirstWorkflowObservabilityToolkit": "The local-first workflow traceability toolkit for software engineering. Track hours with precision, unify tickets, and protect your technical flow state.",
-    "2026RastroReleasedUnderThe": "© 2026 Rastro. Released under the MIT License.",
+    "2026RastroReleasedUnderThe": "© 2026 Rastro. Released under the Apache 2.0 License.",
     "allSystemsOperationalLocalFirst": "All systems operational · Local-First"
   },
   "download": {

@@ -1,4 +1,33 @@
 {
+  "terms": {
+    "title": "Termos de serviço",
+    "updated": "Atualizados em 8 de dezembro de 2026",
+    "intro": "Estes termos descrevem as regras básicas de uso do Rastro Desktop, do site e do catálogo de addons.",
+    "openCore": {
+      "title": "Aplicativo gratuito e código aberto",
+      "body": "O Rastro Desktop (núcleo gratuito) é distribuído sob a licença Apache 2.0 e pode ser instalado e utilizado gratuitamente para uso pessoal ou profissional, respeitando os termos da licença no repositório oficial."
+    },
+    "addons": {
+      "title": "Addons e integrações de terceiros",
+      "body": "Cada addon conecta serviços externos sob sua própria conta e permissões. O usuário é responsável por revisar quais integrações instala e pelas credenciais fornecidas a provedores externos."
+    },
+    "data": {
+      "title": "Seus dados locais",
+      "body": "Workspaces, tarefas, apontamentos e configurações ficam armazenados localmente no seu dispositivo. Você é responsável pelas cópias de segurança e pelo que escolhe sincronizar com provedores externos."
+    },
+    "warranty": {
+      "title": "Isenção de garantias",
+      "body": "O software é fornecido no estado em que se encontra, sem garantia de disponibilidade ininterrupta de serviços de terceiros nem responsabilidade por perdas indiretas decorrentes de falhas de rede, integrações externas ou uso indevido."
+    },
+    "changes": {
+      "title": "Atualizações destes termos",
+      "body": "Estes termos podem ser atualizados conforme a evolução do Rastro ou lançamento de planos pagos. A data de atualização no topo desta página indica a versão vigente."
+    },
+    "contact": {
+      "title": "Contato",
+      "body": "Dúvidas ou sugestões sobre estes termos podem ser registradas nas <issues>issues do repositório oficial do Rastro</issues>."
+    }
+  },
   "privacy": {
     "title": "Política de privacidade",
     "updated": "Atualizada em 8 de dezembro de 2026",
@@ -366,12 +395,12 @@
     "githubRepository": "Repositório no GitHub",
     "reportAnIssue": "Relatar um problema",
     "legalPrivacy": "Aspectos legais e privacidade",
-    "mitLicenseOpenSource": "Licença MIT (código aberto)",
+    "mitLicenseOpenSource": "Licença Apache 2.0 (código aberto)",
     "termsOfService": "Termos de serviço",
     "privacyPolicy": "Política de privacidade",
     "localFirstSecurity": "Segurança dos dados locais",
     "theLocalFirstWorkflowObservabilityToolkit": "O toolkit de rastreabilidade do fluxo de trabalho com dados locais para engenharia de software. Aponte horas com precisão, reúna tickets e preserve sua concentração.",
-    "2026RastroReleasedUnderThe": "© 2026 Rastro. Distribuído sob a licença MIT.",
+    "2026RastroReleasedUnderThe": "© 2026 Rastro. Distribuído sob a licença Apache 2.0.",
     "allSystemsOperationalLocalFirst": "Todos os sistemas operacionais · Dados locais"
   },
   "download": {

@@ -44,17 +44,20 @@ test('abre o catálogo apenas quando a pessoa escolhe avançar no guia', async (
     .fill('Workspace do guia')
   await dialog.getByRole('button', { name: 'Criar workspace' }).click()
 
+  const helpBtn = page.getByTestId('titlebar-help-btn')
   const guide = page.getByRole('button', { name: 'Me guie' })
   const catalog = page.getByTestId('global-settings-dialog')
   const guideTitle = page.getByText('Conecte seu primeiro addon')
   await expect(guideTitle).toBeHidden()
 
+  await helpBtn.click()
   await guide.click()
   await expect(guideTitle).toBeVisible()
   await page.getByRole('button', { name: 'Agora não' }).click()
   await expect(guideTitle).toBeHidden()
   await expect(catalog).toBeHidden()
 
+  await helpBtn.click()
   await guide.click()
   await page.getByRole('button', { name: 'Abrir catálogo' }).click()
   await expect(guideTitle).toBeHidden()

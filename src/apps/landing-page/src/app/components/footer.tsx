@@ -1,7 +1,7 @@
 'use client'
 
 import { Separator } from '@rastrokit/ui/separator'
-import { Github, Linkedin, Twitter } from 'lucide-react'
+import { Github } from 'lucide-react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 
@@ -93,20 +93,6 @@ export function Footer() {
                 className="border-border/60 bg-background hover:text-foreground text-muted-foreground hover:border-border flex size-9 items-center justify-center rounded-lg border transition-all"
               >
                 <Github className="size-4" />
-              </a>
-              <a
-                href="#"
-                aria-label="Twitter"
-                className="border-border/60 bg-background hover:text-foreground text-muted-foreground hover:border-border flex size-9 items-center justify-center rounded-lg border transition-all"
-              >
-                <Twitter className="size-4" />
-              </a>
-              <a
-                href="#"
-                aria-label="LinkedIn"
-                className="border-border/60 bg-background hover:text-foreground text-muted-foreground hover:border-border flex size-9 items-center justify-center rounded-lg border transition-all"
-              >
-                <Linkedin className="size-4" />
               </a>
             </div>
           </div>

@@ -174,9 +174,13 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
     expect(nameFiltered.success.items).toHaveLength(1)
     expect(nameFiltered.success.items[0].name).toBe('Design Studio')
 
-    const statusFiltered = await repository.list({ status: 'draft' })
+    const statusFiltered = await repository.list({ status: 'configured' })
     expect(statusFiltered.isSuccess()).toBe(true)
     expect(statusFiltered.success.total).toBe(3)
+
+    const draftFiltered = await repository.list({ status: 'draft' })
+    expect(draftFiltered.isSuccess()).toBe(true)
+    expect(draftFiltered.success.total).toBe(0)
   })
 
   it('preserves authorization status accurately from database without blind active fallback', async () => {

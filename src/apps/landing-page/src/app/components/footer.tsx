@@ -51,7 +51,7 @@ export function Footer() {
           external: true,
         },
         { label: t('termsOfService'), href: '#' },
-        { label: t('privacyPolicy'), href: '#' },
+        { label: t('privacyPolicy'), href: '/privacy' },
         { label: t('localFirstSecurity'), href: '/#offline' },
       ],
     },

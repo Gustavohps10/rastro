@@ -1,4 +1,37 @@
 {
+  "privacy": {
+    "title": "Política de privacidade",
+    "updated": "Atualizada em 8 de dezembro de 2026",
+    "intro": "Esta política descreve como o Rastro Desktop, o site do Rastro e os serviços de licenciamento tratam dados pessoais.",
+    "desktop": {
+      "title": "Dados no seu dispositivo",
+      "body": "O Rastro Desktop mantém no seu dispositivo os workspaces, apontamentos, atividades capturadas por observadores habilitados e preferências locais. Credenciais de conexão podem ser armazenadas no cofre do sistema. Se você decidir compartilhar um relatório de diagnóstico com o suporte, revise o conteúdo e retire informações pessoais ou confidenciais antes de enviar."
+    },
+    "integrations": {
+      "title": "Integrações e addons",
+      "body": "Ao conectar um serviço como Redmine ou Jira, o Rastro troca com esse provedor os dados necessários aos recursos que você usa, como tarefas, apontamentos, comentários ou credenciais. Um addon habilitado pode tratar os dados necessários às suas funções. Um provedor de ponto, por exemplo, pode receber uma marcação e, quando exigida e autorizada, sua localização. Um cliente externo de IA conectado via MCP pode enviar dados consultados no Rastro ao próprio provedor. Consulte as políticas de privacidade desses serviços e habilite somente as integrações e permissões que deseja usar."
+    },
+    "website": {
+      "title": "Site, downloads e atualizações",
+      "body": "O site pode usar cookies ou armazenamento do navegador para lembrar preferências de idioma e tema. Serviços de hospedagem e distribuição, como Vercel e GitHub, tratam dados técnicos de acesso, como endereço IP e informações do navegador, para entregar e proteger seus serviços. O Rastro Desktop pode consultar o GitHub e o catálogo de addons para buscar atualizações e baixar pacotes."
+    },
+    "licensing": {
+      "title": "Licenças e pagamentos",
+      "body": "Se você usar o checkout ou o gerenciamento de licenças do Rastro Plus, tratamos informações como e-mail, referências de pagamento e assinatura, situação da licença e identificador da instalação. Usamos esses dados para entregar e recuperar licenças, gerenciar o acesso e atender solicitações sobre compras. A Stripe trata os dados do cartão no checkout. O serviço de licenciamento pode usar um provedor de e-mail para enviar códigos de verificação e mensagens de licença."
+    },
+    "retention": {
+      "title": "Retenção e exclusão",
+      "body": "Os dados locais permanecem no seu dispositivo até que você os remova. A desinstalação pode preservar o perfil do aplicativo. Registros já enviados a uma integração são gerenciados pelo respectivo provedor. Mantemos registros de atendimento e licenciamento pelo tempo necessário para responder a solicitações, gerenciar o acesso, prevenir abusos e cumprir as obrigações legais aplicáveis."
+    },
+    "rights": {
+      "title": "Seus direitos",
+      "body": "Nos termos da legislação aplicável, incluindo a LGPD, você pode pedir confirmação do tratamento de dados pessoais, solicitar acesso ou correção, saber com quem os dados são compartilhados e pedir exclusão ou outras medidas cabíveis. Você pode revogar o consentimento quando ele for a base do tratamento. Alguns registros podem precisar ser mantidos para cumprir obrigações legais. Para dados sob controle de um provedor de integração, entre em contato com esse provedor."
+    },
+    "contact": {
+      "title": "Contato",
+      "body": "Para solicitações de privacidade relacionadas ao Rastro, envie uma mensagem privada a <contact>Gustavo Henrique, mantenedor do projeto</contact>. Evite compartilhar senhas, chaves de licença ou dados confidenciais de trabalho."
+    }
+  },
   "docs": {
     "copyMarkdown": "Copiar Markdown",
     "openMarkdown": "Abrir Markdown"

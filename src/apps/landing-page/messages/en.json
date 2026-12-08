@@ -1,4 +1,37 @@
 {
+  "privacy": {
+    "title": "Privacy policy",
+    "updated": "Updated December 8, 2026",
+    "intro": "This policy describes how Rastro Desktop, the Rastro website, and Rastro licensing services handle personal data.",
+    "desktop": {
+      "title": "Data on your device",
+      "body": "Rastro Desktop keeps workspaces, time entries, activity captured by enabled observers, and local preferences on your device. Connection credentials can be stored in the system credential vault. If you choose to share a diagnostic report with support, review it and remove personal or confidential information before sending it."
+    },
+    "integrations": {
+      "title": "Integrations and add-ons",
+      "body": "When you connect a service such as Redmine or Jira, Rastro exchanges the data needed for the features you use with that provider, such as tasks, time entries, comments, or credentials. An enabled add-on can process the data it needs for its features. For example, an attendance provider can receive a clock-in and, when required and authorized, your location. An external AI client connected through MCP may send data it reads from Rastro to its own provider. Review the relevant provider's privacy policy and use only integrations and permissions you want to enable."
+    },
+    "website": {
+      "title": "Website, downloads, and updates",
+      "body": "The website can use cookies or browser storage to remember language and theme preferences. Hosting and distribution services, including Vercel and GitHub, process technical request data such as IP addresses and browser information to serve and protect their services. Rastro Desktop can contact GitHub and the add-on catalog to check for updates and download packages."
+    },
+    "licensing": {
+      "title": "Licenses and payments",
+      "body": "If you use Rastro Plus checkout or license management, we process information such as your email address, payment and subscription references, license status, and installation identifier. We use this data to deliver and recover licenses, manage access, and support purchases. Stripe handles payment card details at checkout. The licensing service can use an email provider to send verification codes and license messages."
+    },
+    "retention": {
+      "title": "Retention and deletion",
+      "body": "Local data remains on your device until you remove it. Uninstalling the app can leave your profile in place. Records already sent to an integration are managed by that provider. We keep support and licensing records for as long as needed to handle requests, manage access, prevent abuse, and meet applicable legal obligations."
+    },
+    "rights": {
+      "title": "Your privacy rights",
+      "body": "Under applicable law, including Brazil's LGPD, you can ask whether we process your personal data, request access or correction, ask how it is shared, and request deletion or other applicable measures. You can withdraw consent where processing relies on it. Some records may need to be kept to meet legal obligations. For data controlled by an integration provider, contact that provider."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "For privacy requests about Rastro, send a private message to <contact>Gustavo Henrique, the project maintainer</contact>. Please avoid sharing passwords, license keys, or confidential work data."
+    }
+  },
   "docs": {
     "copyMarkdown": "Copy Markdown",
     "openMarkdown": "Open Markdown"

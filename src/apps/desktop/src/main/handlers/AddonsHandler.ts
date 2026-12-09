@@ -14,6 +14,13 @@ import type {
   AddonViewDescriptor,
   AddonViewJsonValue,
   AddonViewRpcPayload,
+  CodeReviewGetDetailInput,
+  CodeReviewItemDetailDTO,
+  CodeReviewItemDTO,
+  CodeReviewListItemsInput,
+  CodeReviewListRepositoriesInput,
+  CodeReviewProviderSummary,
+  CodeReviewRepositoryDTO,
 } from '@rastrokit/application'
 import {
   AddonManifest,
@@ -119,6 +126,105 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
     }
 
     const result = await this.addonLoader.invokeViewRpc(req.body)
+    if (result.isFailure()) {
+      return {
+        isSuccess: false,
+        statusCode: result.failure.statusCode,
+        error: result.failure.messageKey,
+      }
+    }
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: result.success,
+    }
+  }
+
+  public async listCodeReviewProviders(): Promise<
+    ViewModel<CodeReviewProviderSummary[]>
+  > {
+    let providers: CodeReviewProviderSummary[] = []
+    if (this.addonLoader) {
+      providers = this.addonLoader.listCodeReviewProviders()
+    }
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: providers,
+    }
+  }
+
+  public async listCodeReviewRepositories(
+    event: Electron.IpcMainInvokeEvent,
+    req: IRequest<CodeReviewListRepositoriesInput>,
+  ): Promise<ViewModel<CodeReviewRepositoryDTO[]>> {
+    if (!event) {
+      return {
+        isSuccess: false,
+        statusCode: 400,
+        error: 'INVALID_IPC_EVENT',
+      }
+    }
+
+    const result = await this.addonLoader.listCodeReviewRepositories(req.body)
+    if (result.isFailure()) {
+      return {
+        isSuccess: false,
+        statusCode: result.failure.statusCode,
+        error: result.failure.messageKey,
+      }
+    }
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: result.success,
+    }
+  }
+
+  public async listCodeReviewItems(
+    event: Electron.IpcMainInvokeEvent,
+    req: IRequest<CodeReviewListItemsInput>,
+  ): Promise<ViewModel<CodeReviewItemDTO[]>> {
+    if (!event) {
+      return {
+        isSuccess: false,
+        statusCode: 400,
+        error: 'INVALID_IPC_EVENT',
+      }
+    }
+
+    const result = await this.addonLoader.listCodeReviewItems(req.body)
+    if (result.isFailure()) {
+      return {
+        isSuccess: false,
+        statusCode: result.failure.statusCode,
+        error: result.failure.messageKey,
+      }
+    }
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: result.success,
+    }
+  }
+
+  public async getCodeReviewDetail(
+    event: Electron.IpcMainInvokeEvent,
+    req: IRequest<CodeReviewGetDetailInput>,
+  ): Promise<ViewModel<CodeReviewItemDetailDTO>> {
+    if (!event) {
+      return {
+        isSuccess: false,
+        statusCode: 400,
+        error: 'INVALID_IPC_EVENT',
+      }
+    }
+
+    const result = await this.addonLoader.getCodeReviewDetail(req.body)
     if (result.isFailure()) {
       return {
         isSuccess: false,

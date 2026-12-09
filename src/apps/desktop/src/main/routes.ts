@@ -314,6 +314,18 @@ export function openIpcRoutes(
   IpcHandler.register('ADDONS_INVOKE_VIEW_RPC', (e, req) =>
     addonsHandler.invokeViewRpc(e, req),
   )
+  IpcHandler.register('ADDONS_LIST_CODE_REVIEW_PROVIDERS', () =>
+    addonsHandler.listCodeReviewProviders(),
+  )
+  IpcHandler.register('ADDONS_LIST_CODE_REVIEW_REPOSITORIES', (e, req) =>
+    addonsHandler.listCodeReviewRepositories(e, req),
+  )
+  IpcHandler.register('ADDONS_LIST_CODE_REVIEW_ITEMS', (e, req) =>
+    addonsHandler.listCodeReviewItems(e, req),
+  )
+  IpcHandler.register('ADDONS_GET_CODE_REVIEW_DETAIL', (e, req) =>
+    addonsHandler.getCodeReviewDetail(e, req),
+  )
   IpcHandler.register('ADDONS_GET_TIMERBAR_MENUS', () =>
     addonsHandler.getTimerbarMenus(),
   )

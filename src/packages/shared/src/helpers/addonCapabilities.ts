@@ -6,6 +6,7 @@ export type AddonCapability =
   | 'calendar'
   | 'punch'
   | 'theme'
+  | 'codeReview'
 
 export const VALID_ADDON_CAPABILITIES: readonly AddonCapability[] = [
   'auth',
@@ -15,6 +16,7 @@ export const VALID_ADDON_CAPABILITIES: readonly AddonCapability[] = [
   'calendar',
   'punch',
   'theme',
+  'codeReview',
 ]
 
 export function isAddonCapability(value: string): value is AddonCapability {

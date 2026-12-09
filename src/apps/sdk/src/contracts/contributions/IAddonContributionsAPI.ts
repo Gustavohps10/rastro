@@ -1,4 +1,5 @@
 import type { IAddonAnalyticsAPI } from './analytics'
+import type { IAddonCodeReviewAPI } from './code-review'
 import type { IAddonCommandsAPI } from './commands'
 import type { IAddonConnectionsContributionAPI } from './connections'
 import type { IAddonDataSourcesAPI } from './data-sources'
@@ -11,6 +12,7 @@ import type { IAddonViewsAPI } from './views'
 /** Contributions registered with the host and owned by this addon. */
 export interface IAddonContributionsAPI {
   readonly analytics: IAddonAnalyticsAPI
+  readonly codeReview: IAddonCodeReviewAPI
   readonly commands: IAddonCommandsAPI
   readonly menus: IAddonMenusAPI
   readonly settings: IAddonSettingsAPI

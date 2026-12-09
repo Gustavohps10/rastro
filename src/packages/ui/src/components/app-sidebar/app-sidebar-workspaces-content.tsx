@@ -100,6 +100,11 @@ const personalItems: NavItem[] = [
     icon: Workflow,
   },
   {
+    title: 'Code Review',
+    path: 'code-review',
+    icon: GitPullRequest,
+  },
+  {
     title: 'Calendário',
     path: 'calendar',
     icon: CalendarDays,

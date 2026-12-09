@@ -20,6 +20,15 @@ import type { AddonSettingsView } from '../addons/settings/IAddonSettingsReposit
 import type { AddonVaultScope } from '../addons/vault/IAddonVaultAPI'
 import type { AddonSettingValue } from '../addons/vault/IAddonVaultAPI'
 import type {
+  CodeReviewGetDetailInput,
+  CodeReviewItemDetailDTO,
+  CodeReviewItemDTO,
+  CodeReviewListItemsInput,
+  CodeReviewListRepositoriesInput,
+  CodeReviewProviderSummary,
+  CodeReviewRepositoryDTO,
+} from '../core/ICoreCodeReviewAPI'
+import type {
   AnalyticsHydrateInput,
   AnalyticsHydrateResult,
   AnalyticsLoadInput,
@@ -548,6 +557,20 @@ export interface IAddonsAPI {
   invokeViewRpc(
     payload: IRequest<AddonViewRpcPayload>,
   ): Promise<ViewModel<AddonViewJsonValue>>
+
+  listCodeReviewProviders(): Promise<ViewModel<CodeReviewProviderSummary[]>>
+
+  listCodeReviewRepositories(
+    payload: IRequest<CodeReviewListRepositoriesInput>,
+  ): Promise<ViewModel<CodeReviewRepositoryDTO[]>>
+
+  listCodeReviewItems(
+    payload: IRequest<CodeReviewListItemsInput>,
+  ): Promise<ViewModel<CodeReviewItemDTO[]>>
+
+  getCodeReviewDetail(
+    payload: IRequest<CodeReviewGetDetailInput>,
+  ): Promise<ViewModel<CodeReviewItemDetailDTO>>
 
   getTimerbarMenus(): Promise<ViewModel<AddonTimerbarMenuItem[]>>
 

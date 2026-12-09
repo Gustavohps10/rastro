@@ -6,6 +6,8 @@ import { getRxStorageMemory } from 'rxdb/plugins/storage-memory'
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv'
 
 import { automationsSchema } from '@/local-db/schemas/automations-schema'
+import { codeReviewSpacesSchema } from '@/local-db/schemas/code-review-spaces-schema'
+import { codeReviewsSchema } from '@/local-db/schemas/code-reviews-schema'
 import { kanbanColumnsSchema } from '@/local-db/schemas/kanban-column-schema'
 import { kanbanTaskColumnsSchema } from '@/local-db/schemas/kanban-task-columns-schema'
 import { metadataSyncSchema } from '@/local-db/schemas/metadata-sync-schema'
@@ -280,6 +282,12 @@ export const getOrCreateDatabase = async (
         },
         punchBalances: {
           schema: punchBalancesSchema,
+        },
+        codeReviews: {
+          schema: codeReviewsSchema,
+        },
+        codeReviewSpaces: {
+          schema: codeReviewSpacesSchema,
         },
       })
       console.log('[SYNC][db] addCollections OK', { name: dbName })

@@ -14,6 +14,13 @@ import type {
   AddonViewDescriptor,
   AddonViewJsonValue,
   AddonViewRpcPayload,
+  CodeReviewGetDetailInput,
+  CodeReviewItemDetailDTO,
+  CodeReviewItemDTO,
+  CodeReviewListItemsInput,
+  CodeReviewListRepositoriesInput,
+  CodeReviewProviderSummary,
+  CodeReviewRepositoryDTO,
   CoreAddonUpdateSettingsRequest,
   CoreObserverTimelineRequest,
   IAddonPunchAPI,
@@ -55,8 +62,10 @@ import type {
   AddonViewDefinition,
   AddonViewRpcHandler,
   IAddonAnalyticsAPI,
+  IAddonCodeReviewAPI,
   IAddonViewsAPI,
   IAnalyticsSource,
+  ICodeReviewProvider,
 } from '@rastrokit/sdk'
 import {
   AddonActionResponse,
@@ -397,6 +406,13 @@ export class AddonLoader implements IAddonReloader {
       readonly addonId: string
       readonly definition: AddonViewDefinition
       readonly handler: AddonViewRpcHandler
+    }
+  >()
+  private readonly codeReviewProviders = new Map<
+    string,
+    {
+      readonly addonId: string
+      readonly provider: ICodeReviewProvider
     }
   >()
 
@@ -1517,6 +1533,34 @@ export class AddonLoader implements IAddonReloader {
       this.webSessionRuntime,
     )
 
+    const codeReviewContributions: IAddonCodeReviewAPI = {
+      registerProvider: (provider: ICodeReviewProvider) => {
+        if (!lifetime.isActive()) {
+          return { dispose: () => undefined }
+        }
+
+        const providerId = provider.id.trim()
+        if (!providerId) {
+          return { dispose: () => undefined }
+        }
+
+        this.codeReviewProviders.set(providerId, {
+          addonId,
+          provider,
+        })
+
+        const dispose = (): void => {
+          const current = this.codeReviewProviders.get(providerId)
+          if (current?.addonId === addonId) {
+            this.codeReviewProviders.delete(providerId)
+          }
+        }
+
+        lifetime.track(dispose)
+        return { dispose }
+      },
+    }
+
     const viewsContributions: IAddonViewsAPI = {
       register: (
         definition: AddonViewDefinition,
@@ -1567,6 +1611,7 @@ export class AddonLoader implements IAddonReloader {
         settings: settingsRegistry,
         dataSources: dataSourceRegistryProxy,
         analytics: analyticsContributions,
+        codeReview: codeReviewContributions,
         connections: connectionContributions,
         punch: punchContributions,
         themes: lifetime.registry(addonId, this.themesRegistry),
@@ -3036,6 +3081,126 @@ export class AddonLoader implements IAddonReloader {
     } catch {
       return Either.failure(AppError.Internal('ADDON_VIEW_RPC_FAILED'))
     }
+  }
+
+  public listCodeReviewProviders(): CodeReviewProviderSummary[] {
+    const providers: CodeReviewProviderSummary[] = []
+
+    for (const entry of this.codeReviewProviders.values()) {
+      providers.push({
+        providerId: entry.provider.id,
+        name: entry.provider.name,
+        connectionProfileId: entry.provider.connectionProfileId,
+      })
+    }
+
+    return providers
+  }
+
+  private async resolveCodeReviewProviderForConnection(
+    workspaceId: string,
+    connectionInstanceId: string,
+  ): Promise<
+    Either<
+      AppError,
+      {
+        readonly provider: ICodeReviewProvider
+        readonly connectionLabel: string
+      }
+    >
+  > {
+    for (const entry of this.codeReviewProviders.values()) {
+      const connResult = await this.coreForAddon(entry.addonId).connections.get(
+        { workspaceId, connectionInstanceId },
+        { scope: 'own' },
+      )
+      if (connResult.isSuccess() && connResult.success !== null) {
+        let connectionLabel = entry.provider.name
+        if (connResult.success.identity?.displayName) {
+          connectionLabel = connResult.success.identity.displayName
+        }
+
+        return Either.success({
+          provider: entry.provider,
+          connectionLabel,
+        })
+      }
+    }
+
+    return Either.failure(AppError.NotFound('CODE_REVIEW_PROVIDER_NOT_FOUND'))
+  }
+
+  public async listCodeReviewRepositories(
+    input: CodeReviewListRepositoriesInput,
+  ): Promise<Either<AppError, CodeReviewRepositoryDTO[]>> {
+    const resolved = await this.resolveCodeReviewProviderForConnection(
+      input.workspaceId,
+      input.connectionInstanceId,
+    )
+    if (resolved.isFailure()) return resolved.forwardFailure()
+
+    const { provider, connectionLabel } = resolved.success
+    const result = await provider.listRepositories(
+      {
+        workspaceId: input.workspaceId,
+        connectionInstanceId: input.connectionInstanceId,
+        connectionLabel,
+        providerId: provider.id,
+      },
+      { search: input.search },
+    )
+    if (result.isFailure()) return result.forwardFailure()
+
+    return Either.success([...result.success])
+  }
+
+  public async listCodeReviewItems(
+    input: CodeReviewListItemsInput,
+  ): Promise<Either<AppError, CodeReviewItemDTO[]>> {
+    const resolved = await this.resolveCodeReviewProviderForConnection(
+      input.workspaceId,
+      input.connectionInstanceId,
+    )
+    if (resolved.isFailure()) return resolved.forwardFailure()
+
+    const { provider, connectionLabel } = resolved.success
+    const result = await provider.listItems(
+      {
+        workspaceId: input.workspaceId,
+        connectionInstanceId: input.connectionInstanceId,
+        connectionLabel,
+        providerId: provider.id,
+      },
+      {
+        repoIds: input.repoIds,
+        includeRecentlyMerged: input.includeRecentlyMerged,
+      },
+    )
+    if (result.isFailure()) return result.forwardFailure()
+
+    return Either.success([...result.success])
+  }
+
+  public async getCodeReviewDetail(
+    input: CodeReviewGetDetailInput,
+  ): Promise<Either<AppError, CodeReviewItemDetailDTO>> {
+    const resolved = await this.resolveCodeReviewProviderForConnection(
+      input.workspaceId,
+      input.connectionInstanceId,
+    )
+    if (resolved.isFailure()) return resolved.forwardFailure()
+
+    const { provider, connectionLabel } = resolved.success
+    return provider.getItemDetail(
+      {
+        workspaceId: input.workspaceId,
+        connectionInstanceId: input.connectionInstanceId,
+        connectionLabel,
+        providerId: provider.id,
+      },
+      input.repoId,
+      input.number,
+    )
   }
 
   public getTimerbarMenus(): TimerbarMenuItem[] {

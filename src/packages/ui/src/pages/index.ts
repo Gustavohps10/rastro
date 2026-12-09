@@ -1,6 +1,7 @@
 export * from './activities'
 export * from './addon-view'
 export * from './analytics'
+export * from './code-review'
 export * from './error'
 export * from './metrics'
 export * from './monitoring'

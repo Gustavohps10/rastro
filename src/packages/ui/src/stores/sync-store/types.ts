@@ -3,6 +3,8 @@ import { RxCollection, RxDatabase, RxError } from 'rxdb'
 
 import { ConnectionInstanceId } from '@/contexts/DataSourceConnectionsContext'
 import { AutomationRxDBDTO } from '@/local-db/schemas/automations-schema'
+import { CodeReviewSpaceRxDBDTO } from '@/local-db/schemas/code-review-spaces-schema'
+import { CodeReviewRxDBDTO } from '@/local-db/schemas/code-reviews-schema'
 import { KanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-column-schema'
 import { TaskKanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-task-columns-schema'
 import { SyncMetadataRxDBDTO } from '@/local-db/schemas/metadata-sync-schema'
@@ -34,6 +36,8 @@ export type AppCollections = {
   automations: RxCollection<AutomationRxDBDTO>
   punchDays: RxCollection<PunchDayRxDBDTO>
   punchBalances: RxCollection<PunchBalanceRxDBDTO>
+  codeReviews: RxCollection<CodeReviewRxDBDTO>
+  codeReviewSpaces: RxCollection<CodeReviewSpaceRxDBDTO>
 }
 
 export type AppDatabase = RxDatabase<AppCollections>

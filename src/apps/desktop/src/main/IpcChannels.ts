@@ -64,6 +64,10 @@ export const IpcChannels = {
   ADDONS_GET_SIDEBAR_MENUS: 'addons:get-sidebar-menus',
   ADDONS_LIST_VIEWS: 'addons:list-views',
   ADDONS_INVOKE_VIEW_RPC: 'addons:invoke-view-rpc',
+  ADDONS_LIST_CODE_REVIEW_PROVIDERS: 'addons:list-code-review-providers',
+  ADDONS_LIST_CODE_REVIEW_REPOSITORIES: 'addons:list-code-review-repositories',
+  ADDONS_LIST_CODE_REVIEW_ITEMS: 'addons:list-code-review-items',
+  ADDONS_GET_CODE_REVIEW_DETAIL: 'addons:get-code-review-detail',
 
   ADDONS_GET_TIMERBAR_MENUS: 'addons:get-timerbar-menus',
   ADDONS_EXECUTE_COMMAND: 'addons:execute-command',

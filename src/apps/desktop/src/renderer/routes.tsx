@@ -11,6 +11,7 @@ import {
   AddonView,
   Analytics,
   Backlog,
+  CodeReview,
   Error,
   Metrics,
   Monitoring,
@@ -109,6 +110,7 @@ export const router = createHashRouter([
                   { path: 'watch', element: <Monitoring /> },
                   { path: 'analytics', element: <Analytics /> },
                   { path: 'analytics/:pageId', element: <Analytics /> },
+                  { path: 'code-review', element: <CodeReview /> },
                   {
                     path: 'activities',
                     element: <ActivitiesLayout />,

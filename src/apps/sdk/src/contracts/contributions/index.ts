@@ -1,4 +1,5 @@
 export * from './analytics'
+export * from './code-review'
 export * from './commands'
 export * from './connections'
 export * from './data-sources'

@@ -32,6 +32,17 @@ export const addonsInvoker: IAddonsAPI = {
   listViews: () => IpcInvoker.invoke('ADDONS_LIST_VIEWS'),
   invokeViewRpc: (payload: Parameters<IAddonsAPI['invokeViewRpc']>[0]) =>
     IpcInvoker.invoke('ADDONS_INVOKE_VIEW_RPC', payload),
+  listCodeReviewProviders: () =>
+    IpcInvoker.invoke('ADDONS_LIST_CODE_REVIEW_PROVIDERS'),
+  listCodeReviewRepositories: (
+    payload: Parameters<IAddonsAPI['listCodeReviewRepositories']>[0],
+  ) => IpcInvoker.invoke('ADDONS_LIST_CODE_REVIEW_REPOSITORIES', payload),
+  listCodeReviewItems: (
+    payload: Parameters<IAddonsAPI['listCodeReviewItems']>[0],
+  ) => IpcInvoker.invoke('ADDONS_LIST_CODE_REVIEW_ITEMS', payload),
+  getCodeReviewDetail: (
+    payload: Parameters<IAddonsAPI['getCodeReviewDetail']>[0],
+  ) => IpcInvoker.invoke('ADDONS_GET_CODE_REVIEW_DETAIL', payload),
 
   getTimerbarMenus: () => IpcInvoker.invoke('ADDONS_GET_TIMERBAR_MENUS'),
   executeCommand: (payload: Parameters<IAddonsAPI['executeCommand']>[0]) =>

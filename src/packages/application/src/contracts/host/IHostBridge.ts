@@ -454,6 +454,40 @@ export interface AddonThemeViewModel {
   css: string
 }
 
+export type AddonViewJsonPrimitive = string | number | boolean | null
+
+export type AddonViewJsonValue =
+  | AddonViewJsonPrimitive
+  | AddonViewJsonObject
+  | ReadonlyArray<AddonViewJsonValue>
+
+export interface AddonViewJsonObject {
+  readonly [key: string]: AddonViewJsonValue | undefined
+}
+
+export interface AddonViewSidebarConfig {
+  readonly label: string
+  readonly icon?: string
+  readonly order?: number
+}
+
+export interface AddonViewDescriptor {
+  readonly addonId: string
+  readonly viewId: string
+  readonly title: string
+  readonly entryUrl: string
+  readonly scope: 'workspace' | 'global'
+  readonly sidebar?: AddonViewSidebarConfig
+}
+
+export interface AddonViewRpcPayload {
+  readonly addonId: string
+  readonly viewId: string
+  readonly method: string
+  readonly workspaceId: string
+  readonly params?: AddonViewJsonObject
+}
+
 export interface IAddonsAPI {
   loadAnalyticsDataset(
     payload: IRequest<AnalyticsLoadInput>,
@@ -508,6 +542,12 @@ export interface IAddonsAPI {
   ): Promise<ViewModel<void>>
 
   getSidebarMenus(): Promise<ViewModel<AddonSidebarMenuItem[]>>
+
+  listViews(): Promise<ViewModel<AddonViewDescriptor[]>>
+
+  invokeViewRpc(
+    payload: IRequest<AddonViewRpcPayload>,
+  ): Promise<ViewModel<AddonViewJsonValue>>
 
   getTimerbarMenus(): Promise<ViewModel<AddonTimerbarMenuItem[]>>
 

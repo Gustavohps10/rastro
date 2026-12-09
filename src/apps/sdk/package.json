@@ -14,7 +14,12 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
-    }
+    },
+    "./view": {
+      "import": "./dist/view.js",
+      "types": "./dist/view.d.ts"
+    },
+    "./view/theme.css": "./dist/view-theme.css"
   },
   "files": [
     "dist"

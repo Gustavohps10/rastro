@@ -6,6 +6,7 @@ import type { IAddonMenusAPI } from './menus'
 import type { IAddonPunchAPI } from './punch'
 import type { IAddonSettingsAPI } from './settings'
 import type { IAddonThemesAPI } from './themes'
+import type { IAddonViewsAPI } from './views'
 
 /** Contributions registered with the host and owned by this addon. */
 export interface IAddonContributionsAPI {
@@ -17,4 +18,5 @@ export interface IAddonContributionsAPI {
   readonly connections: IAddonConnectionsContributionAPI
   readonly punch: IAddonPunchAPI
   readonly themes: IAddonThemesAPI
+  readonly views: IAddonViewsAPI
 }

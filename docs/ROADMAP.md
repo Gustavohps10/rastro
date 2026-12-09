@@ -40,9 +40,9 @@ O Rastro é o **cockpit de produtividade e time tracking local-first** para dese
 - [ ] **Gestão Visual de Incompatibilidade de Addons:**
   - Exibição de alertas amigáveis na UI quando um addon instalado requerer versão superior do SDK (`requiredApiVersion`).
   - Atualização de addons instalados a partir do catálogo oficial (`addons-manifest`) com 1 clique.
-- [ ] **Empacotamento e Distribuição Multiplataforma:**
+- [ ] **Empacotamento e Distribuição:**
   - Build oficial para Windows (`.exe` NSIS / Portable).
-  - Suporte a Linux (`.AppImage` / `.deb`) e macOS (`.dmg`).
+  - *(Fora de escopo por enquanto)* Suporte a Linux (`.AppImage` / `.deb`) e macOS (`.dmg`) — sem previsão de liberação; foco exclusivo em Windows x64.
 
 ---
 

@@ -310,6 +310,10 @@ export function openIpcRoutes(
   IpcHandler.register('ADDONS_GET_SIDEBAR_MENUS', () =>
     addonsHandler.getSidebarMenus(),
   )
+  IpcHandler.register('ADDONS_LIST_VIEWS', () => addonsHandler.listViews())
+  IpcHandler.register('ADDONS_INVOKE_VIEW_RPC', (e, req) =>
+    addonsHandler.invokeViewRpc(e, req),
+  )
   IpcHandler.register('ADDONS_GET_TIMERBAR_MENUS', () =>
     addonsHandler.getTimerbarMenus(),
   )

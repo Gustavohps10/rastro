@@ -1,3 +1,5 @@
+import { copyFileSync } from 'node:fs'
+
 import { defineConfig } from 'tsup'
 
 import pkg from './package.json'
@@ -6,6 +8,7 @@ export default defineConfig([
   {
     entry: {
       index: 'src/index.ts',
+      view: 'src/view/index.ts',
     },
     format: ['esm', 'cjs'],
     dts: {
@@ -35,6 +38,9 @@ export default defineConfig([
     ],
     define: {
       __SDK_VERSION__: JSON.stringify(pkg.version),
+    },
+    onSuccess: async () => {
+      copyFileSync('src/view/theme.css', 'dist/view-theme.css')
     },
   },
   {

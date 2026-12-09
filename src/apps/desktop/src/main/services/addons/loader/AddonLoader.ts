@@ -11,6 +11,9 @@ import type {
   AddonObserverTimelineProvider,
   AddonObserverTimelineSnapshot,
   AddonObserverTimelineTrackSummary,
+  AddonViewDescriptor,
+  AddonViewJsonValue,
+  AddonViewRpcPayload,
   CoreAddonUpdateSettingsRequest,
   CoreObserverTimelineRequest,
   IAddonPunchAPI,
@@ -48,7 +51,13 @@ import {
   IWorkspaceCredentialReferenceRegistry,
 } from '@rastrokit/application'
 import { isValidConnectionProfileDescriptors } from '@rastrokit/domain'
-import type { IAddonAnalyticsAPI, IAnalyticsSource } from '@rastrokit/sdk'
+import type {
+  AddonViewDefinition,
+  AddonViewRpcHandler,
+  IAddonAnalyticsAPI,
+  IAddonViewsAPI,
+  IAnalyticsSource,
+} from '@rastrokit/sdk'
 import {
   AddonActionResponse,
   AddonCapability,
@@ -119,6 +128,10 @@ import {
 import { app, BrowserWindow, Notification, shell } from 'electron'
 import yaml from 'js-yaml'
 
+import {
+  isValidLocalDevViewUrl,
+  RASTRO_ADDON_PROTOCOL,
+} from '@/main/rastro-protocol'
 import { parseRastroDeepLink } from '@/main/rastro-protocol'
 import { getSettings, saveSettings } from '@/main/settings'
 
@@ -376,6 +389,16 @@ export class AddonLoader implements IAddonReloader {
     IDataSource & { id?: string }
   >()
   private readonly analyticsSources = new Map<string, IAnalyticsSource>()
+  private readonly addonDirectories = new Map<string, string>()
+  private readonly localDevAddonIds = new Set<string>()
+  private readonly registeredViews = new Map<
+    string,
+    {
+      readonly addonId: string
+      readonly definition: AddonViewDefinition
+      readonly handler: AddonViewRpcHandler
+    }
+  >()
 
   public readonly themesRegistry = new MemoryRegistry<AddonTheme>()
   private activeThemeId: string | null = null
@@ -1494,6 +1517,36 @@ export class AddonLoader implements IAddonReloader {
       this.webSessionRuntime,
     )
 
+    const viewsContributions: IAddonViewsAPI = {
+      register: (
+        definition: AddonViewDefinition,
+        handler: AddonViewRpcHandler,
+      ) => {
+        if (!lifetime.isActive()) {
+          return { dispose: () => undefined }
+        }
+
+        const viewId = definition.id.trim()
+        if (!viewId) {
+          return { dispose: () => undefined }
+        }
+
+        const key = `${addonId}:${viewId}`
+        this.registeredViews.set(key, {
+          addonId,
+          definition: { ...definition, id: viewId },
+          handler,
+        })
+
+        const dispose = (): void => {
+          this.registeredViews.delete(key)
+        }
+
+        lifetime.track(dispose)
+        return { dispose }
+      },
+    }
+
     return {
       core: {
         runtime: lifetime.availability(addonCore.runtime),
@@ -1517,6 +1570,7 @@ export class AddonLoader implements IAddonReloader {
         connections: connectionContributions,
         punch: punchContributions,
         themes: lifetime.registry(addonId, this.themesRegistry),
+        views: viewsContributions,
       },
       host: {
         events: lifetime.events(this.systemEventEmitter),
@@ -1710,6 +1764,8 @@ export class AddonLoader implements IAddonReloader {
       this.lifetimes.get(addonId)?.dispose()
       this.lifetimes.delete(addonId)
       this.activeAddons.delete(addonId)
+      this.addonDirectories.delete(addonId)
+      this.localDevAddonIds.delete(addonId)
       this.addonSettingsSchemas.delete(addonId)
       this.clearLoadFailure(addonId)
 
@@ -2058,6 +2114,11 @@ export class AddonLoader implements IAddonReloader {
         }
 
         currentStage = 'activate'
+        this.addonDirectories.set(addonId, addonFolderPath)
+        if (isLocalSdkDevelopmentAddon(addonFolderPath, app.isPackaged)) {
+          this.localDevAddonIds.add(addonId)
+        }
+
         const activationOutcome = await this.performActivation(
           addonId,
           addonInstance,
@@ -2080,6 +2141,11 @@ export class AddonLoader implements IAddonReloader {
 
       if (isAddonInstance(exportedCandidate)) {
         currentStage = 'activate'
+        this.addonDirectories.set(addonId, addonFolderPath)
+        if (isLocalSdkDevelopmentAddon(addonFolderPath, app.isPackaged)) {
+          this.localDevAddonIds.add(addonId)
+        }
+
         const activationOutcome = await this.performActivation(
           addonId,
           exportedCandidate,
@@ -2906,6 +2972,70 @@ export class AddonLoader implements IAddonReloader {
 
   public getSidebarMenus(): SidebarMenuItem[] {
     return this.sidebarRegistry.getItems()
+  }
+
+  public getAddonDirectory(addonId: string): string | undefined {
+    return this.addonDirectories.get(addonId)
+  }
+
+  public listViews(): AddonViewDescriptor[] {
+    const views: AddonViewDescriptor[] = []
+
+    for (const entry of this.registeredViews.values()) {
+      const normalizedEntry = entry.definition.entry.replace(/^\/+/, '')
+      let entryUrl = `${RASTRO_ADDON_PROTOCOL}://${entry.addonId}/${normalizedEntry}`
+
+      const devServerUrl = entry.definition.devServerUrl
+      if (
+        !app.isPackaged &&
+        this.localDevAddonIds.has(entry.addonId) &&
+        devServerUrl !== undefined &&
+        isValidLocalDevViewUrl(devServerUrl)
+      ) {
+        entryUrl = devServerUrl
+      }
+
+      let scope: 'workspace' | 'global' = 'workspace'
+      if (entry.definition.scope === 'global') {
+        scope = 'global'
+      }
+
+      views.push({
+        addonId: entry.addonId,
+        viewId: entry.definition.id,
+        title: entry.definition.title,
+        entryUrl,
+        scope,
+        sidebar: entry.definition.sidebar,
+      })
+    }
+
+    return views
+  }
+
+  public async invokeViewRpc(
+    payload: AddonViewRpcPayload,
+  ): Promise<Either<AppError, AddonViewJsonValue>> {
+    const key = `${payload.addonId}:${payload.viewId}`
+    const registered = this.registeredViews.get(key)
+    if (!registered) {
+      return Either.failure(AppError.NotFound('ADDON_VIEW_NOT_FOUND'))
+    }
+
+    let params = payload.params
+    if (params === undefined) {
+      params = {}
+    }
+
+    try {
+      return await registered.handler(payload.method, params, {
+        workspaceId: payload.workspaceId,
+        addonId: payload.addonId,
+        viewId: payload.viewId,
+      })
+    } catch {
+      return Either.failure(AppError.Internal('ADDON_VIEW_RPC_FAILED'))
+    }
   }
 
   public getTimerbarMenus(): TimerbarMenuItem[] {

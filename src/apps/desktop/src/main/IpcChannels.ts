@@ -62,6 +62,8 @@ export const IpcChannels = {
   ADDONS_UPDATE: 'addons:update',
   ADDONS_UNINSTALL: 'addons:uninstall',
   ADDONS_GET_SIDEBAR_MENUS: 'addons:get-sidebar-menus',
+  ADDONS_LIST_VIEWS: 'addons:list-views',
+  ADDONS_INVOKE_VIEW_RPC: 'addons:invoke-view-rpc',
 
   ADDONS_GET_TIMERBAR_MENUS: 'addons:get-timerbar-menus',
   ADDONS_EXECUTE_COMMAND: 'addons:execute-command',

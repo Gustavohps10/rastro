@@ -82,10 +82,13 @@ import { IpcChannels } from '@/main/IpcChannels'
 import {
   findRastroDeepLink,
   getOAuthCallbackProtocol,
+  parseRastroAddonAssetRequest,
   parseRastroDeepLink,
+  RASTRO_ADDON_PROTOCOL,
   RASTRO_ASSET_BASE_URL,
   RASTRO_PROTOCOL,
   type RastroDeepLink,
+  resolveRastroAddonAssetUrl,
   resolveRastroAvatarUrl,
 } from '@/main/rastro-protocol'
 import { DataSourceResolver } from '@/main/resolvers/data-source-resolver'
@@ -287,6 +290,10 @@ if (gotTheLock) {
   protocol.registerSchemesAsPrivileged([
     {
       scheme: RASTRO_PROTOCOL,
+      privileges: { standard: true, secure: true, supportFetchAPI: true },
+    },
+    {
+      scheme: RASTRO_ADDON_PROTOCOL,
       privileges: { standard: true, secure: true, supportFetchAPI: true },
     },
   ])
@@ -508,6 +515,34 @@ if (gotTheLock) {
 
       const headers = new Headers(asset.headers)
       headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
+      headers.set('X-Content-Type-Options', 'nosniff')
+      return new Response(asset.body, { status: asset.status, headers })
+    })
+
+    protocol.handle(RASTRO_ADDON_PROTOCOL, async (request) => {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405 })
+      }
+
+      const parsed = parseRastroAddonAssetRequest(request.url)
+      if (!parsed) return new Response(null, { status: 400 })
+
+      const addonDir = globalAddonLoader?.getAddonDirectory(parsed.addonId)
+      if (!addonDir) return new Response(null, { status: 404 })
+
+      const fileUrl = await resolveRastroAddonAssetUrl(addonDir, request.url)
+      if (!fileUrl) return new Response(null, { status: 404 })
+
+      const asset = await net
+        .fetch(fileUrl.href, { method: request.method })
+        .catch(() => undefined)
+      if (!asset) return new Response(null, { status: 404 })
+
+      const headers = new Headers(asset.headers)
+      headers.set(
+        'Content-Security-Policy',
+        "default-src 'self' rastro-addon:; style-src 'self' 'unsafe-inline' rastro-addon:; script-src 'self' rastro-addon:; img-src 'self' data: https: rastro-addon:; font-src 'self' data: rastro-addon:; connect-src 'none'",
+      )
       headers.set('X-Content-Type-Options', 'nosniff')
       return new Response(asset.body, { status: asset.status, headers })
     })

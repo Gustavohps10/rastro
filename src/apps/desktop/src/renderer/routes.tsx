@@ -8,6 +8,7 @@ import {
 } from '@rastrokit/ui/layouts'
 import {
   Activities,
+  AddonView,
   Analytics,
   Backlog,
   Error,
@@ -124,6 +125,7 @@ export const router = createHashRouter([
                   },
                   { path: 'settings', element: <WorkspaceSettings /> },
                   { path: 'addons', element: <AddonsLayout /> },
+                  { path: 'addons/:addonId/:viewId', element: <AddonView /> },
                   { path: '*', element: <NotFound /> },
                 ],
               },

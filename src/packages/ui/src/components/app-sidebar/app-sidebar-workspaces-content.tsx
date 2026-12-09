@@ -3,9 +3,12 @@ import {
   CalendarDays,
   ChartColumnBig,
   ChevronRight,
+  Code2,
   Eye,
   Fingerprint,
   FolderGit2,
+  GitMerge,
+  GitPullRequest,
   Layers,
   ListTodo,
   ListTodoIcon,
@@ -418,6 +421,9 @@ const iconMap: Record<string, LucideIcon> = {
   Layers,
   ListTodo,
   FolderGit2,
+  GitPullRequest,
+  GitMerge,
+  Code2,
   Puzzle: PuzzleIcon,
 }
 
@@ -443,10 +449,46 @@ function SidebarAddonSection({
 
     async function loadAddonMenus() {
       try {
-        const response = await bridge.addons.getSidebarMenus()
+        const [menusResponse, viewsResponse] = await Promise.all([
+          bridge.addons.getSidebarMenus(),
+          bridge.addons.listViews(),
+        ])
         if (!isMounted) return
-        if (!response?.isSuccess || !Array.isArray(response.data)) return
-        setAddonMenus(response.data)
+
+        const merged: AddonSidebarMenuItem[] = []
+        if (menusResponse?.isSuccess && Array.isArray(menusResponse.data)) {
+          merged.push(...menusResponse.data)
+        }
+
+        if (viewsResponse?.isSuccess && Array.isArray(viewsResponse.data)) {
+          const sortedViews = [...viewsResponse.data].sort((a, b) => {
+            let orderA = 100
+            if (a.sidebar?.order !== undefined) {
+              orderA = a.sidebar.order
+            }
+
+            let orderB = 100
+            if (b.sidebar?.order !== undefined) {
+              orderB = b.sidebar.order
+            }
+
+            return orderA - orderB
+          })
+
+          for (const view of sortedViews) {
+            if (!view.sidebar) continue
+            const id = `addon-view:${view.addonId}:${view.viewId}`
+            if (merged.some((item) => item.id === id)) continue
+            merged.push({
+              id,
+              label: view.sidebar.label,
+              href: `/addons/${view.addonId}/${view.viewId}`,
+              icon: view.sidebar.icon,
+            })
+          }
+        }
+
+        setAddonMenus(merged)
       } catch (err: unknown) {
         console.error('Erro ao carregar menus dos addons:', err)
       }

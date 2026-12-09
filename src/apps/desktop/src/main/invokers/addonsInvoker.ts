@@ -29,6 +29,10 @@ export const addonsInvoker: IAddonsAPI = {
 
   getSidebarMenus: () => IpcInvoker.invoke('ADDONS_GET_SIDEBAR_MENUS'),
 
+  listViews: () => IpcInvoker.invoke('ADDONS_LIST_VIEWS'),
+  invokeViewRpc: (payload: Parameters<IAddonsAPI['invokeViewRpc']>[0]) =>
+    IpcInvoker.invoke('ADDONS_INVOKE_VIEW_RPC', payload),
+
   getTimerbarMenus: () => IpcInvoker.invoke('ADDONS_GET_TIMERBAR_MENUS'),
   executeCommand: (payload: Parameters<IAddonsAPI['executeCommand']>[0]) =>
     IpcInvoker.invoke('ADDONS_EXECUTE_COMMAND', payload),

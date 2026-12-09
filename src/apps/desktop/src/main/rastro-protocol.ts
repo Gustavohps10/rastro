@@ -1,8 +1,9 @@
 import { realpath } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const RASTRO_PROTOCOL = 'rastro'
+export const RASTRO_ADDON_PROTOCOL = 'rastro-addon'
 export const RASTRO_ASSET_BASE_URL = 'rastro://assets/'
 
 export function getOAuthCallbackProtocol(isPackaged: boolean): string {
@@ -89,4 +90,81 @@ export async function resolveRastroAvatarUrl(
   const file = await realpath(join(directory, filename)).catch(() => undefined)
   if (!file || dirname(file) !== directory) return undefined
   return pathToFileURL(file)
+}
+
+export interface ParsedAddonAssetRequest {
+  readonly addonId: string
+  readonly relativePath: string
+}
+
+export function isValidLocalDevViewUrl(rawUrl: string): boolean {
+  if (!URL.canParse(rawUrl)) return false
+  const parsed = new URL(rawUrl)
+  if (parsed.protocol !== 'http:') return false
+  if (parsed.username || parsed.password) return false
+  if (parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    return false
+  }
+
+  return parsed.port.length > 0
+}
+
+export function parseRastroAddonAssetRequest(
+  requestUrl: string,
+): ParsedAddonAssetRequest | undefined {
+  if (!URL.canParse(requestUrl)) return undefined
+  if (/(?:^|[/?#\\])(?:\.|%2e){2}(?:$|[/?#\\])/i.test(requestUrl)) {
+    return undefined
+  }
+  const parsed = new URL(requestUrl)
+  if (parsed.protocol !== `${RASTRO_ADDON_PROTOCOL}:`) return undefined
+  if (parsed.username || parsed.password || parsed.port) return undefined
+
+  const addonId = parsed.hostname.trim()
+  if (!/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(addonId)) return undefined
+
+  let decodedPath: string
+  try {
+    decodedPath = decodeURIComponent(parsed.pathname)
+  } catch {
+    return undefined
+  }
+
+  if (decodedPath.includes('\0') || decodedPath.includes('\\')) return undefined
+
+  const trimmed = decodedPath.replace(/^\/+/, '')
+  let normalized = trimmed
+  if (normalized.length === 0) {
+    normalized = 'index.html'
+  }
+  const segments = normalized.split('/')
+
+  for (const segment of segments) {
+    if (segment === '' || segment === '.' || segment === '..') return undefined
+  }
+
+  return { addonId, relativePath: normalized }
+}
+
+export async function resolveRastroAddonAssetUrl(
+  addonRootDir: string,
+  requestUrl: string,
+): Promise<URL | undefined> {
+  const parsed = parseRastroAddonAssetRequest(requestUrl)
+  if (!parsed) return undefined
+
+  const rootReal = await realpath(addonRootDir).catch(() => undefined)
+  if (!rootReal) return undefined
+
+  const candidatePath = join(rootReal, ...parsed.relativePath.split('/'))
+  const fileReal = await realpath(candidatePath).catch(() => undefined)
+  if (!fileReal) return undefined
+
+  let rootPrefix = `${rootReal}${sep}`
+  if (rootReal.endsWith(sep)) {
+    rootPrefix = rootReal
+  }
+  if (!fileReal.startsWith(rootPrefix)) return undefined
+
+  return pathToFileURL(fileReal)
 }

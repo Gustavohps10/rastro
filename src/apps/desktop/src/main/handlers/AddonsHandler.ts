@@ -11,6 +11,9 @@ import type {
   AddonSettingsValues,
   AddonSettingsView,
   AddonVaultScope,
+  AddonViewDescriptor,
+  AddonViewJsonValue,
+  AddonViewRpcPayload,
 } from '@rastrokit/application'
 import {
   AddonManifest,
@@ -87,6 +90,47 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
       isSuccess: true,
       statusCode: 200,
       data: items,
+    }
+  }
+
+  public async listViews(): Promise<ViewModel<AddonViewDescriptor[]>> {
+    let views: AddonViewDescriptor[] = []
+    if (this.addonLoader) {
+      views = this.addonLoader.listViews()
+    }
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: views,
+    }
+  }
+
+  public async invokeViewRpc(
+    event: Electron.IpcMainInvokeEvent,
+    req: IRequest<AddonViewRpcPayload>,
+  ): Promise<ViewModel<AddonViewJsonValue>> {
+    if (!event) {
+      return {
+        isSuccess: false,
+        statusCode: 400,
+        error: 'INVALID_IPC_EVENT',
+      }
+    }
+
+    const result = await this.addonLoader.invokeViewRpc(req.body)
+    if (result.isFailure()) {
+      return {
+        isSuccess: false,
+        statusCode: result.failure.statusCode,
+        error: result.failure.messageKey,
+      }
+    }
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: result.success,
     }
   }
 

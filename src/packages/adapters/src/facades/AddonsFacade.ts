@@ -748,17 +748,33 @@ export class AddonsFacade implements IAddonsFacade {
   private async getLocalIconBase64FromFolder(
     folderPath: string,
   ): Promise<string | null> {
-    const possibleIcons = ['icon.png', 'icon.jpg', 'icon.jpeg', 'icon.svg']
+    const possibleIcons = [
+      'icon.png',
+      'icon.jpg',
+      'icon.jpeg',
+      'icon.svg',
+      join('dist', 'icon.png'),
+      join('dist', 'icon.jpg'),
+      join('dist', 'icon.jpeg'),
+      join('dist', 'icon.svg'),
+      join('src', 'icon.png'),
+      join('src', 'icon.jpg'),
+      join('src', 'icon.jpeg'),
+      join('src', 'icon.svg'),
+    ]
+
     for (const iconName of possibleIcons) {
       const iconPath = join(folderPath, iconName)
       try {
         const file = await fs.readFile(iconPath)
         const ext = iconName.split('.').pop()
-        return `data:image/${ext};base64,${file.toString('base64')}`
+        const mime = ext === 'svg' ? 'svg+xml' : ext
+        return `data:image/${mime};base64,${file.toString('base64')}`
       } catch {
         continue
       }
     }
+
     return null
   }
 

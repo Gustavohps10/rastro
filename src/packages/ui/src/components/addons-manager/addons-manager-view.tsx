@@ -16,6 +16,7 @@ import {
   Check,
   CheckCircle,
   Clock,
+  Crown,
   Database,
   Download,
   ExternalLink,
@@ -23,6 +24,7 @@ import {
   Globe,
   GlobeIcon,
   KeyRound,
+  Lock,
   Palette,
   PuzzleIcon,
   RefreshCw,
@@ -45,6 +47,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useHostBridge } from '@/hooks/use-host-bridge'
 import { cn } from '@/lib/utils'
 
@@ -127,6 +130,145 @@ export function SafeAddonLogo({
   )
 }
 
+function AddonPlusBadge({
+  compact = false,
+  testId,
+}: {
+  compact?: boolean
+  testId?: string
+}) {
+  return (
+    <Badge
+      variant="secondary"
+      data-testid={testId}
+      className={cn(
+        'bg-primary/15 text-primary shrink-0 rounded-full border-transparent font-semibold',
+        compact ? 'gap-1 px-2 py-0 text-[10px]' : 'gap-1 px-2.5 py-0.5 text-xs',
+      )}
+    >
+      <Crown className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
+      Plus
+    </Badge>
+  )
+}
+
+function BrowseAddonsSkeleton() {
+  return (
+    <div
+      data-testid="addons-browse-skeleton"
+      aria-busy="true"
+      aria-label="Carregando catálogo de addons"
+      className="flex min-h-0 flex-1 overflow-hidden"
+    >
+      <div className="bg-muted/5 flex min-h-0 w-[320px] shrink-0 flex-col overflow-hidden border-r xl:w-[380px]">
+        <div className="shrink-0 border-b p-3">
+          <Skeleton className="h-8 w-full rounded-md" />
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden p-2.5">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div
+              key={index}
+              className="border-border/50 flex items-start gap-3 rounded-lg border p-3"
+            >
+              <Skeleton className="h-10 w-10 shrink-0 rounded-md" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-10" />
+                  </div>
+                  <Skeleton className="h-3.5 w-10" />
+                </div>
+                <Skeleton className="h-3 w-20" />
+                <div className="space-y-1">
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-4/5" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-background min-h-0 min-w-0 flex-1 overflow-hidden p-6">
+        <div className="max-w-xl space-y-6">
+          <div className="flex items-start gap-3">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-7 w-44" />
+                <Skeleton className="h-5 w-14 rounded-md" />
+              </div>
+              <Skeleton className="h-3.5 w-48" />
+              <div className="flex items-center gap-3 pt-0.5">
+                <Skeleton className="h-3.5 w-16" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-36 rounded-md" />
+            <Skeleton className="h-8 w-24 rounded-md" />
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2.5">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function InstalledAddonsSkeleton() {
+  return (
+    <div
+      data-testid="addons-installed-skeleton"
+      aria-busy="true"
+      aria-label="Carregando addons instalados"
+      className="min-h-0 flex-1 overflow-hidden p-6"
+    >
+      <div className="mb-6 flex items-center justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-44" />
+          <Skeleton className="h-3.5 w-72" />
+        </div>
+        <Skeleton className="h-5 w-20 rounded-md" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="bg-card flex gap-4 rounded-lg border p-4 shadow-xs"
+          >
+            <Skeleton className="size-12 shrink-0 rounded-md" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-12" />
+              </div>
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-3 w-full" />
+              <div className="border-border/50 flex justify-end gap-2 border-t pt-2.5">
+                <Skeleton className="h-7 w-24 rounded-md" />
+                <Skeleton className="h-7 w-24 rounded-md" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export interface AddonsManagerViewProps {
   activeSection?: SidebarSection
   onSectionChange?: (section: SidebarSection) => void
@@ -186,9 +328,11 @@ export function AddonsManagerView({
     staleTime: Infinity,
   })
 
-  const { data: installedList = [], refetch: refetchInstalled } = useQuery<
-    AddonManifestViewModel[]
-  >({
+  const {
+    data: installedList = [],
+    isLoading: isLoadingInstalled,
+    refetch: refetchInstalled,
+  } = useQuery<AddonManifestViewModel[]>({
     queryKey: ['plugins', 'installed'],
     queryFn: async () => {
       const response = await bridge.addons.listInstalled()
@@ -197,9 +341,11 @@ export function AddonsManagerView({
     },
   })
 
-  const { data: availableList = [], refetch: refetchAvailable } = useQuery<
-    AddonManifestViewModel[]
-  >({
+  const {
+    data: availableList = [],
+    isLoading: isLoadingAvailable,
+    refetch: refetchAvailable,
+  } = useQuery<AddonManifestViewModel[]>({
     queryKey: ['plugins', 'available'],
     queryFn: async () => {
       const response = await bridge.addons.listAvailable()
@@ -443,6 +589,10 @@ export function AddonsManagerView({
   }
 
   const renderInstalledView = () => {
+    if (isLoadingInstalled && installedList.length === 0) {
+      return <InstalledAddonsSkeleton />
+    }
+
     if (installedList.length === 0) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
@@ -490,10 +640,18 @@ export function AddonsManagerView({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <h4 className="truncate text-sm font-semibold">
-                    {addon.name}
-                  </h4>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <h4 className="truncate text-sm font-semibold">
+                      {addon.name}
+                    </h4>
+                    {addon.tier === 'plus' && (
+                      <AddonPlusBadge
+                        compact
+                        testId={`addon-installed-plus-badge-${addon.id}`}
+                      />
+                    )}
+                  </div>
                   <Badge variant="outline" className="font-mono text-[10px]">
                     v{addon.version}
                   </Badge>
@@ -539,6 +697,10 @@ export function AddonsManagerView({
   }
 
   const renderBrowseView = () => {
+    if (isLoadingAvailable && availableList.length === 0) {
+      return <BrowseAddonsSkeleton />
+    }
+
     return (
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Seção do Meio: Lista de cards */}
@@ -557,7 +719,7 @@ export function AddonsManagerView({
 
           <div
             data-testid="addons-browse-list-scroll"
-            className="min-h-0 flex-1 overflow-y-auto"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
             <div className="space-y-1.5 p-2.5">
               {filteredAvailableList.map((addon) => {
@@ -591,12 +753,20 @@ export function AddonsManagerView({
                           <span className="text-foreground truncate text-sm font-bold">
                             {addon.name}
                           </span>
+                          {addon.tier === 'plus' && (
+                            <AddonPlusBadge
+                              compact
+                              testId={`addon-plus-badge-${addon.id}`}
+                            />
+                          )}
                           <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px]">
                             v{addon.version}
                           </span>
-                          <span className="text-muted-foreground shrink-0 text-[9px] font-semibold uppercase">
-                            Mais Recente
-                          </span>
+                          {addon.tier !== 'plus' && (
+                            <span className="text-muted-foreground shrink-0 text-[9px] font-semibold uppercase">
+                              Mais Recente
+                            </span>
+                          )}
                         </div>
 
                         <div className="text-muted-foreground flex shrink-0 items-center gap-1 text-[11px] font-medium opacity-80">
@@ -612,6 +782,16 @@ export function AddonsManagerView({
                       <p className="text-muted-foreground/90 mt-1 line-clamp-2 text-xs leading-snug">
                         {addon.description}
                       </p>
+
+                      {addon.tier === 'plus' && !installedAddon && (
+                        <div
+                          data-testid={`addon-plus-hint-${addon.id}`}
+                          className="text-primary mt-2 flex items-center gap-1 text-[10px] font-medium"
+                        >
+                          <Lock className="h-3 w-3 shrink-0" />
+                          <span>Requer Rastro Plus para usar</span>
+                        </div>
+                      )}
 
                       {installedAddon && (
                         <div className="mt-2 flex items-center justify-between">
@@ -649,7 +829,7 @@ export function AddonsManagerView({
         {/* Detalhes / Instalação */}
         <div
           data-testid="addons-browse-details-scroll"
-          className="bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-6"
+          className="bg-background flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain p-6"
         >
           {activeBrowseAddon ? (
             <div className="max-w-xl space-y-6">
@@ -668,6 +848,11 @@ export function AddonsManagerView({
                     <h2 className="text-foreground truncate text-2xl font-bold">
                       {activeBrowseAddon.name}
                     </h2>
+                    {activeBrowseAddon.tier === 'plus' && (
+                      <AddonPlusBadge
+                        testId={`addon-details-plus-badge-${activeBrowseAddon.id}`}
+                      />
+                    )}
                     {activeInstalledAddon && (
                       <Badge
                         variant="outline"
@@ -731,6 +916,25 @@ export function AddonsManagerView({
                 </div>
               </div>
 
+              {/* Aviso de requisito Plus */}
+              {activeBrowseAddon.tier === 'plus' && !activeInstalledAddon && (
+                <div
+                  data-testid={`addon-plus-required-notice-${activeBrowseAddon.id}`}
+                  className="border-primary/25 bg-primary/10 text-foreground flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs"
+                >
+                  <Crown className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+                  <div className="space-y-0.5">
+                    <p className="text-primary font-semibold">
+                      Requer assinatura Rastro Plus
+                    </p>
+                    <p className="text-muted-foreground">
+                      Este addon oficial faz parte do pacote Plus e exige uma
+                      licença Rastro Plus ativa para instalar e usar.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Botões de Ação */}
               <div
                 data-testid="addon-details-actions"
@@ -793,62 +997,64 @@ export function AddonsManagerView({
                     </Button>
                   </>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      value={selectedPackage?.version ?? ''}
-                      onValueChange={(version) =>
-                        setSelectedVersions((versions) => ({
-                          ...versions,
-                          [activeBrowseAddon.id]: version,
-                        }))
-                      }
-                    >
-                      <SelectTrigger
-                        data-testid="addon-details-version-select"
-                        aria-label={`Versão do addon ${activeBrowseAddon.name}`}
-                        className="h-8 w-36 text-xs"
+                  <div className="flex flex-col items-start gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select
+                        value={selectedPackage?.version ?? ''}
+                        onValueChange={(version) =>
+                          setSelectedVersions((versions) => ({
+                            ...versions,
+                            [activeBrowseAddon.id]: version,
+                          }))
+                        }
                       >
-                        <SelectValue placeholder="Selecionar versão" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeAddonPackages.map((pkg) => (
-                          <SelectItem
-                            key={pkg.version}
-                            data-testid={`addon-version-option-${pkg.version}`}
-                            value={pkg.version}
-                            disabled={
-                              !isApiVersionCompatible(
-                                pkg.requiredApiVersion,
-                                sdkVersion,
-                              )
-                            }
-                          >
-                            v{pkg.version}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                        <SelectTrigger
+                          data-testid="addon-details-version-select"
+                          aria-label={`Versão do addon ${activeBrowseAddon.name}`}
+                          className="h-8 w-36 text-xs"
+                        >
+                          <SelectValue placeholder="Selecionar versão" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeAddonPackages.map((pkg) => (
+                            <SelectItem
+                              key={pkg.version}
+                              data-testid={`addon-version-option-${pkg.version}`}
+                              value={pkg.version}
+                              disabled={
+                                !isApiVersionCompatible(
+                                  pkg.requiredApiVersion,
+                                  sdkVersion,
+                                )
+                              }
+                            >
+                              v{pkg.version}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        data-testid="addon-details-install-btn"
+                        size="sm"
+                        disabled={
+                          !selectedPackage?.downloadUrl ||
+                          !isSelectedPackageCompatible
+                        }
+                        onClick={() => {
+                          if (!selectedPackage) return
+                          handleOpenInstall(activeBrowseAddon, selectedPackage)
+                        }}
+                        className="cursor-pointer gap-1.5 px-4 font-semibold"
+                      >
+                        <Download className="h-4 w-4" />
+                        Instalar
+                      </Button>
+                    </div>
                     {selectedPackage?.requiredApiVersion && (
-                      <span className="text-muted-foreground font-mono text-[10px]">
-                        API {selectedPackage.requiredApiVersion}
+                      <span className="text-muted-foreground font-mono text-[11px]">
+                        Requer SDK: {selectedPackage.requiredApiVersion}
                       </span>
                     )}
-                    <Button
-                      data-testid="addon-details-install-btn"
-                      size="sm"
-                      disabled={
-                        !selectedPackage?.downloadUrl ||
-                        !isSelectedPackageCompatible
-                      }
-                      onClick={() => {
-                        if (!selectedPackage) return
-                        handleOpenInstall(activeBrowseAddon, selectedPackage)
-                      }}
-                      className="cursor-pointer gap-1.5 px-4 font-semibold"
-                    >
-                      <Download className="h-4 w-4" />
-                      Instalar
-                    </Button>
                   </div>
                 )}
               </div>

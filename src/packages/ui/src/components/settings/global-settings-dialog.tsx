@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   Compass,
+  Crown,
   Database,
   Download,
   Info,
@@ -8,7 +9,6 @@ import {
   RefreshCw,
   Search,
   Sliders,
-  Sparkles,
   X,
 } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
@@ -75,7 +75,7 @@ const NAV_ITEMS: NavMenuItem[] = [
   {
     id: 'license',
     label: 'Rastro Plus',
-    icon: Sparkles,
+    icon: Crown,
     sectionGroup: 'app',
     description: 'Gerenciamento de chave de ativação, plano e dispositivos.',
   },

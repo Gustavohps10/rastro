@@ -2,12 +2,12 @@ import type { LicensingStatusViewModel } from '@rastrokit/shared/view-models'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
+  Crown,
   ExternalLink,
   KeyRound,
   Loader2,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Trash2,
 } from 'lucide-react'
 import React, { useState } from 'react'
@@ -47,7 +47,7 @@ function getStatusLabel(state: LicensingStatusViewModel['state']): string {
 
 function getStatusBadgeClass(state: LicensingStatusViewModel['state']): string {
   if (state === 'active') {
-    return 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+    return 'rounded-full border-transparent bg-primary/15 text-primary'
   }
   if (state === 'past_due_grace') {
     return 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400'
@@ -179,7 +179,7 @@ export function LicenseSettingsTab() {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-500" />
+            <Crown className="text-primary h-5 w-5" />
             <h3 className="text-lg font-medium">Rastro Plus</h3>
           </div>
           <Badge
@@ -196,7 +196,7 @@ export function LicenseSettingsTab() {
       </div>
 
       {isPlusActive && (
-        <Card className="border-amber-500/20 bg-gradient-to-r from-amber-500/5 via-transparent to-transparent">
+        <Card className="border-primary/20 from-primary/5 bg-gradient-to-r via-transparent to-transparent">
           <CardContent className="space-y-4 p-4 text-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>

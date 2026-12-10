@@ -4,11 +4,11 @@ import type { LicensingStatusViewModel } from '@rastrokit/shared/view-models'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
+  Crown,
   KeyRound,
   Loader2,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
   Trash2,
 } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
@@ -61,7 +61,7 @@ function getStatusLabel(state: LicensingStatusViewModel['state']): string {
 
 function getStatusBadgeClass(state: LicensingStatusViewModel['state']): string {
   if (state === 'active') {
-    return 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+    return 'rounded-full border-transparent bg-primary/15 text-primary'
   }
   if (state === 'past_due_grace') {
     return 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400'
@@ -155,7 +155,7 @@ export function LicenseActivationDialog({
       <DialogContent className="flex max-h-[85vh] w-full min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[90vw] xl:max-w-xl">
         <DialogHeader className="shrink-0 border-b p-6 pb-4">
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-500" />
+            <Crown className="text-primary h-5 w-5" />
             Ativar Rastro Plus
           </DialogTitle>
           <DialogDescription>
@@ -311,12 +311,12 @@ export function LicenseSettingsCard() {
 
   return (
     <>
-      <Card className="border-amber-500/20 bg-gradient-to-r from-amber-500/5 via-transparent to-transparent">
+      <Card className="border-primary/20 from-primary/5 bg-gradient-to-r via-transparent to-transparent">
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/10">
-                <Sparkles className="h-4 w-4 text-amber-500" />
+              <div className="border-primary/25 bg-primary/10 flex h-9 w-9 items-center justify-center rounded-lg border">
+                <Crown className="text-primary h-4 w-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">

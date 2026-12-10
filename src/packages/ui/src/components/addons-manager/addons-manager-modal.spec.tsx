@@ -279,4 +279,40 @@ describe('Addon update completion', () => {
       screen.getByRole('button', { name: 'Concluir' }).hasAttribute('disabled'),
     ).toBe(false)
   })
+
+  it('shows skeleton while available addons catalog is loading', () => {
+    hostBridgeMocks.listAvailable.mockImplementation(
+      () => new Promise(() => {}),
+    )
+    renderManager()
+    expect(screen.getByTestId('addons-browse-skeleton')).toBeTruthy()
+    expect(
+      screen.queryByText('Nenhum addon encontrado com este termo.'),
+    ).toBeNull()
+  })
+
+  it('shows Plus badge and requirement notice in browse list and details for plus addons', async () => {
+    const plusAddon: AddonManifestViewModel = {
+      ...availableAddon,
+      id: 'jira',
+      name: 'Jira Cloud',
+      tier: 'plus',
+      installed: false,
+    }
+    hostBridgeMocks.listAvailable.mockResolvedValue({
+      isSuccess: true,
+      data: [plusAddon],
+    })
+    hostBridgeMocks.listInstalled.mockResolvedValue({
+      isSuccess: true,
+      data: [],
+    })
+
+    renderManager()
+
+    expect(await screen.findByTestId('addon-plus-badge-jira')).toBeTruthy()
+    expect(screen.getByTestId('addon-plus-hint-jira')).toBeTruthy()
+    expect(screen.getByTestId('addon-details-plus-badge-jira')).toBeTruthy()
+    expect(screen.getByTestId('addon-plus-required-notice-jira')).toBeTruthy()
+  })
 })

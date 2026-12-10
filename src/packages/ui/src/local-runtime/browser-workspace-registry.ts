@@ -82,6 +82,7 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
     string,
     { reason: string; at: string }
   >()
+  private openingQueue: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly bridge: BrowserRuntimeBridge,
@@ -107,43 +108,62 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
   private async evictLeastRecentlyUsedWorkspace(
     excludeWorkspaceId: string,
   ): Promise<void> {
-    const candidate = this.accessOrder.find(
+    const idleCandidate = this.accessOrder.find(
       (id) =>
         id !== excludeWorkspaceId &&
         !this.maintenance.has(id) &&
         !this.remoteOperations.has(id),
     )
 
-    if (candidate === undefined) {
+    if (idleCandidate !== undefined) {
+      await this.releaseWorkspace(idleCandidate)
       return
     }
 
-    await this.releaseWorkspace(candidate)
+    const activeCandidate = this.accessOrder.find(
+      (id) => id !== excludeWorkspaceId && !this.maintenance.has(id),
+    )
+
+    if (activeCandidate === undefined) {
+      return
+    }
+
+    await this.releaseWorkspace(activeCandidate)
   }
 
-  private async prepareAndInitialize(
+  private prepareAndInitialize(
     workspaceId: string,
   ): Promise<Either<AppError, BrowserWorkspaceExecutor>> {
-    if (this.workspaces.size >= 2) {
-      await this.evictLeastRecentlyUsedWorkspace(workspaceId)
-    }
+    const run = this.openingQueue.then(async () => {
+      if (this.workspaces.size >= 1) {
+        await this.evictLeastRecentlyUsedWorkspace(workspaceId)
+      }
 
-    const result = await this.initialize(workspaceId)
-    if (result.isSuccess()) {
-      this.openingFailures.delete(workspaceId)
-      this.touchAccess(workspaceId)
-    }
+      const result = await this.initialize(workspaceId)
 
-    if (result.isFailure()) {
-      this.openingFailures.set(workspaceId, {
-        reason: result.failure.messageKey,
-        at: new Date().toISOString(),
-      })
-    }
+      if (result.isSuccess()) {
+        this.openingFailures.delete(workspaceId)
+        this.touchAccess(workspaceId)
+      }
 
-    this.safeEmit('local-runtime:diagnostics-invalidated', {})
+      if (result.isFailure()) {
+        this.openingFailures.set(workspaceId, {
+          reason: result.failure.messageKey,
+          at: new Date().toISOString(),
+        })
+      }
 
-    return result
+      this.safeEmit('local-runtime:diagnostics-invalidated', {})
+
+      return result
+    })
+
+    this.openingQueue = run.then(
+      () => undefined,
+      () => undefined,
+    )
+
+    return run
   }
 
   open(

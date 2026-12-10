@@ -1,7 +1,7 @@
 import type { AddonManifestViewModel } from '@rastrokit/shared/view-models'
 import type { AddonLoadFailureViewModel } from '@rastrokit/shared/view-models'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Database } from 'lucide-react'
+import { AlertTriangle, Compass, Database, PuzzleIcon } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
 
 import { SafeAddonLogo } from '@/components/addons-manager/addons-manager-view'
@@ -19,6 +19,7 @@ import { useAddonSettingsDialogStore } from '@/stores/addonSettingsDialogStore'
 import { useAddonsModalStore } from '@/stores/addonsModalStore'
 import { useConnectionsWithSync } from '@/stores/syncStore'
 
+import { AddonFailuresDrawer } from './AddonFailuresDrawer'
 import { AddonsDiagnosticsDrawer } from './AddonsDiagnosticsDrawer'
 import { resolveTrailStatus, TrailStatus } from './resolve-trail-status'
 
@@ -40,7 +41,8 @@ export function AddonsTrailBar({
   const openAddonsModal = useAddonsModalStore((s) => s.openModal)
 
   const queryClient = useQueryClient()
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [dbDrawerOpen, setDbDrawerOpen] = useState(false)
+  const [addonsDrawerOpen, setAddonsDrawerOpen] = useState(false)
   const [focusedFailureAddonId, setFocusedFailureAddonId] = useState<
     string | null
   >(null)
@@ -95,14 +97,14 @@ export function AddonsTrailBar({
     return new Set(failures.map((f) => f.addonId))
   }, [failures])
 
-  const openDrawerFocused = (addonId?: string) => {
+  const openAddonsDrawerFocused = (addonId?: string) => {
     setFocusedFailureAddonId(addonId ?? null)
-    setDrawerOpen(true)
+    setAddonsDrawerOpen(true)
   }
 
   const handleAddonClick = (addon: AddonManifestViewModel) => {
     if (failedAddonIds.has(addon.id)) {
-      openDrawerFocused(addon.id)
+      openAddonsDrawerFocused(addon.id)
       return
     }
 
@@ -167,80 +169,121 @@ export function AddonsTrailBar({
         data-testid="addons-trail-dock"
         className="bg-background/95 border-border/60 z-30 flex h-full w-12 shrink-0 flex-col items-center border-l py-2.5 backdrop-blur-sm select-none"
       >
-        {/* Botão Local Database & Diagnóstico */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-testid="sync-status-indicator"
-              data-status={globalSync.status}
-              aria-label={`Local Database: ${globalSync.label}`}
-              onClick={() => openDrawerFocused()}
-              className={cn(
-                'group border-border/40 bg-card/60 hover:border-border/80 hover:bg-accent/80 relative flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border shadow-2xs backdrop-blur-xs transition-all duration-150 hover:scale-[1.04] active:scale-[0.98]',
-                isFailureServiceError
-                  ? 'border-destructive/50 text-destructive bg-destructive/10 hover:bg-destructive/20'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <div className="relative flex items-center justify-center">
-                <Database className="h-4 w-4 transition-transform duration-150 group-hover:scale-105" />
+        {/* 3 ícones fixos no topo */}
+        <div className="flex w-full shrink-0 flex-col items-center gap-2">
+          {/* 1. Bússola: Explorar Addons */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label="Explorar Addons"
+                data-testid="trail-explore-addons-btn"
+                onClick={() => openAddonsModal('browse')}
+                className="border-border/40 bg-card/60 text-muted-foreground hover:border-border/80 hover:bg-accent/80 hover:text-foreground flex h-7.5 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-lg border shadow-2xs transition-all duration-150 hover:scale-[1.04] active:scale-[0.98]"
+              >
+                <Compass className="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" className="text-xs">
+              Explorar Addons
+            </TooltipContent>
+          </Tooltip>
 
-                {(globalSync.isAnyPulling || globalSync.isAnyPushing) && (
-                  <div className="bg-background/95 border-border/40 absolute -right-2.5 -bottom-2 flex items-center rounded-xs border px-0.5 shadow-2xs">
-                    <LottieJumpArrow
-                      direction="down"
-                      animating={globalSync.isAnyPulling}
-                      style={{ width: 6, height: 9 }}
-                      className={cn(
-                        globalSync.isAnyPulling
-                          ? 'text-blue-500'
-                          : 'text-muted-foreground/30',
-                      )}
-                    />
-                    <LottieJumpArrow
-                      direction="up"
-                      animating={globalSync.isAnyPushing}
-                      style={{ width: 6, height: 9 }}
-                      className={cn(
-                        globalSync.isAnyPushing
-                          ? 'text-amber-500'
-                          : 'text-muted-foreground/30',
-                      )}
-                    />
-                  </div>
-                )}
+          {/* 2. Banco de Dados Local & Sync */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                data-testid="sync-status-indicator"
+                data-status={globalSync.status}
+                aria-label={`Local Database: ${globalSync.label}`}
+                onClick={() => setDbDrawerOpen(true)}
+                className="group border-border/40 bg-card/60 text-muted-foreground hover:border-border/80 hover:bg-accent/80 hover:text-foreground relative flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border shadow-2xs backdrop-blur-xs transition-all duration-150 hover:scale-[1.04] active:scale-[0.98]"
+              >
+                <div className="relative flex items-center justify-center">
+                  <Database className="h-4 w-4 transition-transform duration-150 group-hover:scale-105" />
 
-                <span
-                  data-testid="database-status-dot"
-                  className={cn(
-                    'border-background ring-background absolute -top-1 -right-1 z-10 h-2 w-2 rounded-full border ring-1',
-                    globalSync.color,
+                  {(globalSync.isAnyPulling || globalSync.isAnyPushing) && (
+                    <div className="bg-background/95 border-border/40 absolute -right-2.5 -bottom-2 flex items-center rounded-xs border px-0.5 shadow-2xs">
+                      <LottieJumpArrow
+                        direction="down"
+                        animating={globalSync.isAnyPulling}
+                        style={{ width: 6, height: 9 }}
+                        className={cn(
+                          globalSync.isAnyPulling
+                            ? 'text-blue-500'
+                            : 'text-muted-foreground/30',
+                        )}
+                      />
+                      <LottieJumpArrow
+                        direction="up"
+                        animating={globalSync.isAnyPushing}
+                        style={{ width: 6, height: 9 }}
+                        className={cn(
+                          globalSync.isAnyPushing
+                            ? 'text-amber-500'
+                            : 'text-muted-foreground/30',
+                        )}
+                      />
+                    </div>
                   )}
-                />
-              </div>
 
-              {isFailureServiceError && (
-                <span
-                  data-testid="service-error-dot"
-                  className="bg-destructive text-destructive-foreground ring-background absolute -top-1 -right-1 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[9px] font-bold shadow-xs ring-2"
-                >
-                  !
-                </span>
-              )}
-              {!isFailureServiceError && failures.length > 0 && (
-                <span className="bg-destructive text-destructive-foreground ring-background absolute -top-1 -right-1 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[9px] font-bold shadow-xs ring-2">
-                  {failures.length}
-                </span>
-              )}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="left" className="text-xs">
-            {isFailureServiceError
-              ? `Diagnóstico indisponível: ${failureServiceErrorMessage || 'Falha na consulta'}`
-              : `Local Database (${globalSync.label})`}
-          </TooltipContent>
-        </Tooltip>
+                  <span
+                    data-testid="database-status-dot"
+                    className={cn(
+                      'border-background ring-background absolute -top-1 -right-1 z-10 h-2 w-2 rounded-full border ring-1',
+                      globalSync.color,
+                    )}
+                  />
+                </div>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" className="text-xs">
+              Local Database ({globalSync.label})
+            </TooltipContent>
+          </Tooltip>
+
+          {/* 3. Diagnóstico de Addons */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                data-testid="addons-diagnostics-trigger"
+                aria-label="Diagnóstico de Addons"
+                onClick={() => openAddonsDrawerFocused()}
+                className={cn(
+                  'group border-border/40 bg-card/60 hover:border-border/80 hover:bg-accent/80 relative flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border shadow-2xs backdrop-blur-xs transition-all duration-150 hover:scale-[1.04] active:scale-[0.98]',
+                  isFailureServiceError || failures.length > 0
+                    ? 'border-destructive/50 text-destructive bg-destructive/10 hover:bg-destructive/20'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <PuzzleIcon className="h-4 w-4 transition-transform duration-150 group-hover:scale-105" />
+
+                {isFailureServiceError && (
+                  <span
+                    data-testid="service-error-dot"
+                    className="bg-destructive text-destructive-foreground ring-background absolute -top-1 -right-1 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[9px] font-bold shadow-xs ring-2"
+                  >
+                    !
+                  </span>
+                )}
+                {!isFailureServiceError && failures.length > 0 && (
+                  <span className="bg-destructive text-destructive-foreground ring-background absolute -top-1 -right-1 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[9px] font-bold shadow-xs ring-2">
+                    {failures.length}
+                  </span>
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" className="text-xs">
+              {isFailureServiceError
+                ? `Diagnóstico indisponível: ${failureServiceErrorMessage || 'Falha na consulta'}`
+                : failures.length > 0
+                  ? `Addons (${failures.length} falha${failures.length > 1 ? 's' : ''})`
+                  : 'Diagnóstico de Addons'}
+            </TooltipContent>
+          </Tooltip>
+        </div>
 
         <div className="bg-border/50 my-2 h-px w-5 shrink-0" />
 
@@ -256,7 +299,7 @@ export function AddonsTrailBar({
                     type="button"
                     aria-label={failure.addonName || failure.addonId}
                     data-addon-id={failure.addonId}
-                    onClick={() => openDrawerFocused(failure.addonId)}
+                    onClick={() => openAddonsDrawerFocused(failure.addonId)}
                     className="border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20 group relative flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border shadow-2xs transition-all duration-150 hover:scale-[1.04] active:scale-[0.98]"
                   >
                     <AlertTriangle className="h-4 w-4 transition-transform duration-150 group-hover:scale-105" />
@@ -376,14 +419,24 @@ export function AddonsTrailBar({
           })}
         </div>
 
-        {/* Drawer de Diagnóstico Integrado */}
+        {/* Sidebar 1: Local Database & Sync */}
         <AddonsDiagnosticsDrawer
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
+          open={dbDrawerOpen}
+          onOpenChange={setDbDrawerOpen}
+        />
+
+        {/* Sidebar 2: Diagnóstico de Addons */}
+        <AddonFailuresDrawer
+          open={addonsDrawerOpen}
+          onOpenChange={setAddonsDrawerOpen}
           focusedAddonId={focusedFailureAddonId}
           failures={failures}
           isServiceError={isFailureServiceError}
           serviceErrorMessage={failureServiceErrorMessage}
+          onExploreAddons={() => {
+            setAddonsDrawerOpen(false)
+            openAddonsModal('browse')
+          }}
         />
       </aside>
     </TooltipProvider>

@@ -83,13 +83,7 @@ describe('AddonsDiagnosticsDrawer', () => {
   })
 
   it('renders "Nome Do Source @user" format in cards and checkboxes', () => {
-    render(
-      <AddonsDiagnosticsDrawer
-        open={true}
-        onOpenChange={vi.fn()}
-        failures={[]}
-      />,
-    )
+    render(<AddonsDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />)
 
     // Verifica que o formato "Redmine @gustavohenrique" e "Jira @gustavohenrique" é exibido
     const redmineLabels = screen.getAllByText('Redmine @gustavohenrique')
@@ -100,13 +94,7 @@ describe('AddonsDiagnosticsDrawer', () => {
   })
 
   it('never displays technical datasource ids as badges or in checkbox labels', () => {
-    render(
-      <AddonsDiagnosticsDrawer
-        open={true}
-        onOpenChange={vi.fn()}
-        failures={[]}
-      />,
-    )
+    render(<AddonsDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />)
 
     // Não deve exibir "gustavohps10-redmine" ou "rastro-jira" como texto visível
     expect(screen.queryByText('gustavohps10-redmine')).toBeNull()
@@ -114,13 +102,7 @@ describe('AddonsDiagnosticsDrawer', () => {
   })
 
   it('renders source logos for both connections in cards and checkboxes', () => {
-    render(
-      <AddonsDiagnosticsDrawer
-        open={true}
-        onOpenChange={vi.fn()}
-        failures={[]}
-      />,
-    )
+    render(<AddonsDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />)
 
     const redmineLogos = screen.getAllByAltText('Redmine')
     expect(redmineLogos.length).toBe(2) // 1 no card, 1 no checkbox
@@ -132,13 +114,7 @@ describe('AddonsDiagnosticsDrawer', () => {
   })
 
   it('triggers toggleConnection when clicking a checkbox', () => {
-    render(
-      <AddonsDiagnosticsDrawer
-        open={true}
-        onOpenChange={vi.fn()}
-        failures={[]}
-      />,
-    )
+    render(<AddonsDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />)
 
     const checkboxes = screen.getAllByRole('checkbox')
     expect(checkboxes.length).toBe(2)

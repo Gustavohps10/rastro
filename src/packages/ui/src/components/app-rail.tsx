@@ -2,13 +2,7 @@
 
 import { cva } from 'class-variance-authority'
 import { motion } from 'framer-motion'
-import {
-  Compass,
-  HomeIcon,
-  LayoutGridIcon,
-  PlusIcon,
-  Settings,
-} from 'lucide-react'
+import { HomeIcon, LayoutGridIcon, PlusIcon, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 
@@ -95,11 +89,9 @@ function resolveWorkspaceSwitchPath(
 export function AppRail({
   onNewWorkspaceClick,
   onSettingsClick,
-  onAddonsClick,
 }: {
   onNewWorkspaceClick: () => void
   onSettingsClick: () => void
-  onAddonsClick?: () => void
 }) {
   const { workspaces } = useWorkspace()
   const location = useLocation()
@@ -224,19 +216,6 @@ export function AppRail({
           <PlusIcon className="size-5" />
         </button>
 
-        <button
-          onClick={onAddonsClick}
-          aria-label="Gerenciar Addons"
-          data-testid="app-rail-addons-btn"
-          onMouseEnter={() => setHoveredId('explore')}
-          className={cn(sidebarButtonVariants(), 'shrink-0')}
-        >
-          <RailIndicators
-            isActive={false}
-            isHovered={hoveredId === 'explore'}
-          />
-          <Compass className="size-5" />
-        </button>
         <button
           onClick={onSettingsClick}
           onMouseEnter={() => setHoveredId('settings')}

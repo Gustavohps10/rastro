@@ -21,8 +21,8 @@ const OFFICIAL_DOCS_URL = 'https://www.rastrokit.dev/docs'
 
 const steps: Step[] = [
   {
-    target: '[data-testid="app-rail-addons-btn"]',
-    placement: 'right',
+    target: '[data-testid="trail-explore-addons-btn"]',
+    placement: 'left',
     title: 'Conecte seu primeiro addon',
     content:
       'Abra o catálogo para instalar um addon. Depois, abra as configurações dele para conectá-lo a um workspace.',

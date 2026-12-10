@@ -1,7 +1,8 @@
-import { Search, Settings } from 'lucide-react'
+import { Bolt, Search } from 'lucide-react'
 import * as React from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
+import { ModeToggle } from '@/components/mode-toggle'
 import { Kbd } from '@/components/ui/kbd'
 import { useSidebar } from '@/components/ui/sidebar'
 import {
@@ -56,7 +57,22 @@ export function AppSidebarQuickActions({
             </TooltipContent>
           </Tooltip>
 
-          {/* Configurações */}
+          {/* Tema */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div>
+                <ModeToggle
+                  aria-label="Alternar tema"
+                  className="hover:bg-muted/70 text-muted-foreground hover:text-foreground size-8 cursor-pointer rounded-md border-transparent bg-transparent transition-colors [&_svg]:size-4"
+                />
+              </div>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="text-xs">
+              Tema
+            </TooltipContent>
+          </Tooltip>
+
+          {/* Configurações do Workspace */}
           {workspaceId && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -68,7 +84,7 @@ export function AppSidebarQuickActions({
                   className="hover:bg-muted/70 text-muted-foreground hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-colors"
                   aria-label="Configurações do Workspace"
                 >
-                  <Settings className="size-4" />
+                  <Bolt className="size-4" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="right" className="text-xs">
@@ -122,7 +138,7 @@ export function AppSidebarQuickActions({
                 className="hover:bg-muted/70 text-muted-foreground hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-colors"
                 aria-label="Configurações do Workspace"
               >
-                <Settings className="size-4" />
+                <Bolt className="size-4" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">

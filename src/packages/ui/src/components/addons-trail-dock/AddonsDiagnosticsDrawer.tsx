@@ -1,4 +1,3 @@
-import type { AddonLoadFailureViewModel } from '@rastrokit/shared/view-models'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
@@ -44,7 +43,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Sheet,
   SheetContent,
@@ -79,10 +77,6 @@ import {
 export interface AddonsDiagnosticsDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  focusedAddonId?: string | null
-  failures: AddonLoadFailureViewModel[]
-  isServiceError?: boolean
-  serviceErrorMessage?: string | null
 }
 
 const COLLECTION_LABELS: Record<'metadata' | 'tasks' | 'timeEntries', string> =
@@ -125,10 +119,6 @@ function resolveConnectionTitle(conn: {
 export function AddonsDiagnosticsDrawer({
   open,
   onOpenChange,
-  focusedAddonId,
-  failures,
-  isServiceError = false,
-  serviceErrorMessage = null,
 }: AddonsDiagnosticsDrawerProps) {
   const connectionsWithSync = useConnectionsWithSync()
   const globalSync = useGlobalSyncState()
@@ -161,18 +151,6 @@ export function AddonsDiagnosticsDrawer({
         side="right"
         className="bg-background/95 border-border/80 z-50 flex w-[460px] max-w-[95vw] flex-col border-l p-0 shadow-2xl backdrop-blur-md sm:max-w-md"
         onCloseAutoFocus={(event) => {
-          if (focusedAddonId) {
-            const addonBtn = document.querySelector<HTMLButtonElement>(
-              `button[data-addon-id="${focusedAddonId}"]`,
-            )
-
-            if (addonBtn) {
-              event.preventDefault()
-              addonBtn.focus()
-              return
-            }
-          }
-
           const syncBtn = document.querySelector<HTMLButtonElement>(
             'button[data-testid="sync-status-indicator"]',
           )
@@ -193,25 +171,8 @@ export function AddonsDiagnosticsDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <ScrollArea className="flex-1">
-          <div className="space-y-5 px-6 py-4">
-            {/* Aviso de erro de diagnóstico do Main Process */}
-            {isServiceError && (
-              <div
-                data-testid="addons-diagnostics-service-error"
-                className="border-destructive/60 bg-destructive/10 text-destructive space-y-1 rounded-lg border p-3 text-xs"
-              >
-                <div className="flex items-center gap-1.5 font-semibold">
-                  <AlertTriangle className="h-4 w-4" />
-                  Diagnóstico Indisponível
-                </div>
-                <p className="text-destructive/90 text-[11px]">
-                  {serviceErrorMessage ||
-                    'Falha ao consultar diagnósticos de addons no processo principal.'}
-                </p>
-              </div>
-            )}
-
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="min-w-0 space-y-5 px-6 py-4">
             {/* Conflitos pendentes */}
             {conflictCount > 0 && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
@@ -821,56 +782,6 @@ export function AddonsDiagnosticsDrawer({
               )}
             </div>
 
-            {/* Seção 4: Falhas de Carregamento no Main Process */}
-            {failures.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-destructive flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Falhas de Carga de Addons ({failures.length})
-                  </h4>
-                </div>
-
-                <div className="space-y-2">
-                  {failures.map((failure) => {
-                    const isFocused = failure.addonId === focusedAddonId
-
-                    return (
-                      <div
-                        key={failure.addonId}
-                        className={cn(
-                          'space-y-1.5 rounded-lg border p-3 text-xs transition-colors',
-                          isFocused
-                            ? 'border-destructive bg-destructive/10 ring-destructive ring-1'
-                            : 'border-destructive/40 bg-destructive/5',
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-destructive truncate font-semibold">
-                            {failure.addonName || failure.addonId}
-                          </span>
-                          <Badge
-                            variant="destructive"
-                            className="px-1 py-0 font-mono text-[10px] uppercase"
-                          >
-                            {failure.reason}
-                          </Badge>
-                        </div>
-
-                        <div className="text-muted-foreground truncate font-mono text-[11px]">
-                          {failure.entryPath || failure.folderPath}
-                        </div>
-
-                        <div className="text-foreground/90 bg-background/60 border-border/40 rounded border p-2 font-mono text-[11px] break-all whitespace-pre-wrap">
-                          {failure.technicalMessage}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* Seção 5: Resetar Dados Locais */}
             <div className="border-border/40 flex items-center justify-between border-t pt-3">
               <span className="text-muted-foreground text-[11px]">
@@ -913,7 +824,7 @@ export function AddonsDiagnosticsDrawer({
               </AlertDialog>
             </div>
           </div>
-        </ScrollArea>
+        </div>
       </SheetContent>
     </Sheet>
   )

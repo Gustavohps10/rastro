@@ -255,11 +255,33 @@ describe('AddonsTrailBar', () => {
     expect(errDot).toBeInTheDocument()
     expect(errDot).toHaveTextContent('!')
 
-    const diagBtn = screen.getByTestId('sync-status-indicator')
+    const diagBtn = screen.getByTestId('addons-diagnostics-trigger')
     fireEvent.click(diagBtn)
     expect(
       screen.getByTestId('addons-diagnostics-service-error'),
     ).toBeInTheDocument()
     expect(screen.getByText('IPC timeout')).toBeInTheDocument()
+  })
+
+  it('opens dedicated AddonFailuresDrawer when clicking addons diagnostics trigger', () => {
+    renderWithClient(
+      <AddonsTrailBar
+        failures={[
+          {
+            addonId: 'rastro-gitlab',
+            addonName: 'GitLab',
+            folderPath: '/addons/rastro-gitlab',
+            stage: 'import',
+            reason: 'IMPORT_FAILED',
+            technicalMessage: 'Requires >=0.18.1',
+            timestamp: Date.now(),
+          },
+        ]}
+      />,
+    )
+
+    fireEvent.click(screen.getByTestId('addons-diagnostics-trigger'))
+    expect(screen.getByTestId('addon-failures-drawer')).toBeInTheDocument()
+    expect(screen.getByText('Requires >=0.18.1')).toBeInTheDocument()
   })
 })

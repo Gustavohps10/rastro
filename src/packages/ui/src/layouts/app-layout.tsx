@@ -180,7 +180,6 @@ export function AppLayout() {
               <AppRail
                 onNewWorkspaceClick={openWorkspaceDialog}
                 onSettingsClick={() => openSettings('about')}
-                onAddonsClick={() => openSettings('addons-browse')}
               />
 
               {/* Painel de drafts */}

@@ -28,11 +28,23 @@ export class TimeEntriesPullService implements ITimeEntriesPullUseCase {
 
       const member = result.success
 
-      return await adapter.timeEntriesProvider.pull(
+      const pullResult = await adapter.timeEntriesProvider.pull(
         member.id,
         input.checkpoint,
         input.batch,
       )
+      if (pullResult.isFailure()) {
+        console.warn('[TimeEntriesPullService] pull failed:', {
+          workspaceId: input.workspaceId,
+          connectionInstanceId: input.connectionInstanceId,
+          memberId: member.id,
+          statusCode: pullResult.failure.statusCode,
+          messageKey: pullResult.failure.messageKey,
+          details: pullResult.failure.details,
+        })
+      }
+
+      return pullResult
     } catch {
       return Either.failure(AppError.NotFound('ERRO_INESPERADO'))
     }

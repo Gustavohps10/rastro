@@ -326,6 +326,6 @@ export const COLLECTION_CONFIGS: CollectionConfig[] = [
     strategyFactory: (client, workspaceId, connId, dsId, collection) =>
       new TimeEntriesReplication(client, workspaceId, connId, dsId, collection),
     interval: 60 * 5, // 5 minutos
-    batch: 30,
+    batch: 200,
   },
 ]

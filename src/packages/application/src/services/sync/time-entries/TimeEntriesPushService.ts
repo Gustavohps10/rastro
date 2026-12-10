@@ -145,6 +145,13 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
     entry: SyncTimeEntryDTO,
     failure: AppError,
   ): SyncTimeEntryDTO {
+    console.warn('[TimeEntriesPushService] providerFailure:', {
+      entryId: entry.id,
+      remoteId: entry.remoteId,
+      statusCode: failure.statusCode,
+      messageKey: failure.messageKey,
+      details: failure.details,
+    })
     const status = failure.statusCode
     return {
       ...entry,

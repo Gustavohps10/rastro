@@ -816,9 +816,9 @@ export class ElectronHttpClient implements IHttpClient {
       const controller = new AbortController()
       timeoutId = setTimeout(() => controller.abort(), this.timeout)
 
-      ElectronHttpClient.requestCounter++
+      const requestId = ++ElectronHttpClient.requestCounter
       console.log(
-        `[ElectronHttpClient Req #${ElectronHttpClient.requestCounter}] (${method}) ${sanitizeUrlForLogging(fullUrl)}`,
+        `[ElectronHttpClient Req #${requestId}] (${method}) ${sanitizeUrlForLogging(fullUrl)}`,
       )
 
       let currentUrl = fullUrl
@@ -938,10 +938,21 @@ export class ElectronHttpClient implements IHttpClient {
         )
       }
 
-      if (!response.ok)
+      if (!response.ok) {
+        let errorSnippet = ''
+        try {
+          const cloned = response.clone()
+          errorSnippet = (await cloned.text()).slice(0, 300)
+        } catch {
+          // Ignore clone/read errors
+        }
+        console.warn(
+          `[ElectronHttpClient Res #${requestId}] (${response.status}) (${currentMethod}) ${sanitizeUrlForLogging(currentUrl)} | server=${response.headers.get('server')} | content-type=${response.headers.get('content-type')} | body=${errorSnippet}`,
+        )
         return Either.failure(
           await this.httpError(response, config.readErrorMessage),
         )
+      }
 
       if (config.responseType === 'text') {
         const responseText = await response.text()

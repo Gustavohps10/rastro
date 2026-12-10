@@ -211,6 +211,7 @@ if (gotTheLock) {
       }
     }
     if (result.isSuccess()) {
+      globalAddonLoader?.systemEventEmitter.emit('licensing:changed')
       globalAddonLoader?.showToast(
         'success',
         'Sua assinatura Rastro Plus foi ativada neste dispositivo!',
@@ -919,6 +920,26 @@ if (gotTheLock) {
       }
 
       openIpcRoutes(serviceProvider, nativeOverlay)
+
+      addonLoader.systemEventEmitter.on('licensing:changed', () => {
+        void (async () => {
+          const addonsFacade =
+            serviceProvider.resolve<IAddonsFacade>('addonsFacade')
+          const installedList = await addonsFacade.listInstalled()
+          if (installedList.isFailure()) return
+
+          for (const installed of installedList.success) {
+            if (!installed.id || !installed.path) continue
+            await addonLoader.reloadFromDisk(installed.id, installed.path)
+          }
+
+          for (const win of BrowserWindow.getAllWindows()) {
+            if (!win.isDestroyed()) {
+              win.webContents.send('addons:installed-changed')
+            }
+          }
+        })()
+      })
 
       addonLoader.systemEventEmitter.on(
         'analytics:load-progress',

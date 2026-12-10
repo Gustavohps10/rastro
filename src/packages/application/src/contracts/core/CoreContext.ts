@@ -16,6 +16,7 @@ export interface CoreConnectionScope {
 /** Addon-only callback; credential access is never exposed through IHostBridge or renderer APIs. */
 export type ConnectionCredentialOperation = (
   credentials: ConnectionCredentialPayload,
+  configuration: Readonly<Record<string, string | number | boolean>>,
 ) => Promise<Either<AppError, void>>
 export interface CoreTaskReference extends CoreConnectionScope {
   taskId: string

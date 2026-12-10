@@ -6,7 +6,11 @@ import { describe, expect, it } from 'vitest'
 
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
-import { buildDayCloseContext, resolveDayCloseDrafts } from './day-close'
+import {
+  buildDayCloseContext,
+  buildDayClosePrompt,
+  resolveDayCloseDrafts,
+} from './day-close'
 
 const dayStart = new Date('2026-12-09T00:00:00Z')
 const dayEnd = new Date('2026-12-10T00:00:00Z')
@@ -31,13 +35,22 @@ const timeline: AddonObserverTimelineSnapshot = {
   idleIntervals: [],
   tracks: [
     {
-      addonId: 'rastrokit-window-watcher',
+      addonId: 'watcher-addon',
       addonName: 'Window Watcher',
       totalSeconds: 0,
       items: [
-        item('first', '13:00:00', '13:18:00'),
-        item('second', '13:30:00', '13:40:00'),
-        item('live-1', '14:50:00', '14:55:00'),
+        {
+          ...item('first', '13:00:00', '13:18:00'),
+          metadata: { durationMeasured: true },
+        },
+        {
+          ...item('second', '13:30:00', '13:40:00'),
+          metadata: { durationMeasured: true },
+        },
+        {
+          ...item('live-1', '14:50:00', '14:55:00'),
+          metadata: { durationMeasured: true, isLive: true },
+        },
       ],
     },
     {
@@ -67,6 +80,47 @@ const task: SyncTaskRxDBDTO = {
 }
 
 describe('day closing context', () => {
+  it('passes the captured event type and English summary to agents', () => {
+    const metadata = {
+      correlationKey: '#81129',
+      eventType: 'issue_journal_entry',
+      hasNote: true,
+      newStatus: 'Aguardando Teste',
+      summary:
+        'Changed the status of issue #81129 to "Aguardando Teste". The history entry includes a note.',
+    }
+    const context = buildDayCloseContext(
+      {
+        ...timeline,
+        tracks: [
+          {
+            addonId: 'redmine-addon',
+            addonName: 'Redmine',
+            totalSeconds: 0,
+            items: [{ ...item('journal-1', '14:45:00', '14:45:00'), metadata }],
+          },
+        ],
+      },
+      [],
+      {},
+      dayStart,
+      dayEnd,
+    )
+
+    expect(context.events).toMatchObject([
+      {
+        key: '#81129',
+        eventType: metadata.eventType,
+        hasNote: true,
+        newStatus: 'Aguardando Teste',
+        summary: metadata.summary,
+      },
+    ])
+    expect(buildDayClosePrompt(timeline.date, context, '')).toContain(
+      JSON.stringify(context.events),
+    )
+  })
+
   it('keeps GitLab events as context and excludes active and already logged time', () => {
     const context = buildDayCloseContext(
       timeline,

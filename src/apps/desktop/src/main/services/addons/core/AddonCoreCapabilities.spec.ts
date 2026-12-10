@@ -136,7 +136,11 @@ function fixture(
   const withCredentialsLifecycle = vi.fn(
     async (
       input: Parameters<IConnectionLifecycleCoordinator['withCredentials']>[0],
-    ) => input.operation({ privateToken: 'private-token-sentinel' }),
+    ) =>
+      input.operation(
+        { privateToken: 'private-token-sentinel' },
+        { apiUrl: 'https://provider.example' },
+      ),
   )
   const authenticator: OAuthAuthenticator = {
     method: 'oauth',
@@ -559,9 +563,10 @@ describe('Public core read capabilities', () => {
     )
 
     expect(result.isSuccess()).toBe(true)
-    expect(operation).toHaveBeenCalledWith({
-      privateToken: 'private-token-sentinel',
-    })
+    expect(operation).toHaveBeenCalledWith(
+      { privateToken: 'private-token-sentinel' },
+      { apiUrl: 'https://provider.example' },
+    )
     expect(withCredentialsLifecycle).toHaveBeenCalledWith(
       expect.objectContaining({
         addonId: 'provider',

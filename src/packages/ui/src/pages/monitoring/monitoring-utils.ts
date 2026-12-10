@@ -15,6 +15,7 @@ export type MonitoringBlockVariant =
 export interface MonitoringSessionBreakdownItem {
   readonly key: string
   readonly title: string
+  readonly subtitle?: string
   readonly focusCount: number
   readonly totalSeconds: number
   readonly firstStartMs: number
@@ -83,6 +84,7 @@ export interface MonitoringAddonLane {
   readonly iconUrl?: string
   readonly totalSeconds: number
   readonly focusCount: number
+  readonly isEventGroup: boolean
   readonly items: readonly MonitoringTimelineItem[]
 }
 
@@ -108,6 +110,31 @@ function splitLaneAndTitle(fullTitle: string): {
   return {
     laneLabel: fullTitle.trim() || 'Atividade',
     blockTitle: fullTitle.trim() || 'Atividade',
+  }
+}
+
+export function buildObservedOccurrence(
+  item: MonitoringTimelineItem,
+): MonitoringSessionBreakdownItem {
+  const event = item.rawObserved
+  let key = item.title.trim().toLowerCase()
+  let subtitle: string | undefined
+  let focusCount = 1
+  if (item.focusCount !== undefined) focusCount = item.focusCount
+  if (event?.eventGroup !== undefined) {
+    key = item.id
+    subtitle = event.subtitle
+  }
+
+  return {
+    key,
+    title: item.title,
+    subtitle,
+    focusCount,
+    totalSeconds: item.durationSeconds,
+    firstStartMs: item.span.start,
+    lastEndMs: item.span.end,
+    percentage: 100,
   }
 }
 
@@ -264,13 +291,21 @@ export function groupAddonItemsByLane(
       iconUrl?: string
       totalSeconds: number
       focusCount: number
+      isEventGroup: boolean
       rawTimelineItems: MonitoringTimelineItem[]
     }
   >()
 
   for (const item of rawItems) {
-    const { laneLabel, blockTitle } = splitLaneAndTitle(item.title)
-    const key = laneLabel.toLowerCase()
+    const group = item.eventGroup
+    let { laneLabel, blockTitle } = splitLaneAndTitle(item.title)
+    let key = laneLabel.toLowerCase()
+    if (group !== undefined) {
+      laneLabel = group.label
+      blockTitle = item.title
+      key = `event:${group.id}`
+    }
+
     const rowId = `addon-${addonId}-lane-${key}`
 
     let lane = lanesByKey.get(key)
@@ -281,6 +316,7 @@ export function groupAddonItemsByLane(
         iconUrl: item.iconUrl,
         totalSeconds: 0,
         focusCount: 0,
+        isEventGroup: group !== undefined,
         rawTimelineItems: [],
       }
       lanesByKey.set(key, lane)
@@ -313,16 +349,11 @@ export function groupAddonItemsByLane(
   const result: MonitoringAddonLane[] = []
   for (const key of laneOrder) {
     const lane = lanesByKey.get(key)
-    if (lane) {
-      result.push({
-        rowId: lane.rowId,
-        label: lane.label,
-        iconUrl: lane.iconUrl,
-        totalSeconds: lane.totalSeconds,
-        focusCount: lane.focusCount,
-        items: coalesceLaneSessions(lane.rawTimelineItems),
-      })
-    }
+    if (!lane) continue
+    const { rawTimelineItems, ...summary } = lane
+    let items = rawTimelineItems
+    if (!lane.isEventGroup) items = coalesceLaneSessions(rawTimelineItems)
+    result.push({ ...summary, items })
   }
 
   return result.sort((a, b) => b.totalSeconds - a.totalSeconds)
@@ -619,6 +650,7 @@ export function clusterVisualItemsForRange(
       string,
       {
         title: string
+        subtitle?: string
         focusCount: number
         totalSeconds: number
         firstStartMs: number
@@ -630,24 +662,14 @@ export function clusterVisualItemsForRange(
       const childBreakdown =
         entry.sessionBreakdown && entry.sessionBreakdown.length > 0
           ? entry.sessionBreakdown
-          : [
-              {
-                key: entry.title.trim().toLowerCase(),
-                title: entry.title,
-                focusCount:
-                  entry.focusCount !== undefined ? entry.focusCount : 1,
-                totalSeconds: entry.durationSeconds,
-                firstStartMs: entry.span.start,
-                lastEndMs: entry.span.end,
-                percentage: 100,
-              },
-            ]
+          : [buildObservedOccurrence(entry)]
 
       for (const b of childBreakdown) {
         const existing = mergedBreakdownMap.get(b.key)
         if (!existing) {
           mergedBreakdownMap.set(b.key, {
             title: b.title,
+            subtitle: b.subtitle,
             focusCount: b.focusCount,
             totalSeconds: b.totalSeconds,
             firstStartMs: b.firstStartMs,
@@ -669,6 +691,7 @@ export function clusterVisualItemsForRange(
       .map(([key, acc]) => ({
         key,
         title: acc.title,
+        subtitle: acc.subtitle,
         focusCount: acc.focusCount,
         totalSeconds: acc.totalSeconds,
         firstStartMs: acc.firstStartMs,

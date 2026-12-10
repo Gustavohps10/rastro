@@ -7,8 +7,6 @@ import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
 import type { DayCloseProposal } from './day-close-command'
 
-const WINDOW_WATCHER_ID = 'rastrokit-window-watcher'
-
 export const DEFAULT_DAY_CLOSE_PROMPT =
   'Prepare sugestões de apontamentos em português. Associe os blocos às tarefas com evidência suficiente, omita vínculos ambíguos e explique cada associação em uma frase curta.'
 export const DAY_CLOSE_PROMPT_LIMIT = 6000
@@ -91,6 +89,10 @@ export function buildDayCloseContext(
   const blocks: DayCloseBlock[] = []
   const events: Array<{
     title: string
+    eventType?: string
+    hasNote?: boolean
+    newStatus?: string
+    summary?: string
     source: string
     at: string
     key: string | null
@@ -99,13 +101,19 @@ export function buildDayCloseContext(
 
   for (const track of snapshot.tracks) {
     for (const item of track.items) {
-      const measured =
-        item.metadata?.durationMeasured === true ||
-        track.addonId === WINDOW_WATCHER_ID
+      const measured = item.metadata?.durationMeasured === true
       if (!measured) {
         const key = item.metadata?.correlationKey
+        const eventType = item.metadata?.eventType
+        const hasNote = item.metadata?.hasNote
+        const newStatus = item.metadata?.newStatus
+        const summary = item.metadata?.summary
         events.push({
           title: item.title,
+          ...(typeof eventType === 'string' && { eventType }),
+          ...(typeof hasNote === 'boolean' && { hasNote }),
+          ...(typeof newStatus === 'string' && { newStatus }),
+          ...(typeof summary === 'string' && { summary }),
           source: track.addonName,
           at: item.startedAt,
           key: typeof key === 'string' ? key : null,
@@ -113,11 +121,7 @@ export function buildDayCloseContext(
         continue
       }
 
-      if (
-        track.addonId === WINDOW_WATCHER_ID &&
-        item.itemId.startsWith('live-')
-      )
-        continue
+      if (item.metadata?.isLive === true) continue
       const start = Math.max(dayStart.getTime(), Date.parse(item.startedAt))
       const end = Math.min(dayEnd.getTime(), Date.parse(item.endedAt))
       const seconds = Math.floor((end - start) / 1000)

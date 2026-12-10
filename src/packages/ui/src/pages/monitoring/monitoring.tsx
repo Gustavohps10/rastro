@@ -50,6 +50,7 @@ import {
 } from './components/monitoring-timeline-board'
 import { useObserverTimelineQuery } from './hooks/use-observer-timeline-query'
 import {
+  buildObservedOccurrence,
   clampRangeToDay,
   computeUntrackedGaps,
   formatDuration,
@@ -439,17 +440,7 @@ export function Monitoring() {
         endMs: item.span.end,
         durationSeconds: item.durationSeconds,
         focusCount: item.focusCount ?? 1,
-        breakdown: item.sessionBreakdown ?? [
-          {
-            key: item.title.toLowerCase(),
-            title: item.title,
-            focusCount: 1,
-            totalSeconds: item.durationSeconds,
-            firstStartMs: item.span.start,
-            lastEndMs: item.span.end,
-            percentage: 100,
-          },
-        ],
+        breakdown: item.sessionBreakdown ?? [buildObservedOccurrence(item)],
       })
       return
     }

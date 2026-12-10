@@ -136,6 +136,11 @@ export function MonitoringDetailModal({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{entry.title}</div>
+                    {entry.subtitle && (
+                      <div className="text-muted-foreground text-xs break-words">
+                        {entry.subtitle}
+                      </div>
+                    )}
                     <div className="text-muted-foreground text-[11px]">
                       {entry.focusCount}{' '}
                       {entry.focusCount === 1 ? 'foco' : 'focos'} ·{' '}

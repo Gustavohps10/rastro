@@ -344,7 +344,9 @@ export function MonitoringTimelineBoard({
                           </span>
                         </div>
                         <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                          {formatDuration(lane.totalSeconds)}
+                          {lane.isEventGroup && lane.focusCount}
+                          {!lane.isEventGroup &&
+                            formatDuration(lane.totalSeconds)}
                         </span>
                       </div>
                     }

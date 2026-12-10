@@ -2102,14 +2102,8 @@ export class AddonLoader implements IAddonReloader {
         return false
       }
 
-      const iconPngPath = join(addonFolderPath, 'icon.png')
-      if (!metaIconUrl && existsSync(iconPngPath)) {
-        try {
-          const iconBuffer = readFileSync(iconPngPath)
-          metaIconUrl = `data:image/png;base64,${iconBuffer.toString('base64')}`
-        } catch {
-          // Ignora erro de leitura de ícone
-        }
+      if (!metaIconUrl) {
+        metaIconUrl = this.resolveLocalIconUrl(addonFolderPath)
       }
 
       if (metaName || metaIconUrl) {
@@ -2716,10 +2710,14 @@ export class AddonLoader implements IAddonReloader {
       for (const item of track.items) {
         itemsById.set(item.itemId, item)
       }
+      let resolvedIconUrl = track.addonIconUrl
+      if (resolvedIconUrl === undefined) {
+        resolvedIconUrl = this.addonMetadata.get(track.addonId)?.iconUrl
+      }
       mergedByAddon.set(track.addonId, {
         addonId: track.addonId,
         addonName: track.addonName,
-        addonIconUrl: track.addonIconUrl,
+        addonIconUrl: resolvedIconUrl,
         itemsById,
       })
     }
@@ -3343,6 +3341,37 @@ export class AddonLoader implements IAddonReloader {
       name,
       imageUrl,
     }
+  }
+
+  private resolveLocalIconUrl(addonFolderPath: string): string | undefined {
+    const candidates: ReadonlyArray<{ path: string; mime: string }> = [
+      { path: 'icon.png', mime: 'image/png' },
+      { path: 'icon.jpg', mime: 'image/jpeg' },
+      { path: 'icon.jpeg', mime: 'image/jpeg' },
+      { path: 'icon.svg', mime: 'image/svg+xml' },
+      { path: join('dist', 'icon.png'), mime: 'image/png' },
+      { path: join('dist', 'icon.jpg'), mime: 'image/jpeg' },
+      { path: join('dist', 'icon.jpeg'), mime: 'image/jpeg' },
+      { path: join('dist', 'icon.svg'), mime: 'image/svg+xml' },
+      { path: join('src', 'icon.png'), mime: 'image/png' },
+      { path: join('src', 'icon.jpg'), mime: 'image/jpeg' },
+      { path: join('src', 'icon.jpeg'), mime: 'image/jpeg' },
+      { path: join('src', 'icon.svg'), mime: 'image/svg+xml' },
+    ]
+
+    for (const candidate of candidates) {
+      const iconPath = join(addonFolderPath, candidate.path)
+      if (!existsSync(iconPath)) continue
+
+      try {
+        const iconBuffer = readFileSync(iconPath)
+        return `data:${candidate.mime};base64,${iconBuffer.toString('base64')}`
+      } catch {
+        // Ignora erro de leitura de ícone
+      }
+    }
+
+    return undefined
   }
 }
 

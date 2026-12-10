@@ -196,6 +196,10 @@ export interface AddonObserverTimelineItem {
   readonly itemId: string
   readonly title: string
   readonly subtitle?: string
+  readonly eventGroup?: {
+    readonly id: string
+    readonly label: string
+  }
   readonly iconUrl?: string
   readonly startedAt: string
   readonly endedAt: string

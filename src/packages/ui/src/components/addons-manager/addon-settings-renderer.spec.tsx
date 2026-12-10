@@ -582,4 +582,65 @@ describe('AddonSettingsRenderer', () => {
       body: { addonId: 'rastrokit-mcp', scope: { kind: 'addon' } },
     })
   })
+
+  it('hides dataSource instances tab when activeCapability is observer', async () => {
+    const schemaWithInstances: AddonSettingsSchema = [
+      {
+        id: 'instances',
+        label: 'Instâncias',
+        fields: [],
+      },
+    ]
+
+    vi.mocked(useHostBridge).mockReturnValue({
+      addons: {
+        getSchema: vi.fn(async () => ({
+          isSuccess: true,
+          data: schemaWithInstances,
+        })),
+        getSettings: vi.fn(async () => ({
+          isSuccess: true,
+          data: {
+            schemaVersion: 1,
+            revision: 1,
+            values: {},
+            credentialStates: {},
+          },
+        })),
+        listInstalled: vi.fn(async () => ({ isSuccess: true, data: [] })),
+        saveSettings: vi.fn(async () => ({ isSuccess: true })),
+      },
+      datasources: {
+        listConnections: vi.fn(async () => ({ isSuccess: true, data: [] })),
+      },
+    } as unknown as ReturnType<typeof useHostBridge>)
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <AddonSettingsRenderer
+          addonId="redmine-addon"
+          scope={{ kind: 'workspace', workspaceId: 'ws-1' }}
+          activeCapability="observer"
+          hideHeader={true}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Módulo Ativo')).toBeInTheDocument()
+    expect(screen.queryByText('Instâncias Conectadas')).not.toBeInTheDocument()
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <AddonSettingsRenderer
+          addonId="redmine-addon"
+          scope={{ kind: 'workspace', workspaceId: 'ws-1' }}
+          activeCapability="dataSource"
+          hideHeader={true}
+        />
+      </QueryClientProvider>,
+    )
+
+    const tabPanel = await screen.findByRole('tabpanel')
+    expect(tabPanel.id).toContain('content-instances')
+  })
 })

@@ -89,6 +89,36 @@ describe('FileObserverTimelineRepository', () => {
     expect(ws2Day.idleIntervals).toHaveLength(0)
   })
 
+  it('refreshes the event group of a previously captured item', async () => {
+    const day = '2026-12-01'
+    const item = {
+      itemId: 'journal-1',
+      title: 'Mudou o status da tarefa #42',
+      startedAt: `${day}T10:00:00Z`,
+      endedAt: `${day}T10:00:00Z`,
+      durationSeconds: 0,
+      availableActions: [],
+    }
+    await repository.appendBlocks('ws-1', day, 'addon', 'Addon', undefined, [
+      item,
+    ])
+    const freshRepo = new FileObserverTimelineRepository(tempDir)
+    await freshRepo.readDay('ws-1', day)
+
+    const updatedItem = {
+      ...item,
+      eventGroup: { id: 'status', label: 'Mudanças de status' },
+      subtitle: 'Tarefa #42 (Em revisão)',
+    }
+    await freshRepo.appendBlocks('ws-1', day, 'addon', 'Addon', undefined, [
+      updatedItem,
+    ])
+    const result = await freshRepo.readDay('ws-1', day)
+    expect(
+      result.tracks.find((track) => track.addonId === 'addon')?.items,
+    ).toEqual([updatedItem])
+  })
+
   it('prunes files older than cutoffDateKey', async () => {
     await repository.appendIdleInterval('ws-1', '2026-10-01', {
       startedAt: '2026-10-01T12:00:00.000Z',

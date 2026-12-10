@@ -113,6 +113,58 @@ describe('Monitoring timeline utils', () => {
   })
 
   describe('groupAddonItemsByLane', () => {
+    it('shares one lane by event type and preserves each occurrence', () => {
+      const timestamp = '2026-11-30T10:00:00.000Z'
+      const change = {
+        itemId: 'change-1',
+        title: 'Mudou o status da tarefa #42',
+        startedAt: timestamp,
+        endedAt: timestamp,
+        durationSeconds: 0,
+        availableActions: [],
+        subtitle: 'Tarefa #42 (Em revisão)',
+        eventGroup: { id: 'status', label: 'Mudanças de status' },
+      }
+      const lanes = groupAddonItemsByLane('provider', 'observed-sky', 'Addon', [
+        change,
+        {
+          ...change,
+          itemId: 'change-2',
+          subtitle: 'Tarefa #42 (Fechada)',
+        },
+        {
+          ...change,
+          itemId: 'comment-1',
+          title: 'Comentou na tarefa #43',
+          eventGroup: { id: 'comment', label: 'Comentários' },
+        },
+      ])
+
+      expect(lanes.map((lane) => lane.label)).toEqual([
+        'Mudanças de status',
+        'Comentários',
+      ])
+      const statusLane = lanes.find(
+        (lane) => lane.label === 'Mudanças de status',
+      )
+      expect(statusLane?.focusCount).toBe(2)
+      expect(statusLane?.items.map((item) => item.rawObserved?.itemId)).toEqual(
+        ['change-1', 'change-2'],
+      )
+      if (statusLane === undefined) return
+      const start = Date.parse(timestamp)
+      const blocks = clusterVisualItemsForRange(
+        statusLane.items,
+        { start, end: start + 60 * 60_000 },
+        (value) => value / 60_000,
+      )
+      expect(blocks).toHaveLength(1)
+      const [cluster] = blocks
+      expect(cluster?.sessionBreakdown?.map((entry) => entry.subtitle)).toEqual(
+        ['Tarefa #42 (Em revisão)', 'Tarefa #42 (Fechada)'],
+      )
+    })
+
     it('groups blocks by app/window lane so 30m VS + 10m Chrome + 20m VS produces 2 lanes', () => {
       const lanes = groupAddonItemsByLane(
         'window-watcher',

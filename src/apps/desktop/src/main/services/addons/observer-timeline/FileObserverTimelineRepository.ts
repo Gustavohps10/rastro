@@ -59,6 +59,16 @@ function isValidDateKey(dateKey: string): boolean {
   return DATE_KEY_PATTERN.test(dateKey)
 }
 
+function eventPresentation(item: AddonObserverTimelineItem): string {
+  if (item.eventGroup === undefined) return ''
+  return JSON.stringify([
+    item.eventGroup,
+    item.title,
+    item.subtitle,
+    item.metadata,
+  ])
+}
+
 function parseStoredLine(raw: string): StoredLine | null {
   const trimmed = raw.trim()
   if (trimmed.length === 0) return null
@@ -95,7 +105,7 @@ function parseStoredLine(raw: string): StoredLine | null {
 }
 
 export class FileObserverTimelineRepository implements IObserverTimelineRepository {
-  private readonly writtenKeysByDay = new Map<string, Set<string>>()
+  private readonly writtenKeysByDay = new Map<string, Map<string, string>>()
 
   constructor(private readonly baseDir: string) {}
 
@@ -110,16 +120,19 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     if (!isValidDateKey(dateKey) || items.length === 0) return
 
     const dayKey = `${workspaceId}:${dateKey}`
-    const writtenKeys = this.getOrCreateWrittenSet(dayKey)
+    const writtenKeys = this.getOrCreateWrittenKeys(dayKey)
+    const pending = new Map<string, string>()
     const linesToAppend: string[] = []
 
     for (const item of items) {
       if (item.itemId.startsWith('live-')) continue
 
       const dedupKey = `block:${addonId}:${item.itemId}`
-      if (writtenKeys.has(dedupKey)) continue
+      const presentation = eventPresentation(item)
+      if (writtenKeys.get(dedupKey) === presentation) continue
+      if (pending.get(dedupKey) === presentation) continue
 
-      writtenKeys.add(dedupKey)
+      pending.set(dedupKey, presentation)
       const record: StoredBlockLine = {
         kind: 'block',
         addonId,
@@ -133,8 +146,17 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     if (linesToAppend.length === 0) return
 
     const filePath = this.resolveDayFilePath(workspaceId, dateKey)
+    for (const [key, presentation] of pending) {
+      writtenKeys.set(key, presentation)
+    }
     await mkdir(path.dirname(filePath), { recursive: true })
-    await appendFile(filePath, `${linesToAppend.join('\n')}\n`, 'utf8')
+      .then(() => appendFile(filePath, `${linesToAppend.join('\n')}\n`, 'utf8'))
+      .catch((error: Error) => {
+        for (const [key, presentation] of pending) {
+          if (writtenKeys.get(key) === presentation) writtenKeys.delete(key)
+        }
+        return Promise.reject(error)
+      })
   }
 
   async appendIdleInterval(
@@ -145,11 +167,11 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     if (!isValidDateKey(dateKey)) return
 
     const dayKey = `${workspaceId}:${dateKey}`
-    const writtenKeys = this.getOrCreateWrittenSet(dayKey)
+    const writtenKeys = this.getOrCreateWrittenKeys(dayKey)
     const dedupKey = `idle:${interval.startedAt}:${interval.endedAt}`
     if (writtenKeys.has(dedupKey)) return
 
-    writtenKeys.add(dedupKey)
+    writtenKeys.set(dedupKey, '')
     const record: StoredIdleLine = {
       kind: 'idle',
       interval,
@@ -178,7 +200,7 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     }
 
     const dayKey = `${workspaceId}:${dateKey}`
-    const writtenKeys = this.getOrCreateWrittenSet(dayKey)
+    const writtenKeys = this.getOrCreateWrittenKeys(dayKey)
 
     const tracksByAddon = new Map<
       string,
@@ -198,11 +220,9 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
       if (parsed.kind === 'idle') {
         const idleKey = `${parsed.interval.startedAt}:${parsed.interval.endedAt}`
         idleByKey.set(idleKey, parsed.interval)
-        writtenKeys.add(`idle:${idleKey}`)
+        writtenKeys.set(`idle:${idleKey}`, '')
         continue
       }
-
-      writtenKeys.add(`block:${parsed.addonId}:${parsed.item.itemId}`)
 
       let track = tracksByAddon.get(parsed.addonId)
       if (!track) {
@@ -227,6 +247,11 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
 
     const tracks: AddonObserverTimelineTrackSummary[] = []
     for (const track of tracksByAddon.values()) {
+      for (const item of track.itemsById.values()) {
+        const key = `block:${track.addonId}:${item.itemId}`
+        if (!writtenKeys.has(key)) writtenKeys.set(key, eventPresentation(item))
+      }
+
       const items = Array.from(track.itemsById.values()).sort(
         (a, b) =>
           new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
@@ -299,12 +324,12 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     )
   }
 
-  private getOrCreateWrittenSet(dayKey: string): Set<string> {
-    let set = this.writtenKeysByDay.get(dayKey)
-    if (!set) {
-      set = new Set<string>()
-      this.writtenKeysByDay.set(dayKey, set)
+  private getOrCreateWrittenKeys(dayKey: string): Map<string, string> {
+    let keys = this.writtenKeysByDay.get(dayKey)
+    if (keys === undefined) {
+      keys = new Map()
+      this.writtenKeysByDay.set(dayKey, keys)
     }
-    return set
+    return keys
   }
 }

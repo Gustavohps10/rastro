@@ -500,7 +500,9 @@ export class ConnectionLifecycleCoordinator implements IConnectionLifecycleCoord
     const credentialsResult = parseConnectionCredentialPayload(readResult.token)
     if (credentialsResult.isFailure()) return credentialsResult.forwardFailure()
 
-    return input.operation(credentialsResult.success)
+    let configuration: Readonly<Record<string, string | number | boolean>> = {}
+    if (connection.config !== undefined) configuration = connection.config
+    return input.operation(credentialsResult.success, configuration)
   }
 
   public async refresh(input: {

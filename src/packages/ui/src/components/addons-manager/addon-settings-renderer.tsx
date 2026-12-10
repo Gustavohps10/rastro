@@ -570,10 +570,14 @@ function ScopedAddonSettingsRenderer({
   const [activeTabId, setActiveTabId] = useState<string>('')
 
   const allTabs = useMemo(() => settingsTabs(schema || []), [schema])
-  const capabilityTabs = useMemo(
-    () => allTabs.filter((t) => t.kind !== 'auth'),
-    [allTabs],
-  )
+  const capabilityTabs = useMemo(() => {
+    const nonAuthTabs = allTabs.filter((t) => t.kind !== 'auth')
+    if (activeCapability && activeCapability !== 'dataSource') {
+      return nonAuthTabs.filter((t) => t.id !== 'instances')
+    }
+
+    return nonAuthTabs
+  }, [allTabs, activeCapability])
   const authTabs = useMemo(
     () => allTabs.filter((t) => t.kind === 'auth'),
     [allTabs],
@@ -1088,7 +1092,7 @@ function ScopedAddonSettingsRenderer({
     return (
       <div
         className="flex flex-1 flex-col gap-4 p-6"
-        aria-label="Carregando configuraÃ§Ãµes"
+        aria-label="Carregando configurações"
       >
         <Skeleton className="h-6 w-48" />
         <Skeleton className="h-10 w-full" />
@@ -1554,7 +1558,7 @@ function DataSourceInstancesManager({ addonId }: { addonId: string }) {
 
   const handleAddConnection = async () => {
     if (!profileForNewConnection) {
-      toast.error('Selecione o perfil de conexÃ£o no gerenciador de conexÃµes.')
+      toast.error('Selecione o perfil de conexão no gerenciador de conexões.')
       return
     }
     const unique = crypto.randomUUID().slice(0, 8)
@@ -1599,9 +1603,9 @@ function DataSourceInstancesManager({ addonId }: { addonId: string }) {
     >
       <div className="flex items-center justify-between border-b pb-2">
         <div>
-          <h3 className="text-sm font-medium">InstÃ¢ncias Conectadas</h3>
+          <h3 className="text-sm font-medium">Instâncias Conectadas</h3>
           <p className="text-muted-foreground mt-1 text-xs">
-            Gerencie mÃºltiplas conexÃµes para este DataSource.
+            Gerencie múltiplas conexões para este DataSource.
           </p>
         </div>
         <Button
@@ -1611,7 +1615,7 @@ function DataSourceInstancesManager({ addonId }: { addonId: string }) {
           className="gap-1.5"
         >
           <Plus className="h-4 w-4" />
-          Nova InstÃ¢ncia
+          Nova Instância
         </Button>
       </div>
       {connectionProfiles.length > 1 && (

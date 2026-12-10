@@ -300,6 +300,7 @@ export function AddonsManagerView({
   >({})
   const [isInstallModalOpen, setIsInstallModalOpen] = useState<boolean>(false)
   const [isUninstalling, setIsUninstalling] = useState<boolean>(false)
+  const [reloadingAddonId, setReloadingAddonId] = useState<string | null>(null)
   const [configuringAddon, setConfiguringAddon] =
     useState<AddonManifestViewModel | null>(null)
   const [isConfiguringOpen, setIsConfiguringOpen] = useState<boolean>(false)
@@ -372,6 +373,31 @@ export function AddonsManagerView({
     await queryClient.invalidateQueries({ queryKey: ['core', 'connections'] })
     refetchInstalled()
     refetchAvailable()
+  }
+
+  const handleReloadInstalledAddon = async (addonId: string) => {
+    if (!bridge.addons?.reload) return
+    setReloadingAddonId(addonId)
+    try {
+      const response = await bridge.addons.reload({ body: { addonId } })
+      await queryClient.invalidateQueries({ queryKey: ['plugins'] })
+      await queryClient.invalidateQueries({ queryKey: ['addons'] })
+      await queryClient.invalidateQueries({ queryKey: ['core', 'connections'] })
+
+      if (!response.isSuccess) {
+        toast.error(response.error ?? 'Falha ao recarregar addon.')
+        return
+      }
+
+      if (response.data?.reloaded) {
+        toast.success('Addon recarregado com sucesso!')
+        return
+      }
+
+      toast.warning('Addon apresentou falha ao recarregar.')
+    } finally {
+      setReloadingAddonId(null)
+    }
   }
 
   useEffect(() => {
@@ -664,6 +690,24 @@ export function AddonsManagerView({
                 </p>
 
                 <div className="border-border/50 mt-3 flex items-center justify-end gap-2 border-t pt-2.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid={`addon-reload-installed-btn-${addon.id}`}
+                    disabled={reloadingAddonId === addon.id}
+                    onClick={() => handleReloadInstalledAddon(addon.id)}
+                    className="h-7 cursor-pointer gap-1.5 px-2.5 text-xs font-medium"
+                  >
+                    <RefreshCw
+                      className={cn(
+                        'size-3.5',
+                        reloadingAddonId === addon.id && 'animate-spin',
+                      )}
+                    />
+                    {reloadingAddonId === addon.id
+                      ? 'Recarregando'
+                      : 'Recarregar'}
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"

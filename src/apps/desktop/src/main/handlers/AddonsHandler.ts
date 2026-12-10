@@ -905,6 +905,80 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
     return createResponseViewModel(result)
   }
 
+  public async reload(
+    event: IpcMainInvokeEvent,
+    { body }: IRequest<{ addonId: string }>,
+  ): Promise<ViewModel<{ reloaded: boolean }>> {
+    if (!event || !body?.addonId) {
+      return {
+        isSuccess: false,
+        statusCode: 400,
+        error: 'ADDON_ID_REQUIRED',
+      }
+    }
+
+    const installedResult = await this.addonsFacade.getInstalledById(
+      body.addonId,
+    )
+    if (installedResult.isFailure()) {
+      return createResponseViewModel(installedResult.forwardFailure())
+    }
+
+    const installed = installedResult.success
+    if (!installed.path) {
+      return {
+        isSuccess: false,
+        statusCode: 404,
+        error: 'LOCAL_ADDON_NOT_FOUND',
+      }
+    }
+
+    const reloaded = await this.addonLoader.reloadFromDisk(
+      installed.id,
+      installed.path,
+    )
+    this.notifyInstalledAddonsChanged()
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: { reloaded },
+    }
+  }
+
+  public async reloadAll(): Promise<
+    ViewModel<{ reloadedCount: number; total: number }>
+  > {
+    const installedResult = await this.addonsFacade.listInstalled()
+    if (installedResult.isFailure()) {
+      return createResponseViewModel(installedResult.forwardFailure())
+    }
+
+    let reloadedCount = 0
+    for (const installed of installedResult.success) {
+      if (!installed.id || !installed.path) continue
+
+      const reloaded = await this.addonLoader.reloadFromDisk(
+        installed.id,
+        installed.path,
+      )
+      if (reloaded) {
+        reloadedCount += 1
+      }
+    }
+
+    this.notifyInstalledAddonsChanged()
+
+    return {
+      isSuccess: true,
+      statusCode: 200,
+      data: {
+        reloadedCount,
+        total: installedResult.success.length,
+      },
+    }
+  }
+
   public async getInstaller(
     event: IpcMainInvokeEvent,
     { body }: IRequest<{ installerUrl: string }>,

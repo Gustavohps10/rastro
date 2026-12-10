@@ -1831,6 +1831,32 @@ export class AddonLoader implements IAddonReloader {
     return this.activeAddons.has(addonId)
   }
 
+  public async reloadFromDisk(
+    addonId: string,
+    addonFolderPath: string,
+  ): Promise<boolean> {
+    const inFlight = this.loadingAddons.get(addonId)
+    if (inFlight !== undefined) {
+      await inFlight
+    }
+
+    if (this.hasActiveAddon(addonId)) {
+      await this.deactivateAddon(addonId)
+    }
+
+    const loadPromise = this.performLoadAndActivateFromDisk(
+      addonId,
+      addonFolderPath,
+      true,
+    )
+    this.loadingAddons.set(addonId, loadPromise)
+    try {
+      return await loadPromise
+    } finally {
+      this.loadingAddons.delete(addonId)
+    }
+  }
+
   public async loadAndActivateFromDisk(
     addonId: string,
     addonFolderPath: string,
@@ -1844,6 +1870,7 @@ export class AddonLoader implements IAddonReloader {
     const loadPromise = this.performLoadAndActivateFromDisk(
       addonId,
       addonFolderPath,
+      false,
     )
     this.loadingAddons.set(addonId, loadPromise)
     try {
@@ -1856,6 +1883,7 @@ export class AddonLoader implements IAddonReloader {
   private async performLoadAndActivateFromDisk(
     addonId: string,
     addonFolderPath: string,
+    forceReload = false,
   ): Promise<boolean> {
     let currentStage: AddonLoadFailureStage = 'authorize'
     let currentTargetEntry: string | undefined = undefined
@@ -1954,7 +1982,10 @@ export class AddonLoader implements IAddonReloader {
       }
 
       currentTargetEntry = targetEntry
-      const fileUrl = pathToFileURL(targetEntry).href
+      let fileUrl = pathToFileURL(targetEntry).href
+      if (forceReload) {
+        fileUrl = `${fileUrl}?reload=${Date.now()}`
+      }
 
       let parsedCapabilities: AddonCapability[] | undefined
       let parsedAllowedDomains: string[] | undefined

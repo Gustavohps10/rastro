@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises'
+
 import type { AddonLoadFailuresSnapshot } from '../../../packages/shared/src/view-models/AddonLoadFailureViewModel'
 import {
   assertBeforeFixtureCleanup,
@@ -224,7 +226,7 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
         .locator(`button[data-addon-id="${fixture.id}"]`)
       await expect(icon).toBeVisible()
       await icon.click()
-      const drawer = page.getByTestId('addons-diagnostics-drawer')
+      const drawer = page.getByTestId('addon-failures-drawer')
       await expect(drawer).toContainText(scenario.reason)
       if (scenario.reason === 'INITIALIZATION_FAILED')
         await expect(drawer).toContainText('QA_DOCK_INIT_SENTINEL')
@@ -254,4 +256,89 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
       })
     })
   }
+
+  test('real reload: recovers failed addon from UI and reloads updated active module via cache-busting', async ({
+    electronApp,
+    page,
+  }, testInfo) => {
+    test.setTimeout(120000)
+    await openDockWorkspace(page)
+    const profile = await checkedTestProfile(electronApp, testInfo.workerIndex)
+    const fixture = await writeFailurePackage(
+      profile,
+      `export default class QaReloadAddon { async activate() { throw new Error('QA_RELOAD_INITIAL_FAIL') } async deactivate() {} }`,
+    )
+
+    try {
+      await page.evaluate(
+        (addonId) => window.api.addons.getSchema({ body: { addonId } }),
+        fixture.id,
+      )
+
+      await expect
+        .poll(
+          async () =>
+            (await readFailures(page)).failures.find(
+              (failure) => failure.addonId === fixture.id,
+            )?.reason,
+        )
+        .toBe('INITIALIZATION_FAILED')
+
+      const icon = page
+        .getByTestId('addons-trail-dock')
+        .locator(`button[data-addon-id="${fixture.id}"]`)
+      await expect(icon).toBeVisible()
+      await icon.click()
+
+      const drawer = page.getByTestId('addon-failures-drawer')
+      await expect(drawer).toBeVisible()
+      await expect(drawer).toContainText('QA_RELOAD_INITIAL_FAIL')
+
+      await writeFile(
+        fixture.entry,
+        `export default class QaReloadAddon { async activate(ctx) { ctx.contributions.themes.register({ id: 'qa-v1', name: 'QA Theme V1', description: 'V1', css: '' }) } async deactivate() {} }`,
+      )
+
+      await page.getByTestId(`addon-reload-btn-${fixture.id}`).click()
+
+      await expect
+        .poll(async () =>
+          (await readFailures(page)).failures.some(
+            (failure) => failure.addonId === fixture.id,
+          ),
+        )
+        .toBe(false)
+
+      await expect
+        .poll(async () => {
+          const themesRes = await page.evaluate(() =>
+            window.api.addons.listThemes(),
+          )
+          return themesRes.data?.some((t) => t.name === 'QA Theme V1') ?? false
+        })
+        .toBe(true)
+
+      await writeFile(
+        fixture.entry,
+        `export default class QaReloadAddon { async activate(ctx) { ctx.contributions.themes.register({ id: 'qa-v2', name: 'QA Theme V2', description: 'V2', css: '' }) } async deactivate() {} }`,
+      )
+
+      await page.getByTestId('addons-reload-all-btn').click()
+
+      await expect
+        .poll(async () => {
+          const themesRes = await page.evaluate(() =>
+            window.api.addons.listThemes(),
+          )
+          return themesRes.data?.some((t) => t.name === 'QA Theme V2') ?? false
+        })
+        .toBe(true)
+    } finally {
+      await page.evaluate(
+        (addonId) =>
+          window.api.addons.uninstall({ body: { addonId, version: '1.0.0' } }),
+        fixture.id,
+      )
+    }
+  })
 })

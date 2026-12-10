@@ -230,6 +230,8 @@ const mockBridgeClient: IHostBridge = {
     install: async () => mockSuccess({ jobId: 'mock-job' }),
     update: async () => mockSuccess({ jobId: 'mock-job' }),
     uninstall: async () => mockSuccess(undefined),
+    reload: async () => mockSuccess({ reloaded: true }),
+    reloadAll: async () => mockSuccess({ reloadedCount: 0, total: 0 }),
     getSidebarMenus: async () => mockSuccess([]),
     listViews: async () => mockSuccess([]),
     invokeViewRpc: async () => mockSuccess(null),
@@ -911,11 +913,7 @@ function MockDesktopShell({ workspaceId }: { workspaceId: string }) {
 
       <main className="bg-background relative mt-1.5 flex min-h-0 w-full flex-1 overflow-hidden">
         {/* 1. AppRail Oficial na Extrema Esquerda */}
-        <AppRail
-          onNewWorkspaceClick={() => {}}
-          onSettingsClick={() => {}}
-          onAddonsClick={() => {}}
-        />
+        <AppRail onNewWorkspaceClick={() => {}} onSettingsClick={() => {}} />
 
         {/* 2. Seção Interna do Workspace com Borda Superior/Esquerda Arredondada */}
         <section className="border-border bg-background relative flex h-full min-h-0 flex-1 overflow-hidden rounded-tl-md border-t border-l">

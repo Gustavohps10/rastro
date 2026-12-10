@@ -3,6 +3,7 @@ import type { AddonLoadFailureViewModel } from '@rastrokit/shared/view-models'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Compass, Database, PuzzleIcon } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 
 import { SafeAddonLogo } from '@/components/addons-manager/addons-manager-view'
 import { LottieJumpArrow } from '@/components/lottie-jump-arrow'
@@ -46,6 +47,8 @@ export function AddonsTrailBar({
   const [focusedFailureAddonId, setFocusedFailureAddonId] = useState<
     string | null
   >(null)
+  const [reloadingAddonId, setReloadingAddonId] = useState<string | null>(null)
+  const [isReloadingAll, setIsReloadingAll] = useState(false)
 
   const { data: installedAddons = [] } = useQuery<AddonManifestViewModel[]>({
     queryKey: ['plugins', 'installed'],
@@ -100,6 +103,51 @@ export function AddonsTrailBar({
   const openAddonsDrawerFocused = (addonId?: string) => {
     setFocusedFailureAddonId(addonId ?? null)
     setAddonsDrawerOpen(true)
+  }
+
+  const handleReloadAddon = async (addonId: string) => {
+    if (!hostBridge.addons?.reload) return
+    setReloadingAddonId(addonId)
+    try {
+      const response = await hostBridge.addons.reload({ body: { addonId } })
+      await queryClient.invalidateQueries({ queryKey: ['plugins'] })
+      await queryClient.invalidateQueries({ queryKey: ['addons'] })
+      await queryClient.invalidateQueries({ queryKey: ['core', 'connections'] })
+
+      if (!response.isSuccess) {
+        toast.error(response.error ?? 'Falha ao recarregar addon.')
+        return
+      }
+
+      if (response.data?.reloaded) {
+        toast.success('Addon recarregado com sucesso!')
+        return
+      }
+
+      toast.warning('Addon ainda apresenta falha ao carregar.')
+    } finally {
+      setReloadingAddonId(null)
+    }
+  }
+
+  const handleReloadAll = async () => {
+    if (!hostBridge.addons?.reloadAll) return
+    setIsReloadingAll(true)
+    try {
+      const response = await hostBridge.addons.reloadAll()
+      await queryClient.invalidateQueries({ queryKey: ['plugins'] })
+      await queryClient.invalidateQueries({ queryKey: ['addons'] })
+      await queryClient.invalidateQueries({ queryKey: ['core', 'connections'] })
+
+      if (!response.isSuccess) {
+        toast.error(response.error ?? 'Falha ao recarregar addons.')
+        return
+      }
+
+      toast.success('Addons recarregados!')
+    } finally {
+      setIsReloadingAll(false)
+    }
   }
 
   const handleAddonClick = (addon: AddonManifestViewModel) => {
@@ -433,6 +481,10 @@ export function AddonsTrailBar({
           failures={failures}
           isServiceError={isFailureServiceError}
           serviceErrorMessage={failureServiceErrorMessage}
+          reloadingAddonId={reloadingAddonId}
+          isReloadingAll={isReloadingAll}
+          onReloadAddon={handleReloadAddon}
+          onReloadAll={handleReloadAll}
           onExploreAddons={() => {
             setAddonsDrawerOpen(false)
             openAddonsModal('browse')

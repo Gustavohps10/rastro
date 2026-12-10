@@ -1,5 +1,11 @@
 import type { AddonLoadFailureViewModel } from '@rastrokit/shared/view-models'
-import { AlertTriangle, CheckCircle, Compass, PuzzleIcon } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle,
+  Compass,
+  PuzzleIcon,
+  RefreshCw,
+} from 'lucide-react'
 import React from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +26,10 @@ export interface AddonFailuresDrawerProps {
   failures: AddonLoadFailureViewModel[]
   isServiceError?: boolean
   serviceErrorMessage?: string | null
+  reloadingAddonId?: string | null
+  isReloadingAll?: boolean
+  onReloadAddon?: (addonId: string) => void
+  onReloadAll?: () => void
   onExploreAddons?: () => void
 }
 
@@ -30,6 +40,10 @@ export function AddonFailuresDrawer({
   failures,
   isServiceError = false,
   serviceErrorMessage = null,
+  reloadingAddonId = null,
+  isReloadingAll = false,
+  onReloadAddon,
+  onReloadAll,
   onExploreAddons,
 }: AddonFailuresDrawerProps) {
   return (
@@ -133,6 +147,34 @@ export function AddonFailuresDrawer({
                         <div className="text-foreground/90 bg-background/60 border-border/40 min-w-0 rounded border p-2 font-mono text-[11px] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
                           {failure.technicalMessage}
                         </div>
+
+                        {onReloadAddon && (
+                          <div className="flex justify-end pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              data-testid={`addon-reload-btn-${failure.addonId}`}
+                              disabled={
+                                isReloadingAll ||
+                                reloadingAddonId === failure.addonId
+                              }
+                              onClick={() => onReloadAddon(failure.addonId)}
+                              className="h-7 cursor-pointer gap-1.5 px-2.5 text-xs"
+                            >
+                              <RefreshCw
+                                className={cn(
+                                  'h-3 w-3',
+                                  reloadingAddonId === failure.addonId &&
+                                    'animate-spin',
+                                )}
+                              />
+                              {reloadingAddonId === failure.addonId
+                                ? 'Recarregando...'
+                                : 'Recarregar'}
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -152,19 +194,43 @@ export function AddonFailuresDrawer({
               )
             )}
 
-            {onExploreAddons && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="diagnostics-explore-addons-btn"
-                onClick={onExploreAddons}
-                className="w-full cursor-pointer gap-1.5 text-xs"
-              >
-                <Compass className="h-3.5 w-3.5" />
-                Explorar Addons
-              </Button>
-            )}
+            <div className="flex flex-col gap-2">
+              {onReloadAll && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="addons-reload-all-btn"
+                  disabled={isReloadingAll || reloadingAddonId !== null}
+                  onClick={onReloadAll}
+                  className="w-full cursor-pointer gap-1.5 text-xs"
+                >
+                  <RefreshCw
+                    className={cn(
+                      'h-3.5 w-3.5',
+                      isReloadingAll && 'animate-spin',
+                    )}
+                  />
+                  {isReloadingAll
+                    ? 'Recarregando todos...'
+                    : 'Recarregar todos'}
+                </Button>
+              )}
+
+              {onExploreAddons && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="diagnostics-explore-addons-btn"
+                  onClick={onExploreAddons}
+                  className="w-full cursor-pointer gap-1.5 text-xs"
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  Explorar Addons
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </SheetContent>

@@ -63,6 +63,8 @@ export const IpcChannels = {
   ADDONS_INSTALL: 'addons:install',
   ADDONS_UPDATE: 'addons:update',
   ADDONS_UNINSTALL: 'addons:uninstall',
+  ADDONS_RELOAD: 'addons:reload',
+  ADDONS_RELOAD_ALL: 'addons:reload-all',
   ADDONS_GET_SIDEBAR_MENUS: 'addons:get-sidebar-menus',
   ADDONS_LIST_VIEWS: 'addons:list-views',
   ADDONS_INVOKE_VIEW_RPC: 'addons:invoke-view-rpc',

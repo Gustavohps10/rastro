@@ -27,6 +27,11 @@ export const addonsInvoker: IAddonsAPI = {
   uninstall: (payload: IRequest<{ addonId: string; version?: string }>) =>
     IpcInvoker.invoke('ADDONS_UNINSTALL', payload),
 
+  reload: (payload: IRequest<{ addonId: string }>) =>
+    IpcInvoker.invoke('ADDONS_RELOAD', payload),
+
+  reloadAll: () => IpcInvoker.invoke('ADDONS_RELOAD_ALL'),
+
   getSidebarMenus: () => IpcInvoker.invoke('ADDONS_GET_SIDEBAR_MENUS'),
 
   listViews: () => IpcInvoker.invoke('ADDONS_LIST_VIEWS'),

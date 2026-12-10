@@ -551,6 +551,12 @@ export interface IAddonsAPI {
     payload: IRequest<{ addonId: string; version?: string }>,
   ): Promise<ViewModel<void>>
 
+  reload(
+    payload: IRequest<{ addonId: string }>,
+  ): Promise<ViewModel<{ reloaded: boolean }>>
+
+  reloadAll(): Promise<ViewModel<{ reloadedCount: number; total: number }>>
+
   getSidebarMenus(): Promise<ViewModel<AddonSidebarMenuItem[]>>
 
   listViews(): Promise<ViewModel<AddonViewDescriptor[]>>

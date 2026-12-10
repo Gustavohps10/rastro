@@ -278,13 +278,27 @@ export function openIpcRoutes(
   IpcHandler.register('LICENSING_GET_STATUS', () =>
     licensingHandler.getStatus(),
   )
-  IpcHandler.register('LICENSING_ACTIVATE', (e, req) =>
-    licensingHandler.activate(e, req),
-  )
-  IpcHandler.register('LICENSING_REFRESH', () => licensingHandler.refresh())
-  IpcHandler.register('LICENSING_DEACTIVATE', () =>
-    licensingHandler.deactivate(),
-  )
+  IpcHandler.register('LICENSING_ACTIVATE', async (e, req) => {
+    const response = await licensingHandler.activate(e, req)
+    if (response.isSuccess) {
+      await addonsHandler.reloadAll()
+    }
+    return response
+  })
+  IpcHandler.register('LICENSING_REFRESH', async () => {
+    const response = await licensingHandler.refresh()
+    if (response.isSuccess) {
+      await addonsHandler.reloadAll()
+    }
+    return response
+  })
+  IpcHandler.register('LICENSING_DEACTIVATE', async () => {
+    const response = await licensingHandler.deactivate()
+    if (response.isSuccess) {
+      await addonsHandler.reloadAll()
+    }
+    return response
+  })
 
   // --- ADDONS / MARKETPLACE ---
   IpcHandler.register('ADDONS_LIST_AVAILABLE', () =>
@@ -310,6 +324,8 @@ export function openIpcRoutes(
   IpcHandler.register('ADDONS_UNINSTALL', (e, req) =>
     addonsHandler.uninstall(e, req),
   )
+  IpcHandler.register('ADDONS_RELOAD', (e, req) => addonsHandler.reload(e, req))
+  IpcHandler.register('ADDONS_RELOAD_ALL', () => addonsHandler.reloadAll())
   IpcHandler.register('ADDONS_GET_SIDEBAR_MENUS', () =>
     addonsHandler.getSidebarMenus(),
   )

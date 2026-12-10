@@ -106,6 +106,7 @@ import type {
   CorePunchSyncRangeRequest,
   CorePunchTriggerRemoteRequest,
 } from '../core/ICorePunchAPI'
+import type { ILocalCommandAPI } from './ILocalCommandAPI'
 export type {
   CoreConnection,
   CoreConnectionScope,
@@ -871,6 +872,7 @@ export interface ICoreBridgeAPI {
 }
 
 export interface IHostBridge {
+  localCommands: ILocalCommandAPI
   diagnostics: IDiagnosticsAPI
   localRuntime: ILocalRuntimeAPI
   localPersistence: ILocalPersistenceAPI

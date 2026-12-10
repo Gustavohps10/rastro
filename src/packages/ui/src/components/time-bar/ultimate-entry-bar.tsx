@@ -92,6 +92,7 @@ import { extractPureTaskId } from '@/pages/time-entries/lib/time-entries-utils'
 import { useConnectionsWithSync, useSyncStore } from '@/stores/syncStore'
 import { useTimeEntryStore } from '@/stores/timeEntryStore'
 
+import { AgentActionsButton } from './agent-actions-button'
 import { TimerHistory } from './details/timer-history'
 import { TimerOverview } from './details/timer-overview'
 import { TimerSettings } from './details/timer-settings'
@@ -1270,6 +1271,10 @@ export const UltimateTimeTracker = ({
 
         <UltimateTimeTracker.Block id="observers">
           <UltimateTimeTracker.ObserversBlock />
+        </UltimateTimeTracker.Block>
+
+        <UltimateTimeTracker.Block id="agent-actions">
+          <UltimateTimeTracker.AgentActionsBlock />
         </UltimateTimeTracker.Block>
 
         <UltimateTimeTracker.Block id="actions">
@@ -2704,4 +2709,9 @@ UltimateTimeTracker.ToolsBlock = function ToolsBlock() {
 UltimateTimeTracker.ObserversBlock = function ObserversBlock() {
   const { isVertical, isMini } = useTrackerContext()
   return <ObserverStatusPopover isVertical={isVertical} isMini={isMini} />
+}
+
+UltimateTimeTracker.AgentActionsBlock = function AgentActionsBlock() {
+  const { isVertical, isMini } = useTrackerContext()
+  return <AgentActionsButton isVertical={isVertical} isMini={isMini} />
 }

@@ -41,6 +41,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   const { mappings } = useFieldMappings()
   const {
     db,
+    workspaceId,
     range,
     handleRangeChange,
 

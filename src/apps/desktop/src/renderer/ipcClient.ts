@@ -1,6 +1,7 @@
 import { IHostBridge } from '@rastrokit/application'
 
 const ipcClient: IHostBridge = {
+  localCommands: window.api.localCommands,
   diagnostics: window.api.diagnostics,
   localPersistence: window.api.localPersistence,
   localSync: window.api.localSync,

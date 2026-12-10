@@ -40,6 +40,7 @@ vi.mock('@/stores/syncStore', () => ({
 
 vi.mock('@/hooks/use-host-bridge', () => ({
   useHostBridge: () => ({
+    localCommands: { available: false },
     timer: {
       getStatus: () =>
         Promise.resolve({

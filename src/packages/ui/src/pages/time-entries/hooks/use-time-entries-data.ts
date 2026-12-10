@@ -187,6 +187,7 @@ export function useTimeEntriesData(options?: UseTimeEntriesDataOptions) {
   }, [range])
 
   return {
+    workspaceId: workspace?.id,
     db,
     range,
     handleRangeChange,

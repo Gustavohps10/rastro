@@ -166,6 +166,10 @@ export function TimerWidget() {
           <UltimateTimeTracker.ObserversBlock />
         </UltimateTimeTracker.Block>
 
+        <UltimateTimeTracker.Block id="agent-actions">
+          <UltimateTimeTracker.AgentActionsBlock />
+        </UltimateTimeTracker.Block>
+
         <UltimateTimeTracker.Block id="actions">
           <UltimateTimeTracker.ActionsBlock />
         </UltimateTimeTracker.Block>

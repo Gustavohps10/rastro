@@ -163,6 +163,15 @@ function mockPaginated<T>(data: T): PaginatedViewModel<T> {
 }
 
 const mockBridgeClient: IHostBridge = {
+  localCommands: {
+    available: false,
+    run: async () => ({
+      isSuccess: false,
+      statusCode: 501,
+      error: 'LOCAL_COMMAND_DESKTOP_REQUIRED',
+    }),
+    cancel: async () => undefined,
+  },
   diagnostics: {
     getSnapshot: async () => ({
       isSuccess: false,

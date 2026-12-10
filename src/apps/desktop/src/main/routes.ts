@@ -32,6 +32,7 @@ import { MetadataHandler } from '@/main/handlers/MetadataHandler'
 import { PunchHandler } from '@/main/handlers/PunchHandler'
 import { WorkspacesHandler } from '@/main/handlers/WorkspacesHandler'
 import type { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
+import { registerLocalCommandRoutes } from '@/main/services/local-commands/local-command-routes'
 import { getSettings, saveSettings } from '@/main/settings'
 
 import sdkPkg from '../../../sdk/package.json'
@@ -54,6 +55,8 @@ export function openIpcRoutes(
   serviceProvider: IServiceProvider,
   nativeOverlay?: NativeOverlay | null,
 ): void {
+  registerLocalCommandRoutes()
+
   const tokenHandler = serviceProvider.resolve<TokenHandler>('tokenHandler')
   const workspacesHandler =
     serviceProvider.resolve<WorkspacesHandler>('workspacesHandler')

@@ -20,6 +20,8 @@ export const IpcChannels = {
   SYSTEM_SAVE_SETTINGS: 'system:save-settings',
   SYSTEM_TOGGLE_THEME: 'system:toggle:theme',
   SYSTEM_NAVIGATE_MAIN_WINDOW: 'system:navigate-main-window',
+  LOCAL_COMMAND_RUN: 'local-commands:run',
+  LOCAL_COMMAND_CANCEL: 'local-commands:cancel',
 
   METADATA_PULL: 'metadata:pull',
 

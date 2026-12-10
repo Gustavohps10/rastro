@@ -19,6 +19,11 @@ import {
 } from '@/main/invokers'
 
 const api: IHostBridge = {
+  localCommands: {
+    available: true,
+    run: (input) => ipcRenderer.invoke('LOCAL_COMMAND_RUN', input),
+    cancel: (runId) => ipcRenderer.invoke('LOCAL_COMMAND_CANCEL', runId),
+  },
   diagnostics: diagnosticsInvoker,
   localPersistence: {
     request: (input) => ipcRenderer.invoke('local-runtime:persistence', input),

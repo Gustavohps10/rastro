@@ -1,6 +1,6 @@
 {
   "name": "@rastrokit/domain",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "description": "Contém as entidades, interfaces e regras de negócio principais do ecossistema Rastro.",
   "type": "module",

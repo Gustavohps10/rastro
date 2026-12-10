@@ -1,5 +1,21 @@
 ﻿# @rastrokit/ui
 
+## 1.19.0
+
+### Minor Changes
+
+- b2560fd: Add a Code Review workspace view that groups merge and pull requests across connected repositories, links them to related tasks, and shows changes and pipeline status. Expose a code review capability for addons to supply repository and review data.
+- c5dc2bd: Add a universal AI & CLI command launcher to the UltimateTimeTracker bar (shared between the main window and floating widget with bidirectional IPC sync). Includes built-in Close Day and Daily Summary actions, presets for Codex, Claude Code, Antigravity, OpenCode, and custom shell commands, automatic response routing (time-entry suggestion cards with activity prefill and total suggested time, or Markdown viewer), token/model metadata display, and context variable highlighting.
+- a9a661c: Open new workspaces directly in time entries from a single creation form. Restore the last selected workspace when launching the desktop app and offer an optional walkthrough to the addon catalog.
+
+### Patch Changes
+
+- Updated dependencies [b2560fd]
+- Updated dependencies [c5dc2bd]
+  - @rastrokit/sdk@0.19.0
+  - @rastrokit/application@2.8.0
+  - @rastrokit/shared@1.9.0
+
 ## 1.18.1
 
 ### Patch Changes

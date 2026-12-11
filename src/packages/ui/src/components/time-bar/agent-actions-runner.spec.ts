@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildAutoAgentCommand,
   parseAutoAgentResponse,
+  readAgentCommandFailure,
 } from '@/pages/time-entries/lib/day-close-command'
 
 import {
@@ -11,6 +12,59 @@ import {
   extractAgentExecutionMeta,
   extractFreeformAgentText,
 } from './agent-actions-runner'
+
+describe('readAgentCommandFailure', () => {
+  it('shows an unknown diagnostic from stderr, keeping the exit code separately', () => {
+    const stderr = 'Limite da instância atingido. Tente novamente após 14h.'
+    expect(
+      readAgentCommandFailure('custom', { exitCode: 4, stdout: '', stderr }),
+    ).toEqual({
+      message: stderr,
+      details: stderr,
+      exitCode: 4,
+    })
+    expect(
+      readAgentCommandFailure('custom', {
+        exitCode: 0,
+        stdout: 'Pronto',
+        stderr: '',
+      }),
+    ).toBeUndefined()
+  })
+
+  it('shows the actual Claude result even with a zero exit code', () => {
+    const stdout = JSON.stringify({
+      type: 'result',
+      is_error: true,
+      code: 'a-new-provider-code',
+      result: 'The current organization restricts this model.',
+    })
+    expect(
+      readAgentCommandFailure('claude', { exitCode: 0, stdout, stderr: '' }),
+    ).toMatchObject({
+      message: 'The current organization restricts this model.',
+      details: stdout,
+      exitCode: 0,
+    })
+  })
+
+  it('reads a nested message without reclassifying the provider error', () => {
+    const stdout = JSON.stringify({
+      type: 'error',
+      error: {
+        name: 'APIError',
+        data: { statusCode: 401, message: 'Access for this tenant expired.' },
+      },
+    })
+    expect(
+      readAgentCommandFailure('opencode', {
+        exitCode: 1,
+        stdout,
+        stderr: 'Opening CLI',
+      }),
+    ).toMatchObject({ message: 'Access for this tenant expired.', exitCode: 1 })
+  })
+})
 
 describe('buildFreeformAgentCommand', () => {
   it('builds a read-only JSON command for codex without schema flags', () => {
@@ -191,7 +245,7 @@ describe('auto envelope and context interpolation', () => {
         type: 'text',
         text: JSON.stringify({
           kind: 'time_suggestions',
-          markdown: '',
+          markdown: 'O bloco de revisão coincide com a tarefa.',
           suggestions: [
             {
               blockId: 'b1',
@@ -206,6 +260,7 @@ describe('auto envelope and context interpolation', () => {
     })
     expect(parseAutoAgentResponse('opencode', opencodeOut)).toEqual({
       kind: 'time_suggestions',
+      markdown: 'O bloco de revisão coincide com a tarefa.',
       suggestions: [
         {
           blockId: 'b1',

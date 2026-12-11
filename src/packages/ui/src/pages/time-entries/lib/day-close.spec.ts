@@ -10,6 +10,7 @@ import {
   buildDayCloseContext,
   buildDayClosePrompt,
   resolveDayCloseDrafts,
+  summarizeDayCloseResult,
 } from './day-close'
 
 const dayStart = new Date('2026-12-09T00:00:00Z')
@@ -159,7 +160,7 @@ describe('day closing context', () => {
       description: 'Reviewed',
       reason: 'Task reference',
     }
-    const drafts = resolveDayCloseDrafts(
+    const resolution = resolveDayCloseDrafts(
       [
         { ...proposal, blockId: 'invented' },
         { ...proposal, taskKey: 'unknown' },
@@ -169,12 +170,40 @@ describe('day closing context', () => {
       context,
     )
 
-    expect(drafts).toHaveLength(1)
-    expect(drafts).toContainEqual(
+    expect(resolution).toMatchObject({
+      unknownBlocks: 1,
+      unknownTasks: 1,
+      overlaps: 1,
+    })
+    expect(resolution.drafts).toHaveLength(1)
+    expect(resolution.drafts).toContainEqual(
       expect.objectContaining({
         task,
         block: expect.objectContaining({ seconds: 1080 }),
       }),
+    )
+    expect(summarizeDayCloseResult(context, resolution)).toContain(
+      'tarefa fora da lista enviada',
+    )
+  })
+
+  it('explains when the observer provided events but no measured intervals', () => {
+    const context = buildDayCloseContext(
+      {
+        ...timeline,
+        tracks: timeline.tracks.filter(
+          (track) => track.addonId === 'gitlab-addon',
+        ),
+      },
+      [],
+      { [task.id]: task },
+      dayStart,
+      dayEnd,
+    )
+    expect(
+      summarizeDayCloseResult(context, resolveDayCloseDrafts([], context)),
+    ).toBe(
+      'Nenhum intervalo medido ficou disponível para sugerir horas. Eventos pontuais recebidos do Observar: 1.',
     )
   })
 })

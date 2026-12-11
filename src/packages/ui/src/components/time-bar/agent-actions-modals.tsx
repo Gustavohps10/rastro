@@ -1,27 +1,34 @@
 'use client'
 
+import type { LocalCommandRequest } from '@rastrokit/application'
 import {
   Check,
   Clock,
   Copy,
-  Cpu,
   FileText,
   Info,
+  LoaderCircle,
   Plus,
   RotateCcw,
   SquareTerminal,
   Trash2,
-  User,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import antigravityImg from '@/assets/day-close/antigravity.png'
-import claudeImg from '@/assets/day-close/claudecode.png'
-import codexImg from '@/assets/day-close/codex.png'
+import antigravityImg from '@/assets/ia-agents/antigravity/icon.png'
+import claudeImg from '@/assets/ia-agents/claude-code/icon.svg'
+import codexColorImg from '@/assets/ia-agents/codex/icon-color.svg'
+import opencodeDarkImg from '@/assets/ia-agents/opencode/icon-dark.svg'
+import opencodeLightImg from '@/assets/ia-agents/opencode/icon-light.svg'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -39,6 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
@@ -60,40 +68,21 @@ import {
   parseDayCloseCommandLine,
 } from '@/pages/time-entries/lib/day-close-command'
 
+import type { AgentCommandPreview } from './agent-actions-runner'
 import {
   AGENT_CONTEXT_PARAMETERS,
   type AgentActionDefinition,
   type AgentActionExecutionResult,
   DEFAULT_DAILY_SUMMARY_PROMPT,
 } from './agent-actions-store'
-
-function OpenCodeIcon({ className }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect
-        x="3.5"
-        y="3.5"
-        width="17"
-        height="17"
-        rx="2.5"
-        stroke="currentColor"
-        strokeWidth="2"
-      />
-      <rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="currentColor" />
-    </svg>
-  )
-}
+import { AgentMarkdown } from './agent-markdown'
 
 export interface AgentPresetOption {
   readonly kind: DayCloseAgentKind
   readonly label: string
   readonly defaultCommand: string
   readonly imageSrc: string | null
+  readonly darkImageSrc?: string | null
 }
 
 export const AGENT_PRESET_OPTIONS: readonly AgentPresetOption[] = [
@@ -101,7 +90,7 @@ export const AGENT_PRESET_OPTIONS: readonly AgentPresetOption[] = [
     kind: 'codex',
     label: 'Codex',
     defaultCommand: 'codex',
-    imageSrc: codexImg,
+    imageSrc: codexColorImg,
   },
   {
     kind: 'claude',
@@ -119,7 +108,8 @@ export const AGENT_PRESET_OPTIONS: readonly AgentPresetOption[] = [
     kind: 'opencode',
     label: 'OpenCode',
     defaultCommand: 'opencode',
-    imageSrc: null,
+    imageSrc: opencodeLightImg,
+    darkImageSrc: opencodeDarkImg,
   },
   {
     kind: 'custom',
@@ -142,28 +132,62 @@ export function resolveAgentPreset(command: string): AgentPresetOption {
   return AGENT_PRESET_OPTIONS[4]
 }
 
+function getPresetOpticalClass(
+  kind: DayCloseAgentKind,
+  baseClass: string,
+): string {
+  if (kind === 'opencode') return 'h-4 w-auto'
+  if (kind === 'claude') return 'h-5.5 w-5.5'
+  if (kind === 'codex') return 'h-5.5 w-5.5'
+  if (kind === 'agy') return 'h-5 w-5'
+  return baseClass
+}
+
 function PresetGlyph({
   preset,
   className,
+  opticalNormalize = false,
 }: {
   readonly preset: AgentPresetOption
   readonly className: string
+  readonly opticalNormalize?: boolean
 }) {
+  let sizedClass = className
+  if (opticalNormalize) {
+    sizedClass = getPresetOpticalClass(preset.kind, className)
+  }
+
+  if (preset.imageSrc && preset.darkImageSrc) {
+    return (
+      <>
+        <img
+          src={preset.imageSrc}
+          alt={preset.label}
+          className={cn('rounded-xs object-contain dark:hidden', sizedClass)}
+        />
+        <img
+          src={preset.darkImageSrc}
+          alt={preset.label}
+          className={cn(
+            'hidden rounded-xs object-contain dark:block',
+            sizedClass,
+          )}
+        />
+      </>
+    )
+  }
+
   if (preset.imageSrc) {
     return (
       <img
         src={preset.imageSrc}
         alt={preset.label}
-        className={cn('rounded-xs object-contain', className)}
+        className={cn('rounded-xs object-contain', sizedClass)}
       />
     )
   }
 
-  if (preset.kind === 'opencode') {
-    return <OpenCodeIcon className={cn('text-foreground', className)} />
-  }
-
-  return <SquareTerminal className={cn('text-muted-foreground', className)} />
+  return <SquareTerminal className={cn('text-muted-foreground', sizedClass)} />
 }
 
 export function AgentBrandIcon({
@@ -239,6 +263,90 @@ interface AgentActionsConfigDialogProps {
   readonly initialActionId: string | null
   readonly createNewInitially: boolean
   readonly onSaveActions: (actions: readonly AgentActionDefinition[]) => void
+  readonly onPreparePreview: (
+    action: AgentActionDefinition,
+  ) => Promise<AgentCommandPreview>
+}
+
+function AgentConfigCommandPreview({
+  action,
+  onPrepare,
+}: {
+  readonly action: AgentActionDefinition
+  readonly onPrepare: (
+    action: AgentActionDefinition,
+  ) => Promise<AgentCommandPreview>
+}) {
+  const [snapshot, setSnapshot] = useState<{
+    readonly command: string
+    readonly prompt: string
+    readonly result: AgentCommandPreview
+  }>()
+  const [preparing, setPreparing] = useState(false)
+  const current =
+    snapshot?.command === action.command && snapshot.prompt === action.prompt
+      ? snapshot.result
+      : undefined
+
+  const generate = async () => {
+    setPreparing(true)
+    try {
+      const result = await onPrepare(action)
+      setSnapshot({ command: action.command, prompt: action.prompt, result })
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  return (
+    <section className="border-border flex min-w-0 flex-col gap-2 border-t pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-medium">Prévia do stdin</h3>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void generate()}
+          disabled={preparing}
+        >
+          {current === undefined && 'Gerar prévia'}
+          {current !== undefined && 'Atualizar prévia'}
+        </Button>
+      </div>
+      {preparing && (
+        <p className="text-muted-foreground text-xs" role="status">
+          Preparando a entrada com o contexto do workspace…
+        </p>
+      )}
+      {!preparing && current?.ok === false && (
+        <p className="text-destructive text-xs" role="alert">
+          {current.message}
+        </p>
+      )}
+      {!preparing && current?.ok === true && (
+        <>
+          <AgentStdinExcerpt stdin={current.request.stdin} />
+          <Collapsible className="border-border border-t pt-2">
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground w-full justify-start"
+              >
+                Ver comando completo
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-2">
+              <AgentExecutionDetails
+                command={{ request: current.request, started: false }}
+              />
+            </CollapsibleContent>
+          </Collapsible>
+        </>
+      )}
+    </section>
+  )
 }
 
 export function AgentActionsConfigDialog({
@@ -249,6 +357,7 @@ export function AgentActionsConfigDialog({
   initialActionId,
   createNewInitially,
   onSaveActions,
+  onPreparePreview,
 }: AgentActionsConfigDialogProps) {
   const [draftActions, setDraftActions] = useState<AgentActionDefinition[]>([])
   const [selectedId, setSelectedId] = useState<string>('')
@@ -387,9 +496,9 @@ export function AgentActionsConfigDialog({
       })
     }
 
+    setDraftActions(cleaned)
     onSaveActions(cleaned)
     toast.success('Comandos de IA salvos.')
-    onOpenChange(false)
   }
 
   const currentKind = selectedAction
@@ -398,7 +507,7 @@ export function AgentActionsConfigDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] w-[95vw] max-w-4xl min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+      <DialogContent className="flex max-h-[85vh] w-[95vw] max-w-4xl min-w-0 flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b px-6 py-4 pr-10">
           <DialogTitle>Configurar Comandos e Agentes</DialogTitle>
           <DialogDescription>
@@ -462,47 +571,31 @@ export function AgentActionsConfigDialog({
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
             {selectedAction ? (
               <div className="flex flex-col gap-5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
                     <Label htmlFor="agent-action-name" className="text-xs">
                       Nome
                     </Label>
-                    <Input
-                      ref={nameInputRef}
-                      id="agent-action-name"
-                      value={selectedAction.name}
-                      onChange={(event) =>
-                        updateSelected({ name: event.target.value })
-                      }
-                      placeholder="Ex: Resumo da daily"
-                    />
+                    {!selectedAction.isBuiltin && (
+                      <button
+                        type="button"
+                        onClick={handleDeleteSelected}
+                        className="text-destructive hover:text-destructive/80 inline-flex items-center gap-1 text-[11px]"
+                      >
+                        <Trash2 className="size-3" />
+                        Excluir
+                      </button>
+                    )}
                   </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="agent-action-desc" className="text-xs">
-                        Descrição curta
-                      </Label>
-                      {!selectedAction.isBuiltin && (
-                        <button
-                          type="button"
-                          onClick={handleDeleteSelected}
-                          className="text-destructive hover:text-destructive/80 inline-flex items-center gap-1 text-[11px]"
-                        >
-                          <Trash2 className="size-3" />
-                          Excluir
-                        </button>
-                      )}
-                    </div>
-                    <Input
-                      id="agent-action-desc"
-                      value={selectedAction.description}
-                      onChange={(event) =>
-                        updateSelected({ description: event.target.value })
-                      }
-                      placeholder="O que este comando faz"
-                    />
-                  </div>
+                  <Input
+                    ref={nameInputRef}
+                    id="agent-action-name"
+                    value={selectedAction.name}
+                    onChange={(event) =>
+                      updateSelected({ name: event.target.value })
+                    }
+                    placeholder="Ex: Resumo da daily"
+                  />
                 </div>
 
                 <div className="flex flex-col gap-3">
@@ -524,9 +617,15 @@ export function AgentActionsConfigDialog({
                             updateSelected({ command: preset.defaultCommand })
                           }
                         }}
-                        className="h-auto flex-col gap-1.5 rounded-lg border px-2 py-2.5 text-xs whitespace-normal first:rounded-lg last:rounded-lg"
+                        className="h-auto min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs whitespace-normal first:rounded-lg last:rounded-lg"
                       >
-                        <PresetGlyph preset={preset} className="size-5" />
+                        <span className="flex size-6 shrink-0 items-center justify-center">
+                          <PresetGlyph
+                            preset={preset}
+                            className="size-4.5"
+                            opticalNormalize
+                          />
+                        </span>
                         <span className="leading-tight">{preset.label}</span>
                       </ToggleGroupItem>
                     ))}
@@ -619,6 +718,11 @@ export function AgentActionsConfigDialog({
                     placeholder="Ex: Analise {{observer}} em {{date}} e gere sugestões de apontamento, ou escreva um resumo da daily em Markdown…"
                   />
                 </div>
+                <AgentConfigCommandPreview
+                  key={selectedAction.id}
+                  action={selectedAction}
+                  onPrepare={onPreparePreview}
+                />
               </div>
             ) : (
               <div className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
@@ -737,142 +841,15 @@ function PromptHighlightedTextarea({
   )
 }
 
-function renderMarkdownBlocks(markdown: string) {
-  const lines = markdown.split(/\r?\n/)
-  const nodes: Array<{
-    readonly key: string
-    readonly kind: 'h1' | 'h2' | 'h3' | 'li' | 'code' | 'p'
-    readonly text: string
-  }> = []
-
-  let inCode = false
-  let codeLines: string[] = []
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]
-    const trimmed = line.trim()
-
-    if (trimmed.startsWith('```')) {
-      if (inCode) {
-        nodes.push({
-          key: `code-${index}`,
-          kind: 'code',
-          text: codeLines.join('\n'),
-        })
-        codeLines = []
-        inCode = false
-        continue
-      }
-
-      inCode = true
-      continue
-    }
-
-    if (inCode) {
-      codeLines.push(line)
-      continue
-    }
-
-    if (!trimmed) continue
-
-    if (trimmed.startsWith('### ')) {
-      nodes.push({ key: `h3-${index}`, kind: 'h3', text: trimmed.slice(4) })
-      continue
-    }
-
-    if (trimmed.startsWith('## ')) {
-      nodes.push({ key: `h2-${index}`, kind: 'h2', text: trimmed.slice(3) })
-      continue
-    }
-
-    if (trimmed.startsWith('# ')) {
-      nodes.push({ key: `h1-${index}`, kind: 'h1', text: trimmed.slice(2) })
-      continue
-    }
-
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      nodes.push({ key: `li-${index}`, kind: 'li', text: trimmed.slice(2) })
-      continue
-    }
-
-    nodes.push({ key: `p-${index}`, kind: 'p', text: line })
-  }
-
-  if (inCode && codeLines.length > 0) {
-    nodes.push({
-      key: 'code-tail',
-      kind: 'code',
-      text: codeLines.join('\n'),
-    })
-  }
-
-  return nodes.map((node) => {
-    if (node.kind === 'h1') {
-      return (
-        <h3 key={node.key} className="text-foreground text-sm font-semibold">
-          {node.text}
-        </h3>
-      )
-    }
-
-    if (node.kind === 'h2') {
-      return (
-        <h4
-          key={node.key}
-          className="text-foreground pt-1 text-[13px] font-semibold"
-        >
-          {node.text}
-        </h4>
-      )
-    }
-
-    if (node.kind === 'h3') {
-      return (
-        <h5 key={node.key} className="text-foreground text-xs font-semibold">
-          {node.text}
-        </h5>
-      )
-    }
-
-    if (node.kind === 'li') {
-      return (
-        <div
-          key={node.key}
-          className="text-foreground/90 flex items-start gap-2 pl-1 text-xs leading-relaxed"
-        >
-          <span className="bg-primary/70 mt-1.5 size-1 shrink-0 rounded-full" />
-          <span className="min-w-0 break-words">{node.text}</span>
-        </div>
-      )
-    }
-
-    if (node.kind === 'code') {
-      return (
-        <pre
-          key={node.key}
-          className="border-border bg-muted/60 text-foreground overflow-x-auto rounded-md border p-3 font-mono text-[11px] leading-relaxed"
-        >
-          {node.text}
-        </pre>
-      )
-    }
-
-    return (
-      <p
-        key={node.key}
-        className="text-foreground/90 text-xs leading-relaxed break-words whitespace-pre-wrap"
-      >
-        {node.text}
-      </p>
-    )
-  })
-}
-
 interface AgentActionResponseDialogProps {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly result: AgentActionExecutionResult | null
   readonly saving: boolean
+  readonly busy: boolean
+  readonly progressText: string | null
+  readonly onCancel: () => void
+  readonly onEdit: (actionId: string) => void
   readonly loadActivitiesByConnection: () => Promise<
     Readonly<Record<string, SyncMetadataItem[]>>
   >
@@ -883,7 +860,113 @@ interface AgentActionResponseDialogProps {
     readonly activityIds: Readonly<Record<string, string>>
   }) => Promise<{ readonly savedCount: number; readonly error: string | null }>
   readonly onRerun: (actionId: string) => void
-  readonly onDismissResult: () => void
+  readonly onDismissResult: (actionId: string) => void
+}
+
+function AgentStdinExcerpt({ stdin }: { readonly stdin: string }) {
+  const maxCharacters = 560
+  return (
+    <pre className="bg-muted/50 rounded-md p-2 text-xs break-words whitespace-pre-wrap">
+      {stdin.slice(0, maxCharacters)}
+      {stdin.length > maxCharacters && '…'}
+    </pre>
+  )
+}
+
+function quoteShellToken(token: string): string {
+  if (/^[a-zA-Z0-9_./:@=-]+$/.test(token)) return token
+  return `'${token.replace(/'/g, `'\\''`)}'`
+}
+
+function formatLiteralShellCommand(request: LocalCommandRequest): string {
+  const tokens = [request.executable, ...request.args].map(quoteShellToken)
+  const baseCommand = tokens.join(' ')
+  if (!request.stdin) return baseCommand
+  return `${baseCommand} <<'EOF'\n${request.stdin}\nEOF`
+}
+
+function AgentExecutionDetails({
+  command,
+  diagnostic,
+}: {
+  readonly command?: {
+    readonly request: LocalCommandRequest
+    readonly started: boolean
+  }
+  readonly diagnostic?: string
+}) {
+  const [copied, setCopied] = useState(false)
+
+  if (command === undefined && !diagnostic) return null
+
+  let literalCommand = ''
+  if (command !== undefined) {
+    literalCommand = formatLiteralShellCommand(command.request)
+  }
+
+  const handleCopyCommand = async () => {
+    if (!literalCommand) return
+    try {
+      await navigator.clipboard.writeText(literalCommand)
+      setCopied(true)
+      toast.success('Comando copiado para a área de transferência.')
+    } catch {
+      toast.error('Não foi possível copiar o comando.')
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {command !== undefined && (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex items-center justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 px-2.5 text-xs"
+              onClick={() => void handleCopyCommand()}
+            >
+              {copied ? (
+                <Check className="size-3 text-emerald-500" />
+              ) : (
+                <Copy className="size-3" />
+              )}
+              {copied ? 'Copiado' : 'Copiar comando'}
+            </Button>
+          </div>
+          <pre className="bg-muted/50 max-h-64 overflow-auto rounded-md p-3 font-mono text-xs break-all whitespace-pre-wrap select-all">
+            {literalCommand}
+          </pre>
+          {command.request.files && command.request.files.length > 0 && (
+            <p className="text-muted-foreground text-xs break-words">
+              Arquivos preparados ·{' '}
+              {command.request.files.map((file) => file.name).join(', ')}
+            </p>
+          )}
+        </div>
+      )}
+      {diagnostic && (
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="text-xs font-medium">Saída técnica</h3>
+          <pre className="bg-muted/50 rounded-md p-2 text-xs break-words whitespace-pre-wrap">
+            {diagnostic}
+          </pre>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function formatExecutionTimestamp(iso: string | undefined): string | null {
+  if (!iso) return null
+  const parsed = new Date(iso)
+  if (!Number.isFinite(parsed.getTime())) return null
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(parsed)
 }
 
 export function AgentActionResponseDialog({
@@ -891,6 +974,10 @@ export function AgentActionResponseDialog({
   onOpenChange,
   result,
   saving,
+  busy,
+  progressText,
+  onCancel,
+  onEdit,
   loadActivitiesByConnection,
   onSaveDrafts,
   onRerun,
@@ -907,6 +994,7 @@ export function AgentActionResponseDialog({
     Readonly<Record<string, SyncMetadataItem[]>>
   >({})
   const [copied, setCopied] = useState(false)
+  const [detailTab, setDetailTab] = useState('resposta')
 
   const sourceInfoByConnection = useMemo(() => {
     const map = new Map<
@@ -927,6 +1015,7 @@ export function AgentActionResponseDialog({
     if (!open || !result) return
 
     setCopied(false)
+    setDetailTab('resposta')
 
     if (result.mode !== 'time-suggestions') {
       setSelectedIds(new Set())
@@ -951,6 +1040,9 @@ export function AgentActionResponseDialog({
 
   if (!result) return null
 
+  const running = result.mode === 'running'
+  const failure = result.failure
+
   let totalSuggestedSeconds = 0
   let selectedSuggestedSeconds = 0
   for (const draft of result.drafts) {
@@ -961,6 +1053,21 @@ export function AgentActionResponseDialog({
   }
 
   const meta = result.meta ?? null
+  const formattedTimestamp = formatExecutionTimestamp(result.completedAt)
+  let executionTimestampLabel = result.date
+  if (formattedTimestamp !== null) {
+    executionTimestampLabel = formattedTimestamp
+  }
+
+  const metaParts: string[] = [result.agentCommand]
+  if (meta?.model) metaParts.push(meta.model)
+  if (meta?.accountLabel) metaParts.push(meta.accountLabel)
+  if (running) metaParts.push('Em execução...')
+  if (!running) metaParts.push(executionTimestampLabel)
+  if (meta?.totalTokens !== null && meta?.totalTokens !== undefined) {
+    metaParts.push(`${formatTokenCount(meta.totalTokens)} tokens`)
+  }
+  const metaLine = metaParts.join(' · ')
 
   const toggleDraft = (blockId: string, checked: boolean) => {
     setSelectedIds((prev) => {
@@ -1002,7 +1109,7 @@ export function AgentActionResponseDialog({
     }
 
     toast.success(`${outcome.savedCount} sugestão(ões) salva(s) para revisão.`)
-    onDismissResult()
+    onDismissResult(result.actionId)
     onOpenChange(false)
   }
 
@@ -1016,66 +1123,19 @@ export function AgentActionResponseDialog({
     }
   }
 
+  const hasTechnicalTabs =
+    result.commandDetails !== undefined || Boolean(result.failure?.details)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] w-[95vw] max-w-2xl min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="shrink-0 border-b px-5 py-3.5 pr-10">
-          <DialogTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+      <DialogContent className="top-9 bottom-0 my-auto flex h-fit max-h-[85vh] w-[95vw] max-w-3xl min-w-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-3xl">
+        <DialogHeader className="shrink-0 gap-0.5 px-6 py-4 pr-10">
+          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
             <AgentBrandIcon command={result.agentCommand} size="sm" />
-            <span className="truncate">{result.actionName}</span>
-            <Badge variant="outline" className="text-[11px] font-normal">
-              {result.date}
-            </Badge>
-            <Badge
-              variant="secondary"
-              className="font-mono text-[11px] font-normal"
-            >
-              {result.agentCommand}
-            </Badge>
-            {meta?.model && (
-              <Badge
-                variant="outline"
-                className="text-muted-foreground gap-1 text-[11px] font-normal"
-              >
-                <Cpu className="size-3" />
-                {meta.model}
-              </Badge>
-            )}
-            {meta?.accountLabel && (
-              <Badge
-                variant="outline"
-                className="text-muted-foreground gap-1 text-[11px] font-normal"
-              >
-                <User className="size-3" />
-                {meta.accountLabel}
-              </Badge>
-            )}
-            {meta?.totalTokens !== null && meta?.totalTokens !== undefined && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Badge
-                    variant="secondary"
-                    className="text-muted-foreground cursor-help text-[11px] font-normal tabular-nums"
-                  >
-                    {formatTokenCount(meta.totalTokens)} tokens
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="text-xs tabular-nums">
-                  <div className="flex flex-col gap-0.5">
-                    <span>Entrada: {meta.inputTokens ?? 0}</span>
-                    {meta.cachedTokens !== null && meta.cachedTokens > 0 && (
-                      <span>Cache: {meta.cachedTokens}</span>
-                    )}
-                    <span>Saída: {meta.outputTokens ?? 0}</span>
-                  </div>
-                </TooltipContent>
-              </Tooltip>
-            )}
+            <span className="min-w-0 truncate">{result.actionName}</span>
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            {result.mode === 'time-suggestions'
-              ? 'Revise e ajuste as sugestões antes de salvar como rascunho.'
-              : 'Resposta retornada pelo agente em Markdown.'}
+          <DialogDescription className="text-muted-foreground truncate text-xs tabular-nums">
+            {metaLine}
           </DialogDescription>
         </DialogHeader>
 
@@ -1086,192 +1146,303 @@ export function AgentActionResponseDialog({
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3.5">
-          {result.mode === 'time-suggestions' ? (
-            <div className="flex min-w-0 flex-col gap-2">
-              {result.drafts.length === 0 ? (
-                <div className="border-border text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-                  {result.summary
-                    ? result.summary
-                    : 'Nenhuma sugestão de apontamento encontrada para este dia.'}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+          <Tabs
+            value={detailTab}
+            onValueChange={setDetailTab}
+            className="gap-4"
+          >
+            {hasTechnicalTabs && (
+              <TabsList className="h-8 self-start">
+                <TabsTrigger value="resposta" className="px-3 text-xs">
+                  {failure ? 'Resultado' : 'Resposta'}
+                </TabsTrigger>
+                {result.commandDetails !== undefined && (
+                  <TabsTrigger value="previa" className="px-3 text-xs">
+                    Prévia
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="comando" className="px-3 text-xs">
+                  Comando
+                </TabsTrigger>
+              </TabsList>
+            )}
+            <TabsContent value="resposta" className="mt-0">
+              {running && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 py-3 text-sm"
+                >
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="text-primary size-4 motion-safe:animate-spin"
+                  />
+                  {progressText}
                 </div>
-              ) : (
-                <>
-                  <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <span>
-                        {selectedIds.size} de {result.drafts.length}{' '}
-                        selecionada(s)
-                      </span>
-                      <span className="bg-muted/70 text-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums">
-                        <Clock className="text-primary size-3" />
-                        {selectedIds.size === result.drafts.length
-                          ? `Total sugerido: ${formatDurationLabel(totalSuggestedSeconds)}`
-                          : `Selecionado: ${formatDurationLabel(selectedSuggestedSeconds)} / ${formatDurationLabel(totalSuggestedSeconds)}`}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleToggleAll}
-                      className="text-primary hover:underline"
-                    >
-                      {selectedIds.size === result.drafts.length
-                        ? 'Desmarcar todas'
-                        : 'Selecionar todas'}
-                    </button>
-                  </div>
-
-                  <div className="divide-border/60 border-border/80 bg-card/30 min-w-0 divide-y overflow-hidden rounded-lg border">
-                    {result.drafts.map((draft) => {
-                      const isChecked = selectedIds.has(draft.block.id)
-                      const activities =
-                        activitiesByConnection[draft.task.connectionInstanceId]
-                      const selectedActivity = activityIds[draft.block.id]
-                      const sourceInfo = sourceInfoByConnection.get(
-                        draft.task.connectionInstanceId,
-                      )
-
-                      return (
-                        <div
-                          key={draft.block.id}
-                          className={cn(
-                            'hover:bg-muted/30 flex min-w-0 flex-col gap-1 px-3 py-2 transition-colors',
-                            !isChecked && 'opacity-50',
-                          )}
+              )}
+              {failure && (
+                <section role="alert" className="flex flex-col gap-2">
+                  <Badge variant="destructive" className="w-fit">
+                    Falha na execução
+                  </Badge>
+                  <h3 className="text-sm font-semibold">{failure.title}</h3>
+                  <p className="text-foreground text-sm break-words whitespace-pre-wrap">
+                    {failure.message}
+                  </p>
+                  {typeof failure.exitCode === 'number' && (
+                    <p className="text-muted-foreground text-xs">
+                      Código de saída {failure.exitCode}
+                    </p>
+                  )}
+                </section>
+              )}
+              {failure?.action === 'install' && (
+                <Collapsible className="mt-2">
+                  <CollapsibleTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm">
+                      Ver como instalar
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="text-muted-foreground px-3 py-2 text-sm">
+                    Instale a CLI oficial do agente e confira se o executável
+                    está no PATH. Se ela já estiver instalada, edite o comando e
+                    informe o caminho do executável.
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+              {result.mode === 'time-suggestions' && (
+                <div className="flex min-w-0 flex-col gap-2">
+                  {result.summary && (
+                    <p className="text-muted-foreground text-sm break-words">
+                      {result.summary}
+                    </p>
+                  )}
+                  {result.drafts.length > 0 && (
+                    <>
+                      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <span>
+                            {selectedIds.size} de {result.drafts.length}{' '}
+                            selecionada(s)
+                          </span>
+                          <span className="bg-muted/70 text-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums">
+                            <Clock className="text-primary size-3" />
+                            {selectedIds.size === result.drafts.length
+                              ? `Total sugerido: ${formatDurationLabel(totalSuggestedSeconds)}`
+                              : `Selecionado: ${formatDurationLabel(selectedSuggestedSeconds)} / ${formatDurationLabel(totalSuggestedSeconds)}`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleToggleAll}
+                          className="text-primary hover:underline"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Checkbox
-                              checked={isChecked}
-                              onCheckedChange={(checked) =>
-                                toggleDraft(draft.block.id, checked === true)
-                              }
-                              className="shrink-0"
-                            />
+                          {selectedIds.size === result.drafts.length
+                            ? 'Desmarcar todas'
+                            : 'Selecionar todas'}
+                        </button>
+                      </div>
 
-                            <span className="text-foreground shrink-0 font-mono text-[11px] font-medium tabular-nums">
-                              {formatTimeRange(
-                                draft.block.start,
-                                draft.block.end,
+                      <div className="divide-border/60 border-border/80 bg-card/30 min-w-0 divide-y overflow-hidden rounded-lg border">
+                        {result.drafts.map((draft) => {
+                          const isChecked = selectedIds.has(draft.block.id)
+                          const activities =
+                            activitiesByConnection[
+                              draft.task.connectionInstanceId
+                            ]
+                          const selectedActivity = activityIds[draft.block.id]
+                          const sourceInfo = sourceInfoByConnection.get(
+                            draft.task.connectionInstanceId,
+                          )
+
+                          return (
+                            <div
+                              key={draft.block.id}
+                              className={cn(
+                                'hover:bg-muted/30 flex min-w-0 flex-col gap-1 px-3 py-2 transition-colors',
+                                !isChecked && 'opacity-50',
                               )}
-                            </span>
-
-                            <Badge
-                              variant="secondary"
-                              className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums"
                             >
-                              {formatDurationLabel(draft.block.seconds)}
-                            </Badge>
-
-                            {sourceInfo && (
-                              <img
-                                src={sourceInfo.logo}
-                                alt={sourceInfo.name}
-                                title={sourceInfo.name}
-                                className="size-3.5 shrink-0 rounded-xs object-contain"
-                              />
-                            )}
-
-                            {draft.task.sourceId && (
-                              <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
-                                #{draft.task.sourceId}
-                              </span>
-                            )}
-
-                            <span
-                              title={draft.task.title}
-                              className="text-foreground min-w-0 flex-1 truncate text-xs font-medium"
-                            >
-                              {draft.task.title}
-                            </span>
-
-                            {activities && activities.length > 0 && (
-                              <div className="w-36 shrink-0">
-                                <Select
-                                  value={selectedActivity}
-                                  onValueChange={(value) =>
-                                    setActivityIds((prev) => ({
-                                      ...prev,
-                                      [draft.block.id]: value,
-                                    }))
+                              <div className="flex min-w-0 items-center gap-2">
+                                <Checkbox
+                                  checked={isChecked}
+                                  onCheckedChange={(checked) =>
+                                    toggleDraft(
+                                      draft.block.id,
+                                      checked === true,
+                                    )
                                   }
+                                  className="shrink-0"
+                                />
+
+                                <span className="text-foreground shrink-0 font-mono text-[11px] font-medium tabular-nums">
+                                  {formatTimeRange(
+                                    draft.block.start,
+                                    draft.block.end,
+                                  )}
+                                </span>
+
+                                <Badge
+                                  variant="secondary"
+                                  className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums"
                                 >
-                                  <SelectTrigger className="h-6 w-full px-2 text-[11px]">
-                                    <SelectValue placeholder="Atividade" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {activities.map((act) => (
-                                      <SelectItem
-                                        key={act.id}
-                                        value={String(act.id)}
-                                        className="text-xs"
-                                      >
-                                        {act.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            )}
-                          </div>
+                                  {formatDurationLabel(draft.block.seconds)}
+                                </Badge>
 
-                          {(draft.description || draft.reason) && (
-                            <div className="flex min-w-0 items-center gap-1.5 pl-6">
-                              <p
-                                title={draft.description}
-                                className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]"
-                              >
-                                {draft.description}
-                              </p>
+                                {sourceInfo && (
+                                  <img
+                                    src={sourceInfo.logo}
+                                    alt={sourceInfo.name}
+                                    title={sourceInfo.name}
+                                    className="size-3.5 shrink-0 rounded-xs object-contain"
+                                  />
+                                )}
 
-                              {draft.reason && (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      type="button"
-                                      aria-label="Ver motivo da associação"
-                                      className="text-muted-foreground/70 hover:text-foreground shrink-0"
+                                {draft.task.sourceId && (
+                                  <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
+                                    #{draft.task.sourceId}
+                                  </span>
+                                )}
+
+                                <span
+                                  title={draft.task.title}
+                                  className="text-foreground min-w-0 flex-1 truncate text-xs font-medium"
+                                >
+                                  {draft.task.title}
+                                </span>
+
+                                {activities && activities.length > 0 && (
+                                  <div className="w-36 shrink-0">
+                                    <Select
+                                      value={selectedActivity}
+                                      onValueChange={(value) =>
+                                        setActivityIds((prev) => ({
+                                          ...prev,
+                                          [draft.block.id]: value,
+                                        }))
+                                      }
                                     >
-                                      <Info className="size-3.5" />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent
-                                    side="left"
-                                    className="max-w-xs text-xs"
+                                      <SelectTrigger className="h-6 w-full px-2 text-[11px]">
+                                        <SelectValue placeholder="Atividade" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {activities.map((act) => (
+                                          <SelectItem
+                                            key={act.id}
+                                            value={String(act.id)}
+                                            className="text-xs"
+                                          >
+                                            {act.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                )}
+                              </div>
+
+                              {(draft.description || draft.reason) && (
+                                <div className="flex min-w-0 items-center gap-1.5 pl-6">
+                                  <p
+                                    title={draft.description}
+                                    className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]"
                                   >
-                                    {draft.reason}
-                                  </TooltipContent>
-                                </Tooltip>
+                                    {draft.description}
+                                  </p>
+
+                                  {draft.reason && (
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <button
+                                          type="button"
+                                          aria-label="Ver motivo da associação"
+                                          className="text-muted-foreground/70 hover:text-foreground shrink-0"
+                                        >
+                                          <Info className="size-3.5" />
+                                        </button>
+                                      </TooltipTrigger>
+                                      <TooltipContent
+                                        side="left"
+                                        className="max-w-xs text-xs"
+                                      >
+                                        {draft.reason}
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  )}
+                                </div>
                               )}
                             </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
+                  {result.markdown.trim() && (
+                    <AgentMarkdown markdown={result.markdown} />
+                  )}
+                </div>
               )}
-            </div>
-          ) : (
-            <div className="flex min-w-0 flex-col gap-2.5">
-              {renderMarkdownBlocks(result.markdown)}
-            </div>
-          )}
+              {result.mode === 'markdown' && (
+                <AgentMarkdown markdown={result.markdown} />
+              )}
+            </TabsContent>
+            {result.commandDetails !== undefined && (
+              <TabsContent value="previa" className="mt-0">
+                <pre className="bg-muted/50 max-h-80 overflow-auto rounded-md p-4 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+                  {result.commandDetails.request.stdin}
+                </pre>
+              </TabsContent>
+            )}
+            {hasTechnicalTabs && (
+              <TabsContent value="comando" className="mt-0">
+                <AgentExecutionDetails
+                  command={result.commandDetails}
+                  diagnostic={result.failure?.details}
+                />
+              </TabsContent>
+            )}
+          </Tabs>
         </div>
 
-        <DialogFooter className="bg-background flex shrink-0 flex-row items-center justify-between gap-2 border-t px-5 py-3 sm:justify-between">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onDismissResult()
-              onOpenChange(false)
-            }}
-          >
-            Descartar
-          </Button>
+        <DialogFooter
+          className={cn(
+            'bg-muted/20 flex shrink-0 flex-row flex-wrap items-center gap-2 border-t px-6 py-3',
+            running || failure !== undefined
+              ? 'justify-between sm:justify-between'
+              : 'justify-end sm:justify-end',
+          )}
+        >
+          {(running || failure !== undefined) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
+              Fechar
+            </Button>
+          )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {running && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onCancel}
+              >
+                Cancelar execução
+              </Button>
+            )}
+            {failure?.action === 'edit' && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onEdit(result.actionId)}
+              >
+                Editar comando
+              </Button>
+            )}
             {result.mode === 'markdown' && (
               <Button
                 type="button"
@@ -1289,19 +1460,19 @@ export function AgentActionResponseDialog({
               </Button>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                onOpenChange(false)
-                onRerun(result.actionId)
-              }}
-            >
-              <RotateCcw className="size-3.5" />
-              Rodar novamente
-            </Button>
+            {!running && failure?.action !== 'edit' && (
+              <Button
+                type="button"
+                variant={failure ? 'default' : 'outline'}
+                size="sm"
+                disabled={busy || saving}
+                onClick={() => onRerun(result.actionId)}
+              >
+                <RotateCcw data-icon="inline-start" />
+                {failure && 'Tentar novamente'}
+                {!failure && 'Executar novamente'}
+              </Button>
+            )}
 
             {result.mode === 'time-suggestions' && result.drafts.length > 0 && (
               <Button

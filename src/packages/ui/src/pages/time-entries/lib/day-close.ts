@@ -255,18 +255,30 @@ export function resolveDayCloseDrafts(
 ) {
   const blocks = new Map(context.blocks.map((block) => [block.id, block]))
   const drafts: DayCloseDraft[] = []
+  let unknownBlocks = 0
+  let unknownTasks = 0
+  let overlaps = 0
 
   for (const proposal of proposals) {
     const block = blocks.get(proposal.blockId)
     const task = context.tasks.get(proposal.taskKey)
-    if (!block || !task) continue
+    if (!block) {
+      unknownBlocks += 1
+      continue
+    }
+    if (!task) {
+      unknownTasks += 1
+      continue
+    }
     if (
       drafts.some(
         (draft) =>
           draft.block.start < block.end && draft.block.end > block.start,
       )
-    )
+    ) {
+      overlaps += 1
       continue
+    }
 
     let resolvedActivityId: string | undefined
     if (proposal.activityId && activitiesByConnection) {
@@ -290,9 +302,44 @@ export function resolveDayCloseDrafts(
     })
   }
 
-  return drafts.sort((first, second) =>
-    first.block.start.localeCompare(second.block.start),
-  )
+  return {
+    drafts: drafts.sort((first, second) =>
+      first.block.start.localeCompare(second.block.start),
+    ),
+    unknownBlocks,
+    unknownTasks,
+    overlaps,
+  }
+}
+
+export function summarizeDayCloseResult(
+  context: ReturnType<typeof buildDayCloseContext>,
+  result: ReturnType<typeof resolveDayCloseDrafts>,
+): string | null {
+  if (context.blocks.length === 0) {
+    if (context.covered > 0) {
+      return `Os ${context.covered} intervalos medidos já coincidem com apontamentos registrados.`
+    }
+    return `Nenhum intervalo medido ficou disponível para sugerir horas. Eventos pontuais recebidos do Observar: ${context.events.length}.`
+  }
+  if (context.tasks.size === 0) {
+    return `O Rastro recebeu ${context.blocks.length} intervalos medidos e nenhuma tarefa sincronizada para associar. Confira as conexões do workspace.`
+  }
+
+  const rejected: string[] = []
+  if (result.unknownBlocks > 0)
+    rejected.push(`${result.unknownBlocks} com intervalo fora da lista enviada`)
+  if (result.unknownTasks > 0)
+    rejected.push(`${result.unknownTasks} com tarefa fora da lista enviada`)
+  if (result.overlaps > 0)
+    rejected.push(`${result.overlaps} em sobreposição com outra sugestão`)
+  if (rejected.length > 0) {
+    return `Sugestões descartadas pelo Rastro: ${rejected.join(', ')}.`
+  }
+  if (result.drafts.length === 0) {
+    return `A IA devolveu 0 sugestões. Ela recebeu ${context.blocks.length} intervalos medidos e ${context.tasks.size} tarefas candidatas.`
+  }
+  return null
 }
 
 export function dayCloseEntryId(block: DayCloseBlock) {

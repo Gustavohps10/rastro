@@ -1,6 +1,6 @@
 'use client'
 
-import { Eye, Play, Plus, RotateCcw, Settings2, Square } from 'lucide-react'
+import { Eye, Settings2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
@@ -32,9 +32,9 @@ import {
   AGENT_OPEN_REVIEW_EVENT,
   AGENT_RESULT_UPDATED_EVENT,
   type AgentActionDefinition,
+  type AgentActionExecutionResult,
   consumeOpenAgentReviewRequest,
   loadAgentActions,
-  requestOpenAgentReviewInMainWindow,
   saveAgentActions,
 } from './agent-actions-store'
 
@@ -49,6 +49,7 @@ interface AgentActionsIpcUpdated {
 
 interface AgentOpenReviewIpc {
   readonly workspaceId: string
+  readonly actionId: string
 }
 
 interface AgentOpenConfigIpc {
@@ -59,7 +60,7 @@ interface AgentOpenConfigIpc {
 
 function AiSparkleIcon({ isRunning }: { readonly isRunning: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden="true">
       <path
         d="M12.5 4.25H7.25C5.59315 4.25 4.25 5.59315 4.25 7.25V16.75C4.25 18.4069 5.59315 19.75 7.25 19.75H16.75C18.4069 19.75 19.75 18.4069 19.75 16.75V12"
         stroke="currentColor"
@@ -137,7 +138,7 @@ export function AgentActionsButton({
   const [configOpen, setConfigOpen] = useState(false)
   const [configCreateNew, setConfigCreateNew] = useState(false)
   const [configInitialId, setConfigInitialId] = useState<string | null>(null)
-  const [responseOpen, setResponseOpen] = useState(false)
+  const [responseActionId, setResponseActionId] = useState<string | null>(null)
 
   const [actions, setActions] = useState<AgentActionDefinition[]>(() => {
     if (!workspaceId) return []
@@ -156,6 +157,7 @@ export function AgentActionsButton({
 
   useEffect(() => {
     refreshActions()
+    setResponseActionId(null)
   }, [refreshActions])
 
   useEffect(() => {
@@ -174,24 +176,18 @@ export function AgentActionsButton({
         !isWidgetWindow &&
         event.key.includes('rastro:agent-open-review:v1:')
       ) {
-        if (consumeOpenAgentReviewRequest(workspaceId)) {
-          setResponseOpen(true)
-        }
+        handleOpenReviewEvent()
       }
     }
 
     const handleOpenReviewEvent = () => {
       if (isWidgetWindow) return
-      if (consumeOpenAgentReviewRequest(workspaceId)) {
-        setResponseOpen(true)
-      }
+      const actionId = consumeOpenAgentReviewRequest(workspaceId)
+      if (actionId !== null) setResponseActionId(actionId)
     }
 
     const handleWindowFocus = () => {
-      if (isWidgetWindow) return
-      if (consumeOpenAgentReviewRequest(workspaceId)) {
-        setResponseOpen(true)
-      }
+      handleOpenReviewEvent()
     }
 
     const handleResultEvent = () => {
@@ -212,7 +208,7 @@ export function AgentActionsButton({
         if (isWidgetWindow) return
         if (!payload || payload.workspaceId !== workspaceId) return
         consumeOpenAgentReviewRequest(workspaceId)
-        setResponseOpen(true)
+        setResponseActionId(payload.actionId)
       },
     )
 
@@ -233,9 +229,7 @@ export function AgentActionsButton({
     window.addEventListener('storage', handleStorage)
     window.addEventListener('focus', handleWindowFocus)
 
-    if (!isWidgetWindow && consumeOpenAgentReviewRequest(workspaceId)) {
-      setResponseOpen(true)
-    }
+    handleOpenReviewEvent()
 
     return () => {
       unsubscribeActions()
@@ -254,8 +248,14 @@ export function AgentActionsButton({
 
   if (!workspaceId) return null
 
-  const isRunning = runner.runningActionId !== null
-  const hasPendingResult = runner.pendingResult !== null
+  const isRunning = runner.runningAttempt !== null
+  let activeResult: AgentActionExecutionResult | undefined
+  if (responseActionId !== null) {
+    activeResult = runner.results[responseActionId]
+    if (runner.runningAttempt?.actionId === responseActionId) {
+      activeResult = runner.runningAttempt
+    }
+  }
 
   const handleSaveActions = (nextActions: readonly AgentActionDefinition[]) => {
     saveAgentActions(workspaceId, nextActions)
@@ -268,51 +268,24 @@ export function AgentActionsButton({
 
   const handleOpenConfig = (createNew: boolean, actionId: string | null) => {
     setPopoverOpen(false)
-
-    if (isWidgetWindow) {
-      bridge.events.emit(AGENT_OPEN_CONFIG_IPC_CHANNEL, {
-        workspaceId,
-        createNew,
-        actionId,
-      })
-      void bridge.system.showWindow('main')
-      return
-    }
-
     setConfigCreateNew(createNew)
     setConfigInitialId(actionId)
     setConfigOpen(true)
   }
 
-  const handleReviewResult = () => {
+  const handleReviewResult = (actionId: string) => {
     setPopoverOpen(false)
-
-    if (isWidgetWindow) {
-      requestOpenAgentReviewInMainWindow(workspaceId)
-      bridge.events.emit(AGENT_OPEN_REVIEW_IPC_CHANNEL, { workspaceId })
-      void bridge.system.showWindow('main')
-      return
-    }
-
-    setResponseOpen(true)
+    setResponseActionId(actionId)
   }
 
-  const handleRunAction = async (action: AgentActionDefinition) => {
-    const result = await runner.runAction(action)
-    if (!result) return
-
-    if (!isWidgetWindow) {
-      setPopoverOpen(false)
-      setResponseOpen(true)
-    }
+  const handleRunAction = (action: AgentActionDefinition) => {
+    void runner.runAction(action)
+    handleReviewResult(action.id)
   }
 
   let tooltipLabel = 'Agentes e comandos de IA'
   if (isRunning && runner.progressText) {
     tooltipLabel = runner.progressText
-  }
-  if (!isRunning && hasPendingResult) {
-    tooltipLabel = 'Resultado pronto para revisar'
   }
 
   return (
@@ -327,7 +300,7 @@ export function AgentActionsButton({
                 size="icon"
                 aria-label="Agentes e comandos de IA"
                 className={cn(
-                  'relative shrink-0 transition-colors',
+                  'relative shrink-0 overflow-hidden rounded-full transition-colors',
                   isMini ? 'size-7' : 'size-8',
                   isRunning && 'bg-primary/10 text-primary',
                 )}
@@ -352,180 +325,148 @@ export function AgentActionsButton({
           side={popoverSide}
           sideOffset={10}
           align="end"
-          className="w-80 overflow-hidden p-0"
+          className="w-72 overflow-hidden rounded-lg p-0"
+          onCloseAutoFocus={(event) => {
+            if (!isWidgetWindow && (responseActionId !== null || configOpen)) {
+              event.preventDefault()
+            }
+          }}
         >
           <div className="border-border flex items-center justify-between border-b px-3 py-2">
             <span className="text-foreground text-xs font-semibold">
               Agentes &amp; Comandos
             </span>
-            {isRunning && (
-              <span className="text-primary text-[11px] font-medium">
-                Em execução
-              </span>
-            )}
-            {!isRunning && hasPendingResult && (
-              <button
+            <div className="flex items-center gap-1.5">
+              {isRunning && (
+                <span className="text-primary text-[11px] font-medium">
+                  Em execução
+                </span>
+              )}
+              <Button
                 type="button"
-                onClick={handleReviewResult}
-                className="text-[11px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                variant="ghost"
+                size="icon"
+                title="Configurar agentes e comandos"
+                aria-label="Configurar agentes e comandos"
+                className="text-muted-foreground hover:text-foreground size-6"
+                onClick={() => {
+                  const [firstAction] = actions
+                  handleOpenConfig(false, firstAction ? firstAction.id : null)
+                }}
               >
-                Revisar último
-              </button>
-            )}
+                <Settings2 className="size-3.5" />
+              </Button>
+            </div>
           </div>
 
           <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5">
             {actions.map((action) => {
-              const isActionRunning = runner.runningActionId === action.id
-              const isActionDone =
-                !isActionRunning && runner.pendingResult?.actionId === action.id
+              const isActionRunning =
+                runner.runningAttempt?.actionId === action.id
+              const previous = runner.results[action.id]
+              const isRunDisabled =
+                !isActionRunning && (isRunning || runner.saving)
+
+              let statusDotClass = 'bg-emerald-500'
+              if (previous?.mode === 'failure')
+                statusDotClass = 'bg-destructive'
+              if (previous?.mode === 'cancelled')
+                statusDotClass = 'bg-amber-500'
 
               return (
                 <div
                   key={action.id}
-                  title={action.description || undefined}
                   className={cn(
-                    'flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 transition-colors',
-                    isActionRunning
-                      ? 'border-primary/30 bg-primary/5'
-                      : 'hover:bg-muted/50',
+                    'hover:bg-accent flex w-full items-center gap-1 rounded-md pr-1 transition-colors',
+                    isActionRunning && 'bg-primary/5',
                   )}
                 >
-                  <AgentBrandIcon
-                    command={action.command}
-                    isSpinning={isActionRunning}
-                    size="sm"
-                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    title={action.description}
+                    className="h-auto min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-transparent"
+                    disabled={isRunDisabled}
+                    onClick={() => {
+                      if (isActionRunning) {
+                        handleReviewResult(action.id)
+                        return
+                      }
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-foreground min-w-0 truncate text-xs font-medium">
-                        {action.name}
-                      </span>
-                      <span className="bg-muted/70 text-muted-foreground shrink-0 rounded-xs px-1 py-0.5 font-mono text-[10px] leading-none">
-                        {action.command}
-                      </span>
-                    </div>
-                    {isActionRunning && runner.progressText && (
-                      <p className="text-primary mt-0.5 truncate text-[10px]">
-                        {runner.progressText}
-                      </p>
-                    )}
-                  </div>
+                      handleRunAction(action)
+                    }}
+                  >
+                    <AgentBrandIcon
+                      command={action.command}
+                      isSpinning={isActionRunning}
+                      size="sm"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-xs">
+                      {action.name}
+                    </span>
+                  </Button>
 
-                  <div className="flex shrink-0 items-center gap-1">
-                    {isActionRunning ? (
+                  {!isActionRunning && previous !== undefined && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span
+                        className={cn('size-1.5 rounded-full', statusDotClass)}
+                        aria-hidden="true"
+                      />
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive h-6 gap-1 px-2 text-[11px]"
-                        onClick={runner.cancelRunning}
+                        size="icon"
+                        title="Ver resposta"
+                        aria-label={`Ver resposta de ${action.name}`}
+                        className="text-muted-foreground hover:text-foreground size-6"
+                        onClick={() => handleReviewResult(action.id)}
                       >
-                        <Square className="size-2.5 fill-current" />
-                        Cancelar
+                        <Eye className="size-3.5" />
                       </Button>
-                    ) : isActionDone ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="default"
-                          size="sm"
-                          className="h-6 gap-1 px-2 text-[11px]"
-                          onClick={handleReviewResult}
-                        >
-                          <Eye className="size-3" />
-                          Revisar
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-6"
-                          disabled={isRunning}
-                          title="Rodar novamente"
-                          onClick={() => void handleRunAction(action)}
-                        >
-                          <RotateCcw className="size-3" />
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="h-6 gap-1 px-2 text-[11px]"
-                        disabled={isRunning}
-                        onClick={() => void handleRunAction(action)}
-                      >
-                        <Play className="size-2.5 fill-current" />
-                        Rodar
-                      </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )
             })}
           </div>
-
-          <div className="border-border bg-muted/20 flex items-center justify-between border-t px-2 py-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 gap-1 px-2 text-[11px]"
-              onClick={() => handleOpenConfig(true, null)}
-            >
-              <Plus className="size-3" />
-              Novo comando
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-foreground h-6 gap-1 px-2 text-[11px]"
-              onClick={() => {
-                const [firstAction] = actions
-                handleOpenConfig(false, firstAction ? firstAction.id : null)
-              }}
-            >
-              <Settings2 className="size-3" />
-              Configurar
-            </Button>
-          </div>
         </PopoverContent>
       </Popover>
 
-      {!isWidgetWindow && (
-        <>
-          <AgentActionsConfigDialog
-            open={configOpen}
-            onOpenChange={setConfigOpen}
-            workspaceId={workspaceId}
-            actions={actions}
-            initialActionId={configInitialId}
-            createNewInitially={configCreateNew}
-            onSaveActions={handleSaveActions}
-          />
+      <AgentActionsConfigDialog
+        open={configOpen}
+        onOpenChange={setConfigOpen}
+        workspaceId={workspaceId}
+        actions={actions}
+        initialActionId={configInitialId}
+        createNewInitially={configCreateNew}
+        onSaveActions={handleSaveActions}
+        onPreparePreview={runner.preparePreview}
+      />
 
-          <AgentActionResponseDialog
-            open={responseOpen}
-            onOpenChange={setResponseOpen}
-            result={runner.pendingResult}
-            saving={runner.saving}
-            loadActivitiesByConnection={runner.loadActivitiesByConnection}
-            onSaveDrafts={runner.saveDraftSuggestions}
-            onRerun={(actionId) => {
-              const target = actions.find((item) => item.id === actionId)
-              if (target) {
-                void handleRunAction(target)
-              }
-            }}
-            onDismissResult={runner.clearPendingResult}
-          />
-        </>
-      )}
+      <AgentActionResponseDialog
+        open={responseActionId !== null}
+        onOpenChange={(open) => {
+          if (!open) setResponseActionId(null)
+        }}
+        result={activeResult ?? null}
+        saving={runner.saving}
+        busy={isRunning}
+        progressText={runner.progressText}
+        onCancel={runner.cancelRunning}
+        onEdit={(actionId) => {
+          setResponseActionId(null)
+          handleOpenConfig(false, actionId)
+        }}
+        loadActivitiesByConnection={runner.loadActivitiesByConnection}
+        onSaveDrafts={runner.saveDraftSuggestions}
+        onRerun={(actionId) => {
+          const target = actions.find((item) => item.id === actionId)
+          if (target) {
+            void handleRunAction(target)
+          }
+        }}
+        onDismissResult={runner.clearResult}
+      />
     </>
   )
 }

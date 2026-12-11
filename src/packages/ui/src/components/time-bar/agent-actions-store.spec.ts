@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   type AgentActionDefinition,
+  type AgentActionExecutionResult,
   loadAgentActions,
+  loadAgentResults,
   saveAgentActions,
+  saveAgentResult,
 } from './agent-actions-store'
 
 describe('agent-actions-store', () => {
@@ -45,5 +48,50 @@ describe('agent-actions-store', () => {
     expect(reloaded).toHaveLength(2)
     expect(reloaded[0]?.command).toBe('claude')
     expect(reloaded[1]?.name).toBe('Resumo Daily')
+  })
+
+  it('keeps the latest result for each command and leaves execution input in memory', () => {
+    const attempt: AgentActionExecutionResult = {
+      runId: 'a-run',
+      actionId: 'daily',
+      actionName: 'Daily',
+      agentCommand: 'example-cli',
+      date: '2026-12-10',
+      mode: 'failure',
+      fallbackReason: null,
+      summary: null,
+      markdown: '',
+      drafts: [],
+      failure: {
+        title: 'Erro',
+        message: 'O CLI encerrou com código 1.',
+        action: 'retry',
+        details: 'Diagnostic visible during this session',
+      },
+      commandDetails: {
+        started: true,
+        request: {
+          runId: 'a-run',
+          executable: 'example-cli',
+          args: [],
+          stdin: 'Workspace input',
+        },
+      },
+    }
+    saveAgentResult('ws-1', 'daily', attempt)
+    saveAgentResult('ws-1', 'close', {
+      ...attempt,
+      actionId: 'close',
+      runId: 'b-run',
+    })
+
+    const stored = loadAgentResults('ws-1')
+    expect(Object.keys(stored).sort()).toEqual(['close', 'daily'])
+    expect(stored.daily?.failure?.action).toBe('retry')
+    expect(stored.daily?.failure?.details).toBeUndefined()
+    expect(stored.daily?.commandDetails).toBeUndefined()
+
+    saveAgentResult('ws-1', 'daily', null)
+    expect(Object.keys(loadAgentResults('ws-1'))).toEqual(['close'])
   })
 })

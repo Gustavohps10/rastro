@@ -1,3 +1,5 @@
+import type { LocalCommandRequest } from '@rastrokit/application'
+
 import {
   type DayCloseDraft,
   DEFAULT_DAY_CLOSE_PROMPT,
@@ -65,21 +67,39 @@ export interface AgentExecutionMeta {
 }
 
 export interface AgentActionExecutionResult {
+  readonly runId: string
   readonly actionId: string
   readonly actionName: string
   readonly agentCommand: string
   readonly date: string
-  readonly mode: AgentOutputMode
+  readonly mode: AgentOutputMode | 'running' | 'failure' | 'cancelled'
   readonly fallbackReason: string | null
   readonly summary: string | null
   readonly markdown: string
   readonly drafts: readonly DayCloseDraft[]
   readonly meta?: AgentExecutionMeta | null
-  readonly completedAt: string
+  readonly completedAt?: string
+  readonly failure?: AgentExecutionFailure
+  readonly commandDetails?: {
+    readonly request: LocalCommandRequest
+    readonly started: boolean
+  }
 }
 
+export interface AgentExecutionFailure {
+  readonly title: string
+  readonly message: string
+  readonly action: 'edit' | 'install' | 'retry'
+  readonly exitCode?: number | null
+  readonly details?: string
+}
+
+export type AgentResultsByAction = Readonly<
+  Record<string, AgentActionExecutionResult>
+>
+
 const ACTIONS_STORAGE_PREFIX = 'rastro:agent-actions:v1:'
-const RESULT_STORAGE_PREFIX = 'rastro:agent-last-result:v1:'
+export const AGENT_RESULTS_STORAGE_PREFIX = 'rastro:agent-results:v1:'
 const OPEN_REVIEW_STORAGE_PREFIX = 'rastro:agent-open-review:v1:'
 
 export const AGENT_ACTIONS_UPDATED_EVENT = 'rastro-agent-actions-updated'
@@ -204,38 +224,57 @@ export function saveAgentActions(
   )
 }
 
-export function loadPendingAgentResult(
-  workspaceId: string,
-): AgentActionExecutionResult | null {
-  if (typeof window === 'undefined') return null
+export function loadAgentResults(workspaceId: string): AgentResultsByAction {
+  if (typeof window === 'undefined') return {}
 
   try {
     const raw = window.localStorage.getItem(
-      `${RESULT_STORAGE_PREFIX}${workspaceId}`,
+      `${AGENT_RESULTS_STORAGE_PREFIX}${workspaceId}`,
     )
-    if (!raw) return null
+    if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return null
+      return {}
     }
     return parsed
   } catch {
-    return null
+    return {}
   }
 }
 
-export function savePendingAgentResult(
+export function saveAgentResult(
   workspaceId: string,
+  actionId: string,
   result: AgentActionExecutionResult | null,
 ): void {
   if (typeof window === 'undefined') return
 
-  const key = `${RESULT_STORAGE_PREFIX}${workspaceId}`
+  const key = `${AGENT_RESULTS_STORAGE_PREFIX}${workspaceId}`
+  const results = { ...loadAgentResults(workspaceId) }
   if (result === null) {
-    window.localStorage.removeItem(key)
+    delete results[actionId]
   }
   if (result !== null) {
-    window.localStorage.setItem(key, JSON.stringify(result))
+    const { failure } = result
+    let storedFailure: AgentExecutionFailure | undefined
+    if (failure !== undefined) {
+      storedFailure = {
+        title: failure.title,
+        message: failure.message,
+        action: failure.action,
+        exitCode: failure.exitCode,
+      }
+    }
+    results[actionId] = {
+      ...result,
+      commandDetails: undefined,
+      failure: storedFailure,
+    }
+  }
+  try {
+    window.localStorage.setItem(key, JSON.stringify(results))
+  } catch {
+    // The attempt remains available in the runner for this session.
   }
 
   window.dispatchEvent(
@@ -245,12 +284,15 @@ export function savePendingAgentResult(
   )
 }
 
-export function requestOpenAgentReviewInMainWindow(workspaceId: string): void {
+export function requestOpenAgentReviewInMainWindow(
+  workspaceId: string,
+  actionId: string,
+): void {
   if (typeof window === 'undefined') return
 
   window.localStorage.setItem(
     `${OPEN_REVIEW_STORAGE_PREFIX}${workspaceId}`,
-    String(Date.now()),
+    actionId,
   )
   window.dispatchEvent(
     new CustomEvent(AGENT_OPEN_REVIEW_EVENT, {
@@ -259,12 +301,14 @@ export function requestOpenAgentReviewInMainWindow(workspaceId: string): void {
   )
 }
 
-export function consumeOpenAgentReviewRequest(workspaceId: string): boolean {
-  if (typeof window === 'undefined') return false
+export function consumeOpenAgentReviewRequest(
+  workspaceId: string,
+): string | null {
+  if (typeof window === 'undefined') return null
 
   const key = `${OPEN_REVIEW_STORAGE_PREFIX}${workspaceId}`
   const value = window.localStorage.getItem(key)
-  if (!value) return false
+  if (!value) return null
   window.localStorage.removeItem(key)
-  return true
+  return value
 }

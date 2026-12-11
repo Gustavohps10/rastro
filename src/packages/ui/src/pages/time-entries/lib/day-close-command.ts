@@ -1,4 +1,7 @@
-import type { LocalCommandRequest } from '@rastrokit/application'
+import type {
+  LocalCommandRequest,
+  LocalCommandResult,
+} from '@rastrokit/application'
 import { z } from 'zod'
 
 export type DayCloseAgentKind =
@@ -237,6 +240,94 @@ function stripJsonFence(text: string): string {
   return trimmed
 }
 
+const diagnosticText = z.string().trim().min(1)
+const diagnosticMessage = z
+  .object({ message: diagnosticText })
+  .optional()
+  .catch(undefined)
+const diagnosticError = z
+  .union([
+    diagnosticText,
+    z.object({
+      message: diagnosticText.optional().catch(undefined),
+      data: diagnosticMessage.optional(),
+    }),
+  ])
+  .optional()
+  .catch(undefined)
+const cliDiagnosticSchema = z.object({
+  type: z.string().optional().catch(undefined),
+  event: z.string().optional().catch(undefined),
+  is_error: z.boolean().optional().catch(undefined),
+  error: diagnosticError,
+  errors: z.array(diagnosticError).optional().catch(undefined),
+  message: diagnosticText.optional().catch(undefined),
+  result: z
+    .union([
+      diagnosticText,
+      z.object({
+        status: z.string().optional().catch(undefined),
+        error: diagnosticError,
+        message: diagnosticText.optional().catch(undefined),
+      }),
+    ])
+    .optional()
+    .catch(undefined),
+})
+
+function readDiagnosticText(
+  error: z.infer<typeof diagnosticError>,
+): string | undefined {
+  if (typeof error === 'string') return error
+  return error?.message ?? error?.data?.message
+}
+
+export function readAgentCommandFailure(
+  kind: DayCloseAgentKind,
+  { exitCode, stdout, stderr }: LocalCommandResult,
+) {
+  const output = [stderr.trim(), stdout.trim()].filter(Boolean)
+  let didFail = exitCode !== 0
+  let terminalMessage: string | undefined
+  let errorMessage: string | undefined
+
+  for (const line of output.join('\n').split(/\r?\n/)) {
+    const parsed = cliDiagnosticSchema.safeParse(parseJson(line))
+    if (!parsed.success) continue
+
+    const event = parsed.data
+    const nestedResult = event.result
+    // These fields identify terminal messages in each CLI stream. The error text is opaque.
+    const failed =
+      event.is_error === true ||
+      (kind === 'codex' && event.type === 'turn.failed') ||
+      (kind === 'opencode' && event.type === 'error') ||
+      (kind === 'agy' &&
+        event.event === 'result' &&
+        typeof nestedResult === 'object' &&
+        nestedResult.status === 'ERROR')
+    const diagnostic =
+      readDiagnosticText(event.error) ??
+      event.errors?.map(readDiagnosticText).filter(Boolean).join('\n')
+    if (diagnostic) errorMessage = diagnostic
+    if (!failed) continue
+
+    didFail = true
+    const resultMessage =
+      typeof nestedResult === 'string'
+        ? nestedResult
+        : (readDiagnosticText(nestedResult?.error) ?? nestedResult?.message)
+    const reported = diagnostic || resultMessage || event.message
+    if (reported) terminalMessage = reported
+  }
+
+  if (!didFail) return undefined
+  const details = output.join('\n\n')
+  const [firstOutput] = output
+  const message = terminalMessage ?? errorMessage ?? firstOutput
+  return { message, details, exitCode }
+}
+
 const autoResponseSchema = z
   .object({
     kind: z.enum(['time_suggestions', 'markdown']),
@@ -248,6 +339,7 @@ const autoResponseSchema = z
 export type AgentAutoResponse =
   | {
       readonly kind: 'time_suggestions'
+      readonly markdown: string
       readonly suggestions: readonly DayCloseProposal[]
     }
   | {
@@ -386,6 +478,7 @@ function toAutoResponse(
   if (parsed.kind === 'time_suggestions') {
     return {
       kind: 'time_suggestions',
+      markdown: parsed.markdown,
       suggestions: parsed.suggestions,
     }
   }

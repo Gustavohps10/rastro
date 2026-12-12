@@ -267,13 +267,13 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
     expect(screen.getByTestId('system-lifecycle-card')).toBeTruthy()
   })
 
-  it('navigates to addons tabs smoothly inside the unified settings dialog', () => {
+  it('navigates to addons tabs smoothly inside the unified settings dialog', async () => {
     renderDialog()
 
     const browseAddonsBtn = screen.getByTestId('settings-nav-tab-addons-browse')
     fireEvent.click(browseAddonsBtn)
 
-    expect(screen.getByPlaceholderText('Buscar Addons...')).toBeTruthy()
+    expect(await screen.findByPlaceholderText('Buscar Addons...')).toBeTruthy()
   })
 
   it('opens dedicated AddonSettingsDialog with Dual Sidebar (Autenticação + Capacidades + Workspaces) when clicking configure on an installed addon', async () => {

@@ -57,23 +57,12 @@ test.describe('E2E - Concorrência Pull vs Edição Local (STR-03)', () => {
     await commentInput.fill(concurrentComment)
 
     // 5. Simula atualização concorrente no servidor (injetando novo registro via Addon Fake DB)
-    const addonsBtn = page.locator('button[title="Addons do Sistema"]')
-    await expect(addonsBtn).toBeVisible()
-    await addonsBtn.click({ force: true })
-
-    const injectTodayBtn = page.locator(
-      'button:has-text("Criar apontamento hoje")',
+    const injectResult = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:inject-today' },
+      }),
     )
-    await expect(injectTodayBtn).toBeVisible()
-    await injectTodayBtn.click({ force: true })
-
-    // Aguarda o toast de confirmação do Addon
-    await expect(
-      page.locator('text=Fake DB: Novo Registro').first(),
-    ).toBeVisible({ timeout: 5000 })
-
-    // Fecha o popover de Addons
-    await page.keyboard.press('Escape')
+    expect(injectResult).toMatchObject({ isSuccess: true })
 
     // 6. Força sincronização Pull em segundo plano enquanto a edição continua aberta
     await syncIndicator.click()

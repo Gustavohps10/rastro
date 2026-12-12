@@ -25,20 +25,12 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     expect(initialCount).toBeGreaterThan(0)
 
     // 4. Simula expiração de token / erro 401 via Addon Fake DB
-    const addonsBtn = page.locator('button[title="Addons do Sistema"]')
-    await expect(addonsBtn).toBeVisible()
-    await addonsBtn.click({ force: true })
-
-    const sim401Btn = page.locator('button:has-text("Simular erro 401 (Auth)")')
-    await expect(sim401Btn).toBeVisible()
-    await sim401Btn.click({ force: true })
-
-    await expect(
-      page.locator('text=Fake DB: 401 Simulado').first(),
-    ).toBeVisible({ timeout: 5000 })
-
-    // Fecha o menu de addons
-    await page.keyboard.press('Escape')
+    const sim401Result = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:simulate-auth-error' },
+      }),
+    )
+    expect(sim401Result).toMatchObject({ isSuccess: true })
 
     // 5. Dispara sincronização para provocar a falha de autenticação
     const statusBtn = page.locator('[data-testid="sync-status-indicator"]')
@@ -81,21 +73,12 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     await expect(pendingPushStatus.first()).toBeVisible({ timeout: 10000 })
 
     // 8. Restaura a autenticação no servidor fake
-    const restoreAuthBtn = page.locator(
-      'button:has-text("Restaurar autenticação")',
+    const restoreResult = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:restore-auth' },
+      }),
     )
-    if (!(await restoreAuthBtn.isVisible())) {
-      await expect(addonsBtn).toBeVisible()
-      await addonsBtn.click({ force: true })
-    }
-    await expect(restoreAuthBtn).toBeVisible({ timeout: 10000 })
-    await restoreAuthBtn.click({ force: true })
-
-    await expect(
-      page.locator('text=Fake DB: Auth Restaurada').first(),
-    ).toBeVisible({ timeout: 5000 })
-
-    await page.keyboard.press('Escape')
+    expect(restoreResult).toMatchObject({ isSuccess: true })
 
     // 9. Força sincronização após restauração
     await statusBtn.click()

@@ -67,23 +67,12 @@ test.describe('E2E - Resolução de Conflitos Locais vs Remotos (SYNC-03, SYNC-0
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
     // 3. Modifica a última entrada remotamente (via Addon Fake DB)
-    const addonsBtn = page.locator('button[title="Addons do Sistema"]')
-    await expect(addonsBtn).toBeVisible()
-    await addonsBtn.click({ force: true })
-
-    const touchConflictBtn = page.locator(
-      'button:has-text("Gerar conflito no último")',
+    const conflictResult = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:touch-conflict' },
+      }),
     )
-    await expect(touchConflictBtn).toBeVisible()
-    await touchConflictBtn.click({ force: true })
-
-    // 4. Aguarda o toast de confirmação
-    await expect(
-      page.locator('text=Fake DB: Conflito Criado').first(),
-    ).toBeVisible({ timeout: 5000 })
-
-    // Fecha o popover de Addons
-    await page.keyboard.press('Escape')
+    expect(conflictResult).toMatchObject({ isSuccess: true })
 
     // 5. Imediatamente edita a mesma (última/primeira) linha LOCALMENTE
     const actionTriggers = page.locator(
@@ -149,21 +138,12 @@ test.describe('E2E - Resolução de Conflitos Locais vs Remotos (SYNC-03, SYNC-0
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
     // 3. Modifica a última entrada remotamente (via Addon Fake DB)
-    const addonsBtn = page.locator('button[title="Addons do Sistema"]')
-    await expect(addonsBtn).toBeVisible()
-    await addonsBtn.click({ force: true })
-
-    const touchConflictBtn = page.locator(
-      'button:has-text("Gerar conflito no último")',
+    const conflictResult = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:touch-conflict' },
+      }),
     )
-    await expect(touchConflictBtn).toBeVisible()
-    await touchConflictBtn.click({ force: true })
-
-    await expect(
-      page.locator('text=Fake DB: Conflito Criado').first(),
-    ).toBeVisible({ timeout: 5000 })
-
-    await page.keyboard.press('Escape')
+    expect(conflictResult).toMatchObject({ isSuccess: true })
 
     // 4. Edita a mesma linha localmente
     const actionTriggers = page.locator(

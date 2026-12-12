@@ -143,10 +143,8 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
         const workspace = page.locator('nav a[href*="/workspaces/"]').first()
         await expect(workspace).toBeVisible()
         await workspace.click()
-        await page
-          .getByRole('button', { name: 'Gerenciar Addons' })
-          .first()
-          .click()
+        await page.getByTestId('app-rail-settings-btn').click()
+        await page.getByTestId('settings-nav-tab-addons-browse').click()
         await page.getByTestId('addon-browse-card-' + id).click()
         const actions = page.getByTestId('addon-details-actions')
         const update = page.getByTestId('addon-update-btn-' + id)

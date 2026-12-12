@@ -121,7 +121,9 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   const menu = page.getByRole('button', { name: 'Agentes e comandos de IA' })
   const dialog = page.getByRole('dialog')
   await menu.click()
-  await page.getByRole('button', { name: 'Configurar', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Configurar agentes e comandos', exact: true })
+    .click()
   await dialog
     .getByRole('button', { name: 'Daily de teste', exact: true })
     .click()
@@ -133,11 +135,9 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   await expect(dialog.locator('pre')).toContainText('Rascunho de prévia')
   await dialog.getByRole('button', { name: 'Ver comando completo' }).click()
   await expect(
-    dialog.getByText('Comando preparado', { exact: true }),
+    dialog.getByRole('button', { name: 'Copiar comando', exact: true }),
   ).toBeVisible()
-  await expect(
-    dialog.getByText('Entrada preparada (stdin)', { exact: true }),
-  ).toBeVisible()
+  await expect(dialog.locator('pre').nth(1)).toBeVisible()
   await expect(dialog).toHaveCSS('border-top-left-radius', '6px')
   expect(
     await dialog
@@ -161,7 +161,9 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   )
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
   await menu.click()
-  await page.getByRole('button', { name: /Daily de teste.*Acompanhar/ }).click()
+  await page
+    .getByRole('button', { name: 'Daily de teste', exact: true })
+    .click()
   await expect(dialog.getByRole('status')).toContainText(
     'Agente analisando o contexto',
   )
@@ -169,11 +171,12 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     ipcMain.emit('e2e:finish-agent-command'),
   )
   await expect(dialog.getByText('Daily de validação concluída.')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Prévia do stdin' }).click()
+  await dialog.getByRole('tab', { name: 'Prévia', exact: true }).click()
   await expect(dialog.locator('pre')).toContainText('Contexto de teste')
-  await dialog.getByRole('button', { name: 'Prévia do stdin' }).click()
-  await dialog.getByRole('button', { name: 'Ver comando completo' }).click()
-  await expect(dialog.getByText('Executável e argumentos')).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Comando', exact: true }).click()
+  await expect(
+    dialog.getByRole('button', { name: 'Copiar comando', exact: true }),
+  ).toBeVisible()
   await expect(dialog.getByText(/Contexto de teste/)).toBeVisible()
   await page.keyboard.press('Escape')
 
@@ -181,12 +184,12 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   await page.getByRole('button', { name: /CLI de teste ausente/ }).click()
   await expect(dialog.getByRole('alert')).toContainText('CLI não encontrada')
   await expect(dialog.getByRole('alert')).toContainText('Executable not found')
-  await dialog.getByRole('button', { name: 'Ver comando completo' }).click()
-  await expect(
-    dialog.getByText('Comando preparado', { exact: true }),
-  ).toBeVisible()
   await expect(
     dialog.getByRole('button', { name: 'Ver como instalar' }),
+  ).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Comando', exact: true }).click()
+  await expect(
+    dialog.getByRole('button', { name: 'Copiar comando', exact: true }),
   ).toBeVisible()
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
 
@@ -196,7 +199,7 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     'Your workspace disabled the selected model. Choose another model.',
   )
   await expect(dialog.getByRole('alert')).toContainText('Código de saída 1')
-  await dialog.getByRole('button', { name: 'Ver comando completo' }).click()
+  await dialog.getByRole('tab', { name: 'Comando', exact: true }).click()
   await expect(dialog.getByText('Saída técnica', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
 
@@ -212,7 +215,12 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   await expect(dialog).toBeHidden()
 
   await menu.click()
-  await page.getByRole('button', { name: /Daily de teste.*Revisar/ }).click()
+  await page
+    .getByRole('button', {
+      name: 'Ver resposta de Daily de teste',
+      exact: true,
+    })
+    .click()
   await expect(dialog.getByText('Daily de validação concluída.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
@@ -232,7 +240,10 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   const widgetDialog = widget.getByRole('dialog')
   await widgetMenu.click()
   await widget
-    .getByRole('button', { name: /CLI de teste ausente.*Ver falha/ })
+    .getByRole('button', {
+      name: 'Ver resposta de CLI de teste ausente',
+      exact: true,
+    })
     .click()
   await expect(widgetDialog.getByRole('alert')).toContainText(
     'CLI não encontrada',
@@ -262,7 +273,7 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   }, workspace.id)
   await menu.click()
   await page
-    .getByRole('button', { name: /Daily do widget.*Acompanhar/ })
+    .getByRole('button', { name: 'Daily do widget', exact: true })
     .click()
   await expect(dialog.getByRole('status')).toContainText(
     'Agente analisando o contexto',
@@ -271,17 +282,24 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     ipcMain.emit('e2e:finish-agent-command'),
   )
   await expect(dialog.getByText('Daily de validação concluída.')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Ver comando completo' }).click()
-  await expect(
-    dialog.getByText('Comando preparado', { exact: true }),
-  ).toBeVisible()
-  await expect(dialog.getByText(/fixture-cli --widget/).first()).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
 
   await widgetMenu.click()
-  await widget.getByRole('button', { name: /Daily do widget.*Revisar/ }).click()
+  await widget
+    .getByRole('button', {
+      name: 'Ver resposta de Daily do widget',
+      exact: true,
+    })
+    .click()
   await expect(
     widgetDialog.getByText('Daily de validação concluída.'),
+  ).toBeVisible()
+  await widgetDialog.getByRole('tab', { name: 'Comando', exact: true }).click()
+  await expect(
+    widgetDialog.getByRole('button', { name: 'Copiar comando', exact: true }),
+  ).toBeVisible()
+  await expect(
+    widgetDialog.getByText(/fixture-cli --widget/).first(),
   ).toBeVisible()
 })

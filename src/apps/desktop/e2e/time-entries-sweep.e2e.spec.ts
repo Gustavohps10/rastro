@@ -18,20 +18,12 @@ test.describe('E2E - Sweep Reconcile Local-First (SYNC-06)', () => {
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
     // 2.1 Reseta o banco fake para garantir estado limpo
-    const addonsBtn = page.locator('button[title="Addons do Sistema"]')
-    await expect(addonsBtn).toBeVisible()
-    await addonsBtn.click()
-
-    const resetSeedBtn = page.locator('button:has-text("Resetar banco fake")')
-    await expect(resetSeedBtn).toBeVisible()
-    await resetSeedBtn.click()
-
-    await expect(page.locator('text=Fake DB: Reset Seed').first()).toBeVisible({
-      timeout: 5000,
-    })
-
-    // Fecha o popover de Addons
-    await page.keyboard.press('Escape')
+    const resetResult = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:reset-seed' },
+      }),
+    )
+    expect(resetResult).toMatchObject({ isSuccess: true })
 
     const syncIndicatorPopover = page
       .locator('[data-testid="sync-status-indicator"]')
@@ -52,22 +44,12 @@ test.describe('E2E - Sweep Reconcile Local-First (SYNC-06)', () => {
     const initialCount = await rows.count()
 
     // 3. Executa a exclusão remota (hard delete) do registro mais recente
-    const deleteRandomBtn = page.locator('button:has-text("Excluir último")')
-    if (!(await deleteRandomBtn.isVisible())) {
-      await expect(addonsBtn).toBeVisible()
-      await addonsBtn.click({ force: true })
-    }
-
-    await expect(deleteRandomBtn).toBeVisible({ timeout: 10000 })
-    await deleteRandomBtn.click({ force: true })
-
-    // Aguarda sincronizar a deleção no backend
-    await expect(
-      page.locator('text=Fake DB: Registro Removido').first(),
-    ).toBeVisible({ timeout: 5000 })
-
-    // Fecha o popover de Addons
-    await page.keyboard.press('Escape')
+    const deleteResult = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:delete-random' },
+      }),
+    )
+    expect(deleteResult).toMatchObject({ isSuccess: true })
 
     // 4. Força a sincronização
     await expect(syncIndicatorPopover).toBeVisible()

@@ -10,7 +10,7 @@ import {
   Calendar,
   Clock,
   Database,
-  GlobeIcon,
+  GraphPath,
   KeyRound,
   Palette,
   RotateCcw,
@@ -79,8 +79,8 @@ export function resolveAddonCapabilities(
   if (isObserver(addon.capabilities)) {
     capabilities.push({
       id: 'observer',
-      label: 'Observador',
-      icon: GlobeIcon,
+      label: 'Observar',
+      icon: GraphPath,
       description:
         'Regras de monitoramento de chamadas e automações em tempo real.',
     })

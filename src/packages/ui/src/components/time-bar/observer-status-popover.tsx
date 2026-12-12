@@ -531,7 +531,7 @@ export function ObserverStatusPopover({
                   activeCount > 0
                     ? 'text-emerald-500 hover:bg-emerald-500/15 hover:text-emerald-400'
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                  isMini ? 'size-4 rounded-[3px]' : 'size-[22px] rounded-md',
+                  isMini ? 'size-6 rounded-[3px]' : 'size-7 rounded-md',
                 )}
               >
                 <Eye className={cn(isMini ? 'size-2.5' : 'size-3.5')} />

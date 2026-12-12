@@ -1,5 +1,9 @@
 import 'fake-indexeddb/auto'
 
+import {
+  createLocalRuntimeRecord,
+  transitionLocalRuntimeTimer,
+} from '@rastrokit/application/local-runtime'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
@@ -89,7 +93,12 @@ import { TimerOverview } from '@/components/time-bar/details/timer-overview'
 import { TimerSettings } from '@/components/time-bar/details/timer-settings'
 import { UltimateTimeTracker } from '@/components/time-bar/ultimate-entry-bar'
 import { TimeEntryInputs } from '@/components/time-entry-inputs'
-import { TimeEntryProvider } from '@/stores/timeEntryStore'
+import { TimerWidget } from '@/pages/widgets/timer-widget'
+import {
+  createTimeEntryStore,
+  TimeEntryContext,
+  TimeEntryProvider,
+} from '@/stores/timeEntryStore'
 
 const mockConnectionsValue: DataSourceConnectionsContextType = {
   isLoading: false,
@@ -214,6 +223,31 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
         release()
       })
       await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Configurações' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Pomodoro' }))
+      expect(useTimerSettings.getState().timerDirection).toBe('down')
+      fireEvent.click(screen.getByRole('button', { name: 'Configurações' }))
+
+      const initialTime = screen.getByLabelText(/^Timer value/)
+      fireEvent.focus(initialTime)
+      fireEvent.change(initialTime, { target: { value: '2h' } })
+      fireEvent.blur(initialTime)
+      expect(screen.getByDisplayValue('02:00:00')).toBeTruthy()
+
+      mockRuntimeRequest.mockResolvedValueOnce({ ok: true })
+      await act(async () => {
+        fireEvent.click(start)
+      })
+      expect(mockRuntimeRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'timerStart',
+          payload: expect.objectContaining({
+            mode: 'countdown',
+            timeSpentSeconds: 7200,
+          }),
+        }),
+      )
     } finally {
       release()
       view.unmount()
@@ -232,11 +266,7 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
       widgetPosition: 'bottom',
       mainWindowWidgetPosition: 'bottom',
       timerDirection: 'up',
-      logOption: 'ask',
-      antiBurnout: true,
-      activeWindowTracking: false,
       hiddenBlocks: [],
-      enabledAddonIds: [],
     })
   })
 
@@ -299,6 +329,7 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
       expect(screen.getByText('Ancoragem')).toBeTruthy()
       expect(screen.queryByTestId('widget-orientation-section')).toBeNull()
       expect(screen.queryByText('Orientação da Barra')).toBeNull()
+      expect(screen.queryByTestId('minimode-switch')).toBeNull()
     })
 
     it('does NOT reposition widget display when mounted inside Workspace Mode', async () => {
@@ -908,21 +939,92 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
       expect(card?.className).toContain('w-12')
     })
 
-    it('allows typing into timer input in vertical orientation when idle', async () => {
+    it('edits the initial duration through the idle vertical timer', () => {
       window.location.hash = '#/workspaces/ws-1/widgets/timer'
       useTimerSettings.setState({ widgetPosition: 'left' })
 
       renderWithProviders(<UltimateTimeTracker />)
 
-      const timerInput = screen.getByLabelText(/Timer value/i)
-      expect(timerInput).toBeTruthy()
+      const initialTime = screen.getByLabelText(/^Timer value/)
+      fireEvent.focus(initialTime)
+      fireEvent.change(initialTime, { target: { value: '2h' } })
+      fireEvent.blur(initialTime)
 
-      fireEvent.focus(timerInput)
-      fireEvent.change(timerInput, { target: { value: '1h' } })
-      fireEvent.blur(timerInput)
-
-      expect(screen.getByDisplayValue('01')).toBeTruthy()
+      expect(screen.getByDisplayValue('02')).toBeTruthy()
       expect(screen.getAllByDisplayValue('00')).toHaveLength(2)
+      expect(screen.getByTestId('timerbar-start-btn')).toBeTruthy()
+    })
+
+    it('shows the focus flame from 30 minutes and speeds it up each half hour', () => {
+      const store = createTimeEntryStore(mockHostBridge)
+      const { container } = renderWithProviders(
+        <TimeEntryContext.Provider value={store}>
+          <UltimateTimeTracker />
+        </TimeEntryContext.Provider>,
+      )
+      const flame = () => container.querySelector('.timerbar-focus-flame')
+      expect(flame()).toBeNull()
+
+      const now = Date.now()
+      const identity = { workspaceId: 'ws-1', entryId: 'focus-session' }
+      const started = createLocalRuntimeRecord(
+        {
+          ...identity,
+          action: 'timerStart',
+          commandId: 'start-focus',
+          payload: { taskId: '', timeSpentSeconds: 0, mode: 'countup' },
+        },
+        new Date(now).toISOString(),
+      )
+      if (started.isFailure()) throw new Error(started.failure.messageKey)
+
+      act(() => store.getState().observeProjection(started.success))
+      expect(flame()).toBeNull()
+
+      act(() => {
+        store.getState().observeProjection({
+          ...started.success,
+          timerConfig: { mode: 'countup', manualInitialSeconds: 1800 },
+        })
+      })
+      expect(flame()?.getAttribute('data-focus-level')).toBe('1')
+
+      let previousDuration = Infinity
+      for (const { minutes, level } of [
+        { minutes: 30, level: '1' },
+        { minutes: 60, level: '2' },
+        { minutes: 90, level: '3' },
+      ]) {
+        const elapsedSeconds = minutes * 60
+        act(() => {
+          store.getState().observeProjection({
+            ...started.success,
+            startDate: new Date(now - elapsedSeconds * 1000).toISOString(),
+          })
+        })
+        expect(flame()?.getAttribute('data-focus-level')).toBe(level)
+        expect(flame()?.getAttribute('data-focus-running')).toBe('true')
+        const motion = screen.getByRole('img', { name: 'Foco extremo' })
+        const duration = parseFloat(motion.style.animationDuration)
+        expect(duration).toBeLessThan(previousDuration)
+        previousDuration = duration
+      }
+
+      const running = store.getState().active
+      if (!running) throw new Error('Expected an active focus session')
+      const paused = transitionLocalRuntimeTimer(
+        { ...identity, action: 'timerPause', commandId: 'pause-focus' },
+        running,
+        new Date(now).toISOString(),
+      )
+      if (paused.isFailure()) throw new Error(paused.failure.messageKey)
+
+      act(() => store.getState().observeProjection(paused.success))
+      expect(flame()?.getAttribute('data-focus-level')).toBe('3')
+      expect(flame()?.getAttribute('data-focus-running')).toBe('false')
+
+      act(() => store.getState().observeProjection(null))
+      expect(flame()).toBeNull()
     })
 
     it('ensures expander button is flush with borders with no border, margin, or padding classes', async () => {
@@ -971,76 +1073,83 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
       expect(container.querySelector('[title="Recolher itens"]')).toBeTruthy()
     })
 
-    it('does not render expander when hiddenBlocks is empty', async () => {
+    it.each([
+      { hiddenBlocks: [] },
+      { hiddenBlocks: ['today', 'timer', 'old-addon'] },
+    ])(
+      'omits the expander when no configurable block is hidden ($hiddenBlocks)',
+      ({ hiddenBlocks }) => {
+        window.location.hash = '#/workspaces/ws-1/widgets/timer'
+        useTimerSettings.setState({
+          widgetPosition: 'bottom',
+          hiddenBlocks,
+        })
+
+        renderWithProviders(<UltimateTimeTracker />)
+
+        expect(screen.queryByTestId('timerbar-expander')).toBeNull()
+        expect(screen.getByTestId('timerbar-start-btn')).toBeTruthy()
+      },
+    )
+
+    it('renders legible page shortcuts in the mini widget', () => {
       window.location.hash = '#/workspaces/ws-1/widgets/timer'
       useTimerSettings.setState({
         widgetPosition: 'bottom',
-        hiddenBlocks: [],
-      })
-
-      const { container } = renderWithProviders(<UltimateTimeTracker />)
-      const expander = container.querySelector('[title="Expandir itens"]')
-      expect(expander).toBeNull()
-    })
-
-    it('renders overview button in bar and opens popover with 3-mode switcher', async () => {
-      window.location.hash = '#/workspaces/ws-1/widgets/timer'
-      useTimerSettings.setState({
-        widgetPosition: 'bottom',
-        hiddenBlocks: [],
-        miniMode: false,
-      })
-
-      const { container } = renderWithProviders(<UltimateTimeTracker />)
-      const overviewButton = container.querySelector(
-        '[data-testid="timerbar-overview-button"]',
-      )
-      expect(overviewButton).toBeTruthy()
-      expect(overviewButton?.className).toContain('h-7 w-7')
-
-      // Click to open popover
-      await act(async () => {
-        fireEvent.click(overviewButton!)
-      })
-
-      await waitFor(() => {
-        expect(screen.getByText('Apontamentos de Horas')).toBeTruthy()
-      })
-      expect(screen.getByTestId('overview-tab-list')).toBeTruthy()
-      expect(screen.getByTestId('overview-tab-weekly')).toBeTruthy()
-      expect(screen.getByTestId('overview-tab-monthly')).toBeTruthy()
-
-      // Switch to Weekly view
-      await act(async () => {
-        fireEvent.click(screen.getByTestId('overview-tab-weekly'))
-      })
-      expect(screen.getByTestId('overview-tab-weekly').className).toContain(
-        'bg-primary',
-      )
-
-      // Switch to Monthly view
-      await act(async () => {
-        fireEvent.click(screen.getByTestId('overview-tab-monthly'))
-      })
-      expect(screen.getByTestId('overview-tab-monthly').className).toContain(
-        'bg-primary',
-      )
-    })
-
-    it('renders compact overview button in mini mode', async () => {
-      window.location.hash = '#/workspaces/ws-1/widgets/timer'
-      useTimerSettings.setState({
-        widgetPosition: 'left',
         hiddenBlocks: [],
         miniMode: true,
       })
 
-      const { container } = renderWithProviders(<UltimateTimeTracker />)
-      const overviewButton = container.querySelector(
-        '[data-testid="timerbar-overview-button"]',
-      )
-      expect(overviewButton).toBeTruthy()
-      expect(overviewButton?.className).toContain('h-6 w-6')
+      renderWithProviders(<TimerWidget />)
+
+      for (const name of ['Entrada de Tempo', 'Ponto', 'Timeline']) {
+        const button = screen.getByRole('button', { name })
+        expect(button.classList.contains('size-6')).toBe(true)
+        expect(button.querySelector('svg')?.classList.contains('size-4')).toBe(
+          true,
+        )
+        expect(button.hasAttribute('aria-haspopup')).toBe(false)
+      }
+    })
+
+    it('keeps Timeline and omits the widget-only shortcuts in the workspace', () => {
+      window.location.hash = '#/workspaces/ws-1/time-entries'
+      useTimerSettings.setState({
+        hiddenBlocks: ['workspace', 'overview', 'punch'],
+      })
+      renderWithProviders(<UltimateTimeTracker />)
+
+      expect(screen.queryByTestId('timerbar-expander')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Timeline' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Configurações' }))
+      expect(
+        screen.getByRole('button', { name: 'Exibir Timeline na barra' }),
+      ).toBeTruthy()
+
+      for (const name of ['Avatar do workspace', 'Entrada de Tempo', 'Ponto']) {
+        expect(screen.queryByRole('button', { name })).toBeNull()
+        expect(
+          screen.queryByRole('button', { name: `Exibir ${name} na barra` }),
+        ).toBeNull()
+      }
+    })
+
+    it('offers a visibility toggle for Settings in the widget', () => {
+      window.location.hash = '#/workspaces/ws-1/widgets/timer'
+      useTimerSettings.setState({ hiddenBlocks: [] })
+
+      renderWithProviders(<UltimateTimeTracker />)
+      fireEvent.click(screen.getByRole('button', { name: 'Configurações' }))
+
+      const option = screen.getByRole('button', {
+        name: 'Exibir Configurações na barra',
+      })
+      expect(option.getAttribute('aria-pressed')).toBe('true')
+      fireEvent.click(option)
+
+      expect(screen.queryByRole('button', { name: 'Configurações' })).toBeNull()
+      fireEvent.click(screen.getByTestId('timerbar-expander'))
+      expect(screen.getByRole('button', { name: 'Configurações' })).toBeTruthy()
     })
 
     it('maintains fixed popover dimensions (760px x 540px) across tabs without row overflow in list mode', async () => {

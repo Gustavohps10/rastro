@@ -59,110 +59,36 @@ async function openWorkspace(page: Page): Promise<void> {
   await expect(actionTrigger).toBeVisible({ timeout: 30000 })
 }
 
-test('ciclo de vida de sugestões: emissão por addon, reatividade na UI, paridade no widget popover e aceite/descarte otimista', async ({
-  electronApp,
+test('ciclo de vida de sugestões emitidas pelo addon com aceite e descarte na Entrada de Tempo', async ({
   page,
 }) => {
-  test.setTimeout(120000)
-
-  // 1. Abre o workspace no app principal
   await openWorkspace(page)
 
-  // 2. Localiza a janela flutuante do widget timer
-  await expect
-    .poll(
-      () =>
-        electronApp.windows().filter((w) => w.url().includes('/widgets/timer'))
-          .length,
-      { timeout: 30000 },
+  async function suggestToday() {
+    const result = await page.evaluate(() =>
+      window.api.addons.executeCommand({
+        body: { commandId: 'fake-db:suggest-today' },
+      }),
     )
-    .toBe(1)
+    expect(result).toMatchObject({ isSuccess: true, data: { ok: true } })
+  }
 
-  const widget = electronApp
-    .windows()
-    .find((w) => w.url().includes('/widgets/timer'))
-  expect(widget).toBeDefined()
-  if (!widget) return
-
-  // 3. Emite uma sugestão via item no popover de addons da Timerbar
-  const addonsButton = widget.getByTestId('timerbar-addons-button')
-  await expect(addonsButton).toBeVisible({ timeout: 15000 })
-  await addonsButton.click()
-
-  const suggestItem = widget.getByTestId(
-    'addon-timerbar-item-fake-db:suggest-today',
+  const banner = page.getByTestId('time-entry-suggestion-banner')
+  const suggestionRows = page.locator(
+    '[data-testid="time-entry-row"][data-is-suggestion="true"]',
   )
-  await expect(suggestItem).toBeVisible({ timeout: 15000 })
-  await suggestItem.click()
 
-  // 4. Validação reativa na janela principal: banner de sugestão e linha com badge/status de sugestão
-  const mainBanner = page.getByTestId('time-entry-suggestion-banner')
-  await expect(mainBanner).toBeVisible({ timeout: 15000 })
+  await suggestToday()
+  await expect(banner).toBeVisible()
+  await expect(suggestionRows).toHaveCount(1)
+  await suggestionRows.getByTestId('suggestion-accept-button').click()
+  await expect(banner).toBeHidden()
+  await expect(suggestionRows).toHaveCount(0)
 
-  const mainSuggestionRow = page
-    .locator('[data-testid="time-entry-row"][data-is-suggestion="true"]')
-    .first()
-  await expect(mainSuggestionRow).toBeVisible({ timeout: 15000 })
-
-  // 5. Validação no widget: abrir popover de visão de apontamentos
-  await expect(widget.getByTestId('timerbar-overview-button')).toBeVisible({
-    timeout: 15000,
-  })
-  await widget.getByTestId('timerbar-overview-button').click()
-
-  // 6. Comprovar paridade entre janela principal e o popover do widget
-  const widgetBanner = widget.getByTestId('time-entry-suggestion-banner')
-  await expect(widgetBanner).toBeVisible({ timeout: 15000 })
-
-  const widgetSuggestionRow = widget
-    .locator('[data-testid="time-entry-row"][data-is-suggestion="true"]')
-    .first()
-  await expect(widgetSuggestionRow).toBeVisible({ timeout: 15000 })
-
-  // 7. Aceitar a sugestão através do botão na linha do widget
-  const acceptButton = widgetSuggestionRow.getByTestId(
-    'suggestion-accept-button',
-  )
-  await expect(acceptButton).toBeVisible()
-  await acceptButton.click()
-
-  // 8. Otimismo e transição atômica: banner desparece e linha vira apontamento regular (não-sugestão)
-  await expect(widgetBanner).not.toBeVisible({ timeout: 15000 })
-  await expect(
-    widget.locator('[data-testid="time-entry-row"][data-is-suggestion="true"]'),
-  ).toHaveCount(0)
-
-  // Na janela principal, a sugestão foi convertida automaticamente para apontamento normal
-  await expect(mainBanner).not.toBeVisible({ timeout: 15000 })
-  await expect(
-    page.locator('[data-testid="time-entry-row"][data-is-suggestion="true"]'),
-  ).toHaveCount(0)
-
-  // 9. Teste de Descarte (Dismiss): emite uma segunda sugestão via popover de addons
-  await addonsButton.click()
-  await expect(suggestItem).toBeVisible({ timeout: 15000 })
-  await suggestItem.click()
-
-  // Banner reaparece na janela principal
-  await expect(mainBanner).toBeVisible({ timeout: 15000 })
-  const secondSuggestionRow = page
-    .locator('[data-testid="time-entry-row"][data-is-suggestion="true"]')
-    .first()
-  await expect(secondSuggestionRow).toBeVisible({ timeout: 15000 })
-
-  // Clica no botão Descartar do banner
-  const dismissButton = mainBanner.getByTestId('suggestion-dismiss-all-button')
-  await expect(dismissButton).toBeVisible()
-  await dismissButton.click()
-
-  // Comprova que o banner some e a linha foi removida do DOM em ambas as janelas
-  await expect(mainBanner).not.toBeVisible({ timeout: 15000 })
-  await expect(
-    page.locator('[data-testid="time-entry-row"][data-is-suggestion="true"]'),
-  ).toHaveCount(0)
-
-  await expect(widgetBanner).not.toBeVisible({ timeout: 15000 })
-  await expect(
-    widget.locator('[data-testid="time-entry-row"][data-is-suggestion="true"]'),
-  ).toHaveCount(0)
+  await suggestToday()
+  await expect(banner).toBeVisible()
+  await expect(suggestionRows).toHaveCount(1)
+  await banner.getByTestId('suggestion-dismiss-all-button').click()
+  await expect(banner).toBeHidden()
+  await expect(suggestionRows).toHaveCount(0)
 })

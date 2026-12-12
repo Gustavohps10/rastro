@@ -52,87 +52,163 @@ async function openWorkspace(page: Page): Promise<void> {
   await expect(actionTrigger).toBeVisible({ timeout: 30000 })
 }
 
-async function renderedIds(page: Page): Promise<string[]> {
-  return page
-    .locator('[data-testid="time-entry-row"][data-entry-id]')
-    .evaluateAll((rows) =>
-      rows
-        .map((row) => row.getAttribute('data-entry-id'))
-        .filter((id): id is string => id !== null)
-        .sort(),
-    )
+async function verifySpacing(page: Page, direction: 'horizontal' | 'vertical') {
+  const distances = await page
+    .locator('[data-timerbar-block]')
+    .evaluateAll((blocks, axis) => {
+      const compactControls = blocks.flatMap((block) => {
+        const id = block.getAttribute('data-timerbar-block')
+        if (
+          !id ||
+          !['task', 'overview', 'punch', 'observers', 'tools'].includes(id)
+        )
+          return []
+        const button = block.querySelector('button')
+        return button ? [button.getBoundingClientRect()] : []
+      })
+      return compactControls.slice(1).map((rect, index) => {
+        const previous = compactControls.at(index)
+        if (!previous) return 0
+        return axis === 'vertical'
+          ? rect.top - previous.bottom
+          : rect.left - previous.right
+      })
+    }, direction)
+
+  expect(distances).toHaveLength(4)
+  expect(Math.min(...distances)).toBeGreaterThan(0)
+  expect(Math.max(...distances) - Math.min(...distances)).toBeLessThanOrEqual(1)
 }
 
-test('widget Electron real: popover, abas e reabertura com paridade entre janelas', async ({
+test('widget opens workspace pages and keeps equal shortcut spacing', async ({
   electronApp,
   page,
 }, testInfo) => {
-  test.setTimeout(120000)
   await openWorkspace(page)
   await expect
-    .poll(
-      () =>
-        electronApp
-          .windows()
-          .filter((window) => window.url().includes('/widgets/timer')).length,
+    .poll(() =>
+      electronApp
+        .windows()
+        .some((candidate) => candidate.url().includes('/widgets/timer')),
     )
-    .toBe(1)
+    .toBe(true)
   const widget = electronApp
     .windows()
-    .find((window) => window.url().includes('/widgets/timer'))
-  expect(widget).toBeDefined()
-  if (!widget) return
-  const errors: string[] = []
-  widget.on('pageerror', (error) => errors.push(error.message))
-  await expect(widget.getByTestId('timerbar-overview-button')).toBeVisible({
-    timeout: 15000,
+    .find((candidate) => candidate.url().includes('/widgets/timer'))
+  if (!widget) throw new Error('WIDGET_WINDOW_NOT_FOUND')
+
+  const settings = widget.getByRole('button', {
+    name: 'Configurações',
+    exact: true,
   })
-  await widget.getByTestId('timerbar-overview-button').click()
-  const principalIds = await renderedIds(page)
-  expect(principalIds.length).toBeGreaterThan(0)
-  await expect
-    .poll(() => renderedIds(widget), { timeout: 30000 })
-    .toEqual(principalIds)
-  await widget.getByTestId('overview-tab-weekly').click()
+  const workspaceBlock = widget.locator('[data-timerbar-block="workspace"]')
+  const workspaceAvatar = workspaceBlock.getByRole('img')
+  const card = widget.locator('[data-widget-card="true"]')
+  await expect(settings).toBeVisible()
+  await expect(workspaceAvatar).toBeVisible()
+  await expect(workspaceBlock.locator('button')).toHaveCount(0)
+  await expect(card).toHaveAttribute('data-orientation', 'horizontal')
+  await verifySpacing(widget, 'horizontal')
+  await card.screenshot({
+    path: testInfo.outputPath('timerbar-horizontal.png'),
+  })
+
+  await settings.click()
+  const preferences = widget.getByRole('dialog')
+  const visibility = preferences.getByRole('region', { name: 'Visualização' })
+  await expect(visibility).toBeVisible()
+  await visibility.screenshot({
+    path: testInfo.outputPath('timerbar-visualizacao.png'),
+  })
+  const workspaceVisibility = visibility.getByRole('button', {
+    name: 'Exibir Avatar do workspace na barra',
+  })
+  await workspaceVisibility.click()
+  await expect(workspaceAvatar).toBeHidden()
+  await workspaceVisibility.click()
+  await expect(workspaceAvatar).toBeVisible()
+  await expect(widget.getByTestId('timerbar-expander')).toHaveCount(0)
+
+  await widget.getByTestId('orientation-vertical-btn').click()
+  await expect(card).toHaveAttribute('data-orientation', 'vertical')
+  await widget.keyboard.press('Escape')
+  await expect(preferences).toBeHidden()
+  await settings.blur()
+  await verifySpacing(widget, 'vertical')
+  await card.screenshot({ path: testInfo.outputPath('timerbar-vertical.png') })
+
+  await settings.click()
+  await widget
+    .getByRole('button', { name: 'Exibir Configurações na barra' })
+    .click()
+  await expect(settings).toBeHidden()
+  await widget.getByTestId('timerbar-expander').click()
+  await expect(settings).toBeVisible()
+  await settings.click()
+  await widget
+    .getByRole('button', { name: 'Exibir Configurações na barra' })
+    .click()
+  await expect(widget.getByTestId('timerbar-expander')).toHaveCount(0)
+  await widget.keyboard.press('Escape')
+  await expect(preferences).toBeHidden()
+
+  for (const { label, route } of [
+    { label: 'Ponto', route: 'punch' },
+    { label: 'Timeline', route: 'watch' },
+    { label: 'Entrada de Tempo', route: 'time-entries' },
+  ]) {
+    await widget.getByRole('button', { name: label, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp('/' + route + '(?:[?#]|$)'))
+    expect(widget.url()).toContain('/widgets/timer')
+    await expect(preferences).toBeHidden()
+  }
+
+  const task = widget.getByTestId('timerbar-task-popover-trigger')
+  const closeTask = widget.getByRole('button', {
+    name: 'Fechar detalhes da tarefa',
+  })
+  await task.click()
+  await expect(closeTask).toBeVisible()
+  await closeTask.click()
+  await expect(closeTask).toBeHidden()
+
+  for (const shortcut of ['punch', 'overview']) {
+    await expect(page.getByTestId(`timerbar-${shortcut}-button`)).toHaveCount(0)
+  }
+
+  await page.getByTestId('timerbar-observers-button').click()
+  await expect(page).toHaveURL(/\/watch(?:[?#]|$)/)
+
+  await settings.click()
+  await widget.getByTestId('minimode-switch').click()
+  await widget.keyboard.press('Escape')
+  await expect(preferences).toBeHidden()
+  await settings.blur()
+  await verifySpacing(widget, 'vertical')
   await expect(
-    widget.getByRole('columnheader', { name: 'Total', exact: true }),
-  ).toBeVisible()
-  await widget.getByTestId('overview-tab-monthly').click()
-  await expect(widget.getByText('Seg', { exact: true }).first()).toBeVisible()
-  await widget.getByTestId('overview-tab-list').click()
-  await expect.poll(() => renderedIds(widget)).toEqual(principalIds)
-
-  await widget.getByTitle('Fechar', { exact: true }).click()
-  await expect(widget.getByTestId('overview-tab-list')).not.toBeVisible({
-    timeout: 5000,
+    widget.getByTestId('timerbar-punch-button').locator('svg'),
+  ).toHaveClass(/size-4/)
+  await card.screenshot({
+    path: testInfo.outputPath('timerbar-mini-vertical.png'),
   })
-  await widget.getByTestId('timerbar-overview-button').click()
-  await expect
-    .poll(() => renderedIds(widget), { timeout: 15000 })
-    .toEqual(principalIds)
+  const miniVerticalWidth = await card.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  )
 
-  const comment = `QA widget cross-window ${testInfo.testId}`
-  await expect(async () => {
-    await page.getByTestId('time-entry-actions-trigger').first().click()
-    await page.getByTestId('time-entry-edit-btn').click({ timeout: 2000 })
-  }).toPass({ timeout: 15000 })
-  const commentInput = page.getByTestId('time-entry-comment-input').first()
-  await expect(commentInput).toBeVisible()
-  await commentInput.fill(comment)
-  await commentInput.press('Enter')
-  const saveBtn = page.getByTestId('time-entry-save-btn').first()
-  await saveBtn.click()
-  await expect(saveBtn).not.toBeVisible()
-
-  await expect(page.getByText(comment, { exact: true })).toBeVisible()
-  await expect(widget.getByText(comment, { exact: true })).toBeVisible({
-    timeout: 10000,
-  })
-  await expect.poll(() => renderedIds(widget)).toEqual(await renderedIds(page))
-  expect(errors).toEqual([])
-  const screenshot = await widget.screenshot()
-  await testInfo.attach('widget-real.png', {
-    body: screenshot,
-    contentType: 'image/png',
+  await settings.click()
+  await widget.getByTestId('orientation-horizontal-btn').click()
+  await expect(card).toHaveAttribute('data-orientation', 'horizontal')
+  await widget.keyboard.press('Escape')
+  await expect(preferences).toBeHidden()
+  await settings.blur()
+  const miniHorizontalHeight = await card.evaluate(
+    (element) => element.getBoundingClientRect().height,
+  )
+  expect(
+    Math.abs(miniHorizontalHeight - miniVerticalWidth),
+  ).toBeLessThanOrEqual(3)
+  await verifySpacing(widget, 'horizontal')
+  await card.screenshot({
+    path: testInfo.outputPath('timerbar-mini-horizontal.png'),
   })
 })

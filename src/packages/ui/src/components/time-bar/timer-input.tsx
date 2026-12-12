@@ -4,7 +4,14 @@
 // ─────────────────────────────────────────────
 'use client'
 
-import { KeyboardEvent, useCallback, useRef, useState } from 'react'
+import {
+  FocusEvent,
+  KeyboardEvent,
+  MouseEvent,
+  useCallback,
+  useRef,
+  useState,
+} from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -57,15 +64,33 @@ export function TimerInput(props: TimerInputProps) {
   const [draft, setDraft] = useState('')
   const [invalid, setInvalid] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const justFocusedRef = useRef(false)
 
-  const handleFocus = useCallback(() => {
-    if (disabled) return
-    setEditing(true)
-    // Show current formatted value as starting draft
-    setDraft(value > 0 ? formatTime(value) : '')
-    setInvalid(false)
-    onError?.(null)
-  }, [disabled, value, onError])
+  const handleFocus = useCallback(
+    (e: FocusEvent<HTMLInputElement>) => {
+      if (disabled) return
+
+      justFocusedRef.current = true
+      setEditing(true)
+      // Show current formatted value as starting draft
+      setDraft(value > 0 ? formatTime(value) : '')
+      setInvalid(false)
+      onError?.(null)
+
+      const target = e.currentTarget
+      requestAnimationFrame(() => {
+        target.select()
+      })
+    },
+    [disabled, value, onError],
+  )
+
+  const handleMouseUp = useCallback((e: MouseEvent<HTMLInputElement>) => {
+    if (!justFocusedRef.current) return
+
+    justFocusedRef.current = false
+    e.preventDefault()
+  }, [])
 
   const commit = useCallback(() => {
     setEditing(false)
@@ -126,6 +151,7 @@ export function TimerInput(props: TimerInputProps) {
       placeholder={placeholder}
       disabled={disabled}
       onFocus={handleFocus}
+      onMouseUp={handleMouseUp}
       onBlur={handleBlur}
       onChange={(e) => {
         setDraft(e.target.value)

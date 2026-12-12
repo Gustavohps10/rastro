@@ -1,5 +1,6 @@
-import { Github, Link as LinkIcon } from 'lucide-react'
+import { Link as LinkIcon } from 'lucide-react'
 import React from 'react'
+import { FaGithub } from 'react-icons/fa'
 
 interface FooterProps {
   logo?: {
@@ -56,7 +57,7 @@ const defaultSections = [
 
 const defaultSocialLinks = [
   {
-    icon: <Github className="size-5" />,
+    icon: <FaGithub aria-hidden="true" className="size-5" />,
     href: 'https://github.com/seuusuario',
     label: 'GitHub',
   },

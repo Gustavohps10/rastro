@@ -20,7 +20,6 @@ import {
   Database,
   Download,
   ExternalLink,
-  Github,
   Globe,
   GlobeIcon,
   KeyRound,
@@ -34,6 +33,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { FaGithub } from 'react-icons/fa'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
@@ -938,7 +938,7 @@ export function AddonsManagerView({
                         rel="noreferrer"
                         className="text-primary hover:text-primary/80 flex items-center gap-1 text-xs transition-colors"
                       >
-                        <Github className="h-3.5 w-3.5" />
+                        <FaGithub aria-hidden="true" className="h-3.5 w-3.5" />
                         <span>GitHub</span>
                         <ExternalLink className="h-3 w-3 opacity-60" />
                       </a>

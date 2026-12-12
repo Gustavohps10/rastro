@@ -189,3 +189,39 @@
     letter-spacing: var(--tracking-normal);
   }
 }
+
+.timerbar-focus-flame {
+  color: color-mix(in oklab, var(--primary), white 12%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .timerbar-focus-flame[data-focus-running='true'] .timerbar-flame-outer {
+    animation: timerbar-flame-flicker ease-in-out infinite;
+    animation-duration: inherit;
+  }
+
+  .timerbar-focus-flame[data-focus-running='true'] .timerbar-flame-ember {
+    animation: timerbar-ember-flicker ease-in-out infinite;
+    animation-duration: inherit;
+  }
+}
+
+@keyframes timerbar-flame-flicker {
+  31% {
+    d: path('M10 3C11.5 6.5 17.5 8 18 13C20 12 20.3 10.5 20 9.5C22 12 22 14 21 17C20 21 16 23 12 23C7.5 23 4 20 4 16C4 12 6 9 8 7C7.5 10 9 11.5 10 10C11 8 11.5 6 10 3Z');
+  }
+
+  72% {
+    d: path('M14 2C15 5.5 19 8 18 13C20 12 20.3 10.5 20 9.5C22 12 22 14 21 17C20 21 16 23 12 23C7.5 23 4 20 4 16C4 12 6 9 8 7C8.5 10 9 11 10 10C12 8 14.5 5 14 2Z');
+  }
+}
+
+@keyframes timerbar-ember-flicker {
+  43% {
+    d: path('M11 13.5C13.4 15 15.5 15.8 16 18C16 20.2 14 22 12 22C9.7 22 8 20.2 8 18C8 16 10 15.3 11 13.5Z');
+  }
+
+  82% {
+    d: path('M13.5 11.5C14.5 14 16.3 15.8 16 18C16 20.2 14 22 12 22C9.7 22 8 20.2 8 18C8 16 11.4 14 13.5 11.5Z');
+  }
+}

@@ -49,11 +49,9 @@ test.describe('E2E - Addons com Múltiplas Capacidades e Forms Dinâmicos Reativ
 
     // 6. Testar a capacidade de Observador (Screen Builder Dinâmico com Dual Sidebar e Isolamento Multi-Workspace)
     await watcherTab.click()
-    await expect(page.getByRole('heading', { name: 'Observador' })).toBeVisible(
-      {
-        timeout: 10000,
-      },
-    )
+    await expect(page.getByRole('heading', { name: 'Observar' })).toBeVisible({
+      timeout: 10000,
+    })
 
     // Na arquitetura Dual Sidebar, selecionamos o Workspace 1 via sub-sidebar
     const ws1Tab = page.locator(

@@ -287,15 +287,18 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
     expect(upEv).toBeDefined()
 
     // 4. CENÁRIO 2: Destino Correto do Clique Nativo, Mudança de Estado e Contenção
-    // Clica especificamente no botão de visão geral via SendInput para abrir o popover nativamente
-    const overviewBtn = widget.getByTestId('timerbar-overview-button')
-    await expect(overviewBtn).toBeVisible({ timeout: 10000 })
-    const overviewBox = await overviewBtn.boundingBox()
-    expect(overviewBox).not.toBeNull()
-    if (!overviewBox) return
-    const overviewPt = toPhysical(overviewBox)
-    const controlX = overviewPt.x
-    const controlY = overviewPt.y
+    // Abre os detalhes da tarefa pelo clique nativo.
+    const taskButton = widget.getByTestId('timerbar-task-popover-trigger')
+    const taskPopover = widget.getByRole('dialog').filter({
+      has: widget.getByRole('button', { name: 'Fechar detalhes da tarefa' }),
+    })
+    await expect(taskButton).toBeVisible({ timeout: 10000 })
+    const taskBox = await taskButton.boundingBox()
+    expect(taskBox).not.toBeNull()
+    if (!taskBox) return
+    const taskPoint = toPhysical(taskBox)
+    const controlX = taskPoint.x
+    const controlY = taskPoint.y
 
     await harnessClient.clearEvents()
 
@@ -330,7 +333,7 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
     })
 
     // Falha se o clique Win32 não abrir o popover; não há fallback Playwright.
-    await expect(widget.getByTestId('overview-tab-list')).toBeVisible({
+    await expect(taskPopover).toBeVisible({
       timeout: 10000,
     })
 
@@ -341,41 +344,27 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
     ).length
     expect(leakedClicks).toBe(0)
 
-    // Clica nativamente na aba semanal via SendInput para comprovar interatividade do popover
-    const weeklyTab = widget.getByTestId('overview-tab-weekly')
-    await expect(weeklyTab).toBeVisible({ timeout: 10000 })
-    // Trial only waits for actionability; SendInput still performs the click.
-    await weeklyTab.click({ trial: true })
-    const weeklyBox = await weeklyTab.boundingBox()
-    expect(weeklyBox).not.toBeNull()
-    if (weeklyBox) {
-      const weeklyPt = toPhysical(weeklyBox)
-      await harnessClient.clearEvents()
-      // Injeta clique nativo com SendInput no interior do popover
-      await harnessClient.sendMouseInput({
-        action: 'click',
-        x: weeklyPt.x,
-        y: weeklyPt.y,
-        button: 'left',
-      })
-
-      // Comprova contenção: nenhum clique no popover vazou para a janela Win32 de trás
-      const popoverEvents = await harnessClient.getEvents()
-      expect(
-        popoverEvents.events.filter((e) => e.type === 'lbuttondown'),
-      ).toHaveLength(0)
-      // O SendInput deve ativar a classe de seleção sem completar a ação via DOM.
-      await expect(weeklyTab).toHaveClass(/bg-primary/)
-      await expect(
-        widget.getByRole('columnheader', { name: 'Total', exact: true }),
-      ).toBeVisible({ timeout: 10000 })
-    }
-
-    // Fecha o popover com Escape
-    await widget.keyboard.press('Escape')
-    await expect(widget.getByTestId('overview-tab-list')).not.toBeVisible({
-      timeout: 5000,
+    // O clique no botão de fechar também precisa ser contido pelo popover.
+    const closeTask = taskPopover.getByRole('button', {
+      name: 'Fechar detalhes da tarefa',
     })
+    await closeTask.click({ trial: true })
+    const closeBox = await closeTask.boundingBox()
+    if (!closeBox) throw new Error('TASK_POPOVER_CLOSE_BUTTON_NOT_FOUND')
+
+    const closePoint = toPhysical(closeBox)
+    await harnessClient.clearEvents()
+    await harnessClient.sendMouseInput({
+      action: 'click',
+      x: closePoint.x,
+      y: closePoint.y,
+      button: 'left',
+    })
+    await expect(taskPopover).toBeHidden({ timeout: 5000 })
+    const popoverEvents = await harnessClient.getEvents()
+    expect(
+      popoverEvents.events.filter((event) => event.type === 'lbuttondown'),
+    ).toHaveLength(0)
 
     // 5. CENÁRIO 3: 20 ciclos rápidos reais de entrada/saída, sem forçar IPC.
     let totalTransitionLeaks = 0
@@ -441,13 +430,13 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
         y: controlY,
         button: 'left',
       })
-      await expect(widget.getByTestId('overview-tab-list')).toBeVisible()
+      await expect(taskPopover).toBeVisible()
       const cycleEvents = await harnessClient.getEvents()
       totalTransitionLeaks += cycleEvents.events.filter(
         (event) => event.type === 'lbuttondown',
       ).length
       await widget.keyboard.press('Escape')
-      await expect(widget.getByTestId('overview-tab-list')).not.toBeVisible()
+      await expect(taskPopover).not.toBeVisible()
       await harnessClient.clearEvents()
     }
     expect(totalTransitionLeaks).toBe(0)
@@ -477,7 +466,7 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
       y: controlY,
       button: 'left',
     })
-    await expect(widget.getByTestId('overview-tab-list')).toBeVisible()
+    await expect(taskPopover).toBeVisible()
 
     const fgAfter = await harnessClient.getForegroundWindow()
     expect(fgAfter.status).toBe('ok')

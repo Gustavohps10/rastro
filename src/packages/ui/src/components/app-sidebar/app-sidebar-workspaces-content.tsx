@@ -4,11 +4,11 @@ import {
   ChartColumnBig,
   ChevronRight,
   Code2,
-  Eye,
   Fingerprint,
   FolderGit2,
   GitMerge,
   GitPullRequest,
+  GraphPath,
   Layers,
   ListTodo,
   ListTodoIcon,
@@ -80,14 +80,14 @@ const personalItems: NavItem[] = [
     icon: Timer,
   },
   {
+    title: 'Timeline',
+    path: 'watch',
+    icon: GraphPath,
+  },
+  {
     title: 'Ponto',
     path: 'punch',
     icon: Fingerprint,
-  },
-  {
-    title: 'Observar',
-    path: 'watch',
-    icon: Eye,
   },
   {
     title: 'Métricas',

@@ -112,8 +112,10 @@ parseTimeInput('1h30')      // 5400
 parseTimeInput('1h 30m')    // 5400
 parseTimeInput('90m')       // 5400
 parseTimeInput('5400s')     // 5400
-parseTimeInput('01:30:00')  // 5400
-parseTimeInput('2:15')      // 8100  (2h 15m)
-parseTimeInput('45')        // 45    (seconds)
+parseTimeInput('01:30:00')  // 5400  (1h 30m)
+parseTimeInput('30:00')     // 1800  (30m 00s)
+parseTimeInput('1:00')      // 60    (1m 00s)
+parseTimeInput('1')         // 3600  (1h)
+parseTimeInput('0,5')       // 1800  (0.5h = 30m)
 parseTimeInput('abc')       // null  (invalid)
 */

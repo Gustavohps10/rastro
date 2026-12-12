@@ -13,9 +13,11 @@
  *   "1h 30m"      → 5400
  *   "90m"         → 5400
  *   "5400s"       → 5400
- *   "01:30:00"    → 5400
- *   "2:15"        → 8100  (hh:mm)
- *   "45"          → 45    (raw seconds)
+ *   "01:30:00"    → 5400  (hh:mm:ss)
+ *   "1:00"        → 60    (mm:ss — 1 min)
+ *   "30:00"       → 1800  (mm:ss — 30 min)
+ *   "1"           → 3600  (bare number = hours)
+ *   "0,5" / "0.5" → 1800  (0.5 hour = 30 min)
  *   ""            → null  (empty / invalid)
  */
 export function parseTimeInput(raw: string): number | null {
@@ -33,10 +35,10 @@ export function parseTimeInput(raw: string): number | null {
     return isNeg ? -val : val
   }
 
-  // HH:MM or H:MM  → treat as hours:minutes
-  const hm = absS.match(/^(\d+):(\d{2})$/)
-  if (hm) {
-    const val = parseInt(hm[1]) * 3600 + parseInt(hm[2]) * 60
+  // MM:SS or M:SS → treat as minutes:seconds
+  const ms = absS.match(/^(\d+):(\d{2})$/)
+  if (ms) {
+    const val = parseInt(ms[1], 10) * 60 + parseInt(ms[2], 10)
     return isNeg ? -val : val
   }
 
@@ -79,22 +81,11 @@ export function parseTimeInput(raw: string): number | null {
     return isNeg ? -val : val
   }
 
-  // Bare number (no unit): 1-24 treated as hours (24 = 23:59:59 = 86399s), > 24 as raw seconds
-  const bareNumber = absS.match(/^(\d+(?:\.\d+)?)$/)
+  // Bare number (no unit): always treated as hours (e.g. 1 = 1h, 0.5 / 0,5 = 30m)
+  const bareNumber = absS.match(/^(?:\d+(?:\.\d+)?|\.\d+)$/)
   if (bareNumber) {
-    const num = parseFloat(bareNumber[1])
-    let val: number
-    if (num >= 1 && num <= 24) {
-      if (num === 24) {
-        val = 86399 // 23:59:59
-      } else {
-        val = Math.round(num * 3600)
-      }
-    } else if (num === 0) {
-      val = 0
-    } else {
-      val = Math.round(num)
-    }
+    const num = parseFloat(bareNumber[0])
+    const val = Math.round(num * 3600)
     return isNeg ? -val : val
   }
 

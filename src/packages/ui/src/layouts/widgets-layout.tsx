@@ -42,15 +42,30 @@ export function WidgetLayout() {
   })
 
   useEffect(() => {
+    const candidate = candidateQuery.data
+
+    if (candidate?.isSuccess && candidate.data?.status === 'configured') {
+      const targetId = candidate.data.id
+      if (selectedWorkspaceId !== targetId) setSelectedWorkspaceId(targetId)
+      if (paramWorkspaceId !== targetId) {
+        navigate(`/workspaces/${targetId}/widgets/timer`, { replace: true })
+      }
+      return
+    }
+
     if (
-      candidateQuery.data &&
-      ((!candidateQuery.data.isSuccess &&
-        candidateQuery.data.statusCode === 404) ||
-        (candidateQuery.data.isSuccess &&
-          candidateQuery.data.data?.status !== 'configured'))
+      candidate &&
+      ((!candidate.isSuccess && candidate.statusCode === 404) ||
+        (candidate.isSuccess && candidate.data?.status !== 'configured'))
     )
       setSelectedWorkspaceId(null)
-  }, [candidateQuery.data, setSelectedWorkspaceId])
+  }, [
+    candidateQuery.data,
+    navigate,
+    paramWorkspaceId,
+    selectedWorkspaceId,
+    setSelectedWorkspaceId,
+  ])
 
   useEffect(() => {
     if (!bridge?.events?.on) return

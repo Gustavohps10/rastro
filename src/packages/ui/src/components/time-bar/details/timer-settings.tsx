@@ -1,6 +1,6 @@
 'use client'
 
-import { AddonTimerbarMenuItem, DisplayInfo } from '@rastrokit/application'
+import { DisplayInfo } from '@rastrokit/application'
 import {
   Clock3,
   ClockArrowDown,
@@ -8,14 +8,11 @@ import {
   Columns,
   Eye,
   EyeOff,
-  Gamepad2,
+  LayoutGrid,
   LayoutTemplate,
-  LockIcon,
+  ListTodo,
   Minus,
   Monitor,
-  MonitorPlay,
-  Moon,
-  Puzzle,
   Rows,
   Settings2Icon,
   X,
@@ -38,6 +35,34 @@ import {
 } from '@/hooks/use-timer-settings'
 import { cn } from '@/lib/utils'
 import { useTimeEntryStore } from '@/stores/timeEntryStore'
+
+import { timerBarPages } from '../timer-bar-page-shortcut'
+
+const taskVisibility = {
+  id: 'task',
+  label: 'Seletor de tarefas',
+  icon: ListTodo,
+}
+const settingsVisibility = {
+  id: 'tools',
+  label: 'Configurações',
+  icon: Settings2Icon,
+}
+const workspaceVisibilityOptions = [
+  taskVisibility,
+  timerBarPages.observers,
+  settingsVisibility,
+]
+const widgetVisibilityOptions = [
+  { id: 'workspace', label: 'Avatar do workspace', icon: LayoutGrid },
+  taskVisibility,
+  ...Object.values(timerBarPages),
+  settingsVisibility,
+]
+
+export function getTimerBarVisibilityOptions(isWidgetWindow: boolean) {
+  return isWidgetWindow ? widgetVisibilityOptions : workspaceVisibilityOptions
+}
 
 type WidgetPosition = 'top' | 'bottom' | 'left' | 'right'
 
@@ -130,21 +155,14 @@ export const TimerSettings = memo(({ isMini }: TimerSettingsProps) => {
   const bridge = useHostBridge()
   const isWidgetWindow =
     typeof window !== 'undefined' && window.location.hash.includes('/widgets/')
+  const visibilityOptions = getTimerBarVisibilityOptions(isWidgetWindow)
   const {
     timerDirection,
     setTimerDirection,
-    logOption,
-    setLogOption,
     selectedDisplayId,
     setSelectedDisplayId,
-    antiBurnout,
-    setAntiBurnout,
-    activeWindowTracking,
-    setActiveWindowTracking,
     hiddenBlocks,
     toggleHiddenBlock,
-    enabledAddonIds,
-    toggleAddonVisibility,
     startMinimized,
     setStartMinimized,
     miniMode,
@@ -153,27 +171,11 @@ export const TimerSettings = memo(({ isMini }: TimerSettingsProps) => {
   const [widgetPosition, setWidgetPosition] = useCurrentWidgetPosition()
 
   const [isOpen, setIsOpen] = useState(false)
-  const isRunning = useTimeEntryStore((s) => s.active?.timeStatus === 'running')
+  const isRunning = useTimeEntryStore(
+    (state) => state.active?.timeStatus === 'running',
+  )
   const [displays, setDisplays] = useState<DisplayInfo[]>([])
   const [initialLoad, setInitialLoad] = useState(true)
-  const [addonMenus, setAddonMenus] = useState<AddonTimerbarMenuItem[]>([])
-
-  useEffect(() => {
-    let isMounted = true
-    bridge.addons
-      .getTimerbarMenus()
-      .then((res) => {
-        if (isMounted && res?.isSuccess && Array.isArray(res.data)) {
-          setAddonMenus(res.data)
-        }
-      })
-      .catch(() => {})
-
-    return () => {
-      isMounted = false
-    }
-  }, [bridge])
-
   // Sync initial settings from OS on startup
   useEffect(() => {
     bridge.system.getSettings().then((settings) => {
@@ -235,17 +237,17 @@ export const TimerSettings = memo(({ isMini }: TimerSettingsProps) => {
           size="icon"
           aria-label="Configurações"
           className={cn(
-            'text-muted-foreground hover:bg-muted/50 hover:text-foreground p-0 transition-colors',
-            isMini ? 'h-4 w-4 rounded-[3px]' : 'h-[18px] w-[18px] rounded',
+            'text-muted-foreground hover:bg-muted/70 hover:text-foreground rounded-md p-0 transition-colors',
+            isMini ? 'size-6' : 'size-7',
           )}
         >
-          <Settings2Icon className={cn(isMini ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
+          <Settings2Icon className="size-4" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         sideOffset={10}
-        className="bg-card h-[400px] w-[270px] overflow-y-auto rounded-lg p-0 shadow-xl"
+        className="bg-card max-h-[min(400px,var(--radix-popover-content-available-height))] w-[270px] overflow-y-auto overscroll-contain rounded-lg p-0 shadow-xl"
       >
         <div className="bg-card border-border/50 sticky top-0 z-10 flex items-center justify-between border-b px-3 py-2">
           <div className="flex items-center gap-1.5">
@@ -265,97 +267,32 @@ export const TimerSettings = memo(({ isMini }: TimerSettingsProps) => {
         </div>
 
         <div className="space-y-2 p-2">
-          <div className="bg-muted/30 border-border/50 space-y-2.5 rounded-lg border p-2">
-            <div className="border-border/40 flex items-center gap-1.5 border-b pb-1.5">
-              <Clock3 className="text-muted-foreground h-3.5 w-3.5" />
-              <span className="text-foreground/90 text-xs font-semibold">
-                Timer
-              </span>
+          <section className="bg-muted/30 border-border/50 space-y-2 rounded-lg border p-2">
+            <div className="text-foreground/90 flex items-center gap-1.5 text-xs font-semibold">
+              <Clock3 className="text-muted-foreground size-3.5" />
+              <span>Modo do timer</span>
             </div>
-
-            {/* Subgrupo 1: Modo do Timer */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground text-[11px] font-medium">
-                  Modo do timer
-                </span>
-                {isRunning && (
-                  <span className="bg-muted text-muted-foreground border-border/60 inline-flex items-center gap-1 rounded-[2px] border px-1 py-[1px] text-[8px] font-medium">
-                    <LockIcon className="h-2 w-2" /> Em execução
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <Button
-                  disabled={isRunning}
-                  variant={timerDirection === 'up' ? 'secondary' : 'ghost'}
-                  className={cn(
-                    'h-6 justify-start gap-1.5 px-2 text-[11px]',
-                    isRunning && 'opacity-50',
-                  )}
-                  onClick={() => setTimerDirection('up')}
-                >
-                  <ClockArrowUp className="h-3 w-3" /> Normal
-                </Button>
-                <Button
-                  disabled={isRunning}
-                  variant={timerDirection === 'down' ? 'secondary' : 'ghost'}
-                  className={cn(
-                    'h-6 justify-start gap-1.5 px-2 text-[11px]',
-                    isRunning && 'opacity-50',
-                  )}
-                  onClick={() => setTimerDirection('down')}
-                >
-                  <ClockArrowDown className="h-3 w-3" /> Pomodoro
-                </Button>
-              </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                variant={timerDirection === 'up' ? 'secondary' : 'ghost'}
+                aria-pressed={timerDirection === 'up'}
+                disabled={isRunning}
+                className="h-6 justify-start gap-1.5 px-2 text-[11px]"
+                onClick={() => setTimerDirection('up')}
+              >
+                <ClockArrowUp className="size-3" /> Normal
+              </Button>
+              <Button
+                variant={timerDirection === 'down' ? 'secondary' : 'ghost'}
+                aria-pressed={timerDirection === 'down'}
+                disabled={isRunning}
+                className="h-6 justify-start gap-1.5 px-2 text-[11px]"
+                onClick={() => setTimerDirection('down')}
+              >
+                <ClockArrowDown className="size-3" /> Pomodoro
+              </Button>
             </div>
-
-            {/* Subgrupo 2: Opções de Apontamento */}
-            <div className="border-border/40 space-y-1.5 border-t pt-2">
-              <span className="text-muted-foreground block text-[11px] font-medium">
-                Botão extra do timer
-              </span>
-              <div className="space-y-1">
-                {[
-                  { id: 'none', label: 'Não exibir' },
-                  { id: 'manual', label: 'Apontar direto' },
-                  { id: 'ask', label: 'Escolher ação' },
-                ].map((option) => {
-                  const isSelected = logOption === option.id
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() =>
-                        setLogOption(option.id as 'none' | 'manual' | 'ask')
-                      }
-                      className={cn(
-                        'flex w-full items-center justify-between rounded-md px-2 py-1 text-[11px] transition-colors',
-                        isSelected
-                          ? 'bg-primary/10 text-primary font-medium'
-                          : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
-                      )}
-                    >
-                      <span>{option.label}</span>
-                      <div
-                        className={cn(
-                          'flex h-3.5 w-3.5 items-center justify-center rounded-full border transition-all',
-                          isSelected
-                            ? 'border-primary bg-primary'
-                            : 'border-muted-foreground/40 bg-transparent',
-                        )}
-                      >
-                        {isSelected && (
-                          <div className="bg-primary-foreground h-1.5 w-1.5 rounded-full" />
-                        )}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
+          </section>
 
           {isWidgetWindow ? (
             <div
@@ -433,162 +370,59 @@ export const TimerSettings = memo(({ isMini }: TimerSettingsProps) => {
                 value={widgetPosition as WidgetPosition}
                 onChange={setWidgetPosition}
               />
-              <div className="border-border/40 mt-2.5 border-t pt-2">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label
-                      htmlFor="minimode-switch-main"
-                      className="text-foreground/90 cursor-pointer text-xs font-medium"
-                    >
-                      Modo Mini (Widget)
-                    </Label>
-                    <p className="text-muted-foreground text-[10px]">
-                      Exibe o widget com tamanho compacto
-                    </p>
-                  </div>
-                  <Switch
-                    id="minimode-switch-main"
-                    data-testid="minimode-switch"
-                    checked={miniMode}
-                    onCheckedChange={setMiniMode}
-                  />
-                </div>
-              </div>
             </div>
           )}
 
-          <div className="bg-muted/30 border-border/50 rounded-lg border p-2">
-            <div className="mb-2 flex items-center gap-1.5">
+          <section
+            aria-label="Visualização"
+            className="bg-muted/30 border-border/50 rounded-lg border p-2"
+          >
+            <div className="mb-2 flex items-center gap-2 px-2">
               <Eye className="text-muted-foreground h-3.5 w-3.5" />
               <span className="text-foreground/90 text-xs font-semibold">
                 Visualização
               </span>
             </div>
-            <div className="space-y-1">
-              {[
-                { id: 'task', label: 'Seletor de tarefas' },
-                { id: 'today', label: 'Tempo Hoje' },
-                { id: 'overview', label: 'Visão de Apontamentos' },
-                { id: 'actions', label: 'Controles (Play/Stop)' },
-                { id: 'tools', label: 'Ferramentas' },
-              ].map((block) => {
-                const isHidden = hiddenBlocks.includes(block.id)
+            <div className="space-y-0.5">
+              {visibilityOptions.map(({ id, label, icon: Icon }) => {
+                const isHidden = hiddenBlocks.includes(id)
                 return (
-                  <div
-                    key={block.id}
-                    className="hover:bg-muted/30 flex items-center justify-between rounded-md px-1.5 py-1 transition-colors"
+                  <Button
+                    key={id}
+                    type="button"
+                    variant="ghost"
+                    aria-label={`Exibir ${label} na barra`}
+                    aria-pressed={!isHidden}
+                    className="h-8 w-full justify-start gap-2 px-2 text-[11px]"
+                    onClick={() => toggleHiddenBlock(id)}
                   >
-                    <Label
+                    <Icon
+                      className="text-muted-foreground size-3.5"
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {label}
+                    </span>
+                    <span
                       className={cn(
-                        'flex cursor-pointer items-center gap-1.5 text-[11px] font-medium transition-opacity',
-                        isHidden && 'opacity-60',
-                      )}
-                      htmlFor={`hide-${block.id}`}
-                    >
-                      {block.label}
-                    </Label>
-                    <Button
-                      id={`hide-${block.id}`}
-                      variant="ghost"
-                      size="icon"
-                      className={cn(
-                        'h-6 w-6 rounded-md transition-colors',
+                        'grid size-5 shrink-0 place-items-center rounded',
                         isHidden
-                          ? 'text-muted-foreground/60 hover:bg-muted hover:text-foreground'
-                          : 'bg-primary/10 text-primary hover:bg-primary/20',
+                          ? 'text-muted-foreground'
+                          : 'bg-primary/10 text-primary',
                       )}
-                      onClick={() => toggleHiddenBlock(block.id)}
+                      aria-hidden
                     >
                       {isHidden ? (
-                        <EyeOff className="h-3.5 w-3.5" />
+                        <EyeOff className="size-3.5" />
                       ) : (
-                        <Eye className="h-3.5 w-3.5" />
+                        <Eye className="size-3.5" />
                       )}
-                    </Button>
-                  </div>
+                    </span>
+                  </Button>
                 )
               })}
             </div>
-
-            {addonMenus.length > 0 && (
-              <div className="border-border/40 mt-2 space-y-1.5 border-t pt-2">
-                <span className="text-muted-foreground block text-[11px] font-medium">
-                  Addons na Timerbar
-                </span>
-                <div className="space-y-1">
-                  {addonMenus.map((addon) => {
-                    const addonKey = addon.id
-                    const isEnabled = (enabledAddonIds ?? []).includes(addonKey)
-                    return (
-                      <div
-                        key={addonKey}
-                        className="hover:bg-muted/30 flex items-center justify-between rounded-md px-1.5 py-1 transition-colors"
-                      >
-                        <Label
-                          className="flex cursor-pointer items-center gap-1.5 truncate pr-2 text-[11px] font-medium"
-                          htmlFor={`addon-toggle-${addonKey}`}
-                        >
-                          <Puzzle className="text-muted-foreground h-3 w-3 shrink-0" />
-                          <span className="truncate">
-                            {addon.tooltip ?? addon.label ?? addonKey}
-                          </span>
-                        </Label>
-                        <Switch
-                          id={`addon-toggle-${addonKey}`}
-                          className="shrink-0 scale-75"
-                          checked={isEnabled}
-                          onCheckedChange={() =>
-                            toggleAddonVisibility(addonKey)
-                          }
-                        />
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-muted/30 border-border/50 rounded-lg border p-2">
-            <div className="mb-2 flex items-center gap-1.5">
-              <Gamepad2 className="text-muted-foreground h-3.5 w-3.5" />
-              <span className="text-foreground/90 text-xs font-semibold">
-                Automações
-              </span>
-            </div>
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <Label
-                  className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium"
-                  htmlFor="anti-burnout"
-                >
-                  <Moon className="text-muted-foreground h-3 w-3" />{' '}
-                  Anti-Burnout (4h)
-                </Label>
-                <Switch
-                  id="anti-burnout"
-                  className="scale-75"
-                  checked={antiBurnout}
-                  onCheckedChange={setAntiBurnout}
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label
-                  className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium"
-                  htmlFor="active-window"
-                >
-                  <MonitorPlay className="text-muted-foreground h-3 w-3" />{' '}
-                  Rastrear janela
-                </Label>
-                <Switch
-                  id="active-window"
-                  className="scale-75"
-                  checked={activeWindowTracking}
-                  onCheckedChange={setActiveWindowTracking}
-                />
-              </div>
-            </div>
-          </div>
+          </section>
 
           {isWidgetWindow && (
             <div className="bg-muted/30 border-border/50 space-y-3 rounded-lg border p-2">

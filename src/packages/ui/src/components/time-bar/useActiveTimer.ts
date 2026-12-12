@@ -5,19 +5,19 @@
 // ─────────────────────────────────────────────
 'use client'
 
-import { differenceInMilliseconds, parseISO } from 'date-fns'
+import { timerState } from '@rastrokit/application/local-runtime'
 import { useEffect, useRef, useState } from 'react'
 
 import { useTimeEntryStore } from '@/stores/timeEntryStore'
 
 /**
- * Returns the live second count for the active time entry.
+ * Returns the current timer projection for the active time entry.
  * Drives re-renders via requestAnimationFrame only when the
  * timer is running, preventing wasted cycles while paused.
  */
-export function useActiveTimer(): number {
+export function useActiveTimerState() {
   const active = useTimeEntryStore((s) => s.active)
-  const [tick, setTick] = useState(0)
+  const [, setTick] = useState(0)
   const rafRef = useRef<number>(0)
 
   const isRunning = active?.timeStatus === 'running'
@@ -34,37 +34,13 @@ export function useActiveTimer(): number {
     return () => cancelAnimationFrame(rafRef.current)
   }, [isRunning])
 
-  // Derive seconds from store — pure calculation, no extra state
-  if (!active) return 0
+  if (!active) return null
+  return timerState(active)
+}
 
-  const saved = active.timeSpent ?? 0
-
-  if (active.timeStatus === 'paused') {
-    const lastPause = active.journal
-      ?.slice()
-      .reverse()
-      .find((j: any) => j.event === 'paused')
-    const actual = lastPause?.secondsAtEvent ?? 0
-    const base =
-      active.timerConfig?.mode === 'countup'
-        ? (active.timerConfig?.manualInitialSeconds ?? 0)
-        : 0
-    return saved + base + actual
-  }
-
-  if (active.timeStatus === 'running') {
-    if (!active.startDate) return saved
-    const diffMs = differenceInMilliseconds(
-      Date.now(),
-      parseISO(active.startDate).getTime(),
-    )
-    const actual = Math.max(0, Math.floor(diffMs / 1000))
-    const base =
-      active.timerConfig?.mode === 'countup'
-        ? (active.timerConfig?.manualInitialSeconds ?? 0)
-        : 0
-    return saved + base + actual
-  }
-
-  return saved
+export function useActiveTimer(): number {
+  const timer = useActiveTimerState()
+  if (!timer) return 0
+  if (timer.mode === 'countdown') return timer.elapsedSeconds
+  return timer.currentSeconds
 }

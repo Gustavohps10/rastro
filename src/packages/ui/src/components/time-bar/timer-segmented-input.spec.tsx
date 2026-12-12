@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TimerSegmentedInput } from './timer-segmented-input'
+import { applyWidgetRawKeyInput } from './ultimate-entry-bar'
 
 describe('TimerSegmentedInput (Stacked Vertical Time Segments)', () => {
   it('renders hours, minutes, and seconds segments with 2-digit padding', () => {
@@ -178,5 +179,63 @@ describe('TimerSegmentedInput (Stacked Vertical Time Segments)', () => {
       'Não é permitido apontamento zerado.',
     )
     expect(handleChange).not.toHaveBeenCalled()
+  })
+
+  it('preserves full segment selection on mouseup after focus so typing 1 replaces 00 instead of 10', () => {
+    render(<TimerSegmentedInput value={0} onChange={vi.fn()} />)
+
+    const hours = screen.getByTestId('timer-input-hours') as HTMLInputElement
+
+    fireEvent.focus(hours)
+    const mouseUpEvent = new MouseEvent('mouseup', {
+      bubbles: true,
+      cancelable: true,
+    })
+    hours.dispatchEvent(mouseUpEvent)
+
+    expect(mouseUpEvent.defaultPrevented).toBe(true)
+    expect(hours.selectionStart).toBe(0)
+    expect(hours.selectionEnd).toBe(2)
+
+    applyWidgetRawKeyInput(hours, { vkCode: 49, key: '1' })
+    expect(hours.value).toBe('1')
+  })
+
+  it('selects all on Ctrl+A in widget raw key input without inserting broken control characters', () => {
+    render(<TimerSegmentedInput value={0} onChange={vi.fn()} />)
+
+    const hours = screen.getByTestId('timer-input-hours') as HTMLInputElement
+    hours.focus()
+    hours.setSelectionRange(1, 1)
+
+    applyWidgetRawKeyInput(hours, { vkCode: 65, key: '\u0001' })
+
+    expect(hours.value).toBe('00')
+    expect(hours.selectionStart).toBe(0)
+    expect(hours.selectionEnd).toBe(2)
+
+    // Backspace after Ctrl+A clears all zeros; typing 1 produces "1", not "10"
+    applyWidgetRawKeyInput(hours, { vkCode: 8, key: '' })
+    expect(hours.value).toBe('')
+
+    applyWidgetRawKeyInput(hours, { vkCode: 49, key: '1' })
+    expect(hours.value).toBe('1')
+  })
+
+  it('ignores non-printable control characters and supports Delete in widget raw key input', () => {
+    render(<TimerSegmentedInput value={0} onChange={vi.fn()} />)
+
+    const hours = screen.getByTestId('timer-input-hours') as HTMLInputElement
+    hours.focus()
+    hours.setSelectionRange(0, 0)
+
+    applyWidgetRawKeyInput(hours, { vkCode: 90, key: '\u001a' })
+    expect(hours.value).toBe('00')
+
+    applyWidgetRawKeyInput(hours, { vkCode: 46, key: '' })
+    expect(hours.value).toBe('0')
+
+    applyWidgetRawKeyInput(hours, { vkCode: 46, key: '' })
+    expect(hours.value).toBe('')
   })
 })

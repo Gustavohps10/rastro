@@ -150,7 +150,7 @@ describe('ObserverStatusPopover', () => {
     renderPopover()
 
     const trigger = screen.getByTestId('timerbar-observers-button')
-    expect(trigger.className).toContain('size-[22px]')
+    expect(trigger.classList.contains('size-7')).toBe(true)
     expect(trigger.textContent).toBe('')
 
     await waitFor(() => {

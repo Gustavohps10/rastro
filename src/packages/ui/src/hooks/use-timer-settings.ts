@@ -2,61 +2,45 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type WidgetPosition = 'top' | 'bottom' | 'left' | 'right'
-export type LogOption = 'none' | 'manual' | 'ask'
 
 interface TimerSettingsState {
   timerDirection: 'up' | 'down'
-  logOption: LogOption
   widgetPosition: WidgetPosition
   selectedDisplayId: number | null
   selectedWorkspaceId: string | null // <-- NOVO: Guarda o último workspace utilizado
-  antiBurnout: boolean
-  activeWindowTracking: boolean
   hiddenBlocks: string[]
-  enabledAddonIds: string[]
   startMinimized: boolean
   mainWindowWidgetPosition: WidgetPosition
   miniMode: boolean
 
-  setTimerDirection: (val: 'up' | 'down') => void
-  setLogOption: (val: LogOption) => void
+  setTimerDirection: (direction: 'up' | 'down') => void
   setWidgetPosition: (val: WidgetPosition) => void
   setMainWindowWidgetPosition: (val: WidgetPosition) => void
   setSelectedDisplayId: (val: number | null) => void
   setSelectedWorkspaceId: (val: string | null) => void // <-- NOVO
-  setAntiBurnout: (val: boolean) => void
-  setActiveWindowTracking: (val: boolean) => void
   setStartMinimized: (val: boolean) => void
   setMiniMode: (val: boolean) => void
   toggleHiddenBlock: (id: string) => void
-  toggleAddonVisibility: (id: string) => void
 }
 
 export const useTimerSettings = create<TimerSettingsState>()(
   persist(
     (set) => ({
       timerDirection: 'up',
-      logOption: 'ask',
       widgetPosition: 'bottom',
       selectedDisplayId: null,
       selectedWorkspaceId: null,
-      antiBurnout: true,
-      activeWindowTracking: false,
       hiddenBlocks: [],
-      enabledAddonIds: [],
       startMinimized: false,
       mainWindowWidgetPosition: 'bottom',
       miniMode: false,
 
-      setTimerDirection: (val) => set({ timerDirection: val }),
-      setLogOption: (val) => set({ logOption: val }),
+      setTimerDirection: (direction) => set({ timerDirection: direction }),
       setWidgetPosition: (val) => set({ widgetPosition: val }),
       setMainWindowWidgetPosition: (val) =>
         set({ mainWindowWidgetPosition: val }),
       setSelectedDisplayId: (val) => set({ selectedDisplayId: val }),
       setSelectedWorkspaceId: (val) => set({ selectedWorkspaceId: val }),
-      setAntiBurnout: (val) => set({ antiBurnout: val }),
-      setActiveWindowTracking: (val) => set({ activeWindowTracking: val }),
       setStartMinimized: (val) => set({ startMinimized: val }),
       setMiniMode: (val) => set({ miniMode: val }),
 
@@ -65,13 +49,6 @@ export const useTimerSettings = create<TimerSettingsState>()(
           hiddenBlocks: state.hiddenBlocks.includes(id)
             ? state.hiddenBlocks.filter((b) => b !== id)
             : [...state.hiddenBlocks, id],
-        })),
-
-      toggleAddonVisibility: (id) =>
-        set((state) => ({
-          enabledAddonIds: (state.enabledAddonIds ?? []).includes(id)
-            ? (state.enabledAddonIds ?? []).filter((b) => b !== id)
-            : [...(state.enabledAddonIds ?? []), id],
         })),
     }),
 

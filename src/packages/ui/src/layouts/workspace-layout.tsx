@@ -1,7 +1,7 @@
 import {
   ChartColumnBig,
-  Eye,
   Fingerprint,
+  GraphPath,
   LayoutDashboard,
   ListTodo,
   Puzzle,
@@ -67,7 +67,11 @@ export function WorkspaceLayout() {
       ]
     }
     if (location.pathname.includes('/watch')) {
-      return [...base, { label: 'Pessoal' }, { label: 'Observar', icon: Eye }]
+      return [
+        ...base,
+        { label: 'Pessoal' },
+        { label: 'Timeline', icon: GraphPath },
+      ]
     }
     if (location.pathname.includes('activities')) {
       return [

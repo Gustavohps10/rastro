@@ -277,7 +277,7 @@
     "immer": "^10.1.1",
     "jsonwebtoken": "^9.0.2",
     "keytar": "^7.9.0",
-    "lucide-react": "^0.548.0",
+    "lucide-react": "^1.91.0",
     "marked": "^15.0.7",
     "motion": "^12.23.24",
     "nuqs": "^2.7.2",

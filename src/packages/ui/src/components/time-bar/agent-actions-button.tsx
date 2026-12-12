@@ -301,7 +301,7 @@ export function AgentActionsButton({
                 aria-label="Agentes e comandos de IA"
                 className={cn(
                   'relative shrink-0 overflow-hidden rounded-full transition-colors',
-                  isMini ? 'size-7' : 'size-8',
+                  isMini ? 'size-6' : 'size-7',
                   isRunning && 'bg-primary/10 text-primary',
                 )}
               >

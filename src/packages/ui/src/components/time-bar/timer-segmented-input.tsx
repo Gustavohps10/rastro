@@ -6,6 +6,7 @@ import {
   FocusEvent,
   KeyboardEvent,
   memo,
+  MouseEvent,
   useCallback,
   useEffect,
   useRef,
@@ -68,6 +69,22 @@ export const TimerSegmentedInput = memo(function TimerSegmentedInput({
   const hoursRef = useRef<HTMLInputElement>(null)
   const minutesRef = useRef<HTMLInputElement>(null)
   const secondsRef = useRef<HTMLInputElement>(null)
+  const justFocusedRef = useRef(false)
+
+  const handleSegmentFocus = useCallback((e: FocusEvent<HTMLInputElement>) => {
+    justFocusedRef.current = true
+    e.currentTarget.select()
+  }, [])
+
+  const handleSegmentMouseUp = useCallback(
+    (e: MouseEvent<HTMLInputElement>) => {
+      if (!justFocusedRef.current) return
+
+      justFocusedRef.current = false
+      e.preventDefault()
+    },
+    [],
+  )
 
   useEffect(() => {
     if (isEditing) return
@@ -385,7 +402,8 @@ export const TimerSegmentedInput = memo(function TimerSegmentedInput({
         data-testid="timer-input-hours"
         disabled={disabled}
         value={draftH}
-        onFocus={(e) => e.target.select()}
+        onFocus={handleSegmentFocus}
+        onMouseUp={handleSegmentMouseUp}
         onChange={handleHoursChange}
         onKeyDown={handleHoursKeyDown}
         onPaste={handlePaste}
@@ -403,7 +421,8 @@ export const TimerSegmentedInput = memo(function TimerSegmentedInput({
         data-testid="timer-input-minutes"
         disabled={disabled}
         value={draftM}
-        onFocus={(e) => e.target.select()}
+        onFocus={handleSegmentFocus}
+        onMouseUp={handleSegmentMouseUp}
         onChange={handleMinutesChange}
         onKeyDown={handleMinutesKeyDown}
         onPaste={handlePaste}
@@ -421,7 +440,8 @@ export const TimerSegmentedInput = memo(function TimerSegmentedInput({
         data-testid="timer-input-seconds"
         disabled={disabled}
         value={draftS}
-        onFocus={(e) => e.target.select()}
+        onFocus={handleSegmentFocus}
+        onMouseUp={handleSegmentMouseUp}
         onChange={handleSecondsChange}
         onKeyDown={handleSecondsKeyDown}
         onPaste={handlePaste}

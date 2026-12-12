@@ -24,13 +24,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type {
-  AddonTimerbarMenuItem,
-  AddonTimerbarPopoverSubItem,
-} from '@rastrokit/application'
-import { differenceInSeconds, isSameDay, isValid, parseISO } from 'date-fns'
 import {
-  AlertCircle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -40,8 +34,7 @@ import {
   FlaskConical,
   GripHorizontal,
   GripVertical,
-  Info,
-  MessageSquareDiff,
+  ListTodo,
   Pause,
   PenTool,
   Play,
@@ -68,18 +61,6 @@ import { TaskPopover } from '@/components/task-popover'
 import { TimerDisplay } from '@/components/time-bar/timer-display'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { useHostBridge } from '@/hooks'
 import {
   useCurrentWidgetPosition,
@@ -93,11 +74,12 @@ import { useConnectionsWithSync, useSyncStore } from '@/stores/syncStore'
 import { useTimeEntryStore } from '@/stores/timeEntryStore'
 
 import { AgentActionsButton } from './agent-actions-button'
-import { TimerHistory } from './details/timer-history'
-import { TimerOverview } from './details/timer-overview'
-import { TimerSettings } from './details/timer-settings'
-import { ObserverStatusPopover } from './observer-status-popover'
-import { useActiveTimer } from './useActiveTimer'
+import {
+  getTimerBarVisibilityOptions,
+  TimerSettings,
+} from './details/timer-settings'
+import { TimerBarPageShortcut } from './timer-bar-page-shortcut'
+import { useActiveTimerState } from './useActiveTimer'
 
 const mockActivities: Array<{
   id: string
@@ -160,6 +142,7 @@ export type ConnectionWithSync = ReturnType<
 export interface UltimateTimeTrackerContextType {
   isVertical: boolean
   isMini: boolean
+  hiddenBlockIds: string[]
   widgetPosition: string
   isExpanded: boolean
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>
@@ -177,27 +160,24 @@ export interface UltimateTimeTrackerContextType {
   setDescription: (description: string) => void | Promise<void>
   selectedActivity: string
   setSelectedActivity: (activityId: string) => void | Promise<void>
-  manualInitialSeconds: number
-  setManualInitialSeconds: React.Dispatch<React.SetStateAction<number>>
 
   isEditingVertical: boolean
   setIsEditingVertical: React.Dispatch<React.SetStateAction<boolean>>
-  timerDirection: 'up' | 'down'
   isRunning: boolean
   isIdle: boolean
+  initialSeconds: number
+  setInitialSeconds: (seconds: number) => void
+  timerError: string | null
+  setTimerError: (error: string | null) => void
 
   handleStart: () => void
   handlePause: () => void
   handleStop: () => void
-  handleDirectLog: () => void
 
   selectedConnectionId: string
   setSelectedConnectionId: (connectionId: string) => void | Promise<void>
   syncConnections: ConnectionWithSync[]
-  dbTodaySeconds: number
 
-  timerError: string | null
-  setTimerError: React.Dispatch<React.SetStateAction<string | null>>
   isRemote?: boolean
 }
 
@@ -221,6 +201,225 @@ export const useTrackerContext = () => {
 // ---------------------------------------------------------------------------
 // 2. ROOT COMPONENT
 // ---------------------------------------------------------------------------
+export interface WidgetRawKeyInputPayload {
+  vkCode: number
+  key: string
+  ctrlKey?: boolean
+  shiftKey?: boolean
+  altKey?: boolean
+}
+
+const ARROW_KEY_MAP: Record<number, string> = {
+  37: 'ArrowLeft',
+  38: 'ArrowUp',
+  39: 'ArrowRight',
+  40: 'ArrowDown',
+}
+
+/**
+ * Applies a raw low-level key event from the Windows overlay hook onto the
+ * currently focused widget input/textarea element.
+ */
+export function applyWidgetRawKeyInput(
+  activeEl: HTMLInputElement | HTMLTextAreaElement,
+  data: WidgetRawKeyInputPayload,
+): void {
+  const start = activeEl.selectionStart ?? activeEl.value.length
+  const end = activeEl.selectionEnd ?? activeEl.value.length
+
+  if (
+    (data.ctrlKey && data.vkCode === 65) ||
+    (data.vkCode === 65 && data.key === '\u0001')
+  ) {
+    activeEl.select()
+    return
+  }
+
+  if (
+    (data.ctrlKey && data.vkCode === 67) ||
+    (data.vkCode === 67 && data.key === '\u0003')
+  ) {
+    const selected = activeEl.value.slice(start, end)
+
+    if (selected) {
+      navigator.clipboard?.writeText(selected).catch(() => undefined)
+    }
+
+    return
+  }
+
+  if (
+    (data.ctrlKey && data.vkCode === 88) ||
+    (data.vkCode === 88 && data.key === '\u0018')
+  ) {
+    const selected = activeEl.value.slice(start, end)
+
+    if (!selected) return
+
+    navigator.clipboard?.writeText(selected).catch(() => undefined)
+    activeEl.setRangeText('', start, end, 'end')
+    activeEl.dispatchEvent(new Event('input', { bubbles: true }))
+    return
+  }
+
+  if (
+    (data.ctrlKey && data.vkCode === 86) ||
+    (data.vkCode === 86 && data.key === '\u0016')
+  ) {
+    navigator.clipboard
+      ?.readText()
+      .then((text) => {
+        if (!text) return
+
+        const currentActive = document.activeElement
+        if (
+          !(currentActive instanceof HTMLInputElement) &&
+          !(currentActive instanceof HTMLTextAreaElement)
+        ) {
+          return
+        }
+
+        const clipboardData = new DataTransfer()
+        clipboardData.setData('text/plain', text)
+
+        const pasteEvent = new ClipboardEvent('paste', {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        })
+        const notCancelled = currentActive.dispatchEvent(pasteEvent)
+
+        if (!notCancelled) return
+
+        const selStart =
+          currentActive.selectionStart ?? currentActive.value.length
+        const selEnd = currentActive.selectionEnd ?? currentActive.value.length
+        currentActive.setRangeText(text, selStart, selEnd, 'end')
+        currentActive.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      .catch(() => undefined)
+    return
+  }
+
+  if (data.vkCode === 8) {
+    const keyEvent = new KeyboardEvent('keydown', {
+      key: 'Backspace',
+      code: 'Backspace',
+      bubbles: true,
+      cancelable: true,
+    })
+    const notCancelled = activeEl.dispatchEvent(keyEvent)
+
+    if (!notCancelled) return
+
+    if (start !== end) {
+      activeEl.setRangeText('', start, end, 'end')
+      activeEl.dispatchEvent(new Event('input', { bubbles: true }))
+      return
+    }
+
+    if (start > 0) {
+      activeEl.setRangeText('', start - 1, start, 'end')
+      activeEl.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+
+    return
+  }
+
+  if (data.vkCode === 46) {
+    const keyEvent = new KeyboardEvent('keydown', {
+      key: 'Delete',
+      code: 'Delete',
+      bubbles: true,
+      cancelable: true,
+    })
+    const notCancelled = activeEl.dispatchEvent(keyEvent)
+
+    if (!notCancelled) return
+
+    if (start !== end) {
+      activeEl.setRangeText('', start, end, 'end')
+      activeEl.dispatchEvent(new Event('input', { bubbles: true }))
+      return
+    }
+
+    if (end < activeEl.value.length) {
+      activeEl.setRangeText('', start, start + 1, 'end')
+      activeEl.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+
+    return
+  }
+
+  if (data.vkCode === 13) {
+    activeEl.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    return
+  }
+
+  if (data.vkCode === 27) {
+    activeEl.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    activeEl.blur()
+    return
+  }
+
+  if (data.vkCode === 36) {
+    activeEl.setSelectionRange(0, 0)
+    return
+  }
+
+  if (data.vkCode === 35) {
+    const len = activeEl.value.length
+    activeEl.setSelectionRange(len, len)
+    return
+  }
+
+  const arrowKey = ARROW_KEY_MAP[data.vkCode]
+  if (arrowKey) {
+    const keyEvent = new KeyboardEvent('keydown', {
+      key: arrowKey,
+      code: arrowKey,
+      bubbles: true,
+      cancelable: true,
+    })
+    const notCancelled = activeEl.dispatchEvent(keyEvent)
+
+    if (!notCancelled) return
+
+    if (arrowKey === 'ArrowLeft') {
+      const nextPos = start !== end ? start : Math.max(0, start - 1)
+      activeEl.setSelectionRange(nextPos, nextPos)
+      return
+    }
+
+    if (arrowKey === 'ArrowRight') {
+      const nextPos =
+        start !== end ? end : Math.min(activeEl.value.length, end + 1)
+      activeEl.setSelectionRange(nextPos, nextPos)
+    }
+
+    return
+  }
+
+  if (!data.key || data.key.charCodeAt(0) < 32) return
+
+  activeEl.setRangeText(data.key, start, end, 'end')
+  activeEl.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 export const UltimateTimeTracker = ({
   children,
 }: {
@@ -231,8 +430,6 @@ export const UltimateTimeTracker = ({
   const [isTaskLookupOpen, setIsTaskLookupOpen] = useState(false)
   const [description, setDescription] = useState<string>('')
   const [selectedActivity, setSelectedActivity] = useState<string>('')
-  const [manualInitialSeconds, setManualInitialSeconds] = useState<number>(0)
-  const [timerError, setTimerError] = useState<string | null>(null)
   const [activities, setActivities] = useState<
     Array<{ id: string; name: string; icon: React.ElementType }>
   >([])
@@ -241,13 +438,24 @@ export const UltimateTimeTracker = ({
 
   const [isEditingVertical, setIsEditingVertical] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
+  const [initialSeconds, setInitialSeconds] = useState(0)
+  const [timerError, setTimerError] = useState<string | null>(null)
 
   const [freeOffsets, setFreeOffsets] =
     useState<FreeOffsets>(DEFAULT_FREE_OFFSETS)
 
-  const { timerDirection, setTimerDirection, miniMode } = useTimerSettings()
+  const { hiddenBlocks, miniMode, timerDirection } = useTimerSettings()
   const isWidgetWindow =
     typeof window !== 'undefined' && window.location.hash.includes('/widgets/')
+  const hiddenBlockIds = getTimerBarVisibilityOptions(isWidgetWindow)
+    .map(({ id }) => id)
+    .filter((id) => hiddenBlocks.includes(id))
+  const hasHiddenBlocks = hiddenBlockIds.length > 0
+
+  useEffect(() => {
+    if (!hasHiddenBlocks) setIsExpanded(false)
+  }, [hasHiddenBlocks])
+
   const isMini = isWidgetWindow && Boolean(miniMode)
   const [widgetPosition] = useCurrentWidgetPosition()
   const db = useSyncStore((s) => s.db)
@@ -311,53 +519,21 @@ export const UltimateTimeTracker = ({
     window.addEventListener('focusout', handleFocusOut)
 
     // Ouve os caracteres interceptados pelo C++
-    const cleanupKeyListener = bridge.events.on<{
-      vkCode: number
-      key: string
-    }>('widget:raw-key-input', (data) => {
-      const activeEl = document.activeElement as
-        HTMLInputElement | HTMLTextAreaElement | null
-      if (!activeEl || !['INPUT', 'TEXTAREA'].includes(activeEl.tagName)) return
+    const cleanupKeyListener = bridge.events.on<WidgetRawKeyInputPayload>(
+      'widget:raw-key-input',
+      (data) => {
+        const activeEl = document.activeElement
 
-      if (data.vkCode === 8) {
-        // Backspace
-        const start = activeEl.selectionStart ?? activeEl.value.length
-        const end = activeEl.selectionEnd ?? activeEl.value.length
-        if (start === end && start > 0) {
-          activeEl.setRangeText('', start - 1, start, 'end')
-        } else {
-          activeEl.setRangeText('', start, end, 'end')
+        if (
+          !(activeEl instanceof HTMLInputElement) &&
+          !(activeEl instanceof HTMLTextAreaElement)
+        ) {
+          return
         }
-        activeEl.dispatchEvent(new Event('input', { bubbles: true }))
-        return
-      }
 
-      if (data.vkCode === 13) {
-        // Enter
-        activeEl.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key: 'Enter',
-            code: 'Enter',
-            bubbles: true,
-          }),
-        )
-        return
-      }
-
-      if (data.vkCode === 27) {
-        // Escape
-        activeEl.blur()
-        return
-      }
-
-      if (data.key) {
-        // Insere o caractere digitado na posição do cursor
-        const start = activeEl.selectionStart ?? activeEl.value.length
-        const end = activeEl.selectionEnd ?? activeEl.value.length
-        activeEl.setRangeText(data.key, start, end, 'end')
-        activeEl.dispatchEvent(new Event('input', { bubbles: true }))
-      }
-    })
+        applyWidgetRawKeyInput(activeEl, data)
+      },
+    )
 
     return () => {
       window.removeEventListener('focusin', handleFocusIn)
@@ -368,55 +544,6 @@ export const UltimateTimeTracker = ({
 
   const activeEntry = useTimeEntryStore((s) => s.active)
 
-  const [dbTodaySeconds, setDbTodaySeconds] = useState(0)
-
-  useEffect(() => {
-    if (!db?.timeEntries) return
-
-    const now = new Date()
-
-    const sub = db.timeEntries.find().$.subscribe((docs) => {
-      let totalSecs = 0
-      docs.forEach((doc) => {
-        const item = doc.toMutableJSON ? doc.toMutableJSON() : doc
-        if (item._deleted) return
-
-        const entryDate = item.startDate
-          ? parseISO(item.startDate)
-          : item.createdAt
-            ? parseISO(item.createdAt)
-            : null
-
-        if (!entryDate || !isValid(entryDate) || !isSameDay(entryDate, now)) {
-          return
-        }
-
-        const isActive = activeEntry && item.id === activeEntry.id
-
-        if (isActive) return
-
-        let secs = 0
-        if (typeof item.timeSpent === 'number' && item.timeSpent > 0) {
-          secs =
-            item.timeSpent < 100
-              ? Math.round(item.timeSpent * 3600)
-              : Math.round(item.timeSpent)
-        } else if (item.startDate && item.endDate) {
-          secs = Math.max(
-            0,
-            differenceInSeconds(
-              parseISO(item.endDate),
-              parseISO(item.startDate),
-            ),
-          )
-        }
-        totalSecs += secs
-      })
-      setDbTodaySeconds(totalSecs)
-    })
-
-    return () => sub.unsubscribe()
-  }, [db, activeEntry?.id])
   const playCurrentTimeEntry = useTimeEntryStore((s) => s.playCurrentTimeEntry)
   const pauseCurrentTimeEntry = useTimeEntryStore(
     (s) => s.pauseCurrentTimeEntry,
@@ -441,22 +568,15 @@ export const UltimateTimeTracker = ({
       if (activeEntry.activity?.id) setSelectedActivity(activeEntry.activity.id)
       if (activeEntry.connectionInstanceId)
         setSelectedConnectionId(activeEntry.connectionInstanceId)
-      if (activeEntry.timerConfig?.mode) {
-        setTimerDirection(
-          activeEntry.timerConfig.mode === 'countup' ? 'up' : 'down',
-        )
-      }
-      if (activeEntry.timerConfig?.manualInitialSeconds !== undefined) {
-        setManualInitialSeconds(activeEntry.timerConfig.manualInitialSeconds)
-      }
     } else if (prevActiveRef.current) {
       setTaskId('')
       setSelectedTask(null)
       setDescription('')
-      setManualInitialSeconds(0)
+      setInitialSeconds(0)
+      setTimerError(null)
     }
     prevActiveRef.current = activeEntry
-  }, [activeEntry, setTimerDirection])
+  }, [activeEntry])
 
   const isRunning = activeEntry?.timeStatus === 'running'
   const isIdle = !activeEntry
@@ -1084,13 +1204,13 @@ export const UltimateTimeTracker = ({
 
   const handleStart = useCallback(async () => {
     if (!db) return
-    setTimerError(null)
     if (activeEntry && activeEntry.timeStatus === 'paused') {
       await playCurrentTimeEntry(db)
       return
     }
 
-    const mode = timerDirection === 'up' ? 'countup' : 'countdown'
+    if (timerError !== null) return
+
     let connectionInstanceId = selectedConnectionId
     if (selectedTask?.connectionInstanceId) {
       connectionInstanceId = selectedTask.connectionInstanceId
@@ -1134,23 +1254,24 @@ export const UltimateTimeTracker = ({
       userName: authUserName,
       type: timerDirection === 'up' ? 'increasing' : 'decreasing',
       comments: description,
-      mode,
-      manualInitialSeconds,
+      mode: timerDirection === 'up' ? 'countup' : 'countdown',
+      manualInitialSeconds: initialSeconds,
     })
   }, [
     db,
     activities,
     activeEntry,
-    timerDirection,
     taskId,
     selectedTask,
     selectedActivity,
     description,
-    manualInitialSeconds,
     playCurrentTimeEntry,
     createNewTimeEntry,
     selectedConnectionId,
     syncConnections,
+    timerDirection,
+    initialSeconds,
+    timerError,
   ])
 
   const handlePause = useCallback(async () => {
@@ -1161,131 +1282,35 @@ export const UltimateTimeTracker = ({
   const handleStop = useCallback(async () => {
     if (!db) return
     await stopCurrentTimeEntry(db)
-    setManualInitialSeconds(0)
     setTaskId('')
     setSelectedTask(null)
     setDescription('')
     setIsEditingVertical(false)
   }, [db, stopCurrentTimeEntry])
 
-  const handleDirectLog = useCallback(async () => {
-    if (!db) return
-    if (manualInitialSeconds <= 0) {
-      setTimerError('Não é permitido apontamento zerado.')
-      return
-    }
-    if (manualInitialSeconds + dbTodaySeconds > 86400) {
-      setTimerError('O total de horas no dia não pode exceder 24h.')
-      return
-    }
-    setTimerError(null)
-
-    let connectionInstanceId = selectedConnectionId
-    if (selectedTask?.connectionInstanceId) {
-      connectionInstanceId = selectedTask.connectionInstanceId
-    }
-    let dataSourceId = ''
-    if (selectedTask?.dataSourceId) {
-      dataSourceId = selectedTask.dataSourceId
-    }
-    if (!dataSourceId && connectionInstanceId) {
-      const matched = syncConnections.find(
-        (c) => c.connectionId === connectionInstanceId,
-      )
-      if (matched) {
-        dataSourceId = matched.dataSourceId
-      }
-    }
-    const currentActivity = activities.find((a) => a.id === selectedActivity)
-    const currentConnection = syncConnections.find(
-      (c) => c.connectionId === connectionInstanceId,
-    )
-    let authUserId: string | undefined = undefined
-    let authUserName: string | undefined = undefined
-    if (currentConnection) {
-      if (currentConnection.identity) {
-        authUserId = currentConnection.identity.providerSubjectId
-        authUserName = currentConnection.identity.displayName
-      }
-      if (!authUserId && currentConnection.member) {
-        authUserId = String(currentConnection.member.id)
-        authUserName = String(currentConnection.member.name)
-      }
-    }
-
-    await createNewTimeEntry(db, {
-      taskId,
-      activityId: selectedActivity,
-      activityName: currentActivity?.name,
-      dataSourceId,
-      connectionInstanceId,
-      userId: authUserId,
-      userName: authUserName,
-      type: 'manual',
-      comments: description,
-      mode: timerDirection === 'up' ? 'countup' : 'countdown',
-      manualInitialSeconds,
-    })
-
-    toast.success('Lançamento direto efetuado com sucesso!')
-    setManualInitialSeconds(0)
-    setTaskId('')
-    setSelectedTask(null)
-    setDescription('')
-  }, [
-    db,
-    activities,
-    selectedTask,
-    selectedConnectionId,
-    syncConnections,
-    createNewTimeEntry,
-    taskId,
-    selectedActivity,
-    description,
-    timerDirection,
-    manualInitialSeconds,
-    dbTodaySeconds,
-  ])
-
-  const addonBlocks = useAddonBlocks()
-
   const defaultContent = (
     <>
       <UltimateTimeTracker.Handle />
       <UltimateTimeTracker.Blocks>
-        <UltimateTimeTracker.Block id="task">
-          <UltimateTimeTracker.TaskBlock />
+        <UltimateTimeTracker.Block id="agent-actions">
+          <UltimateTimeTracker.AgentActionsBlock />
         </UltimateTimeTracker.Block>
 
         <UltimateTimeTracker.Block id="timer">
           <UltimateTimeTracker.TimerBlock />
         </UltimateTimeTracker.Block>
 
-        <UltimateTimeTracker.Block id="today">
-          <UltimateTimeTracker.TodayBlock />
-        </UltimateTimeTracker.Block>
-
-        <UltimateTimeTracker.Block id="overview">
-          <UltimateTimeTracker.OverviewBlock />
+        <UltimateTimeTracker.Block id="task">
+          <UltimateTimeTracker.TaskBlock />
         </UltimateTimeTracker.Block>
 
         <UltimateTimeTracker.Block id="observers">
           <UltimateTimeTracker.ObserversBlock />
         </UltimateTimeTracker.Block>
 
-        <UltimateTimeTracker.Block id="agent-actions">
-          <UltimateTimeTracker.AgentActionsBlock />
-        </UltimateTimeTracker.Block>
-
-        <UltimateTimeTracker.Block id="actions">
-          <UltimateTimeTracker.ActionsBlock />
-        </UltimateTimeTracker.Block>
-
         <UltimateTimeTracker.Block id="tools">
           <UltimateTimeTracker.ToolsBlock />
         </UltimateTimeTracker.Block>
-
-        {addonBlocks}
       </UltimateTimeTracker.Blocks>
       <UltimateTimeTracker.InlineInput />
     </>
@@ -1301,6 +1326,7 @@ export const UltimateTimeTracker = ({
   const contextValue: UltimateTimeTrackerContextType = {
     isVertical,
     isMini,
+    hiddenBlockIds,
     widgetPosition,
     isExpanded,
     setIsExpanded,
@@ -1317,23 +1343,20 @@ export const UltimateTimeTracker = ({
     setDescription: handleDescriptionChange,
     selectedActivity,
     setSelectedActivity: handleActivityChange,
-    manualInitialSeconds,
-    setManualInitialSeconds,
     isEditingVertical,
     setIsEditingVertical,
-    timerDirection,
     isRunning,
     isIdle,
+    initialSeconds,
+    setInitialSeconds,
+    timerError,
+    setTimerError,
     handleStart,
     handlePause,
     handleStop,
-    handleDirectLog,
     selectedConnectionId,
     setSelectedConnectionId: handleConnectionChange,
     syncConnections,
-    dbTodaySeconds,
-    timerError,
-    setTimerError,
     isRemote,
   }
 
@@ -1349,7 +1372,7 @@ export const UltimateTimeTracker = ({
           isVertical
             ? isMini
               ? 'h-fit w-12 flex-col'
-              : 'h-fit w-16 flex-col'
+              : 'h-fit w-14 flex-col'
             : isMini
               ? 'h-fit flex-row'
               : 'h-fit flex-row',
@@ -1361,10 +1384,10 @@ export const UltimateTimeTracker = ({
             isVertical
               ? isMini
                 ? 'min-h-0 w-full [scrollbar-width:none] flex-col items-center justify-start gap-1 overflow-x-hidden overflow-y-auto px-0.5 pt-1 pb-1 [&::-webkit-scrollbar]:hidden'
-                : 'min-h-0 w-full [scrollbar-width:none] flex-col items-center justify-start gap-3 overflow-x-hidden overflow-y-auto px-1 pt-2 pb-2 [&::-webkit-scrollbar]:hidden'
+                : 'min-h-0 w-full [scrollbar-width:none] flex-col items-center justify-start gap-1 overflow-x-hidden overflow-y-auto px-1 pt-2 pb-2 [&::-webkit-scrollbar]:hidden'
               : isMini
-                ? 'flex-row items-center gap-1 py-0.5 pr-1.5 pl-0.5'
-                : 'flex-row items-center gap-2 py-2 pr-2 pl-1',
+                ? 'flex-row items-center gap-1 py-2.5 pr-1.5 pl-0.5'
+                : 'flex-row items-center gap-1 py-2 pr-2 pl-1',
           )}
         >
           {content}
@@ -1430,12 +1453,12 @@ function DragHandle({
       data-no-drag
       className={cn(
         'group/handle hover:text-primary flex cursor-grab items-center justify-center transition-colors active:cursor-grabbing',
-        isVertical ? 'w-full py-1' : 'h-full px-0.5',
+        isVertical ? 'w-full py-0.5' : 'h-full px-0.5',
       )}
     >
       <div
         className={cn(
-          'bg-border/80 group-hover/handle:bg-primary rounded-full transition-colors',
+          'bg-border/70 group-hover/handle:bg-primary rounded-full transition-colors',
           isVertical ? 'h-[2px] w-4' : 'h-4 w-[2px]',
         )}
       />
@@ -1471,9 +1494,10 @@ function SortableItem({
     <div
       ref={setNodeRef}
       style={style}
+      data-timerbar-block={id}
       className={cn(
-        'group/block relative flex shrink-0 items-center justify-center select-none',
-        isVertical ? 'w-full flex-col gap-0.5' : 'h-full flex-row gap-1',
+        'group/block relative flex shrink-0 items-center justify-center gap-1 select-none',
+        isVertical ? 'w-full flex-col' : 'h-full flex-row',
       )}
     >
       <DragHandle
@@ -1524,8 +1548,7 @@ UltimateTimeTracker.Blocks = function TrackerBlocks({
 }: {
   children: React.ReactNode
 }) {
-  const { isVertical, isExpanded } = useTrackerContext()
-  const { hiddenBlocks } = useTimerSettings()
+  const { isVertical, isExpanded, hiddenBlockIds } = useTrackerContext()
 
   const childrenArray = React.Children.toArray(children)
 
@@ -1594,7 +1617,7 @@ UltimateTimeTracker.Blocks = function TrackerBlocks({
 
   let visibleBlocks = blocksOrder.filter((id) => visibleChildIds.includes(id))
   if (!isExpanded) {
-    visibleBlocks = visibleBlocks.filter((id) => !hiddenBlocks.includes(id))
+    visibleBlocks = visibleBlocks.filter((id) => !hiddenBlockIds.includes(id))
   }
 
   return (
@@ -1640,10 +1663,9 @@ UltimateTimeTracker.Block = function TrackerBlock({
 }
 
 UltimateTimeTracker.Expander = function Expander() {
-  const { isVertical, isMini, isExpanded, setIsExpanded } = useTrackerContext()
-  const { hiddenBlocks } = useTimerSettings()
-
-  if (hiddenBlocks.length === 0) return null
+  const { isVertical, isMini, hiddenBlockIds, isExpanded, setIsExpanded } =
+    useTrackerContext()
+  if (hiddenBlockIds.length === 0) return null
 
   return (
     <div
@@ -1758,23 +1780,21 @@ UltimateTimeTracker.TaskBlock = function TaskBlock() {
         side={popoverSide}
         sideOffset={12}
         trigger={
-          <div className="relative cursor-pointer">
+          <div className="relative flex cursor-pointer">
             <Button
               data-testid="timerbar-task-popover-trigger"
               variant={isEditingVertical ? 'secondary' : 'ghost'}
               size="icon"
               className={cn(
-                'text-muted-foreground hover:text-foreground shrink-0 rounded-full transition-colors',
-                isMini ? 'h-5 w-5' : 'h-7 w-7',
+                'text-muted-foreground hover:text-foreground shrink-0 rounded-md transition-colors',
+                isMini ? 'size-6' : 'size-7',
               )}
               title={formattedLabel?.full || 'Detalhes da Tarefa'}
             >
               {isEditingVertical ? (
-                <X className={cn(isMini ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')} />
+                <X className="size-4" />
               ) : (
-                <MessageSquareDiff
-                  className={cn(isMini ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')}
-                />
+                <ListTodo className="size-4" />
               )}
             </Button>
             {(() => {
@@ -1821,166 +1841,101 @@ UltimateTimeTracker.TaskBlock = function TaskBlock() {
 UltimateTimeTracker.TimerBlock = function TimerBlock() {
   const {
     isVertical,
-    timerDirection,
-    manualInitialSeconds,
-    setManualInitialSeconds,
-    dbTodaySeconds,
+    initialSeconds,
+    setInitialSeconds,
     timerError,
     setTimerError,
   } = useTrackerContext()
-  const activeEntry = useTimeEntryStore((s) => s.active)
-  const liveActiveSeconds = useActiveTimer()
+  const timerDirection = useTimerSettings((state) => state.timerDirection)
+  const timer = useActiveTimerState()
+  let mode: 'countup' | 'countdown' =
+    timerDirection === 'up' ? 'countup' : 'countdown'
+  let displayInitialSeconds = initialSeconds
 
-  const hasError = Boolean(timerError)
+  if (timer) {
+    mode = timer.mode
+    displayInitialSeconds = timer.baseSeconds
+  }
+
+  const secondsPerFocusLevel = 30 * 60
+  let focusSeconds = 0
+  if (timer?.mode === 'countup') focusSeconds = timer.currentSeconds
+  if (timer?.mode === 'countdown') focusSeconds = timer.elapsedSeconds
+  const focusLevel = Math.floor(focusSeconds / secondsPerFocusLevel)
 
   return (
     <div
       data-no-drag
       className={cn(
-        'flex shrink-0 items-center justify-center',
-        isVertical ? 'w-full flex-col' : 'flex-row',
+        'flex shrink-0 items-center justify-center gap-1.5',
+        isVertical && 'w-full flex-col',
       )}
     >
       <div
-        className={cn(
-          'relative flex items-center justify-center',
-          isVertical
-            ? 'w-full flex-col items-center justify-center text-center opacity-90'
-            : 'flex-row items-center gap-1.5',
-        )}
+        className={cn('flex items-center gap-1', isVertical && 'flex-col')}
+        title={timerError ?? undefined}
       >
+        {timer && focusLevel > 0 && (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            role="img"
+            aria-label="Foco extremo"
+            data-focus-level={focusLevel}
+            data-focus-running={timer.status === 'running'}
+            className="timerbar-focus-flame size-3.5 shrink-0"
+            style={{ animationDuration: `${0.55 + 1.1 / focusLevel}s` }}
+          >
+            <title>Foco extremo</title>
+            <path
+              className="timerbar-flame-outer"
+              d="M12 2C14 6 18 7.5 18 13C20 12 20.3 10.5 20 9.5C22 12 22 14 21 17C20 21 16 23 12 23C7.5 23 4 20 4 16C4 12 6 9 8 7C8 10 9 11 10 10C12 8 12.5 5 12 2Z"
+              fill="currentColor"
+              fillOpacity=".32"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path
+              className="timerbar-flame-ember"
+              d="M12 12C14 14 16 15 16 18C16 20.2 14 22 12 22C9.7 22 8 20.2 8 18C8 16 10 14.5 12 12Z"
+              fill="currentColor"
+            />
+          </svg>
+        )}
         <TimerDisplay
           orientation={isVertical ? 'vertical' : 'horizontal'}
           editable
-          mode={timerDirection === 'up' ? 'countup' : 'countdown'}
-          initialValue={manualInitialSeconds}
-          onInitialSecondsChange={(secs) => {
-            setManualInitialSeconds(secs)
-            if (secs > 0) setTimerError(null)
-          }}
+          mode={mode}
+          initialValue={displayInitialSeconds}
+          onInitialSecondsChange={setInitialSeconds}
           onError={setTimerError}
-          hasError={hasError}
-          status={activeEntry?.timeStatus}
+          hasError={timerError !== null}
+          max={24 * 60 * 60}
+          status={timer?.status}
           seconds={
-            activeEntry?.timeStatus === 'paused'
-              ? timerDirection === 'up'
-                ? liveActiveSeconds
-                : manualInitialSeconds - liveActiveSeconds
-              : undefined
+            timer?.status === 'paused' ? timer.currentSeconds : undefined
           }
-          min={1}
-          max={Math.max(0, 86400 - dbTodaySeconds)}
+          className={
+            isVertical
+              ? '[&_input]:text-[11px] [&>div]:text-[11px]'
+              : 'text-xs [&_input]:text-xs'
+          }
         />
-
-        {timerError && (
-          <TooltipProvider>
-            <Tooltip defaultOpen open>
-              <TooltipTrigger asChild>
-                <div
-                  className={cn(
-                    'text-destructive hover:text-destructive/80 animate-in fade-in zoom-in flex cursor-pointer items-center justify-center rounded-full transition-all duration-200',
-                    isVertical ? 'mt-1' : 'ml-1',
-                  )}
-                  onClick={() => setTimerError(null)}
-                  title="Clique para fechar aviso"
-                >
-                  <AlertCircle className="text-destructive h-4 w-4 animate-pulse" />
-                </div>
-              </TooltipTrigger>
-              <TooltipContent
-                side={isVertical ? 'right' : 'bottom'}
-                sideOffset={6}
-                className="bg-destructive text-destructive-foreground border-destructive/40 animate-in fade-in zoom-in-95 z-50 flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium shadow-xl select-none"
-              >
-                <Info className="h-3.5 w-3.5 shrink-0" />
-                <span>{timerError}</span>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        )}
       </div>
-    </div>
-  )
-}
-
-UltimateTimeTracker.TodayBlock = function TodayBlock() {
-  const { isVertical, isMini, dbTodaySeconds } = useTrackerContext()
-  const activeEntry = useTimeEntryStore((s) => s.active)
-  const liveActiveSeconds = useActiveTimer()
-
-  const totalTodaySeconds =
-    dbTodaySeconds + (activeEntry ? liveActiveSeconds : 0)
-
-  const formatTodayTime = (totalSecs: number) => {
-    const h = Math.floor(totalSecs / 3600)
-    const m = Math.floor((totalSecs % 3600) / 60)
-    return `${h.toString().padStart(2, '0')}h ${m.toString().padStart(2, '0')}m`
-  }
-
-  return (
-    <div
-      data-no-drag
-      className={cn(
-        'flex shrink-0 items-center justify-center',
-        isVertical ? 'flex-col gap-0.5' : 'gap-1',
-      )}
-    >
-      <span
-        className={cn(
-          'text-muted-foreground font-bold tracking-wider uppercase',
-          isMini ? 'text-[8px]' : 'text-[10px]',
-          isVertical && 'opacity-70',
-        )}
-      >
-        Hoje{isVertical ? '' : ':'}
-      </span>
-      {isVertical ? (
-        <div
-          className={cn(
-            'text-muted-foreground flex flex-col items-center font-mono leading-tight tracking-tight tabular-nums',
-            isMini ? 'text-[9px]' : 'text-[11px]',
-          )}
-        >
-          <span>
-            {Math.floor(totalTodaySeconds / 3600)
-              .toString()
-              .padStart(2, '0')}
-            h
-          </span>
-          <span>
-            {Math.floor((totalTodaySeconds % 3600) / 60)
-              .toString()
-              .padStart(2, '0')}
-            m
-          </span>
-        </div>
-      ) : (
-        <span
-          className={cn(
-            'text-muted-foreground font-mono tracking-tight tabular-nums',
-            isMini ? 'text-[10px]' : 'text-[11px]',
-          )}
-        >
-          {formatTodayTime(totalTodaySeconds)}
-        </span>
-      )}
+      <UltimateTimeTracker.ActionsBlock />
     </div>
   )
 }
 
 UltimateTimeTracker.OverviewBlock = function OverviewBlock() {
-  const { isVertical, isMini } = useTrackerContext()
-  return (
-    <div
-      data-no-drag
-      className={cn(
-        'flex shrink-0 items-center justify-center',
-        isVertical ? 'py-0.5' : 'px-0.5',
-      )}
-    >
-      <TimerOverview isMini={isMini} isVertical={isVertical} />
-    </div>
-  )
+  const { isMini } = useTrackerContext()
+  return <TimerBarPageShortcut page="overview" isMini={isMini} />
+}
+
+UltimateTimeTracker.PunchBlock = function PunchBlock() {
+  const { isMini } = useTrackerContext()
+  return <TimerBarPageShortcut page="punch" isMini={isMini} />
 }
 
 UltimateTimeTracker.ActionsBlock = function ActionsBlock() {
@@ -1989,726 +1944,69 @@ UltimateTimeTracker.ActionsBlock = function ActionsBlock() {
     isMini,
     isIdle,
     isRunning,
+    timerError,
     handleStart,
     handlePause,
     handleStop,
-    handleDirectLog,
   } = useTrackerContext()
-  const { logOption } = useTimerSettings()
   const isReady = useTimeEntryStore((state) => state.isReady)
+  const StartPauseIcon = isRunning ? Pause : Play
+  const actionLabel = isRunning
+    ? 'Pausar foco'
+    : isIdle
+      ? 'Iniciar foco'
+      : 'Retomar foco'
+  const buttonClass = cn(
+    'shrink-0 rounded-md p-0',
+    isMini ? 'size-6' : 'size-7',
+  )
 
   return (
-    <div
-      data-no-drag
-      className={cn(
-        'flex shrink-0 items-center justify-center',
-        isMini
-          ? isVertical
-            ? 'flex-col gap-1'
-            : 'gap-1'
-          : isVertical
-            ? 'flex-col gap-1.5'
-            : 'gap-1.5',
-      )}
-    >
-      {isIdle ? (
-        logOption === 'none' ? (
-          <Button
-            variant="default"
-            size="icon"
-            className={cn(
-              'shrink-0 rounded-md p-0 shadow-xs transition-transform active:scale-95',
-              isMini
-                ? 'h-[24px] w-[24px]'
-                : isVertical
-                  ? 'h-8 w-8'
-                  : 'h-10 w-10',
-            )}
-            disabled={!isReady}
-            onClick={handleStart}
-            title={
-              isReady ? 'Iniciar cronômetro ao vivo' : 'Carregando timer...'
-            }
-            data-testid="timerbar-start-btn"
-          >
-            <Play
-              className={cn(
-                isMini ? 'h-2.5 w-2.5' : isVertical ? 'h-3.5 w-3.5' : 'h-4 w-4',
-                'shrink-0 fill-current',
-              )}
-            />
-          </Button>
-        ) : logOption === 'manual' ? (
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-center gap-[1px]',
-              isMini
-                ? 'h-[24px] w-[24px]'
-                : isVertical
-                  ? 'h-8 w-[34px]'
-                  : 'h-10 w-[42px]',
-            )}
-          >
-            <Button
-              variant="default"
-              size="icon"
-              className={cn(
-                'shrink-0 rounded-l-md rounded-r-none p-0 shadow-xs transition-transform active:scale-95',
-                isMini
-                  ? 'h-[24px] w-[15px]'
-                  : isVertical
-                    ? 'h-8 w-[25px]'
-                    : 'h-10 w-[31px]',
-              )}
-              disabled={!isReady}
-              onClick={handleStart}
-              title={
-                isReady ? 'Iniciar cronômetro ao vivo' : 'Carregando timer...'
-              }
-              data-testid="timerbar-start-btn"
-            >
-              <Play
-                className={cn(
-                  'shrink-0 fill-current',
-                  isMini
-                    ? 'ml-[0.5px] h-2.5 w-2.5'
-                    : isVertical
-                      ? 'ml-[2px] h-3.5 w-3.5'
-                      : 'ml-[6px] h-4 w-4',
-                )}
-              />
-            </Button>
-            <Button
-              variant="default"
-              size="icon"
-              className={cn(
-                'bg-primary/90 hover:bg-primary/80 flex shrink-0 items-center justify-center rounded-l-none rounded-r-md p-0 opacity-90 shadow-xs transition-transform hover:opacity-100 active:scale-95',
-                isMini
-                  ? 'h-[24px] w-[8px]'
-                  : isVertical
-                    ? 'h-8 w-[8px]'
-                    : 'h-10 w-[10px]',
-              )}
-              disabled={!isReady}
-              onClick={handleDirectLog}
-              title="Apontamento Manual"
-            >
-              <ChevronRight
-                className={cn(
-                  'shrink-0 stroke-[2.5] opacity-50',
-                  isMini
-                    ? 'h-[5px] w-[4px]'
-                    : isVertical
-                      ? 'h-[6px] w-[6px]'
-                      : 'h-[7px] w-[7px]',
-                )}
-              />
-            </Button>
-          </div>
-        ) : (
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-center gap-[1px]',
-              isMini
-                ? 'h-[24px] w-[24px]'
-                : isVertical
-                  ? 'h-8 w-[34px]'
-                  : 'h-10 w-[42px]',
-            )}
-          >
-            <Button
-              variant="default"
-              size="icon"
-              className={cn(
-                'shrink-0 rounded-l-md rounded-r-none p-0 shadow-xs transition-transform active:scale-95',
-                isMini
-                  ? 'h-[24px] w-[15px]'
-                  : isVertical
-                    ? 'h-8 w-[25px]'
-                    : 'h-10 w-[31px]',
-              )}
-              disabled={!isReady}
-              onClick={handleStart}
-              title={
-                isReady ? 'Iniciar cronômetro ao vivo' : 'Carregando timer...'
-              }
-              data-testid="timerbar-start-btn"
-            >
-              <Play
-                className={cn(
-                  'shrink-0 fill-current',
-                  isMini
-                    ? 'ml-[0.5px] h-2.5 w-2.5'
-                    : isVertical
-                      ? 'ml-[2px] h-3.5 w-3.5'
-                      : 'ml-[6px] h-4 w-4',
-                )}
-              />
-            </Button>
-
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="default"
-                  size="icon"
-                  className={cn(
-                    'bg-primary/90 hover:bg-primary/80 flex shrink-0 items-center justify-center rounded-l-none rounded-r-md p-0 opacity-90 shadow-xs transition-transform hover:opacity-100 active:scale-95',
-                    isMini
-                      ? 'h-[24px] w-[8px]'
-                      : isVertical
-                        ? 'h-8 w-[8px]'
-                        : 'h-10 w-[10px]',
-                  )}
-                  title="Mais opções"
-                >
-                  <ChevronRight
-                    className={cn(
-                      'shrink-0 stroke-[2.5] opacity-50',
-                      isMini
-                        ? 'h-[5px] w-[4px]'
-                        : isVertical
-                          ? 'h-[6px] w-[6px]'
-                          : 'h-[7px] w-[7px]',
-                    )}
-                  />
-                </Button>
-              </PopoverTrigger>
-
-              <PopoverContent
-                side={isVertical ? 'right' : 'bottom'}
-                align="end"
-                className="flex w-48 flex-col gap-0.5 p-1"
-              >
-                <Button
-                  variant="ghost"
-                  className="h-8 justify-start text-xs"
-                  disabled={!isReady}
-                  onClick={handleStart}
-                >
-                  <LucideIcons.Hourglass className="mr-2 h-3.5 w-3.5 opacity-70" />
-                  Iniciar Timer
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  className="h-8 justify-start text-xs"
-                  disabled={!isReady}
-                  onClick={handleDirectLog}
-                >
-                  <LucideIcons.List className="mr-2 h-3.5 w-3.5 opacity-70" />
-                  Apontamento Manual
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </div>
-        )
-      ) : (
-        <div
-          className={cn(
-            'flex items-center',
-            isMini
-              ? isVertical
-                ? 'flex-col gap-1'
-                : 'gap-1'
-              : isVertical
-                ? 'flex-col gap-1.5'
-                : 'gap-1.5',
-          )}
+    <div className={cn('flex items-center gap-1', isVertical && 'flex-col')}>
+      <Button
+        variant={isRunning ? 'secondary' : 'default'}
+        size="icon"
+        className={buttonClass}
+        disabled={!isReady || (isIdle && timerError !== null)}
+        onClick={isRunning ? handlePause : handleStart}
+        aria-label={actionLabel}
+        title={actionLabel}
+        data-testid={isRunning ? 'timerbar-pause-btn' : 'timerbar-start-btn'}
+      >
+        <StartPauseIcon className="size-4 fill-current" />
+      </Button>
+      {!isIdle && (
+        <Button
+          variant="destructive"
+          size="icon"
+          className={buttonClass}
+          disabled={!isReady}
+          onClick={handleStop}
+          aria-label="Parar e registrar lançamento"
+          title="Parar e registrar lançamento"
+          data-testid="timerbar-stop-btn"
         >
-          <Button
-            variant={isRunning ? 'outline' : 'default'}
-            size="icon"
-            className={cn(
-              'shrink-0 rounded-md p-0 shadow-xs transition-transform active:scale-95',
-              isMini
-                ? 'h-[24px] w-[24px]'
-                : isVertical
-                  ? 'h-8 w-8'
-                  : 'h-10 w-10',
-            )}
-            disabled={!isReady}
-            onClick={isRunning ? handlePause : handleStart}
-            data-testid={
-              isRunning ? 'timerbar-pause-btn' : 'timerbar-start-btn'
-            }
-          >
-            {isRunning ? (
-              <Pause
-                className={cn(
-                  'text-primary shrink-0 fill-current',
-                  isMini
-                    ? 'h-2.5 w-2.5'
-                    : isVertical
-                      ? 'h-3.5 w-3.5'
-                      : 'h-4 w-4',
-                )}
-              />
-            ) : (
-              <Play
-                className={cn(
-                  'ml-0.5 shrink-0 fill-current',
-                  isMini || isVertical
-                    ? 'text-primary-foreground'
-                    : 'text-primary',
-                  isMini
-                    ? 'h-2.5 w-2.5'
-                    : isVertical
-                      ? 'h-3.5 w-3.5'
-                      : 'h-4 w-4',
-                )}
-              />
-            )}
-          </Button>
-          <Button
-            variant="destructive"
-            size="icon"
-            className={cn(
-              'shrink-0 rounded-md p-0 shadow-xs transition-transform active:scale-95',
-              isMini
-                ? 'h-[24px] w-[24px] opacity-90 hover:opacity-100'
-                : isVertical
-                  ? 'h-6 w-6 opacity-90 hover:opacity-100'
-                  : 'h-10 w-10 rounded-lg',
-            )}
-            disabled={!isReady}
-            onClick={handleStop}
-            data-testid="timerbar-stop-btn"
-          >
-            <Square
-              className={cn(
-                'shrink-0 fill-current',
-                isMini ? 'h-2 w-2' : isVertical ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5',
-              )}
-            />
-          </Button>
-        </div>
+          <Square className="size-4 fill-current" />
+        </Button>
       )}
     </div>
   )
 }
 
-function renderAddonIcon(
-  icon?: string,
-  fallbackIcon: React.ElementType = LucideIcons.Puzzle,
-  isMini?: boolean,
-) {
-  if (!icon) {
-    const Fallback = fallbackIcon
-    return (
-      <Fallback
-        className={cn('shrink-0', isMini ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')}
-      />
-    )
-  }
-
-  if (
-    icon.startsWith('data:image/') ||
-    (URL.canParse(icon) && new URL(icon).hostname.length > 0)
-  ) {
-    return (
-      <img
-        src={icon}
-        alt=""
-        className={cn(
-          'shrink-0 rounded-sm object-contain',
-          isMini ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5',
-        )}
-      />
-    )
-  }
-
-  const iconRecord: Record<string, React.ElementType> = LucideIcons.icons
-  if (iconRecord[icon]) {
-    const LucideComp = iconRecord[icon]
-    return (
-      <LucideComp
-        className={cn('shrink-0', isMini ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')}
-      />
-    )
-  }
-
-  const Fallback = fallbackIcon
-  return (
-    <Fallback
-      className={cn('shrink-0', isMini ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')}
-    />
-  )
-}
-
-function SystemAddonsButton({
-  isVertical,
-  isMini,
-}: {
-  isVertical: boolean
-  isMini?: boolean
-}) {
-  const bridge = useHostBridge()
-  const [timerbarMenus, setTimerbarMenus] = useState<AddonTimerbarMenuItem[]>(
-    [],
-  )
-
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadTimerbarMenus() {
-      try {
-        const response = await bridge.addons.getTimerbarMenus()
-        if (!isMounted) return
-        if (!response?.isSuccess || !Array.isArray(response.data)) return
-        setTimerbarMenus(response.data)
-      } catch (err) {
-        console.error('Erro ao carregar menus dos addons no sistema:', err)
-      }
-    }
-
-    loadTimerbarMenus()
-
-    interface AddonToastPayload {
-      action?: string
-      toastId?: string
-      type?: 'info' | 'success' | 'error' | 'warning' | 'loading'
-      message?: string
-      title?: string
-    }
-
-    const unsub = bridge.events.on<AddonToastPayload>(
-      'addons:toast',
-      (toastData) => {
-        console.log('🔔 [UI] Toasts event received in renderer:', toastData)
-        if (!toastData) return
-
-        if (toastData.action === 'dismiss' && toastData.toastId) {
-          toast.dismiss(toastData.toastId)
-          return
-        }
-        const message = toastData.message ?? ''
-        const toastOptions = {
-          id: toastData.toastId,
-          description: toastData.title,
-        }
-
-        switch (toastData.type) {
-          case 'loading':
-            toast.loading(message, toastOptions)
-            return
-          case 'success':
-            toast.success(message, toastOptions)
-            return
-          case 'error':
-            toast.error(message, toastOptions)
-            return
-          case 'warning':
-            toast.warning(message, toastOptions)
-            return
-          default:
-            toast.info(message, toastOptions)
-            return
-        }
-      },
-    )
-
-    return () => {
-      isMounted = false
-      unsub()
-    }
-  }, [bridge])
-
-  const handleCommandExecute = async (commandId: string, label: string) => {
-    try {
-      const res = await bridge.addons.executeCommand({
-        body: { commandId },
-      })
-      if (!res?.isSuccess) {
-        toast.error(`[Addon] Erro ao executar ${label}`)
-      }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      toast.error(`[Addon] Erro ao executar ${label}: ${message}`)
-    }
-  }
-
-  return (
-    <Popover>
-      <TooltipProvider delayDuration={200}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                data-testid="timerbar-addons-button"
-                className={cn(
-                  'text-muted-foreground hover:bg-muted/50 hover:text-foreground p-0 transition-colors',
-                  isMini
-                    ? 'h-4 w-4 rounded-[3px]'
-                    : 'h-[18px] w-[18px] rounded',
-                )}
-                title="Addons do Sistema"
-              >
-                <LucideIcons.Puzzle
-                  className={cn(isMini ? 'h-2.5 w-2.5' : 'h-3 w-3')}
-                />
-              </Button>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent side={isVertical ? 'right' : 'bottom'}>
-            <p>Addons (Extensões do Sistema)</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-
-      <PopoverContent
-        side={isVertical ? 'right' : 'bottom'}
-        align="end"
-        className="flex w-64 flex-col gap-1 p-1.5"
-      >
-        <div className="text-muted-foreground border-border/50 mb-0.5 flex items-center gap-1.5 border-b px-2 py-1 pb-1.5 text-xs font-semibold">
-          <LucideIcons.Puzzle className="text-primary h-3.5 w-3.5 shrink-0" />
-          <span>Addons Ativos</span>
-        </div>
-
-        {timerbarMenus.length === 0 ? (
-          <div className="text-muted-foreground px-2 py-2 text-center text-xs">
-            Nenhum addon ativo no momento.
-          </div>
-        ) : (
-          timerbarMenus.map((menu) => {
-            if (menu.type === 'action') {
-              return (
-                <Button
-                  key={menu.id}
-                  data-testid={`addon-timerbar-item-${menu.id}`}
-                  variant="ghost"
-                  className="flex h-8 w-full items-center justify-between px-2 text-xs font-normal"
-                  onClick={() =>
-                    handleCommandExecute(menu.id, menu.label ?? menu.id)
-                  }
-                >
-                  <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
-                    {renderAddonIcon(menu.icon)}
-                    <span className="truncate">{menu.label ?? menu.id}</span>
-                  </div>
-                </Button>
-              )
-            }
-
-            return (
-              <div key={menu.id} className="flex flex-col gap-0.5">
-                <div className="text-muted-foreground flex items-center gap-2 px-2 pt-1 pb-0.5 text-[11px] font-medium">
-                  {renderAddonIcon(menu.icon)}
-                  <span className="truncate">{menu.tooltip ?? menu.id}</span>
-                </div>
-                {menu.items?.map((sub: AddonTimerbarPopoverSubItem) => (
-                  <Button
-                    key={sub.id}
-                    data-testid={`addon-timerbar-item-${sub.id}`}
-                    variant="ghost"
-                    className="flex h-8 w-full items-center justify-between px-2 pl-4 text-xs font-normal"
-                    onClick={() => handleCommandExecute(sub.id, sub.label)}
-                  >
-                    <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
-                      {renderAddonIcon(sub.icon)}
-                      <span className="truncate">{sub.label}</span>
-                    </div>
-                    {sub.shortcut && (
-                      <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                        {sub.shortcut}
-                      </span>
-                    )}
-                  </Button>
-                ))}
-              </div>
-            )
-          })
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function AddonSingleTool({ menu }: { menu: AddonTimerbarMenuItem }) {
-  const { isVertical, isMini } = useTrackerContext()
-  const bridge = useHostBridge()
-
-  const handleCommandExecute = async (commandId: string, label: string) => {
-    try {
-      const res = await bridge.addons.executeCommand({
-        body: { commandId },
-      })
-      if (!res?.isSuccess) {
-        toast.error(`[Addon] Erro ao executar ${label}`)
-      }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      toast.error(`[Addon] Erro ao executar ${label}: ${message}`)
-    }
-  }
-
-  if (menu.type === 'action') {
-    return (
-      <TooltipProvider key={menu.id} delayDuration={200}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                isMini ? 'h-4 w-4 rounded-[3px] p-0' : 'h-7 w-7 rounded-md p-0',
-              )}
-              onClick={() =>
-                handleCommandExecute(menu.id, menu.label ?? menu.id)
-              }
-            >
-              {renderAddonIcon(menu.icon, LucideIcons.Puzzle, isMini)}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side={isVertical ? 'right' : 'bottom'}>
-            <p>{menu.tooltip ?? menu.label ?? menu.id}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    )
-  }
-
-  if (menu.type === 'popover') {
-    return (
-      <Popover key={menu.id}>
-        <TooltipProvider delayDuration={200}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn(
-                    isMini
-                      ? 'h-4 w-4 rounded-[3px] p-0'
-                      : 'h-7 w-7 rounded-md p-0',
-                  )}
-                >
-                  {renderAddonIcon(menu.icon, LucideIcons.Puzzle, isMini)}
-                </Button>
-              </PopoverTrigger>
-            </TooltipTrigger>
-            <TooltipContent side={isVertical ? 'right' : 'bottom'}>
-              <p>{menu.tooltip ?? 'Opções do Addon'}</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <PopoverContent
-          side={isVertical ? 'right' : 'bottom'}
-          align="end"
-          className="flex w-64 flex-col gap-0.5 p-1"
-        >
-          {menu.items?.map((sub: AddonTimerbarPopoverSubItem) => {
-            return (
-              <Button
-                key={sub.id}
-                variant="ghost"
-                title={
-                  sub.description
-                    ? `${sub.label} - ${sub.description}`
-                    : sub.label
-                }
-                className="flex h-8 w-full items-center justify-between px-2 text-xs font-normal"
-                onClick={() => handleCommandExecute(sub.id, sub.label)}
-              >
-                <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
-                  {renderAddonIcon(sub.icon)}
-                  <span className="truncate" title={sub.label}>
-                    {sub.label}
-                  </span>
-                </div>
-                {sub.shortcut && (
-                  <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                    {sub.shortcut}
-                  </span>
-                )}
-              </Button>
-            )
-          })}
-        </PopoverContent>
-      </Popover>
-    )
-  }
-
-  return null
-}
-
-export function useAddonBlocks() {
-  const bridge = useHostBridge()
-  const { enabledAddonIds } = useTimerSettings()
-  const [timerbarMenus, setTimerbarMenus] = useState<AddonTimerbarMenuItem[]>(
-    [],
-  )
-
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadTimerbarMenus() {
-      try {
-        const response = await bridge.addons.getTimerbarMenus()
-        if (!isMounted) return
-        if (!response?.isSuccess || !Array.isArray(response.data)) return
-        setTimerbarMenus(response.data)
-      } catch (err) {
-        console.error('Erro ao carregar menus da timerbar:', err)
-      }
-    }
-
-    loadTimerbarMenus()
-    return () => {
-      isMounted = false
-    }
-  }, [bridge])
-
-  const visibleMenus = timerbarMenus.filter((menu) =>
-    (enabledAddonIds ?? []).includes(menu.id),
-  )
-
-  if (visibleMenus.length === 0) return []
-
-  return visibleMenus.map((menu) => (
-    <UltimateTimeTracker.Block key={menu.id} id={menu.id}>
-      <AddonSingleTool menu={menu} />
-    </UltimateTimeTracker.Block>
-  ))
-}
-
 UltimateTimeTracker.ToolsBlock = function ToolsBlock() {
-  const { isVertical, isMini } = useTrackerContext()
-  return (
-    <div
-      data-no-drag
-      className={cn(
-        'flex shrink-0 items-center',
-        isVertical ? 'flex-col gap-2.5' : 'gap-2.5',
-      )}
-    >
-      {isVertical && (
-        <Separator className={cn('opacity-50', isMini ? 'w-6' : 'w-8')} />
-      )}
+  const { isMini } = useTrackerContext()
 
-      <div
-        role="group"
-        aria-label="Configurações do timer"
-        className={cn(
-          'bg-muted/40 flex items-center gap-1 rounded-lg p-1',
-          isVertical ? 'flex-col' : 'flex-row',
-        )}
-      >
-        <TimerHistory isMini={isMini} />
-        <TimerSettings isMini={isMini} />
-        <SystemAddonsButton isVertical={isVertical} isMini={isMini} />
-      </div>
+  return (
+    <div data-no-drag className="bg-muted/40 flex shrink-0 rounded-md">
+      {/* <TimerHistory isMini={isMini} /> */}
+      <TimerSettings isMini={isMini} />
     </div>
   )
 }
 
 UltimateTimeTracker.ObserversBlock = function ObserversBlock() {
-  const { isVertical, isMini } = useTrackerContext()
-  return <ObserverStatusPopover isVertical={isVertical} isMini={isMini} />
+  const { isMini } = useTrackerContext()
+  return <TimerBarPageShortcut page="observers" isMini={isMini} />
 }
 
 UltimateTimeTracker.AgentActionsBlock = function AgentActionsBlock() {

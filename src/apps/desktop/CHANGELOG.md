@@ -1,5 +1,42 @@
 ﻿# @rastrokit/desktop
 
+## 0.20.0
+
+### Minor Changes
+
+- b2560fd: Add a Code Review workspace view that groups merge and pull requests across connected repositories, links them to related tasks, and shows changes and pipeline status. Expose a code review capability for addons to supply repository and review data.
+- c5dc2bd: Add a universal AI & CLI command launcher to the UltimateTimeTracker bar (shared between the main window and floating widget with bidirectional IPC sync). Includes built-in Close Day and Daily Summary actions, presets for Codex, Claude Code, Antigravity, OpenCode, and custom shell commands, automatic response routing (time-entry suggestion cards with activity prefill and total suggested time, or Markdown viewer), token/model metadata display, and context variable highlighting.
+- 3fb1dce: Let Observer addons supply event groups and show captured subtitles in the existing timeline modal. Pass captured event types, notes flags, new statuses, and summaries to agent actions.
+- a9a661c: Open new workspaces directly in time entries from a single creation form. Restore the last selected workspace when launching the desktop app and offer an optional walkthrough to the addon catalog.
+
+### Patch Changes
+
+- 3fb1dce: Pass the owned connection configuration to addon credential callbacks while keeping credentials scoped to the callback.
+- 3628051: Make agent rows open their latest attempt, show progress and the CLI's own diagnostic in the result dialog, explain which data the day close could use, and expose the prepared command in settings and execution details.
+- 0c0b74c: Simplify the horizontal and vertical TimerBar around AI actions and the focus timer. Keep the editable starting time and countdown settings, save the time entry directly on stop, and remove today's total, the extra logging button, addon shortcuts, and obsolete automation settings from the bar.
+
+  Show a flickering focus flame when the stopwatch reaches 30 minutes, including time entered before starting. In Pomodoro mode, the flame follows elapsed time. The flame speeds up every additional half hour, stays still while paused, and respects reduced motion.
+
+  Add direct widget shortcuts to Time Entries and Punch, and expose Timeline in both bars. Use the timeline icon for the Observar section in addon settings. Keep shortcut spacing consistent, enlarge mini-mode icons, and let users hide Settings and restore it with the expander.
+
+  Use Lucide's GraphPath export for Timeline and React Icons for GitHub links.
+
+  Make the widget's workspace avatar informational and add a visibility setting for it.
+
+  Show the expander only when a configurable item is hidden, and increase the vertical padding of the horizontal mini widget.
+
+- Updated dependencies [b2560fd]
+- Updated dependencies [3fb1dce]
+- Updated dependencies [c5dc2bd]
+- Updated dependencies [3fb1dce]
+- Updated dependencies [3628051]
+- Updated dependencies [0c0b74c]
+- Updated dependencies [a9a661c]
+  - @rastrokit/application@2.8.0
+  - @rastrokit/shared@1.9.0
+  - @rastrokit/ui@1.19.0
+  - @rastrokit/adapters@1.6.3
+
 ## 0.19.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @rastrokit/sdk
 
+## 0.19.0
+
+### Minor Changes
+
+- b2560fd: Add a Code Review workspace view that groups merge and pull requests across connected repositories, links them to related tasks, and shows changes and pipeline status. Expose a code review capability for addons to supply repository and review data.
+- 3fb1dce: Pass the owned connection configuration to addon credential callbacks while keeping credentials scoped to the callback.
+- 3fb1dce: Let Observer addons supply event groups and show captured subtitles in the existing timeline modal. Pass captured event types, notes flags, new statuses, and summaries to agent actions.
+
 ## 0.18.1
 
 ### Patch Changes

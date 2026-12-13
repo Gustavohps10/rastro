@@ -1,5 +1,13 @@
 ﻿# @rastrokit/desktop
 
+## 0.20.1
+
+### Patch Changes
+
+- 6943656: Remove legacy activation key prefix placeholder from the license settings input.
+- Updated dependencies [6943656]
+  - @rastrokit/ui@1.19.1
+
 ## 0.20.0
 
 ### Minor Changes

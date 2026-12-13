@@ -299,7 +299,7 @@ export function LicenseSettingsTab() {
                   <Input
                     id="license-key-input"
                     type="password"
-                    placeholder="rastro_live_..."
+                    placeholder="Cole sua chave de licença..."
                     className="pl-9 font-mono text-xs"
                     value={licenseKeyInput}
                     onChange={(event) => setLicenseKeyInput(event.target.value)}

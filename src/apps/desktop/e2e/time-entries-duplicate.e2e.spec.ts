@@ -144,6 +144,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
 
     // 5. Duplica a segunda linha existente (disparando segundo Ghost Draft simultâneo)
     await actionTriggers.nth(1).click()
+    await expect(duplicateBtn).toHaveCount(1)
     await expect(duplicateBtn).toBeVisible()
     await duplicateBtn.click()
 

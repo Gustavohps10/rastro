@@ -59,6 +59,7 @@ async function openWorkspace(page: Page) {
   await expect(
     page.getByTestId('time-entry-actions-trigger').first(),
   ).toBeVisible({ timeout: 30000 })
+  await expectSyncStatus(page, 'synced', { timeout: 30000 })
 }
 
 async function editFirstComment(page: Page, comments: string) {

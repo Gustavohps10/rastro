@@ -68,6 +68,7 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
           contentType: 'image/png',
         })
         await close.focus()
+        await expect(close).toBeFocused()
         await page.keyboard.press('Escape')
         await expect(drawer).not.toBeVisible()
         await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0)

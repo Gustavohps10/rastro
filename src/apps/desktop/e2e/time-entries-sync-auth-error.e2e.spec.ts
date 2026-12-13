@@ -47,6 +47,7 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     await expect(authErrorIndicator).toBeVisible({ timeout: 15000 })
 
     // 7. Cria um novo apontamento localmente enquanto a autenticação está rompida
+    const beforeDuplicateCount = await actionTriggers.count()
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -62,7 +63,7 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     await saveBtn.click()
 
     // Confirma que a nova linha foi adicionada localmente
-    await expect(actionTriggers).toHaveCount(initialCount + 1, {
+    await expect(actionTriggers).toHaveCount(beforeDuplicateCount + 1, {
       timeout: 10000,
     })
 

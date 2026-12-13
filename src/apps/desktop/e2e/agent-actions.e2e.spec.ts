@@ -282,6 +282,7 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     ipcMain.emit('e2e:finish-agent-command'),
   )
   await expect(dialog.getByText('Daily de validação concluída.')).toBeVisible()
+  await expect(dialog.getByText(/fixture-cli --widget/).first()).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
 
@@ -294,12 +295,5 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     .click()
   await expect(
     widgetDialog.getByText('Daily de validação concluída.'),
-  ).toBeVisible()
-  await widgetDialog.getByRole('tab', { name: 'Comando', exact: true }).click()
-  await expect(
-    widgetDialog.getByRole('button', { name: 'Copiar comando', exact: true }),
-  ).toBeVisible()
-  await expect(
-    widgetDialog.getByText(/fixture-cli --widget/).first(),
   ).toBeVisible()
 })

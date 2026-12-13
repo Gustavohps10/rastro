@@ -1,5 +1,11 @@
 ﻿# @rastrokit/ui
 
+## 1.19.1
+
+### Patch Changes
+
+- 6943656: Remove legacy activation key prefix placeholder from the license settings input.
+
 ## 1.19.0
 
 ### Minor Changes

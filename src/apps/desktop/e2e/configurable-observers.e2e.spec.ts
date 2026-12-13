@@ -949,7 +949,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       await installedTabBtn.click()
 
       const configureBtn = win.locator(
-        '[data-testid="addon-configure-btn-mistertick-discord"]',
+        '[data-testid="addon-configure-btn-rastrokit-discord"]',
       )
       await expect(configureBtn).toBeVisible({ timeout: 10000 })
       await configureBtn.click()
@@ -1342,7 +1342,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       await installedTabBtn.click()
 
       const configureBtn = win.locator(
-        '[data-testid="addon-configure-btn-mistertick-discord"]',
+        '[data-testid="addon-configure-btn-rastrokit-discord"]',
       )
       await expect(configureBtn).toBeVisible({ timeout: 10000 })
       await configureBtn.click()

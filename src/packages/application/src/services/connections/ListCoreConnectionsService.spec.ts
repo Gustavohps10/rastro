@@ -72,7 +72,7 @@ describe('ListCoreConnectionsService', () => {
       }),
       createConnection({
         id: 'conn-discord',
-        addonId: 'mistertick-discord',
+        addonId: 'rastrokit-discord',
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
       }),
@@ -84,7 +84,7 @@ describe('ListCoreConnectionsService', () => {
 
     const resolver = createProfilesResolver({
       'gustavohps10-redmine': [redmineProfile],
-      'mistertick-discord': [discordProfile],
+      'rastrokit-discord': [discordProfile],
     })
 
     const service = new ListCoreConnectionsService(repository, resolver)
@@ -154,7 +154,7 @@ describe('ListCoreConnectionsService', () => {
       }),
       createConnection({
         id: 'conn-discord',
-        addonId: 'mistertick-discord',
+        addonId: 'rastrokit-discord',
         connectionProfileId: 'discord-presence',
         cardinality: 'single',
       }),
@@ -166,14 +166,14 @@ describe('ListCoreConnectionsService', () => {
 
     const resolver = createProfilesResolver({
       'gustavohps10-redmine': [redmineProfile],
-      'mistertick-discord': [discordProfile],
+      'rastrokit-discord': [discordProfile],
     })
 
     const service = new ListCoreConnectionsService(repository, resolver)
 
     const own = await service.execute({
       workspaceId: 'ws-1',
-      ownerAddonId: 'mistertick-discord',
+      ownerAddonId: 'rastrokit-discord',
       scope: 'own',
     })
     expect(own.isSuccess()).toBe(true)

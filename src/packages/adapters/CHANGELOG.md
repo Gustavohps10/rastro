@@ -1,5 +1,13 @@
 # @rastrokit/adapters
 
+## 1.6.4
+
+### Patch Changes
+
+- Updated dependencies [a054627]
+  - @rastrokit/application@2.9.0
+  - @rastrokit/sdk@0.20.0
+
 ## 1.6.3
 
 ### Patch Changes

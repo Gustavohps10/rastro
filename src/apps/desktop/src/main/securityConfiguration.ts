@@ -3,6 +3,7 @@ import {
   OfflineAuthorizationVerificationConfiguration,
 } from '@rastrokit/adapters/auth'
 import { LicensingApiConfiguration } from '@rastrokit/adapters/http'
+import { app } from 'electron'
 
 // Trust anchors are distributed with the host, never supplied by an addon.
 export const offlineAuthorizationVerificationConfiguration: OfflineAuthorizationVerificationConfiguration =
@@ -20,6 +21,7 @@ export const offlineAuthorizationVerificationConfiguration: OfflineAuthorization
   }
 export const addonPackageVerificationConfiguration: IAddonPackageVerificationConfiguration =
   {
+    allowUnsignedDevelopmentAddons: !app.isPackaged,
     publicKeys: [
       {
         keyId: 'cat-2026-01',

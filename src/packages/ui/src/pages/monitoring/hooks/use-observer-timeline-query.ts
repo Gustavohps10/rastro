@@ -40,17 +40,16 @@ export function useObserverTimelineQuery(
   const query = useQuery<AddonObserverTimelineSnapshot | null>({
     queryKey: getObserverTimelineQueryKey(workspaceId, dateKey),
     enabled: Boolean(workspaceId),
+    networkMode: 'always',
     staleTime: 0,
     gcTime: 10 * 60_000,
     refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    refetchInterval: isLive ? refetchIntervalMs : false,
-    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       if (!workspaceId) return null
 
       const response = await bridge.addons.getObserverTimeline({
-        body: { workspaceId, date: dateKey },
+        body: { workspaceId, date: dateKey, localOnly: true },
       })
 
       if (!response?.isSuccess || !response.data) {
@@ -58,6 +57,23 @@ export function useObserverTimelineQuery(
       }
 
       return response.data
+    },
+  })
+
+  const refresh = useQuery({
+    queryKey: ['observer-timeline-refresh', workspaceId, dateKey],
+    enabled: Boolean(workspaceId) && query.isFetched,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: isLive ? refetchIntervalMs : false,
+    refetchIntervalInBackground: false,
+    queryFn: async () => {
+      if (!workspaceId) return null
+      await bridge.addons.getObserverTimeline({
+        body: { workspaceId, date: dateKey },
+      })
+      return null
     },
   })
 
@@ -70,9 +86,16 @@ export function useObserverTimelineQuery(
         if (payload?.workspaceId && payload.workspaceId !== workspaceId) {
           return
         }
+        if (payload?.date && payload.date !== dateKey) {
+          void queryClient.invalidateQueries({
+            queryKey: getObserverTimelineQueryKey(workspaceId, payload.date),
+            refetchType: 'none',
+          })
+          return
+        }
 
         void queryClient.invalidateQueries({
-          queryKey: ['observer-timeline', workspaceId],
+          queryKey: getObserverTimelineQueryKey(workspaceId, dateKey),
         })
       },
     )
@@ -80,7 +103,11 @@ export function useObserverTimelineQuery(
     return () => {
       unsubscribe()
     }
-  }, [bridge, workspaceId, queryClient])
+  }, [bridge, workspaceId, dateKey, queryClient])
 
-  return query
+  return {
+    ...query,
+    isFetching: query.isFetching || refresh.isFetching,
+    refetch: refresh.refetch,
+  }
 }

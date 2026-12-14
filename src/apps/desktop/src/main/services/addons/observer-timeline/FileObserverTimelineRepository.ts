@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { appendFile, mkdir, readdir, readFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -20,7 +21,7 @@ export interface IObserverTimelineRepository {
     addonName: string,
     addonIconUrl: string | undefined,
     items: readonly AddonObserverTimelineItem[],
-  ): Promise<void>
+  ): Promise<boolean>
   appendIdleInterval(
     workspaceId: string,
     dateKey: string,
@@ -59,14 +60,12 @@ function isValidDateKey(dateKey: string): boolean {
   return DATE_KEY_PATTERN.test(dateKey)
 }
 
-function eventPresentation(item: AddonObserverTimelineItem): string {
-  if (item.eventGroup === undefined) return ''
-  return JSON.stringify([
-    item.eventGroup,
-    item.title,
-    item.subtitle,
-    item.metadata,
-  ])
+export function isLiveObserverItem(item: AddonObserverTimelineItem): boolean {
+  return item.metadata?.isLive === true || item.itemId.startsWith('live-')
+}
+
+function itemFingerprint(item: AddonObserverTimelineItem): string {
+  return createHash('sha256').update(JSON.stringify(item)).digest('hex')
 }
 
 function parseStoredLine(raw: string): StoredLine | null {
@@ -106,6 +105,7 @@ function parseStoredLine(raw: string): StoredLine | null {
 
 export class FileObserverTimelineRepository implements IObserverTimelineRepository {
   private readonly writtenKeysByDay = new Map<string, Map<string, string>>()
+  private readonly blockWritesByDay = new Map<string, Promise<boolean>>()
 
   constructor(private readonly baseDir: string) {}
 
@@ -116,19 +116,52 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     addonName: string,
     addonIconUrl: string | undefined,
     items: readonly AddonObserverTimelineItem[],
-  ): Promise<void> {
-    if (!isValidDateKey(dateKey) || items.length === 0) return
+  ): Promise<boolean> {
+    if (!isValidDateKey(dateKey) || items.length === 0) return false
 
     const dayKey = `${workspaceId}:${dateKey}`
+    const previous = this.blockWritesByDay.get(dayKey)
+    const completion = Promise.resolve(previous)
+      .catch(() => false)
+      .then(() =>
+        this.writeBlocks(
+          workspaceId,
+          dateKey,
+          addonId,
+          addonName,
+          addonIconUrl,
+          items,
+        ),
+      )
+      .finally(() => {
+        if (this.blockWritesByDay.get(dayKey) === completion)
+          this.blockWritesByDay.delete(dayKey)
+      })
+
+    this.blockWritesByDay.set(dayKey, completion)
+    return completion
+  }
+
+  private async writeBlocks(
+    workspaceId: string,
+    dateKey: string,
+    addonId: string,
+    addonName: string,
+    addonIconUrl: string | undefined,
+    items: readonly AddonObserverTimelineItem[],
+  ): Promise<boolean> {
+    const dayKey = `${workspaceId}:${dateKey}`
+    if (!this.writtenKeysByDay.has(dayKey))
+      await this.readDay(workspaceId, dateKey)
     const writtenKeys = this.getOrCreateWrittenKeys(dayKey)
     const pending = new Map<string, string>()
     const linesToAppend: string[] = []
 
     for (const item of items) {
-      if (item.itemId.startsWith('live-')) continue
+      if (isLiveObserverItem(item)) continue
 
       const dedupKey = `block:${addonId}:${item.itemId}`
-      const presentation = eventPresentation(item)
+      const presentation = itemFingerprint(item)
       if (writtenKeys.get(dedupKey) === presentation) continue
       if (pending.get(dedupKey) === presentation) continue
 
@@ -143,20 +176,17 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
       linesToAppend.push(JSON.stringify(record))
     }
 
-    if (linesToAppend.length === 0) return
+    if (linesToAppend.length === 0) return false
 
     const filePath = this.resolveDayFilePath(workspaceId, dateKey)
+    await mkdir(path.dirname(filePath), { recursive: true })
+    await appendFile(filePath, `${linesToAppend.join('\n')}\n`, 'utf8')
+
     for (const [key, presentation] of pending) {
       writtenKeys.set(key, presentation)
     }
-    await mkdir(path.dirname(filePath), { recursive: true })
-      .then(() => appendFile(filePath, `${linesToAppend.join('\n')}\n`, 'utf8'))
-      .catch((error: Error) => {
-        for (const [key, presentation] of pending) {
-          if (writtenKeys.get(key) === presentation) writtenKeys.delete(key)
-        }
-        return Promise.reject(error)
-      })
+
+    return true
   }
 
   async appendIdleInterval(
@@ -249,7 +279,7 @@ export class FileObserverTimelineRepository implements IObserverTimelineReposito
     for (const track of tracksByAddon.values()) {
       for (const item of track.itemsById.values()) {
         const key = `block:${track.addonId}:${item.itemId}`
-        if (!writtenKeys.has(key)) writtenKeys.set(key, eventPresentation(item))
+        if (!writtenKeys.has(key)) writtenKeys.set(key, itemFingerprint(item))
       }
 
       const items = Array.from(track.itemsById.values()).sort(

@@ -20,9 +20,13 @@ import type {
 } from '@rastrokit/application'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { NoOpSystemEventEmitter } from '@rastrokit/shared/transport'
+import type { ConnectionResultViewModel } from '@rastrokit/shared/view-models'
 import { describe, expect, it } from 'vitest'
 
-import { WorkspacesHandler } from './WorkspacesHandler'
+import {
+  type IConnectionOAuthAuthorizer,
+  WorkspacesHandler,
+} from './WorkspacesHandler'
 
 class MockListWorkspacesUseCase implements IListWorkspacesUseCase {
   constructor(public readonly result: PagedResultDTO<WorkspaceDTO>) {}
@@ -98,6 +102,17 @@ class NoopMarkWorkspaceAsConfiguredUseCase implements IMarkWorkspaceAsConfigured
   }
 }
 
+class NoOpConnectionOAuthAuthorizer implements IConnectionOAuthAuthorizer {
+  isOAuthAuthenticator(): boolean {
+    return false
+  }
+  async authorizeConnectionOAuth(): Promise<
+    Either<AppError, ConnectionResultViewModel>
+  > {
+    return Either.success({})
+  }
+}
+
 describe('WorkspacesHandler', () => {
   it('delivers all workspaces from paged result without truncation', async () => {
     const items: WorkspaceDTO[] = []
@@ -134,6 +149,7 @@ describe('WorkspacesHandler', () => {
       new NoopUpdateWorkspaceIdentityUseCase(),
       new NoopDeleteWorkspaceUseCase(),
       new NoOpSystemEventEmitter(),
+      new NoOpConnectionOAuthAuthorizer(),
     )
 
     const response = await handler.listAll()

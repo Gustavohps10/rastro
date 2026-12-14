@@ -872,6 +872,7 @@ if (gotTheLock) {
 
       serviceProvider.include({
         addonLoader,
+        connectionOAuthAuthorizer: addonLoader,
         taskLookupService: new TaskLookupService(
           serviceProvider.resolve<IListTasksUseCase>('listTasksService'),
           localRuntime,

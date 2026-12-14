@@ -194,6 +194,7 @@ export type AddonObserverSnapshotProvider = (
 
 export interface AddonObserverTimelineItem {
   readonly itemId: string
+  readonly supersedesItemIds?: readonly string[]
   readonly title: string
   readonly subtitle?: string
   readonly eventGroup?: {

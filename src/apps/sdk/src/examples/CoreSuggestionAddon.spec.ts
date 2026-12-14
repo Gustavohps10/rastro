@@ -116,6 +116,7 @@ function createMockContext(overrides?: {
       } as any,
       observer: {
         getTimeline: vi.fn(),
+        appendTimeline: vi.fn(),
       },
       punch: {
         getDay: vi.fn(),

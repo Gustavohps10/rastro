@@ -22,6 +22,7 @@ import type {
   CodeReviewProviderSummary,
   CodeReviewRepositoryDTO,
   CoreAddonUpdateSettingsRequest,
+  CoreObserverAppendTimelineRequest,
   CoreObserverTimelineRequest,
   IAddonPunchAPI,
   IAddonWebSessionAPI,
@@ -160,6 +161,7 @@ import { AddonBindingLifetime, AddonLifetime } from '../lifecycle/AddonLifetime'
 import {
   FileObserverTimelineRepository,
   type IObserverTimelineRepository,
+  isLiveObserverItem,
 } from '../observer-timeline/FileObserverTimelineRepository'
 import { AddonScopedVault } from '../vault/AddonScopedVault'
 import {
@@ -386,6 +388,11 @@ export class AddonLoader implements IAddonReloader {
   private addonObserverTimelineProviders = new Map<
     string,
     AddonObserverTimelineProvider
+  >()
+  private readonly observerTimelineRefreshes = new Map<string, Promise<void>>()
+  private readonly liveObserverTracks = new Map<
+    string,
+    { date: string; tracks: Map<string, AddonObserverTimelineTrackSummary> }
   >()
   private activeIdleStartedAtMs: number | null = null
   private readonly recordedIdleIntervals: SystemIdleIntervalSummary[] = []
@@ -1466,6 +1473,7 @@ export class AddonLoader implements IAddonReloader {
         const snapshotResult = await this.getObserverTimeline(
           request.workspaceId,
           request.date,
+          request.localOnly,
         )
         if (snapshotResult.isFailure()) return snapshotResult
 
@@ -1479,6 +1487,39 @@ export class AddonLoader implements IAddonReloader {
           ...snapshotResult.success,
           tracks: filteredTracks,
         })
+      },
+      appendTimeline: async (request: CoreObserverAppendTimelineRequest) => {
+        if (
+          !lifetime.isActive() ||
+          !this.addonObserverTimelineProviders.has(addonId)
+        )
+          return Either.failure(
+            AppError.Unauthorized('OBSERVER_PROVIDER_REQUIRED'),
+          )
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(request.date))
+          return Either.failure(
+            AppError.ValidationError('OBSERVER_DATE_INVALID'),
+          )
+
+        const workspace = await addonCore.workspaces.get(request.workspaceId)
+        if (workspace.isFailure()) return workspace.forwardFailure()
+        if (!lifetime.isActive())
+          return Either.failure(AppError.Unauthorized('ADDON_INACTIVE'))
+
+        try {
+          await this.persistObserverTimelineItems(
+            request.workspaceId,
+            request.date,
+            addonId,
+            request.items,
+          )
+          return Either.success()
+        } catch {
+          return Either.failure(
+            AppError.Internal('OBSERVER_TIMELINE_WRITE_FAILED'),
+          )
+        }
       },
     }
 
@@ -1628,6 +1669,116 @@ export class AddonLoader implements IAddonReloader {
       },
       http: addonHttpClient,
     }
+  }
+
+  public isOAuthAuthenticator(addonId: string, authProfileId: string): boolean {
+    const authenticator = this.authenticatorRegistry.getAuthenticator(
+      addonId,
+      authProfileId,
+    )
+    return authenticator?.method === 'oauth'
+  }
+
+  public async authorizeConnectionOAuth(input: {
+    workspaceId: string
+    connectionInstanceId: string
+    addonId: string
+    authorizationRole: string
+    configuration: Readonly<Record<string, string | number | boolean>>
+  }): Promise<
+    Either<
+      AppError,
+      {
+        identity?: {
+          kind: string
+          providerId: string
+          tenantId?: string
+          providerSubjectId: string
+          displayName: string
+        }
+      }
+    >
+  > {
+    const core = this.coreForAddon(input.addonId)
+    const requestResult = await core.connections.createAuthorizationRequest({
+      workspaceId: input.workspaceId,
+      connectionInstanceId: input.connectionInstanceId,
+      authorizationRole: input.authorizationRole,
+    })
+    if (requestResult.isFailure()) return requestResult.forwardFailure()
+
+    let state = ''
+    try {
+      const parsedUrl = new URL(requestResult.success.authUrl)
+      state = parsedUrl.searchParams.get('state') ?? ''
+    } catch {
+      return Either.failure(AppError.ValidationError('INVALID_OAUTH_AUTH_URL'))
+    }
+
+    if (!state)
+      return Either.failure(AppError.ValidationError('OAUTH_STATE_MISSING'))
+
+    const timeoutMs =
+      requestResult.success.timeoutMs > 0
+        ? requestResult.success.timeoutMs
+        : 120_000
+
+    let callbackResult: OAuthResult
+    try {
+      callbackResult = await new Promise<OAuthResult>((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          this.pendingOAuthRequests.delete(state)
+          reject(new Error('Tempo limite de autenticação esgotado.'))
+        }, timeoutMs)
+
+        this.pendingOAuthRequests.set(state, {
+          addonId: input.addonId,
+          resolve,
+          reject,
+          timeoutId,
+        })
+
+        Promise.resolve(
+          shell.openExternal(requestResult.success.authUrl),
+        ).catch((err) => {
+          clearTimeout(timeoutId)
+          this.pendingOAuthRequests.delete(state)
+          const errText = err instanceof Error ? err.message : String(err)
+          reject(
+            new Error(`Falha ao abrir navegador para autorização: ${errText}`),
+          )
+        })
+      })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'OAUTH_FLOW_FAILED'
+      return Either.failure(AppError.Internal(message))
+    }
+
+    const completeResult = await core.connections.completeAuthentication(
+      {
+        workspaceId: input.workspaceId,
+        connectionInstanceId: input.connectionInstanceId,
+        authorizationRole: input.authorizationRole,
+      },
+      {
+        code: callbackResult.code,
+        state: callbackResult.state ?? state,
+        configuration: input.configuration,
+      },
+    )
+    if (completeResult.isFailure()) return completeResult.forwardFailure()
+
+    const identity = completeResult.success.identity
+    if (!identity) return Either.success({})
+
+    return Either.success({
+      identity: {
+        kind: identity.kind,
+        providerId: input.addonId,
+        providerSubjectId: input.connectionInstanceId,
+        displayName: identity.displayName,
+      },
+    })
   }
 
   public handleOAuthCallbackUrl(rawUrl: string): boolean {
@@ -2689,107 +2840,52 @@ export class AddonLoader implements IAddonReloader {
   public async getObserverTimeline(
     workspaceId: string,
     date: string,
+    localOnly = false,
   ): Promise<Either<AppError, AddonObserverTimelineSnapshot>> {
+    if (!localOnly) await this.refreshObserverTimeline(workspaceId, date)
+
     const persisted = await this.observerTimelineRepository.readDay(
       workspaceId,
       date,
     )
-
-    const mergedByAddon = new Map<
-      string,
-      {
-        addonId: string
-        addonName: string
-        addonIconUrl?: string
-        itemsById: Map<string, AddonObserverTimelineItem>
-      }
-    >()
+    const tracks = new Map<string, AddonObserverTimelineTrackSummary>()
 
     for (const track of persisted.tracks) {
-      const itemsById = new Map<string, AddonObserverTimelineItem>()
-      for (const item of track.items) {
-        itemsById.set(item.itemId, item)
-      }
-      let resolvedIconUrl = track.addonIconUrl
-      if (resolvedIconUrl === undefined) {
-        resolvedIconUrl = this.addonMetadata.get(track.addonId)?.iconUrl
-      }
-      mergedByAddon.set(track.addonId, {
-        addonId: track.addonId,
-        addonName: track.addonName,
-        addonIconUrl: resolvedIconUrl,
-        itemsById,
-      })
-    }
-
-    for (const [
-      addonId,
-      provider,
-    ] of this.addonObserverTimelineProviders.entries()) {
-      if (!this.hasActiveAddon(addonId)) continue
-
-      const meta = this.addonMetadata.get(addonId)
-      const addonName = meta?.name ?? addonId
-      const addonIconUrl = meta?.iconUrl
-
-      try {
-        const result = await provider({
-          scope: { kind: 'workspace', workspaceId },
-          date,
-        })
-        if (result.isFailure()) continue
-
-        await this.observerTimelineRepository.appendBlocks(
-          workspaceId,
-          date,
-          addonId,
-          addonName,
-          addonIconUrl,
-          result.success.items,
-        )
-
-        let entry = mergedByAddon.get(addonId)
-        if (!entry) {
-          entry = {
-            addonId,
-            addonName,
-            addonIconUrl,
-            itemsById: new Map(),
-          }
-          mergedByAddon.set(addonId, entry)
-        }
-
-        if (entry.addonIconUrl === undefined && addonIconUrl !== undefined) {
-          entry.addonIconUrl = addonIconUrl
-        }
-
-        for (const item of result.success.items) {
-          entry.itemsById.set(item.itemId, item)
-        }
-      } catch {
-        // Ignore transient timeline read errors for individual addons
-      }
-    }
-
-    const tracks: AddonObserverTimelineTrackSummary[] = []
-    for (const entry of mergedByAddon.values()) {
-      const items = Array.from(entry.itemsById.values()).sort(
-        (a, b) =>
-          new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+      const addonIconUrl =
+        track.addonIconUrl ?? this.addonMetadata.get(track.addonId)?.iconUrl
+      const superseded = new Set(
+        track.items.flatMap((item) => item.supersedesItemIds ?? []),
       )
-      const totalSeconds = items.reduce(
-        (acc, item) => acc + item.durationSeconds,
-        0,
-      )
-      tracks.push({
-        addonId: entry.addonId,
-        addonName: entry.addonName,
-        ...(entry.addonIconUrl !== undefined
-          ? { addonIconUrl: entry.addonIconUrl }
-          : {}),
-        totalSeconds,
+      const items = track.items.filter((item) => !superseded.has(item.itemId))
+      tracks.set(track.addonId, {
+        ...track,
+        ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
         items,
+        totalSeconds: items.reduce(
+          (seconds, item) => seconds + item.durationSeconds,
+          0,
+        ),
       })
+    }
+
+    const live = this.liveObserverTracks.get(workspaceId)
+    if (live?.date === date) {
+      for (const [addonId, track] of live.tracks) {
+        if (!this.hasActiveAddon(addonId)) continue
+        const previous = tracks.get(addonId)
+        if (!previous) {
+          tracks.set(addonId, track)
+          continue
+        }
+
+        tracks.set(addonId, {
+          ...previous,
+          items: [...previous.items, ...track.items].sort(
+            (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt),
+          ),
+          totalSeconds: previous.totalSeconds + track.totalSeconds,
+        })
+      }
     }
 
     const idleByKey = new Map<string, SystemIdleIntervalSummary>()
@@ -2825,9 +2921,118 @@ export class AddonLoader implements IAddonReloader {
 
     return Either.success({
       date,
-      tracks,
+      tracks: Array.from(tracks.values()),
       idleIntervals,
     })
+  }
+
+  private refreshObserverTimeline(
+    workspaceId: string,
+    date: string,
+  ): Promise<void> {
+    const key = JSON.stringify([workspaceId, date])
+    const pending = this.observerTimelineRefreshes.get(key)
+    if (pending) return pending
+
+    const refresh = Promise.all(
+      Array.from(
+        this.addonObserverTimelineProviders,
+        async ([addonId, provider]) => {
+          if (!this.hasActiveAddon(addonId)) return
+
+          try {
+            const result = await provider({
+              scope: { kind: 'workspace', workspaceId },
+              date,
+            })
+            if (result.isFailure()) return
+            if (this.addonObserverTimelineProviders.get(addonId) !== provider)
+              return
+
+            const items = result.success.items
+            const liveChanged = this.updateLiveObserverTrack(
+              workspaceId,
+              date,
+              addonId,
+              items,
+            )
+            const changed = await this.persistObserverTimelineItems(
+              workspaceId,
+              date,
+              addonId,
+              items,
+            )
+            if (liveChanged && !changed)
+              this.emitObserverTimelineUpdated(workspaceId, date)
+          } catch {
+            // Keep the saved timeline available if an individual provider fails.
+          }
+        },
+      ),
+    )
+      .then(() => undefined)
+      .finally(() => {
+        this.observerTimelineRefreshes.delete(key)
+      })
+
+    this.observerTimelineRefreshes.set(key, refresh)
+    return refresh
+  }
+
+  private updateLiveObserverTrack(
+    workspaceId: string,
+    date: string,
+    addonId: string,
+    items: readonly AddonObserverTimelineItem[],
+  ): boolean {
+    if (date !== this.toLocalDateKey(Date.now())) return false
+
+    let live = this.liveObserverTracks.get(workspaceId)
+    if (live?.date !== date) {
+      live = { date, tracks: new Map() }
+      this.liveObserverTracks.set(workspaceId, live)
+    }
+
+    const liveItems = items.filter(isLiveObserverItem)
+    if (liveItems.length === 0) return live.tracks.delete(addonId)
+
+    const meta = this.addonMetadata.get(addonId)
+    const track: AddonObserverTimelineTrackSummary = {
+      addonId,
+      addonName: meta?.name ?? addonId,
+      ...(meta?.iconUrl !== undefined ? { addonIconUrl: meta.iconUrl } : {}),
+      items: liveItems,
+      totalSeconds: liveItems.reduce(
+        (seconds, item) => seconds + item.durationSeconds,
+        0,
+      ),
+    }
+
+    if (JSON.stringify(live.tracks.get(addonId)) === JSON.stringify(track))
+      return false
+
+    live.tracks.set(addonId, track)
+    return true
+  }
+
+  private async persistObserverTimelineItems(
+    workspaceId: string,
+    date: string,
+    addonId: string,
+    items: readonly AddonObserverTimelineItem[],
+  ): Promise<boolean> {
+    const meta = this.addonMetadata.get(addonId)
+    const changed = await this.observerTimelineRepository.appendBlocks(
+      workspaceId,
+      date,
+      addonId,
+      meta?.name ?? addonId,
+      meta?.iconUrl,
+      items,
+    )
+
+    if (changed) this.emitObserverTimelineUpdated(workspaceId, date)
+    return changed
   }
 
   public async getOperationalList(

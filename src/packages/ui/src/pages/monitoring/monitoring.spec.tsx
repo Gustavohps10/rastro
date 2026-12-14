@@ -388,6 +388,82 @@ describe('Monitoring page integration & interactive E2E', () => {
     })
   })
 
+  it('shows saved events while an addon is still refreshing and reloads only local data on updates', async () => {
+    mockUseTimeEntriesData.mockReturnValue({ timeEntries: [] })
+
+    const today = new Date()
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      10,
+    )
+    const end = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      11,
+    )
+    let title = 'chrome — Reunião salva'
+    let finishRefresh = () => {}
+    const remote = new Promise<void>((resolve) => {
+      finishRefresh = resolve
+    })
+    const snapshot = () => ({
+      isSuccess: true,
+      data: {
+        date: '2026-12-02',
+        idleIntervals: [],
+        tracks: [
+          {
+            addonId: 'window-watcher',
+            addonName: 'Window Watcher',
+            totalSeconds: 3_600,
+            items: [
+              {
+                itemId: 'session',
+                title,
+                startedAt: start.toISOString(),
+                endedAt: end.toISOString(),
+                durationSeconds: 3_600,
+                availableActions: [],
+              },
+            ],
+          },
+        ],
+      },
+    })
+    mockGetObserverTimeline.mockImplementation(
+      async (request: { body: { localOnly?: boolean } }) => {
+        if (!request.body.localOnly) await remote
+        return snapshot()
+      },
+    )
+
+    try {
+      renderMonitoring()
+
+      expect(await screen.findByText('Reunião salva')).toBeTruthy()
+      await waitFor(() =>
+        expect(mockGetObserverTimeline).toHaveBeenCalledTimes(2),
+      )
+      expect(mockGetObserverTimeline.mock.calls[0]?.[0].body.localOnly).toBe(
+        true,
+      )
+
+      title = 'chrome — Reunião atualizada'
+      capturedPushHandler?.({ workspaceId: 'ws-1' })
+
+      expect(await screen.findByText('Reunião atualizada')).toBeTruthy()
+      expect(mockGetObserverTimeline).toHaveBeenCalledTimes(3)
+      expect(mockGetObserverTimeline.mock.calls[2]?.[0].body.localOnly).toBe(
+        true,
+      )
+    } finally {
+      finishRefresh()
+    }
+  })
+
   it('triggers a native QueryClient refetch whenever the Monitoring page is remounted', async () => {
     mockUseTimeEntriesData.mockReturnValue({ timeEntries: [] })
     mockGetObserverTimeline.mockResolvedValue({
@@ -416,7 +492,7 @@ describe('Monitoring page integration & interactive E2E', () => {
     )
 
     await waitFor(() => {
-      expect(mockGetObserverTimeline).toHaveBeenCalledTimes(1)
+      expect(mockGetObserverTimeline).toHaveBeenCalledTimes(2)
     })
 
     // User leaves the Monitoring page and navigates back immediately
@@ -431,7 +507,7 @@ describe('Monitoring page integration & interactive E2E', () => {
     )
 
     await waitFor(() => {
-      expect(mockGetObserverTimeline).toHaveBeenCalledTimes(2)
+      expect(mockGetObserverTimeline).toHaveBeenCalledTimes(4)
     })
   })
 
@@ -487,17 +563,18 @@ describe('Monitoring page integration & interactive E2E', () => {
       renderMonitoring()
 
       await waitFor(() => {
-        expect(mockGetObserverTimeline).toHaveBeenCalledTimes(1)
+        expect(mockGetObserverTimeline).toHaveBeenCalledTimes(2)
       })
       expect(screen.queryByText('code')).toBeNull()
 
-      // Advance 15s (same cadence as nowMs live bar) without clicking Reload
+      // Advance the polling interval, then simulate a provider's persisted update.
       await vi.advanceTimersByTimeAsync(15_500)
+      await waitFor(() =>
+        expect(mockGetObserverTimeline).toHaveBeenCalledTimes(3),
+      )
+      capturedPushHandler?.({ workspaceId: 'ws-1' })
 
       await waitFor(() => {
-        expect(
-          mockGetObserverTimeline.mock.calls.length,
-        ).toBeGreaterThanOrEqual(2)
         expect(screen.getByText('code')).toBeTruthy()
         expect(screen.getByText('metric-context')).toBeTruthy()
       })

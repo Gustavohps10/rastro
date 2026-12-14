@@ -679,6 +679,7 @@ export interface IAddonsAPI {
     payload: IRequest<{
       workspaceId: string
       date: string
+      localOnly?: boolean
     }>,
   ): Promise<ViewModel<AddonObserverTimelineSnapshot>>
   executeOperationalAction(

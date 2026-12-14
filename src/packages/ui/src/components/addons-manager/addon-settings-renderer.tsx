@@ -1169,7 +1169,7 @@ function ScopedAddonSettingsRenderer({
                         <div>
                           <h4 className="text-xs font-medium">{group.label}</h4>
                           {group.description && (
-                            <p className="text-muted-foreground mt-0.5 text-xs">
+                            <p className="text-muted-foreground mt-0.5 text-xs whitespace-pre-line">
                               {group.description}
                             </p>
                           )}
@@ -1368,7 +1368,7 @@ function ScopedAddonSettingsRenderer({
                               {group.label}
                             </h3>
                             {group.description && (
-                              <p className="text-muted-foreground mt-1 text-xs">
+                              <p className="text-muted-foreground mt-1 text-xs whitespace-pre-line">
                                 {group.description}
                               </p>
                             )}

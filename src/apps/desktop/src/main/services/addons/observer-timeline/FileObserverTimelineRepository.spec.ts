@@ -89,6 +89,44 @@ describe('FileObserverTimelineRepository', () => {
     expect(ws2Day.idleIntervals).toHaveLength(0)
   })
 
+  it('serializes writes and upserts a captured call by its stable item ID', async () => {
+    const day = '2026-12-13'
+    const item = {
+      itemId: 'meet-live-1',
+      title: 'Google Meet',
+      startedAt: `${day}T10:00:00Z`,
+      endedAt: `${day}T10:24:00Z`,
+      durationSeconds: 1440,
+      availableActions: [],
+    }
+    const append = (
+      target: FileObserverTimelineRepository,
+      items: readonly (typeof item)[],
+    ) =>
+      target.appendBlocks(
+        'ws-1',
+        day,
+        'rastrokit-meet',
+        'Google Meet',
+        undefined,
+        items,
+      )
+    expect(
+      await Promise.all([
+        append(repository, [item]),
+        append(repository, [item]),
+      ]),
+    ).toEqual([true, false])
+
+    const reloaded = new FileObserverTimelineRepository(tempDir)
+    expect(await append(reloaded, [item])).toBe(false)
+
+    const enriched = { ...item, title: 'Daily' }
+    expect(await append(reloaded, [enriched])).toBe(true)
+    const dayData = await reloaded.readDay('ws-1', day)
+    expect(dayData.tracks.flatMap((track) => track.items)).toEqual([enriched])
+  })
+
   it('refreshes the event group of a previously captured item', async () => {
     const day = '2026-12-01'
     const item = {

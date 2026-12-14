@@ -14,7 +14,11 @@ import {
   MarkWorkspaceAsConfiguredInput,
   UpdateWorkspaceIdentityInput,
 } from '@rastrokit/application'
-import { createResponseViewModel } from '@rastrokit/shared/helpers'
+import {
+  type AppError,
+  createResponseViewModel,
+  type Either,
+} from '@rastrokit/shared/helpers'
 import type { IRequest, ISystemEventEmitter } from '@rastrokit/shared/transport'
 import {
   ConnectionResultViewModel,
@@ -59,6 +63,17 @@ export interface DisconnectDataSourceRequest {
   connectionInstanceId: string
 }
 
+export interface IConnectionOAuthAuthorizer {
+  isOAuthAuthenticator(addonId: string, authProfileId: string): boolean
+  authorizeConnectionOAuth(input: {
+    workspaceId: string
+    connectionInstanceId: string
+    addonId: string
+    authorizationRole: string
+    configuration: Readonly<Record<string, string | number | boolean>>
+  }): Promise<Either<AppError, ConnectionResultViewModel>>
+}
+
 export class WorkspacesHandler implements HandlerBase<WorkspacesHandler> {
   constructor(
     private readonly createWorkspaceService: ICreateWorkspaceUseCase,
@@ -72,6 +87,7 @@ export class WorkspacesHandler implements HandlerBase<WorkspacesHandler> {
     private readonly updateWorkspaceIdentityService: IUpdateWorkspaceIdentityUseCase,
     private readonly deleteWorkspaceService: IDeleteWorkspaceUseCase,
     private readonly systemEventEmitter: ISystemEventEmitter,
+    private readonly connectionOAuthAuthorizer: IConnectionOAuthAuthorizer,
   ) {}
 
   public async markWorkspaceAsConfigured(
@@ -159,6 +175,35 @@ export class WorkspacesHandler implements HandlerBase<WorkspacesHandler> {
         isSuccess: false,
         statusCode: 400,
         error: 'AUTHORIZATION_ROLE_REQUIRED',
+      }
+    }
+
+    const workspaceRes = await this.getWorkspaceService.execute({
+      workspaceId: body.workspaceId,
+    })
+
+    if (workspaceRes.isSuccess()) {
+      const connection = workspaceRes.success.connections?.find(
+        (item) => item.id === body.connectionInstanceId,
+      )
+
+      if (
+        connection &&
+        this.connectionOAuthAuthorizer.isOAuthAuthenticator(
+          connection.addonId,
+          body.authenticationInput.authProfileId,
+        )
+      ) {
+        const oauthResult =
+          await this.connectionOAuthAuthorizer.authorizeConnectionOAuth({
+            workspaceId: body.workspaceId,
+            connectionInstanceId: body.connectionInstanceId,
+            addonId: connection.addonId,
+            authorizationRole,
+            configuration: body.authenticationInput.configuration,
+          })
+
+        return createResponseViewModel(oauthResult)
       }
     }
 

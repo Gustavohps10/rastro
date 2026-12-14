@@ -650,13 +650,16 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
 
   public async getObserverTimeline(
     event: IpcMainInvokeEvent,
-    { body }: IRequest<{ workspaceId: string; date: string }>,
+    {
+      body,
+    }: IRequest<{ workspaceId: string; date: string; localOnly?: boolean }>,
   ): Promise<ViewModel<AddonObserverTimelineSnapshot>> {
     if (!event || !this.addonLoader)
       return { isSuccess: false, statusCode: 404, error: 'LOADER_NOT_FOUND' }
     const result = await this.addonLoader.getObserverTimeline(
       body.workspaceId,
       body.date,
+      body.localOnly,
     )
     return createResponseViewModel(result)
   }

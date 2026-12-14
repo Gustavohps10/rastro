@@ -1,5 +1,14 @@
 ﻿# @rastrokit/ui
 
+## 1.19.2
+
+### Patch Changes
+
+- a054627: Abre a linha do tempo do Observar com os dados locais e atualiza as fontes em segundo plano. Permite que addons de observação gravem eventos concluídos quando são capturados.
+- Updated dependencies [a054627]
+  - @rastrokit/application@2.9.0
+  - @rastrokit/sdk@0.20.0
+
 ## 1.19.1
 
 ### Patch Changes

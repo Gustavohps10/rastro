@@ -1,5 +1,11 @@
 # @rastrokit/sdk
 
+## 0.20.0
+
+### Minor Changes
+
+- a054627: Abre a linha do tempo do Observar com os dados locais e atualiza as fontes em segundo plano. Permite que addons de observação gravem eventos concluídos quando são capturados.
+
 ## 0.19.0
 
 ### Minor Changes

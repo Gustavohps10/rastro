@@ -1,5 +1,11 @@
 # @rastrokit/adapters
 
+## 1.6.6
+
+### Patch Changes
+
+- 71b5f64: Apply the catalog receipt requirement to desktop development builds so an unsigned manifest cannot grant free addon access.
+
 ## 1.6.5
 
 ### Patch Changes

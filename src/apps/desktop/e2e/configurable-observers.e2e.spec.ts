@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { Page } from '@playwright/test'
 
+import { addonReceiptTestEnvironment } from './fixtures/addon-receipts'
 import { DiscordMockRpcServer } from './fixtures/discord-mock-rpc-server'
 import {
   electronLauncher,
@@ -776,6 +777,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
         NODE_ENV: electronNodeEnv,
         FAKE_DB_IN_MEMORY: 'true',
         PLAYWRIGHT_TEST: '1',
+        ...addonReceiptTestEnvironment,
         RASTRO_RUNTIME_PROBE_WORKSPACE: workspace.id,
         RASTRO_TEST_USER_DATA_DIR: userDataPath,
         RASTRO_DISCORD_RPC_PIPE_OVERRIDE:
@@ -882,6 +884,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
         NODE_ENV: electronNodeEnv,
         FAKE_DB_IN_MEMORY: 'true',
         PLAYWRIGHT_TEST: '1',
+        ...addonReceiptTestEnvironment,
         RASTRO_RUNTIME_PROBE_WORKSPACE: workspace.id,
         RASTRO_TEST_USER_DATA_DIR: userDataPath,
         RASTRO_DISCORD_RPC_PIPE_OVERRIDE: pipePath,
@@ -1280,6 +1283,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
         NODE_ENV: electronNodeEnv,
         FAKE_DB_IN_MEMORY: 'true',
         PLAYWRIGHT_TEST: '1',
+        ...addonReceiptTestEnvironment,
         RASTRO_RUNTIME_PROBE_WORKSPACE: workspace.id,
         RASTRO_TEST_USER_DATA_DIR: userDataPath,
         RASTRO_DISCORD_RPC_PIPE_OVERRIDE: pipePath,

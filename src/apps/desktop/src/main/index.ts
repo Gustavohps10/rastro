@@ -107,7 +107,7 @@ import { createTray } from '@/main/tray'
 import sdkPackage from '../../../sdk/package.json'
 import { AnalyticsResolver } from './resolvers/analytics-resolver'
 import {
-  addonPackageVerificationConfiguration,
+  getAddonPackageVerificationConfiguration,
   licensingApiConfiguration,
   offlineAuthorizationVerificationConfiguration,
 } from './securityConfiguration'
@@ -664,7 +664,8 @@ if (gotTheLock) {
           fileStorage: nodeFileStorage,
           licensingApiConfiguration,
           offlineAuthorizationVerificationConfiguration,
-          addonPackageVerificationConfiguration,
+          addonPackageVerificationConfiguration:
+            getAddonPackageVerificationConfiguration(),
         })
         .addInfrastructure()
         .addApplicationServices()

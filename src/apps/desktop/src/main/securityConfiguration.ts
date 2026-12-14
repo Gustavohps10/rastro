@@ -21,7 +21,6 @@ export const offlineAuthorizationVerificationConfiguration: OfflineAuthorization
   }
 export const addonPackageVerificationConfiguration: IAddonPackageVerificationConfiguration =
   {
-    allowUnsignedDevelopmentAddons: !app.isPackaged,
     publicKeys: [
       {
         keyId: 'cat-2026-01',
@@ -33,6 +32,30 @@ export const addonPackageVerificationConfiguration: IAddonPackageVerificationCon
       },
     ],
   }
+
+export function getAddonPackageVerificationConfiguration(): IAddonPackageVerificationConfiguration {
+  const testPublicKey = process.env.RASTRO_TEST_ADDON_CATALOG_PUBLIC_KEY
+  if (
+    app.isPackaged ||
+    process.env.NODE_ENV !== 'test' ||
+    process.env.PLAYWRIGHT_TEST !== '1' ||
+    app.getPath('userData') !== process.env.RASTRO_TEST_USER_DATA_DIR ||
+    !testPublicKey ||
+    !/^[A-Za-z0-9_-]{43}$/.test(testPublicKey)
+  )
+    return addonPackageVerificationConfiguration
+
+  return {
+    publicKeys: [
+      ...addonPackageVerificationConfiguration.publicKeys,
+      {
+        keyId: 'playwright-fixture',
+        publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: testPublicKey },
+      },
+    ],
+  }
+}
+
 export const licensingApiConfiguration: LicensingApiConfiguration = {
   baseUrl: 'https://rastro-api.rastrokit.workers.dev',
 }

@@ -16,6 +16,7 @@ export interface MonitoringSessionBreakdownItem {
   readonly key: string
   readonly title: string
   readonly subtitle?: string
+  readonly metadata?: AddonObserverTimelineItem['metadata']
   readonly focusCount: number
   readonly totalSeconds: number
   readonly firstStartMs: number
@@ -118,18 +119,18 @@ export function buildObservedOccurrence(
 ): MonitoringSessionBreakdownItem {
   const event = item.rawObserved
   let key = item.title.trim().toLowerCase()
-  let subtitle: string | undefined
+  const subtitle: string | undefined = event?.subtitle
   let focusCount = 1
   if (item.focusCount !== undefined) focusCount = item.focusCount
   if (event?.eventGroup !== undefined) {
     key = item.id
-    subtitle = event.subtitle
   }
 
   return {
     key,
     title: item.title,
     subtitle,
+    metadata: event?.metadata,
     focusCount,
     totalSeconds: item.durationSeconds,
     firstStartMs: item.span.start,
@@ -146,6 +147,8 @@ export function buildSessionBreakdown(
     {
       key: string
       title: string
+      subtitle?: string
+      metadata?: AddonObserverTimelineItem['metadata']
       focusCount: number
       totalSeconds: number
       firstStartMs: number
@@ -157,6 +160,8 @@ export function buildSessionBreakdown(
   for (const item of items) {
     const normalizedTitle = item.title.trim() || 'Atividade'
     const key = normalizedTitle.toLowerCase()
+    const itemSubtitle = item.subtitle ?? item.rawObserved?.subtitle
+    const itemMetadata = item.rawObserved?.metadata
     sessionTotalSeconds += item.durationSeconds
 
     const existing = byTitle.get(key)
@@ -164,6 +169,8 @@ export function buildSessionBreakdown(
       byTitle.set(key, {
         key,
         title: normalizedTitle,
+        subtitle: itemSubtitle,
+        metadata: itemMetadata,
         focusCount: 1,
         totalSeconds: item.durationSeconds,
         firstStartMs: item.span.start,
@@ -172,6 +179,8 @@ export function buildSessionBreakdown(
       continue
     }
 
+    if (!existing.subtitle && itemSubtitle) existing.subtitle = itemSubtitle
+    if (!existing.metadata && itemMetadata) existing.metadata = itemMetadata
     existing.focusCount += 1
     existing.totalSeconds += item.durationSeconds
     existing.firstStartMs = Math.min(existing.firstStartMs, item.span.start)
@@ -651,6 +660,7 @@ export function clusterVisualItemsForRange(
       {
         title: string
         subtitle?: string
+        metadata?: AddonObserverTimelineItem['metadata']
         focusCount: number
         totalSeconds: number
         firstStartMs: number
@@ -670,6 +680,7 @@ export function clusterVisualItemsForRange(
           mergedBreakdownMap.set(b.key, {
             title: b.title,
             subtitle: b.subtitle,
+            metadata: b.metadata,
             focusCount: b.focusCount,
             totalSeconds: b.totalSeconds,
             firstStartMs: b.firstStartMs,
@@ -678,6 +689,8 @@ export function clusterVisualItemsForRange(
           continue
         }
 
+        if (!existing.subtitle && b.subtitle) existing.subtitle = b.subtitle
+        if (!existing.metadata && b.metadata) existing.metadata = b.metadata
         existing.focusCount += b.focusCount
         existing.totalSeconds += b.totalSeconds
         existing.firstStartMs = Math.min(existing.firstStartMs, b.firstStartMs)
@@ -692,6 +705,7 @@ export function clusterVisualItemsForRange(
         key,
         title: acc.title,
         subtitle: acc.subtitle,
+        metadata: acc.metadata,
         focusCount: acc.focusCount,
         totalSeconds: acc.totalSeconds,
         firstStartMs: acc.firstStartMs,

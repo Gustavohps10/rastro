@@ -2878,12 +2878,23 @@ export class AddonLoader implements IAddonReloader {
           continue
         }
 
+        const superseded = new Set(
+          previous.items.flatMap((item) => item.supersedesItemIds ?? []),
+        )
+        const liveItems = track.items.filter(
+          (item) => !superseded.has(item.itemId),
+        )
         tracks.set(addonId, {
           ...previous,
-          items: [...previous.items, ...track.items].sort(
+          items: [...previous.items, ...liveItems].sort(
             (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt),
           ),
-          totalSeconds: previous.totalSeconds + track.totalSeconds,
+          totalSeconds:
+            previous.totalSeconds +
+            liveItems.reduce(
+              (seconds, item) => seconds + item.durationSeconds,
+              0,
+            ),
         })
       }
     }

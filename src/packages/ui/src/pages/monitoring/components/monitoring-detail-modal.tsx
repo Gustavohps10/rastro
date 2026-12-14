@@ -2,10 +2,13 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Coffee,
   Plus,
 } from 'lucide-react'
+import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -69,14 +72,87 @@ function buildObservedSessionComment(
   return `${laneLabel} — ${topTitles.join(', ')}`
 }
 
+const INTERNAL_METADATA_KEYS = new Set([
+  'source',
+  'isLive',
+  'eventGroup',
+  'browserProcess',
+  'conversationId',
+])
+
+function formatMetadataLabel(rawKey: string): string {
+  const spaced = rawKey
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+
+  if (!spaced) return rawKey
+
+  return `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`
+}
+
+function extractBreakdownDetails(
+  entry: MonitoringSessionBreakdownItem,
+): readonly {
+  readonly key: string
+  readonly label: string
+  readonly value: string
+}[] {
+  const details: { key: string; label: string; value: string }[] = []
+
+  if (entry.metadata) {
+    for (const [key, rawValue] of Object.entries(entry.metadata)) {
+      if (INTERNAL_METADATA_KEYS.has(key)) continue
+      if (rawValue === undefined || rawValue === null) continue
+
+      const formattedValue = String(rawValue).trim()
+      if (!formattedValue) continue
+
+      details.push({
+        key,
+        label: formatMetadataLabel(key),
+        value: formattedValue,
+      })
+    }
+  }
+
+  if (details.length === 0 && entry.subtitle) {
+    details.push({
+      key: '__subtitle',
+      label: 'Resumo',
+      value: entry.subtitle,
+    })
+  }
+
+  return details
+}
+
 export function MonitoringDetailModal({
   selected,
   onClose,
   onOpenTimeEntries,
   onCreateTimeEntry,
 }: MonitoringDetailModalProps) {
+  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
+
+  const handleToggleEntry = (key: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) {
+        next.delete(key)
+        return next
+      }
+
+      next.add(key)
+      return next
+    })
+  }
+
   const handleOpenChange = (open: boolean) => {
     if (!open) {
+      setExpandedKeys(new Set())
       onClose()
     }
   }
@@ -129,60 +205,123 @@ export function MonitoringDetailModal({
             </DialogHeader>
 
             <div className="border-border/60 min-h-0 flex-1 space-y-1.5 overflow-y-auto border-t pt-3 pr-1">
-              {selected.breakdown.map((entry) => (
-                <div
-                  key={entry.key}
-                  className="bg-muted/25 border-border/60 flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{entry.title}</div>
-                    {entry.subtitle && (
-                      <div className="text-muted-foreground text-xs break-words">
-                        {entry.subtitle}
+              {selected.breakdown.map((entry) => {
+                const details = extractBreakdownDetails(entry)
+                const hasDetails = details.length > 0
+                const isExpanded = expandedKeys.has(entry.key)
+
+                return (
+                  <div
+                    key={entry.key}
+                    className="bg-muted/25 border-border/60 rounded-md border px-3 py-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        {hasDetails && (
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={`Expandir detalhes de ${entry.title}`}
+                            onClick={() => handleToggleEntry(entry.key)}
+                            className="text-muted-foreground hover:text-foreground hover:bg-muted mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="size-3.5" />
+                            ) : (
+                              <ChevronRight className="size-3.5" />
+                            )}
+                          </button>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          {hasDetails ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleEntry(entry.key)}
+                              className="block w-full cursor-pointer truncate text-left font-medium hover:underline"
+                            >
+                              {entry.title}
+                            </button>
+                          ) : (
+                            <div className="truncate font-medium">
+                              {entry.title}
+                            </div>
+                          )}
+
+                          {entry.subtitle && !isExpanded && (
+                            <div className="text-muted-foreground truncate text-xs">
+                              {entry.subtitle}
+                            </div>
+                          )}
+
+                          <div className="text-muted-foreground text-[11px]">
+                            {entry.focusCount}{' '}
+                            {entry.focusCount === 1 ? 'foco' : 'focos'} ·{' '}
+                            {formatTimeRange(
+                              entry.firstStartMs,
+                              entry.lastEndMs,
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <div className="bg-muted hidden h-1.5 w-20 overflow-hidden rounded-sm sm:block">
+                          <div
+                            style={{ width: `${entry.percentage}%` }}
+                            className="h-full bg-sky-500"
+                          />
+                        </div>
+
+                        <span className="w-14 text-right font-mono text-[11px] font-semibold">
+                          {formatDuration(entry.totalSeconds)}
+                        </span>
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1 rounded-md px-2 text-[11px]"
+                          onClick={() =>
+                            onCreateTimeEntry({
+                              startDate: new Date(
+                                entry.firstStartMs,
+                              ).toISOString(),
+                              endDate: new Date(entry.lastEndMs).toISOString(),
+                              durationSeconds: entry.totalSeconds,
+                              comments: buildObservedItemComment(
+                                selected.laneLabel,
+                                entry.title,
+                              ),
+                            })
+                          }
+                        >
+                          <Plus className="size-3" />
+                          Apontar
+                        </Button>
+                      </div>
+                    </div>
+
+                    {isExpanded && hasDetails && (
+                      <div className="border-border/60 bg-background/60 mt-2.5 space-y-1.5 rounded-md border p-2.5 text-xs">
+                        {details.map((detail) => (
+                          <div
+                            key={detail.key}
+                            className="grid grid-cols-[110px_1fr] items-start gap-2"
+                          >
+                            <span className="text-muted-foreground font-medium">
+                              {detail.label}
+                            </span>
+                            <span className="text-foreground break-words whitespace-pre-wrap">
+                              {detail.value}
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     )}
-                    <div className="text-muted-foreground text-[11px]">
-                      {entry.focusCount}{' '}
-                      {entry.focusCount === 1 ? 'foco' : 'focos'} ·{' '}
-                      {formatTimeRange(entry.firstStartMs, entry.lastEndMs)}
-                    </div>
                   </div>
-
-                  <div className="flex shrink-0 items-center gap-3">
-                    <div className="bg-muted hidden h-1.5 w-20 overflow-hidden rounded-sm sm:block">
-                      <div
-                        style={{ width: `${entry.percentage}%` }}
-                        className="h-full bg-sky-500"
-                      />
-                    </div>
-
-                    <span className="w-14 text-right font-mono text-[11px] font-semibold">
-                      {formatDuration(entry.totalSeconds)}
-                    </span>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 rounded-md px-2 text-[11px]"
-                      onClick={() =>
-                        onCreateTimeEntry({
-                          startDate: new Date(entry.firstStartMs).toISOString(),
-                          endDate: new Date(entry.lastEndMs).toISOString(),
-                          durationSeconds: entry.totalSeconds,
-                          comments: buildObservedItemComment(
-                            selected.laneLabel,
-                            entry.title,
-                          ),
-                        })
-                      }
-                    >
-                      <Plus className="size-3" />
-                      Apontar
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
             <DialogFooter className="border-border/60 border-t pt-3">

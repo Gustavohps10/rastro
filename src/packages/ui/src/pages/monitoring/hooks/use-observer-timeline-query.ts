@@ -70,9 +70,23 @@ export function useObserverTimelineQuery(
     refetchIntervalInBackground: false,
     queryFn: async () => {
       if (!workspaceId) return null
-      await bridge.addons.getObserverTimeline({
+      const response = await bridge.addons.getObserverTimeline({
         body: { workspaceId, date: dateKey },
       })
+      if (response?.isSuccess && response.data) {
+        const hasLiveItems = response.data.tracks.some((track) =>
+          track.items.some(
+            (item) =>
+              item.metadata?.isLive === true || item.itemId.startsWith('live-'),
+          ),
+        )
+        if (hasLiveItems) {
+          queryClient.setQueryData(
+            getObserverTimelineQueryKey(workspaceId, dateKey),
+            response.data,
+          )
+        }
+      }
       return null
     },
   })

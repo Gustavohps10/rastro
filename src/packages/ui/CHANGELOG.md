@@ -1,5 +1,11 @@
 ﻿# @rastrokit/ui
 
+## 1.20.0
+
+### Minor Changes
+
+- cada705: Adiciona dropdown expansível de contexto no modal de detalhes do Observar e atualiza itens ao vivo em tempo real.
+
 ## 1.19.2
 
 ### Patch Changes

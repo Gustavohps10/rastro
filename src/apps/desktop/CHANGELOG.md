@@ -1,5 +1,14 @@
 ﻿# @rastrokit/desktop
 
+## 0.21.1
+
+### Patch Changes
+
+- cada705: Adiciona dropdown expansível de contexto no modal de detalhes do Observar e atualiza itens ao vivo em tempo real.
+- cada705: Remove da linha do tempo os blocos temporários que já foram substituídos por um bloco concluído salvo.
+- Updated dependencies [cada705]
+  - @rastrokit/ui@1.20.0
+
 ## 0.21.0
 
 ### Minor Changes

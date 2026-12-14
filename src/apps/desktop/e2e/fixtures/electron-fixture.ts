@@ -2,11 +2,9 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -27,6 +25,10 @@ import { KeytarCredentialsVault } from '@rastrokit/adapters/tools'
 import { CredentialReferenceFactory } from '@rastrokit/application'
 import { Workspace } from '@rastrokit/domain'
 
+import {
+  addonReceiptTestEnvironment,
+  writeTestAddonReceipt,
+} from './addon-receipts'
 import { getElectronUserDataPath } from './artifact-paths'
 import seedWorkspaces from './seed-workspaces.json' with { type: 'json' }
 
@@ -284,6 +286,14 @@ async function ensureSeedWorkspaces(
   await repo.close()
 }
 
+function copyAddonFixture(source: string, target: string): void {
+  cleanDirectoryIfExists(target)
+  mkdirSync(target, { recursive: true })
+  copyFileSync(join(source, 'manifest.yaml'), join(target, 'manifest.yaml'))
+  copyFileSync(join(source, 'package.json'), join(target, 'package.json'))
+  cpSync(join(source, 'dist'), join(target, 'dist'), { recursive: true })
+}
+
 function ensureTestAddon(
   userDataPath: string,
   includePendingWorkArchiveProbe: boolean,
@@ -316,8 +326,7 @@ function ensureTestAddon(
     const probeCommand = `\n    context.contributions.commands.register("pending-work:archive-connection", async (scope) => {\n      const result = await context.core.connections.archive(scope);\n      if (result.isFailure()) return { ok: false, error: result.failure.messageKey, statusCode: result.failure.statusCode };\n      return { ok: true };\n    });`
     if (!manifest.includes(addonIdLine) || !bundle.includes(registrationAnchor))
       throw new Error('PENDING_WORK_ARCHIVE_PROBE_ANCHOR_MISSING')
-    cleanDirectoryIfExists(probeAddonDir)
-    cpSync(sourceAddonDir, probeAddonDir, { recursive: true })
+    copyAddonFixture(sourceAddonDir, probeAddonDir)
     writeFileSync(
       join(probeAddonDir, 'manifest.yaml'),
       manifest.replace(addonIdLine, `id: ${probeAddonId}`),
@@ -329,6 +338,7 @@ function ensureTestAddon(
         `${registrationAnchor}${probeCommand}`,
       ),
     )
+    writeTestAddonReceipt(probeAddonDir)
   }
 
   if (includeSingleCardinalityProbe) {
@@ -347,8 +357,7 @@ function ensureTestAddon(
     const targetProfile = `connectionProfileId: "${probeProfileId}",\n        cardinality: "single",\n        default: true`
     if (!manifest.includes(addonIdLine) || !bundle.includes(originalProfile))
       throw new Error('SINGLE_CARDINALITY_PROBE_ANCHOR_MISSING')
-    cleanDirectoryIfExists(probeAddonDir)
-    cpSync(sourceAddonDir, probeAddonDir, { recursive: true })
+    copyAddonFixture(sourceAddonDir, probeAddonDir)
     writeFileSync(
       join(probeAddonDir, 'manifest.yaml'),
       manifest.replace(addonIdLine, `id: ${probeAddonId}`),
@@ -366,29 +375,11 @@ function ensureTestAddon(
           `connections.registerSchema(\n      "${probeProfileId}",`,
         ),
     )
+    writeTestAddonReceipt(probeAddonDir)
   }
 
-  const linkType = process.platform === 'win32' ? 'junction' : 'dir'
-  let hasFakeSymlink = false
-  if (existsSync(targetAddonDir)) {
-    try {
-      const stat = lstatSync(targetAddonDir)
-      hasFakeSymlink = stat.isSymbolicLink()
-      if (!hasFakeSymlink) {
-        cleanDirectoryIfExists(targetAddonDir)
-      }
-    } catch {
-      // continua para recriar se necessário
-    }
-  }
-
-  if (!hasFakeSymlink) {
-    try {
-      symlinkSync(sourceAddonDir, targetAddonDir, linkType)
-    } catch {
-      // Silencia se já existir
-    }
-  }
+  copyAddonFixture(sourceAddonDir, targetAddonDir)
+  writeTestAddonReceipt(targetAddonDir)
 
   if (includeConfigurableObserversFixture) {
     const watcherSourceDir = resolve(
@@ -411,21 +402,8 @@ function ensureTestAddon(
       )
     }
     const targetWatcherDir = join(addonsDir, 'rastro-fake-watcher-for-tests')
-    if (existsSync(targetWatcherDir)) {
-      try {
-        const stat = lstatSync(targetWatcherDir)
-        if (!stat.isSymbolicLink()) {
-          cleanDirectoryIfExists(targetWatcherDir)
-        }
-      } catch {
-        // continua para recriar se necessário
-      }
-    }
-    try {
-      symlinkSync(watcherSourceDir, targetWatcherDir, linkType)
-    } catch {
-      // Silencia se já existir
-    }
+    copyAddonFixture(watcherSourceDir, targetWatcherDir)
+    writeTestAddonReceipt(targetWatcherDir)
 
     const alphaSourceDir = resolve(
       desktopRoot,
@@ -447,21 +425,8 @@ function ensureTestAddon(
       )
     }
     const targetAlphaDir = join(addonsDir, 'rastro-datasource-alpha')
-    if (existsSync(targetAlphaDir)) {
-      try {
-        const stat = lstatSync(targetAlphaDir)
-        if (!stat.isSymbolicLink()) {
-          cleanDirectoryIfExists(targetAlphaDir)
-        }
-      } catch {
-        // continua para recriar se necessário
-      }
-    }
-    try {
-      symlinkSync(alphaSourceDir, targetAlphaDir, linkType)
-    } catch {
-      // Silencia se já existir
-    }
+    copyAddonFixture(alphaSourceDir, targetAlphaDir)
+    writeTestAddonReceipt(targetAlphaDir)
 
     const discordSourceDir = resolve(desktopRoot, '../../../../discord-addon')
     if (
@@ -495,6 +460,7 @@ function ensureTestAddon(
         )
         .replace(/tier:\s*plus/g, 'tier: free')
       writeFileSync(join(targetDiscordDir, 'manifest.yaml'), adaptedManifest)
+      writeTestAddonReceipt(targetDiscordDir)
     }
   }
 }
@@ -567,6 +533,7 @@ export const test = baseTest.extend<ElectronTestFixtures>({
       NODE_ENV: electronNodeEnv,
       FAKE_DB_IN_MEMORY: 'true',
       PLAYWRIGHT_TEST: '1',
+      ...addonReceiptTestEnvironment,
       RASTRO_RUNTIME_PROBE_WORKSPACE: runtimeProbeWorkspaceId,
       RASTRO_RUNTIME_PROBE_CONNECTION: runtimeProbeConnectionId,
       RASTRO_TEST_USER_DATA_DIR: userDataPath,

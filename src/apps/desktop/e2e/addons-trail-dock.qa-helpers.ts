@@ -6,6 +6,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test'
 
 import type { IHostBridge } from '../../../packages/application/src/contracts/host/IHostBridge'
 import type { AddonLoadFailuresSnapshot } from '../../../packages/shared/src/view-models/AddonLoadFailureViewModel'
+import { writeTestAddonReceipt } from './fixtures/addon-receipts'
 import {
   electronUserDataRoot,
   getElectronUserDataPath,
@@ -161,6 +162,7 @@ export async function writeFailurePackage(userData: string, source: string) {
   )
   const entry = join(folder, 'dist/index.js')
   await writeFile(entry, source)
+  writeTestAddonReceipt(folder)
   return { id, folder, entry }
 }
 

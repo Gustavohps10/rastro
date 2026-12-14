@@ -95,12 +95,9 @@ describe('addon access from an extracted directory', () => {
     downloadPlusPackage: vi.fn(),
   }
 
-  function access(allowUnsignedDevelopmentAddons = false) {
+  function access() {
     const facade = new AddonsFacade(new HardDiskStorage(directory), licensing)
-    const verifier = new SignedAddonPackageVerifier(
-      { publicKeys, allowUnsignedDevelopmentAddons },
-      facade,
-    )
+    const verifier = new SignedAddonPackageVerifier({ publicKeys }, facade)
     return new AddonAccessService(verifier, licensing, {
       isApproved,
       approve: vi.fn(),
@@ -187,17 +184,5 @@ describe('addon access from an extracted directory', () => {
     expect(unsigned.unwrap()).toMatchObject({
       messageKey: 'ADDON_DESCONHECIDO_REQUER_CONFIRMACAO',
     })
-  })
-
-  it('keeps unsigned Free addons usable in desktop development', async () => {
-    await writeAddon(directory, 'free', false)
-
-    const result = await access(true).authorizeDirectory(
-      addonId,
-      directory,
-      'load',
-    )
-
-    expect(result.unwrap()).toMatchObject({ classification: 'free' })
   })
 })

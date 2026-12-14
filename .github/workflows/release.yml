@@ -123,9 +123,6 @@ jobs:
           name: desktop-e2e-build
           path: src
 
-      - name: Link Test Addon
-        run: yarn addon:link datasource-fake
-
       - name: Run E2E Tests
         run: yarn --cwd src/apps/desktop test:e2e --retries=4 --shard=${{ matrix.shard }}/6
 

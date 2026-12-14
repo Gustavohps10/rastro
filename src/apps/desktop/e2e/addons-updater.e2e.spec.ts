@@ -3,10 +3,15 @@ import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { dirname, join, resolve, sep } from 'node:path'
 
+import { ADDON_CATALOG_RECEIPT_FILE } from '@rastrokit/sdk'
 import archiver from 'archiver'
 
 import type { IHostBridge } from '../../../packages/application/src/contracts/host/IHostBridge'
 import sdkPackage from '../../sdk/package.json' with { type: 'json' }
+import {
+  createTestAddonReceipt,
+  writeTestAddonReceipt,
+} from './fixtures/addon-receipts'
 import { electronUserDataRoot } from './fixtures/artifact-paths'
 import { expect, test } from './fixtures/electron-fixture'
 
@@ -35,11 +40,22 @@ async function addonArchive(id: string, fails: boolean, sdkApiVersion: string) {
     archive.on('end', () => resolveArchive(Buffer.concat(chunks)))
     archive.on('error', reject)
   })
-  archive.append(
-    `id: ${id}\nname: Audit Addon\nversion: 1.0.0\ncapabilities: [dataSource]\nrequiredApiVersion: '${sdkApiVersion}'\n`,
-    { name: 'manifest.yaml' },
-  )
-  archive.append(addonModule('1.0.0', fails), { name: 'dist/index.mjs' })
+  const files = [
+    {
+      path: 'manifest.yaml',
+      contents: Buffer.from(
+        `id: ${id}\nname: Audit Addon\nversion: 1.0.0\ncapabilities: [dataSource]\nrequiredApiVersion: '${sdkApiVersion}'\n`,
+      ),
+    },
+    {
+      path: 'dist/index.mjs',
+      contents: Buffer.from(addonModule('1.0.0', fails)),
+    },
+  ]
+  for (const file of files) archive.append(file.contents, { name: file.path })
+  archive.append(createTestAddonReceipt(id, '1.0.0', sdkApiVersion, files), {
+    name: ADDON_CATALOG_RECEIPT_FILE,
+  })
   await archive.finalize()
   return completed
 }
@@ -80,6 +96,7 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
         join(oldFolder, 'dist/index.mjs'),
         addonModule('0.9.0', false),
       )
+      writeTestAddonReceipt(oldFolder)
       const archive = await addonArchive(id, fails, sdkApiVersion)
       let pendingResponse: ServerResponse | undefined
       let notifyDownload: () => void = () => {}

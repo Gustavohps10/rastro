@@ -11,6 +11,7 @@ import {
   setDockPosition,
   writeFailurePackage,
 } from './addons-trail-dock.qa-helpers'
+import { writeTestAddonReceipt } from './fixtures/addon-receipts'
 import { expect, test } from './fixtures/electron-fixture'
 
 test.describe('Addons Dock: real Electron layout, input and IPC', () => {
@@ -299,6 +300,7 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
         fixture.entry,
         `export default class QaReloadAddon { async activate(ctx) { ctx.contributions.themes.register({ id: 'qa-v1', name: 'QA Theme V1', description: 'V1', css: '' }) } async deactivate() {} }`,
       )
+      writeTestAddonReceipt(fixture.folder)
 
       await page.getByTestId(`addon-reload-btn-${fixture.id}`).click()
 
@@ -323,6 +325,7 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
         fixture.entry,
         `export default class QaReloadAddon { async activate(ctx) { ctx.contributions.themes.register({ id: 'qa-v2', name: 'QA Theme V2', description: 'V2', css: '' }) } async deactivate() {} }`,
       )
+      writeTestAddonReceipt(fixture.folder)
 
       await page.getByTestId('addons-reload-all-btn').click()
 

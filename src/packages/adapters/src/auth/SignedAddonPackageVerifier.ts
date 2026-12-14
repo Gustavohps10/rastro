@@ -17,7 +17,6 @@ import { AppError, Either } from '@rastrokit/shared/helpers'
 import Ajv from 'ajv'
 
 export interface IAddonPackageVerificationConfiguration {
-  readonly allowUnsignedDevelopmentAddons: boolean
   readonly publicKeys: readonly {
     readonly keyId: string
     readonly publicKeyJwk: {
@@ -159,19 +158,8 @@ export class SignedAddonPackageVerifier implements IAddonPackageVerifier {
       const receipt = entries.get(ADDON_CATALOG_RECEIPT_FILE)
 
       if (!receipt) {
-        let classification: VerifiedAddonPackage['classification'] = 'unknown'
-        const declaredTier = metadata.success.tier
-
-        if (
-          this.addonPackageVerificationConfiguration
-            .allowUnsignedDevelopmentAddons &&
-          declaredTier !== undefined
-        ) {
-          classification = declaredTier
-        }
-
         return Either.success({
-          classification,
+          classification: 'unknown',
           fingerprint,
           addonId,
           version,

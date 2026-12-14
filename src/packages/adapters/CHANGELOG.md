@@ -1,5 +1,11 @@
 # @rastrokit/adapters
 
+## 1.6.5
+
+### Patch Changes
+
+- 8832270: Require a valid catalog receipt to load an addon without a Plus license in distributed desktop builds. Treat unsigned packages as unknown and require Plus access and approval.
+
 ## 1.6.4
 
 ### Patch Changes

@@ -62,8 +62,8 @@ async function duplicateWithMarker(page: Page, marker: string) {
     .toBe(1)
 }
 
-test.describe('E2E - Exclusão de Apontamentos (Remoção Local e Persistência)', () => {
-  test('deve excluir apontamento existente e garantir persistência pós-reload', async ({
+test.describe('E2E - Exclusão de Entradas de Tempo (Remoção Local e Persistência)', () => {
+  test('deve excluir entrada de tempo existente e garantir persistência pós-reload', async ({
     page,
   }) => {
     const workspaceLink = page.locator('nav a[href*="/workspaces/"]').first()

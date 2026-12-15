@@ -178,7 +178,7 @@ export function useTimeEntriesQuery({
           return 'Falha ao sincronizar com o provedor remoto'
         }
         if (s.lastPushResult === 'error') {
-          return 'Falha ao enviar apontamentos para o provedor remoto'
+          return 'Falha ao enviar entradas de tempo para o provedor remoto'
         }
       }
     }

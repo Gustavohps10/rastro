@@ -83,7 +83,7 @@ const COLLECTION_LABELS: Record<'metadata' | 'tasks' | 'timeEntries', string> =
   {
     metadata: 'Metadados',
     tasks: 'Tarefas',
-    timeEntries: 'Apontamentos',
+    timeEntries: 'Entradas de Tempo',
   }
 
 function resolveConnectionSourceName(conn: {
@@ -184,7 +184,7 @@ export function AddonsDiagnosticsDrawer({
                         Conflitos Detectados ({conflictCount})
                       </div>
                       <div className="text-muted-foreground text-[11px]">
-                        Há apontamentos concorrentes para mesclar.
+                        Há entradas de tempo concorrentes para mesclar.
                       </div>
                     </div>
                   </div>

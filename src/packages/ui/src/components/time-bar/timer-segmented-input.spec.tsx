@@ -176,7 +176,7 @@ describe('TimerSegmentedInput (Stacked Vertical Time Segments)', () => {
     fireEvent.blur(container, { relatedTarget: null })
 
     expect(handleError).toHaveBeenCalledWith(
-      'Não é permitido apontamento zerado.',
+      'Não é permitida entrada de tempo zerado.',
     )
     expect(handleChange).not.toHaveBeenCalled()
   })

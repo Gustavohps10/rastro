@@ -105,7 +105,7 @@ async function flushReplication(page: Page) {
   }
 }
 
-test.describe('E2E - Reconciliação não pode excluir apontamentos remotos', () => {
+test.describe('E2E - Reconciliação não pode excluir entradas de tempo remotos', () => {
   for (const fault of faults) {
     test(fault.name, async ({ page }, testInfo) => {
       await openWorkspace(page)

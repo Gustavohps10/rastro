@@ -15,7 +15,7 @@ test.describe('E2E - Auto-Healing de Schema do Banco Local / Reset (STR-05)', ()
     )
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 3. Valida e contabiliza os apontamentos iniciais carregados
+    // 3. Valida e contabiliza as entradas de tempo iniciais carregados
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -42,7 +42,7 @@ test.describe('E2E - Auto-Healing de Schema do Banco Local / Reset (STR-05)', ()
     // 7. Valida que o aplicativo recria o banco do zero e retorna com sucesso para "synced"
     await expect(syncIndicator).toBeVisible({ timeout: 35000 })
 
-    // 8. Valida que todos os apontamentos foram completamente reconstituídos do servidor
+    // 8. Valida que todos as entradas de tempo foram completamente reconstituídos do servidor
     await expect(actionTriggers).toHaveCount(initialCount, {
       timeout: 15000,
     })

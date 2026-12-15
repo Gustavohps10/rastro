@@ -1162,7 +1162,7 @@ export function Punch() {
             <div className="border-border/60 bg-muted/20 flex flex-col gap-2 rounded-md border px-3 py-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">
-                  Apontamento do dia
+                  Entrada de Tempo do dia
                   {activeDayEntryCount > 0 && (
                     <span className="ms-1">
                       ({activeDayEntryCount}{' '}

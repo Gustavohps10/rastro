@@ -233,7 +233,7 @@ describe('TB-001 & TB-002: TimeEntries & Popover Readiness & Sync Blocking', () 
       renderTimeEntriesWithState()
 
       // O skeleton bloqueante NÃO deve ocultar as tabelas de dias após a consulta local resolver
-      // O usuário deve poder visualizar a estrutura dos dias e adicionar apontamentos
+      // O usuário deve poder visualizar a estrutura dos dias e adicionar entradas de tempo
       const tables = await screen.findAllByRole('table')
       expect(tables.length).toBeGreaterThan(0)
       expect(
@@ -243,7 +243,7 @@ describe('TB-001 & TB-002: TimeEntries & Popover Readiness & Sync Blocking', () 
       // O banner que empurrava o conteúdo da página para baixo não deve existir
       expect(
         screen.queryByText(
-          /Sincronizando apontamentos do período com as fontes remotas.../i,
+          /Sincronizanda entrada de tempos do período com as fontes remotas.../i,
         ),
       ).toBeNull()
     } finally {

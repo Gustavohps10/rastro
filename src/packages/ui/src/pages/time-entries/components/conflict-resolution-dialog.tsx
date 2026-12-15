@@ -215,7 +215,9 @@ export function GlobalConflictResolutionDialog() {
     try {
       const doc = await db.timeEntries.findOne(currentEntry.id).exec()
       if (!doc) {
-        toast.error('Apontamento não encontrado para resolução de conflito')
+        toast.error(
+          'Entrada de Tempo não encontrado para resolução de conflito',
+        )
         return
       }
 

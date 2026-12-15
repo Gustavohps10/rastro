@@ -321,7 +321,7 @@ export function TimeEntriesTimesheetView({
     setDayDetailsOpen(true)
   }
 
-  // Click on "+ Novo Apontamento" on the top of the timesheet: opens modal and adds a new entry
+  // Click on "+ Nova Entrada de Tempo" on the top of the timesheet: opens modal and adds a new entry
   const handleOpenAddEntry = () => {
     const today = new Date()
     const targetDay = weekDays.some((d) => isSameDay(d, today))
@@ -769,7 +769,7 @@ export function TimeEntriesTimesheetView({
               </div>
             )}
 
-            {/* Action: + Novo Apontamento */}
+            {/* Action: + Nova Entrada de Tempo */}
             <Button
               size="sm"
               className={cn(
@@ -779,7 +779,7 @@ export function TimeEntriesTimesheetView({
               onClick={handleOpenAddEntry}
             >
               <Plus className={cn('size-3.5', compact && 'size-3')} />
-              <span>Novo Apontamento</span>
+              <span>Nova Entrada de Tempo</span>
             </Button>
 
             {/* Week Navigator */}
@@ -851,7 +851,7 @@ export function TimeEntriesTimesheetView({
                       <div
                         className="hover:text-primary flex cursor-pointer flex-col items-center py-0.5 transition-colors"
                         onClick={() => handleDayHeaderClick(day)}
-                        title="Ver apontamentos deste dia"
+                        title="Ver entradas de tempo deste dia"
                       >
                         <span
                           className={cn(
@@ -897,10 +897,10 @@ export function TimeEntriesTimesheetView({
                       </div>
                       <div>
                         <p className="text-foreground text-sm font-semibold">
-                          Nenhum apontamento nesta semana
+                          Nenhuma entrada de tempo nesta semana
                         </p>
                         <p className="text-muted-foreground mt-0.5 text-xs">
-                          Inicie um apontamento para visualizar a matriz
+                          Inicie uma entrada de tempo para visualizar a matriz
                           consolidada
                         </p>
                       </div>
@@ -911,7 +911,7 @@ export function TimeEntriesTimesheetView({
                           onClick={handleOpenAddEntry}
                         >
                           <Plus className="size-3.5" />
-                          <span>Adicionar Apontamento</span>
+                          <span>Adicionar Entrada de Tempo</span>
                         </Button>
                         <Button
                           variant="outline"
@@ -964,7 +964,7 @@ export function TimeEntriesTimesheetView({
                               isDayToday && 'bg-primary/5',
                               'hover:bg-primary/10 hover:shadow-inner',
                             )}
-                            title={`Editar apontamentos de "${row.taskTitle}" neste dia`}
+                            title={`Editar entradas de tempo de "${row.taskTitle}" neste dia`}
                           >
                             <div
                               className={cn(
@@ -1020,7 +1020,7 @@ export function TimeEntriesTimesheetView({
                                           </span>
                                           <span className="truncate">
                                             {e.comments ||
-                                              'Apontamento de horas'}
+                                              'Entrada de Tempo de horas'}
                                           </span>
                                         </div>
                                       ))}
@@ -1143,7 +1143,7 @@ export function TimeEntriesTimesheetView({
                           )}
                       </div>
                     ) : (
-                      <span>Apontamentos</span>
+                      <span>Entradas de Tempo</span>
                     )}
                   </DialogTitle>
                   <DialogDescription className="mt-0.5 text-xs">
@@ -1155,8 +1155,8 @@ export function TimeEntriesTimesheetView({
                       </span>
                     )}
                     {selectedTaskFocus
-                      ? ' • Exibindo somente apontamentos desta tarefa'
-                      : ' • Gerencie, edite ou adicione apontamentos'}
+                      ? ' • Exibindo somente entradas de tempo desta tarefa'
+                      : ' • Gerencie, edite ou adicione entradas de tempo'}
                   </DialogDescription>
                 </div>
 

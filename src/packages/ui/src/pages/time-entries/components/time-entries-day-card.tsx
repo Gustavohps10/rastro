@@ -31,7 +31,9 @@ interface TimeEntriesDayCardProps {
   onAcceptAllSuggestions?: (rows: SuggestionRow[]) => void
   onDismissAllSuggestions?: (rows: SuggestionRow[]) => void
   onAddNewEntry?: (day: Date) => void
+  onRowClick?: (row: SuggestionRow) => void
   onRowDoubleClick?: (row: SuggestionRow) => void
+  focusedRowId?: string | null
   compact?: boolean
 }
 
@@ -48,7 +50,9 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
   onAcceptAllSuggestions,
   onDismissAllSuggestions,
   onAddNewEntry,
+  onRowClick,
   onRowDoubleClick,
+  focusedRowId,
   compact = false,
 }: TimeEntriesDayCardProps) {
   const dayEntries: SuggestionRow[] = useMemo(() => {
@@ -118,7 +122,7 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
           compact ? 'gap-1 pb-1' : 'gap-2 pb-3',
         )}
       >
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <h3
             className={cn(
               'font-semibold tracking-tight',
@@ -135,10 +139,27 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
           >
             {format(day, 'dd/MM/yyyy')}
           </span>
+          {onAddNewEntry && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              data-testid={`day-add-entry-btn-${format(day, 'yyyy-MM-dd')}`}
+              className={cn(
+                'text-primary h-6 gap-1 px-1.5 text-[11px] font-semibold',
+                compact && 'h-5 px-1 text-[10px]',
+              )}
+              onClick={() => onAddNewEntry(day)}
+              title="Adicionar nova entrada de tempo"
+            >
+              <Plus className={cn(compact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
+              <span>Adicionar</span>
+            </Button>
+          )}
           {isPulling && (
             <span
               className="relative flex h-2 w-2"
-              title="Sincronizando apontamentos..."
+              title="Sincronizanda entrada de tempos..."
             >
               <span className="bg-primary absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" />
               <span className="bg-primary relative inline-flex h-2 w-2 rounded-full" />
@@ -147,19 +168,6 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {onAddNewEntry && (
-            <Button
-              variant="link"
-              size="sm"
-              className={cn(compact && 'h-5 px-1 text-[11px]')}
-              onClick={() => onAddNewEntry(day)}
-              title="Adicionar novo apontamento"
-            >
-              <Plus className={cn(compact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
-              <span>Adicionar</span>
-            </Button>
-          )}
-
           <Badge
             variant={totalDaySeconds > 0 ? 'secondary' : 'outline'}
             className={cn(
@@ -195,7 +203,9 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
         data={groupedData}
         expanded={expandedRows}
         onExpandedChange={onExpandedChange}
+        onRowClick={onRowClick}
         onRowDoubleClick={onRowDoubleClick}
+        focusedRowId={focusedRowId}
         compact={compact}
         getRowClassName={(row, depth) => {
           const isGroup = (row.subRows?.length ?? 0) > 1
@@ -217,12 +227,12 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
             return 'bg-muted/40 hover:bg-muted/60 dark:bg-muted/30 dark:hover:bg-muted/50 font-semibold border-y border-border/60 transition-colors'
           }
 
-          // 2. Apontamento Rodando
+          // 2. Entrada de Tempo Rodando
           if (row.timeStatus === 'running') {
             return 'bg-primary/10 dark:bg-primary/15 border-l-4 border-l-primary font-medium hover:bg-primary/15 transition-colors shadow-xs'
           }
 
-          // 3. Apontamento Pausado
+          // 3. Entrada de Tempo Pausado
           if (row.timeStatus === 'paused') {
             return 'bg-amber-500/10 dark:bg-amber-500/15 border-l-4 border-l-amber-500 font-medium hover:bg-amber-500/15 transition-colors shadow-xs'
           }
@@ -237,7 +247,7 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
             return 'bg-background/40 hover:bg-muted/20 text-muted-foreground/90 transition-colors'
           }
 
-          // 5. Apontamento Único (registro único para tarefa, depth === 0)
+          // 5. Entrada de Tempo Único (registro único para tarefa, depth === 0)
           // Destaque alinhado à linha mestre, diferenciando com clareza das sublinhas
           return 'bg-muted/25 hover:bg-muted/45 dark:bg-muted/20 dark:hover:bg-muted/35 font-medium border-y border-border/40 transition-colors'
         }}

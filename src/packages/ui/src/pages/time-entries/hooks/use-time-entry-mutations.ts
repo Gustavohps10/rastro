@@ -390,7 +390,7 @@ export function useTimeEntryMutations(
           }
 
           if (resolvedTimeSpent <= 0) {
-            toast.error('A duração do apontamento deve ser maior que 0')
+            toast.error('A duração da entrada de tempo deve ser maior que 0')
             return
           }
 
@@ -484,7 +484,7 @@ export function useTimeEntryMutations(
             newEntry.syncStatus === 'pending_push'
           ) {
             forceSync(newEntry.connectionInstanceId, 'push').catch((err) => {
-              console.error('Erro ao sincronizar novo apontamento:', err)
+              console.error('Erro ao sincronizar nova entrada de tempo:', err)
             })
           }
 
@@ -497,7 +497,7 @@ export function useTimeEntryMutations(
         const doc = await db.timeEntries.findOne(rowUid).exec()
 
         if (!doc) {
-          toast.error('Apontamento não encontrado para salvar')
+          toast.error('Entrada de Tempo não encontrado para salvar')
           return
         }
 
@@ -527,7 +527,7 @@ export function useTimeEntryMutations(
             ? changes.timeSpent
             : docJson.timeSpent
         if (finalTimeSpent <= 0) {
-          toast.error('A duração do apontamento deve ser maior que 0')
+          toast.error('A duração da entrada de tempo deve ser maior que 0')
           return
         }
 
@@ -611,7 +611,10 @@ export function useTimeEntryMutations(
           updatedJson.syncStatus === 'pending_push'
         ) {
           forceSync(updatedJson.connectionInstanceId, 'push').catch((err) => {
-            console.error('Erro ao sincronizar apontamento atualizado:', err)
+            console.error(
+              'Erro ao sincronizar entrada de tempo atualizado:',
+              err,
+            )
           })
         }
 
@@ -1048,8 +1051,8 @@ export function useTimeEntryMutations(
           bridge.events.emit('time-entry:sync', updatedJson)
         }
       } catch (err) {
-        console.error('Erro ao atualizar apontamento diretamente:', err)
-        toast.error('Erro ao atualizar apontamento')
+        console.error('Erro ao atualizar entrada de tempo diretamente:', err)
+        toast.error('Erro ao atualizar entrada de tempo')
       }
     },
     [db, queryClient, bridge, activeTimeEntry, setActive],
@@ -1123,13 +1126,13 @@ export function useTimeEntryMutations(
       try {
         const doc = await db.timeEntries.findOne(rowId).exec()
         if (!doc) {
-          toast.error('Apontamento não encontrado para nova tentativa')
+          toast.error('Entrada de Tempo não encontrado para nova tentativa')
           return
         }
 
         const currentData = doc.toMutableJSON()
         if (currentData.syncStatus !== 'ambiguous') {
-          toast.error('O estado do apontamento mudou. Atualize a lista.')
+          toast.error('O estado da entrada de tempo mudou. Atualize a lista.')
           return
         }
 
@@ -1144,7 +1147,7 @@ export function useTimeEntryMutations(
         const updatedData = recreation.success
         if (!updatedData) return
         if (updatedData.syncStatus !== 'pending_push') {
-          toast.error('O estado do apontamento mudou. Atualize a lista.')
+          toast.error('O estado da entrada de tempo mudou. Atualize a lista.')
           return
         }
 
@@ -1163,7 +1166,7 @@ export function useTimeEntryMutations(
         )
         if (forceSync) await forceSync(updatedData.connectionInstanceId, 'push')
       } catch (error) {
-        console.error('Erro ao tentar criar apontamento novamente:', error)
+        console.error('Erro ao tentar criar entrada de tempo novamente:', error)
         toast.error('Não foi possível iniciar a nova tentativa de criação')
       }
     },

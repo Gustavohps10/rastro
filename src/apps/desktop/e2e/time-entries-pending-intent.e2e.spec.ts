@@ -512,7 +512,7 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
     await indicator.click()
     await page
       .getByRole('dialog')
-      .getByText('Apontamentos', { exact: true })
+      .getByText('Entradas de Tempo', { exact: true })
       .locator('..')
       .locator('.cursor-help')
       .hover()
@@ -566,7 +566,7 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
     await expectSyncStatus(page, 'synced')
   })
 
-  test('pull atualiza um apontamento sincronizado sem nenhuma edição local', async ({
+  test('pull atualiza uma entrada de tempo sincronizado sem nenhuma edição local', async ({
     page,
   }) => {
     await openWorkspace(page)
@@ -601,7 +601,7 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
     await indicator.click()
     await page
       .getByRole('dialog')
-      .getByText('Apontamentos', { exact: true })
+      .getByText('Entradas de Tempo', { exact: true })
       .locator('..')
       .locator('.cursor-help')
       .hover()

@@ -28,8 +28,8 @@ export function getTaskConnectionOption(
   connection: TaskConnectionIdentity,
 ): TaskConnectionOption {
   let label: string | undefined
-  if (connection.addon?.name.trim()) label = connection.addon.name
   if (connection.identityName?.trim()) label = connection.identityName
+  if (connection.addon?.name.trim()) label = connection.addon.name
 
   if (!label) {
     return {
@@ -40,8 +40,8 @@ export function getTaskConnectionOption(
   }
 
   const details: string[] = []
-  if (connection.addon?.name && connection.addon.name !== label)
-    details.push(connection.addon.name)
+  if (connection.identityName && connection.identityName !== label)
+    details.push(connection.identityName)
   if (
     connection.memberName &&
     connection.memberName !== label &&

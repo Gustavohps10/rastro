@@ -4,7 +4,7 @@ export function TimeEntriesLoading() {
   return (
     <div
       role="status"
-      aria-label="Carregando apontamentos"
+      aria-label="Carreganda entrada de tempos"
       aria-busy="true"
       className="flex flex-col gap-3 p-3"
     >

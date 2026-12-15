@@ -62,7 +62,7 @@ export function WorkspaceEntry({
           <p className="text-muted-foreground text-sm">
             {hasWorkspaces
               ? 'Abra um workspace para continuar.'
-              : 'Crie um workspace para registrar seus apontamentos.'}
+              : 'Crie um workspace para registrar suas entradas de tempo.'}
           </p>
           {hasDrafts && (
             <p className="text-muted-foreground text-sm">

@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/electron-fixture'
 import { syncStatusIndicator } from './fixtures/sync-status'
 
-test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)', () => {
+test.describe('E2E - Duplicação de Entradas de Tempo (Ghost Mode e Persistência)', () => {
   test('deve criar rascunho em Ghost Mode e descartar ao clicar em Cancelar', async ({
     page,
   }) => {
@@ -14,7 +14,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-    // 3. Aguarda a estabilização completa dos apontamentos carregados
+    // 3. Aguarda a estabilização completa das entradas de tempo carregados
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -23,7 +23,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     const initialCount = await actionTriggers.count()
     expect(initialCount).toBeGreaterThan(0)
 
-    // 4. Abre o menu de contexto do primeiro apontamento e clica em "Duplicar"
+    // 4. Abre o menu de contexto do primeiro entrada de tempo e clica em "Duplicar"
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -51,7 +51,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     await expect(actionTriggers).toHaveCount(initialCount)
   })
 
-  test('deve duplicar apontamento, salvar e garantir persistência intacta pós-reload', async ({
+  test('deve duplicar entrada de tempo, salvar e garantir persistência intacta pós-reload', async ({
     page,
   }) => {
     // 1. Navega para o primeiro workspace configurado
@@ -63,7 +63,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-    // 3. Aguarda a estabilização completa dos apontamentos carregados
+    // 3. Aguarda a estabilização completa das entradas de tempo carregados
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -72,7 +72,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     const initialCount = await actionTriggers.count()
     expect(initialCount).toBeGreaterThan(0)
 
-    // 4. Duplica o primeiro apontamento existente
+    // 4. Duplica o primeiro entrada de tempo existente
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -104,7 +104,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     await expect(actionTriggers).toHaveCount(initialCount + 1)
   })
 
-  test('deve suportar múltiplos apontamentos simultâneos em Ghost Mode sem colisão de estado (STR-06)', async ({
+  test('deve suportar múltiplas entradas de tempo simultâneos em Ghost Mode sem colisão de estado (STR-06)', async ({
     page,
   }) => {
     // 1. Navega para o primeiro workspace configurado
@@ -116,7 +116,7 @@ test.describe('E2E - Duplicação de Apontamentos (Ghost Mode e Persistência)',
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 3. Aguarda a listagem de apontamentos
+    // 3. Aguarda a listagem de entradas de tempo
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )

@@ -140,10 +140,10 @@ describe('TaskPopover - Activity selection and remote constraints', () => {
     )
     fireEvent.click(screen.getByText('Abrir Detalhes'))
     const details = screen.getByRole('group', {
-      name: 'Detalhes do apontamento',
+      name: 'Detalhes da entrada de tempo',
     })
     const comment = screen.getByRole('textbox', {
-      name: 'Comentário do apontamento',
+      name: 'Comentário da entrada de tempo',
     })
     expect(details).toContainElement(comment)
     expect(comment.tagName).toBe('TEXTAREA')

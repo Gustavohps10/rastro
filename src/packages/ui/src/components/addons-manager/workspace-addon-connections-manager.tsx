@@ -903,8 +903,8 @@ export function WorkspaceAddonConnectionsManager({
               <strong className="text-foreground">
                 {disconnectTarget?.connection.name}
               </strong>
-              ? Os apontamentos e sincronizações automáticas serão interrompidos
-              até que ela seja conectada novamente.
+              ? Os entradas de tempo e sincronizações automáticas serão
+              interrompidos até que ela seja conectada novamente.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -962,17 +962,17 @@ export function WorkspaceAddonConnectionsManager({
                           <p className="font-semibold">
                             Atenção: esta instância possui {pendingCount}{' '}
                             {pendingCount === 1
-                              ? 'apontamento local pendente'
-                              : 'apontamentos locais pendentes'}
+                              ? 'entrada de tempo local pendente'
+                              : 'entradas de tempo locais pendentes'}
                             {hasConflicts
                               ? ' (incluindo conflitos não resolvidos)'
                               : ''}
                             .
                           </p>
                           <p className="mt-1 text-[11px] opacity-90">
-                            Ao confirmar, todos os dados locais e apontamentos
-                            não sincronizados serão permanentemente descartados
-                            e excluídos do seu dispositivo.
+                            Ao confirmar, todos os dados locais e entradas de
+                            tempo não sincronizados serão permanentemente
+                            descartados e excluídos do seu dispositivo.
                           </p>
                         </div>
                       </div>

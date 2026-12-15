@@ -103,7 +103,7 @@ export const TimerSegmentedInput = memo(function TimerSegmentedInput({
 
       if (total < min) {
         setInvalid(true)
-        onError?.('Não é permitido apontamento zerado.')
+        onError?.('Não é permitida entrada de tempo zerado.')
         return
       }
       if (total > max) {

@@ -43,7 +43,7 @@ export const AGENT_CONTEXT_PARAMETERS: readonly AgentContextParameter[] = [
   {
     token: '{{entries}}',
     label: 'Entries',
-    description: 'Apontamentos já registrados ou em andamento no dia',
+    description: 'Entradas de Tempo já registrados ou em andamento no dia',
     example: '[{"taskId":"81023","seconds":1800,"status":"synced"}]',
   },
 ]
@@ -116,7 +116,8 @@ export function createDefaultActions(
     {
       id: 'day-close',
       name: 'Fechar dia',
-      description: 'Analisa Observar + tarefas e gera sugestões de apontamento',
+      description:
+        'Analisa Observar + tarefas e gera sugestões de entrada de tempo',
       command: 'codex',
       prompt: readDayClosePrompt(workspaceId) || DEFAULT_DAY_CLOSE_PROMPT,
       isBuiltin: true,

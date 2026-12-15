@@ -102,7 +102,7 @@ export function TimeEntryRowActions({
             e.stopPropagation()
             onSave()
           }}
-          title="Salvar apontamento"
+          title="Salvar entrada de tempo"
           data-testid="time-entry-save-btn"
         >
           <Save className="h-3.5 w-3.5" />
@@ -157,7 +157,7 @@ export function TimeEntryRowActions({
               compact ? 'h-6.5 w-6.5' : 'h-7 w-7',
             )}
             onClick={() => onPauseTimer(row)}
-            title="Pausar Apontamento"
+            title="Pausar Entrada de Tempo"
             data-testid="time-entry-pause-btn"
           >
             <Pause
@@ -177,7 +177,7 @@ export function TimeEntryRowActions({
               compact ? 'h-6.5 w-6.5' : 'h-7 w-7',
             )}
             onClick={() => onStopTimer(row)}
-            title="Parar Apontamento"
+            title="Parar Entrada de Tempo"
             data-testid="time-entry-stop-btn"
           >
             <Square
@@ -220,7 +220,7 @@ export function TimeEntryRowActions({
               compact ? 'h-6.5 w-6.5' : 'h-7 w-7',
             )}
             onClick={() => onResumeTimer(row)}
-            title="Continuar Apontamento"
+            title="Continuar Entrada de Tempo"
             data-testid="time-entry-resume-btn"
           >
             <Play
@@ -240,7 +240,7 @@ export function TimeEntryRowActions({
               compact ? 'h-6.5 w-6.5' : 'h-7 w-7',
             )}
             onClick={() => onStopTimer(row)}
-            title="Parar Apontamento"
+            title="Parar Entrada de Tempo"
             data-testid="time-entry-stop-btn"
           >
             <Square

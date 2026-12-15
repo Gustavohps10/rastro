@@ -112,6 +112,7 @@ export interface TaskPopoverProps {
   isRemote?: boolean
   title?: string
   hideComment?: boolean
+  hideDetails?: boolean
   getTestId?: (task: SyncTaskRxDBDTO) => string
   tasks?: SyncTaskRxDBDTO[]
   loadingTasks?: boolean
@@ -138,6 +139,7 @@ export function TaskPopover({
   className,
   title,
   hideComment = false,
+  hideDetails = false,
   getTestId,
   tasks: propTasks,
   loadingTasks: propLoadingTasks,
@@ -677,6 +679,12 @@ export function TaskPopover({
           sideOffset={sideOffset}
           align={align}
           data-no-drag
+          onOpenAutoFocus={(event) => {
+            if (!hideDetails) return
+
+            event.preventDefault()
+            searchInputRef.current?.focus()
+          }}
           onPointerDownOutside={(event) => {
             const originalTarget =
               event.detail?.originalEvent?.target ?? event.target
@@ -714,7 +722,7 @@ export function TaskPopover({
             }
           }}
           className={cn(
-            'border-border/50 bg-card flex max-h-[var(--radix-popover-content-available-height)] w-[460px] max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-hidden rounded-lg border p-3 shadow-xl backdrop-blur-md',
+            'border-border/50 bg-card flex max-h-[var(--radix-popover-content-available-height)] w-[460px] max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-hidden overscroll-contain rounded-lg border p-3 shadow-xl backdrop-blur-md',
             className,
           )}
         >
@@ -778,141 +786,144 @@ export function TaskPopover({
               />
             </div>
 
-            {/* 2. Detalhes do apontamento */}
-            <div
-              role="group"
-              aria-label="Detalhes do apontamento"
-              className="flex shrink-0 flex-col"
-            >
+            {/* 2. Detalhes da entrada de tempo */}
+            {!hideDetails && (
               <div
-                className={cn(
-                  'grid grid-cols-1 gap-2.5',
-                  !hideComment && 'min-[440px]:grid-cols-[145px_minmax(0,1fr)]',
-                )}
+                role="group"
+                aria-label="Detalhes da entrada de tempo"
+                className="flex shrink-0 flex-col"
               >
-                <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
-                  <span className="text-muted-foreground text-[11px]">
-                    Atividade
-                  </span>
-                  <Select
-                    value={selectedActivity || (isRemote ? '' : '__NONE__')}
-                    onValueChange={(val) => {
-                      if (val === '__NONE__') {
-                        if (!isRemote) setSelectedActivity('')
-                        return
-                      }
-                      setSelectedActivity(val)
-                    }}
-                  >
-                    <SelectTrigger
-                      disabled={
-                        metadataActivitiesQuery.isLoading &&
-                        propActivities === undefined
-                      }
-                      size="sm"
-                      aria-label="Atividade"
-                      className="border-input/40 h-8 w-full text-xs font-medium"
-                    >
-                      {metadataActivitiesQuery.isLoading &&
-                        propActivities === undefined && (
-                          <Skeleton className="h-4 w-24" />
-                        )}
-                      {(!metadataActivitiesQuery.isLoading ||
-                        propActivities !== undefined) && (
-                        <SelectValue placeholder="Selecione..." />
-                      )}
-                    </SelectTrigger>
-                    <SelectContent
-                      onCloseAutoFocus={(event) => {
-                        event.preventDefault()
-                        searchInputRef.current?.focus()
-                      }}
-                    >
-                      {!isRemote && (
-                        <SelectItem
-                          value="__NONE__"
-                          className="text-muted-foreground text-xs italic"
-                        >
-                          <span className="flex items-center gap-2">
-                            <CircleDashed className="text-muted-foreground h-3.5 w-3.5" />
-                            <span>Sem atividade</span>
-                          </span>
-                        </SelectItem>
-                      )}
-                      {activities.map((act) => {
-                        let resolved = resolveEntityMapping(
-                          act,
-                          'activity',
-                          mappings,
-                        )
-                        const localActivity =
-                          metadataActivitiesQuery.data?.find(
-                            (item) => item.id === act.id,
-                          )
-                        if (!selectedConnectionId && localActivity) {
-                          resolved = {
-                            icon: localActivity.icon,
-                            badgeColor: localActivity.colors.badge,
-                            backgroundColor: localActivity.colors.background,
-                            textColor: localActivity.colors.text,
-                          }
-                        }
-                        return (
-                          <SelectItem
-                            key={act.id}
-                            value={act.id}
-                            className="text-xs"
-                          >
-                            <span className="flex items-center gap-2">
-                              {resolved.icon && (
-                                <DynamicIcon
-                                  name={resolved.icon}
-                                  color={resolved.badgeColor}
-                                  className="h-3.5 w-3.5"
-                                />
-                              )}
-                              <span>{act.name}</span>
-                            </span>
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
-                </label>
-                {!hideComment && (
+                <div
+                  className={cn(
+                    'grid grid-cols-1 gap-2.5',
+                    !hideComment &&
+                      'min-[440px]:grid-cols-[145px_minmax(0,1fr)]',
+                  )}
+                >
                   <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
                     <span className="text-muted-foreground text-[11px]">
-                      Comentário
+                      Atividade
                     </span>
-                    <Textarea
-                      data-testid="time-entry-popover-comment-input"
-                      value={localDescription}
-                      onFocus={() => {
-                        isDescriptionFocusedRef.current = true
+                    <Select
+                      value={selectedActivity || (isRemote ? '' : '__NONE__')}
+                      onValueChange={(val) => {
+                        if (val === '__NONE__') {
+                          if (!isRemote) setSelectedActivity('')
+                          return
+                        }
+                        setSelectedActivity(val)
                       }}
-                      onChange={(e) => {
-                        e.currentTarget.setAttribute('value', e.target.value)
-                        setLocalDescription(e.target.value)
-                      }}
-                      onBlur={() => {
-                        isDescriptionFocusedRef.current = false
-                        commitDescription()
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter' || e.shiftKey) return
-                        e.preventDefault()
-                        commitDescription()
-                        handleCommitAndClose()
-                      }}
-                      placeholder="Descreva o trabalho realizado..."
-                      rows={1}
-                      aria-label="Comentário do apontamento"
-                      className="border-input/40 h-8 max-h-8 min-h-8 w-full resize-none overflow-y-auto px-3 py-1.5 text-xs leading-4 focus-visible:ring-1 md:text-xs"
-                    />
+                    >
+                      <SelectTrigger
+                        disabled={
+                          metadataActivitiesQuery.isLoading &&
+                          propActivities === undefined
+                        }
+                        size="sm"
+                        aria-label="Atividade"
+                        className="border-input/40 h-8 w-full text-xs font-medium"
+                      >
+                        {metadataActivitiesQuery.isLoading &&
+                          propActivities === undefined && (
+                            <Skeleton className="h-4 w-24" />
+                          )}
+                        {(!metadataActivitiesQuery.isLoading ||
+                          propActivities !== undefined) && (
+                          <SelectValue placeholder="Selecione..." />
+                        )}
+                      </SelectTrigger>
+                      <SelectContent
+                        onCloseAutoFocus={(event) => {
+                          event.preventDefault()
+                          searchInputRef.current?.focus()
+                        }}
+                      >
+                        {!isRemote && (
+                          <SelectItem
+                            value="__NONE__"
+                            className="text-muted-foreground text-xs italic"
+                          >
+                            <span className="flex items-center gap-2">
+                              <CircleDashed className="text-muted-foreground h-3.5 w-3.5" />
+                              <span>Sem atividade</span>
+                            </span>
+                          </SelectItem>
+                        )}
+                        {activities.map((act) => {
+                          let resolved = resolveEntityMapping(
+                            act,
+                            'activity',
+                            mappings,
+                          )
+                          const localActivity =
+                            metadataActivitiesQuery.data?.find(
+                              (item) => item.id === act.id,
+                            )
+                          if (!selectedConnectionId && localActivity) {
+                            resolved = {
+                              icon: localActivity.icon,
+                              badgeColor: localActivity.colors.badge,
+                              backgroundColor: localActivity.colors.background,
+                              textColor: localActivity.colors.text,
+                            }
+                          }
+                          return (
+                            <SelectItem
+                              key={act.id}
+                              value={act.id}
+                              className="text-xs"
+                            >
+                              <span className="flex items-center gap-2">
+                                {resolved.icon && (
+                                  <DynamicIcon
+                                    name={resolved.icon}
+                                    color={resolved.badgeColor}
+                                    className="h-3.5 w-3.5"
+                                  />
+                                )}
+                                <span>{act.name}</span>
+                              </span>
+                            </SelectItem>
+                          )
+                        })}
+                      </SelectContent>
+                    </Select>
                   </label>
-                )}
+                  {!hideComment && (
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-medium">
+                      <span className="text-muted-foreground text-[11px]">
+                        Comentário
+                      </span>
+                      <Textarea
+                        data-testid="time-entry-popover-comment-input"
+                        value={localDescription}
+                        onFocus={() => {
+                          isDescriptionFocusedRef.current = true
+                        }}
+                        onChange={(e) => {
+                          e.currentTarget.setAttribute('value', e.target.value)
+                          setLocalDescription(e.target.value)
+                        }}
+                        onBlur={() => {
+                          isDescriptionFocusedRef.current = false
+                          commitDescription()
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter' || e.shiftKey) return
+                          e.preventDefault()
+                          commitDescription()
+                          handleCommitAndClose()
+                        }}
+                        placeholder="Descreva o trabalho realizado..."
+                        rows={1}
+                        aria-label="Comentário da entrada de tempo"
+                        className="border-input/40 h-8 max-h-8 min-h-8 w-full resize-none overflow-y-auto px-3 py-1.5 text-xs leading-4 focus-visible:ring-1 md:text-xs"
+                      />
+                    </label>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 3. Tarefas: Header + Busca compacta sem borda + Resultados */}
             <div className="border-border/30 bg-muted/10 flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border">

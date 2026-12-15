@@ -63,7 +63,8 @@ export function GeneralSettingsTab() {
               Formato de Exibição de Horas
             </h4>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              Padrão para exibição de horários em apontamentos e relatórios.
+              Padrão para exibição de horários em entradas de tempo e
+              relatórios.
             </p>
           </div>
           <div className="shrink-0">
@@ -83,11 +84,11 @@ export function GeneralSettingsTab() {
         <div className="border-border/40 flex items-center justify-between gap-4 border-b py-3.5">
           <div className="min-w-0 flex-1">
             <h4 className="text-foreground text-sm font-medium">
-              Confirmar Exclusão de Apontamentos
+              Confirmar Exclusão de Entradas de Tempo
             </h4>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              Exibir caixa de confirmação antes de remover qualquer apontamento
-              de tempo.
+              Exibir caixa de confirmação antes de remover qualquer entrada de
+              tempo de tempo.
             </p>
           </div>
           <div className="shrink-0">

@@ -64,7 +64,7 @@ export const TimerOverview = memo(function TimerOverview({
           variant="ghost"
           size="icon"
           data-testid="timerbar-overview-button"
-          title="Apontamentos e Visão de Tempo"
+          title="Entradas de Tempo e Visão de Tempo"
           className={cn(
             'text-muted-foreground hover:text-foreground transition-colors',
             isMini ? 'h-6 w-6 rounded-md' : 'h-7 w-7 rounded-md',
@@ -87,7 +87,7 @@ export const TimerOverview = memo(function TimerOverview({
             </div>
             <div className="flex flex-col">
               <span className="text-foreground text-xs leading-none font-bold">
-                Apontamentos de Horas
+                Entradas de Tempo de Horas
               </span>
               <span className="text-muted-foreground hidden text-[10px] leading-none sm:inline">
                 Lista, semanal e mensal

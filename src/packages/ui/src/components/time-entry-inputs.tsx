@@ -10,7 +10,7 @@ import {
   parse,
   parseISO,
 } from 'date-fns'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -77,6 +77,8 @@ interface TimeEntryInputsProps {
   endDate?: string
   timeSpent: number
   disabled?: boolean
+  locked?: boolean
+  onDoubleClick?: () => void
   onChange: (data: {
     startDate?: string
     endDate?: string
@@ -91,10 +93,32 @@ export const TimeEntryInputs = ({
   endDate,
   timeSpent,
   disabled,
+  locked = false,
+  onDoubleClick,
   onChange,
   className,
   compact = false,
 }: TimeEntryInputsProps) => {
+  const durationInputRef = useRef<HTMLInputElement | null>(null)
+  const pendingDurationFocusRef = useRef(false)
+  const isBlocked = Boolean(disabled || locked)
+
+  useEffect(() => {
+    if (locked || !pendingDurationFocusRef.current) return
+
+    pendingDurationFocusRef.current = false
+    const frame = window.requestAnimationFrame(() => {
+      const input = durationInputRef.current
+      if (!input) return
+
+      input.focus()
+      const firstColon = input.value.indexOf(':')
+      const cursorPos = firstColon >= 0 ? firstColon + 1 : input.value.length
+      input.setSelectionRange(cursorPos, cursorPos)
+    })
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [locked])
   const [localStart, setLocalStart] = useState(toHHMM(startDate))
   const [localEnd, setLocalEnd] = useState(toHHMM(endDate))
   const [localSpent, setLocalSpent] = useState(decimalToHMS(timeSpent))
@@ -215,27 +239,41 @@ export const TimeEntryInputs = ({
 
   return (
     <div
+      data-testid="time-entry-triple-inputs"
+      onDoubleClick={() => {
+        if (!locked || disabled) return
+
+        pendingDurationFocusRef.current = true
+        onDoubleClick?.()
+      }}
       className={cn(
         'inline-flex items-center gap-0.5 rounded border transition-all',
         compact ? 'px-0.5 py-0' : 'px-1 py-0.5',
-        disabled
+        isBlocked
           ? 'border-transparent bg-transparent'
           : hasAnyError
             ? 'bg-destructive/5 border-destructive/40 hover:border-destructive/60'
             : 'bg-muted/20 border-border hover:border-border/80',
+        locked && !disabled && 'cursor-pointer',
         className,
       )}
     >
       <Input
         data-testid="time-entry-start-time-input"
         disabled={disabled}
+        readOnly={locked}
+        tabIndex={locked ? -1 : undefined}
         value={localStart}
-        onFocus={() => setIsFocused(true)}
+        onFocus={() => {
+          if (!locked) setIsFocused(true)
+        }}
         onChange={(e) => {
+          if (locked) return
           handleTextChange(e.target.value, setLocalStart)
           setErrors((p) => ({ ...p, start: false }))
         }}
         onBlur={() => {
+          if (locked) return
           setIsFocused(false)
           validateAndSync(localStart, localEnd, localSpent, 'start')
         }}
@@ -246,6 +284,7 @@ export const TimeEntryInputs = ({
         className={cn(
           'border-none bg-transparent px-0 text-center font-mono focus-visible:ring-0',
           compact ? 'h-4 w-[45px] text-[10px]' : 'h-5 w-[46px] text-[11px]',
+          locked && 'pointer-events-none',
           errors.start ? 'text-destructive font-bold' : 'text-muted-foreground',
         )}
         placeholder="00:00"
@@ -263,13 +302,19 @@ export const TimeEntryInputs = ({
       <Input
         data-testid="time-entry-end-time-input"
         disabled={disabled}
+        readOnly={locked}
+        tabIndex={locked ? -1 : undefined}
         value={localEnd}
-        onFocus={() => setIsFocused(true)}
+        onFocus={() => {
+          if (!locked) setIsFocused(true)
+        }}
         onChange={(e) => {
+          if (locked) return
           handleTextChange(e.target.value, setLocalEnd)
           setErrors((p) => ({ ...p, end: false }))
         }}
         onBlur={() => {
+          if (locked) return
           setIsFocused(false)
           validateAndSync(localStart, localEnd, localSpent, 'end')
         }}
@@ -280,6 +325,7 @@ export const TimeEntryInputs = ({
         className={cn(
           'border-none bg-transparent px-0 text-center font-mono focus-visible:ring-0',
           compact ? 'h-4 w-[45px] text-[10px]' : 'h-5 w-[46px] text-[11px]',
+          locked && 'pointer-events-none',
           errors.end ? 'text-destructive font-bold' : 'text-muted-foreground',
         )}
         placeholder="00:00"
@@ -293,17 +339,24 @@ export const TimeEntryInputs = ({
       />
 
       <Input
+        ref={durationInputRef}
         data-testid="time-entry-duration-input"
         disabled={disabled}
+        readOnly={locked}
+        tabIndex={locked ? -1 : undefined}
         value={localSpent}
-        onFocus={() => setIsFocused(true)}
+        onFocus={() => {
+          if (!locked) setIsFocused(true)
+        }}
         onChange={(e) => {
+          if (locked) return
           handleTextChange(e.target.value, setLocalSpent)
           const parsed = parseFlexTime(e.target.value)
           const isInvalid = parsed === null || parsed <= 0
           setErrors((p) => ({ ...p, spent: isInvalid }))
         }}
         onBlur={() => {
+          if (locked) return
           setIsFocused(false)
           validateAndSync(localStart, localEnd, localSpent, 'spent')
         }}
@@ -314,8 +367,12 @@ export const TimeEntryInputs = ({
         className={cn(
           'border-none bg-transparent px-0 text-center font-mono font-semibold focus-visible:ring-0',
           compact ? 'h-4 w-[68px] text-[10px]' : 'h-5 w-[72px] text-[11px]',
-          isSpentInvalid ? 'text-destructive font-bold' : 'text-primary',
-          disabled && 'text-foreground/60',
+          locked && 'pointer-events-none',
+          isSpentInvalid
+            ? 'text-destructive font-bold'
+            : isBlocked
+              ? 'text-primary/75'
+              : 'text-primary',
         )}
         placeholder="0:00"
       />

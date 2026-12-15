@@ -16,7 +16,11 @@ import {
 } from '@rastrokit/ui/components'
 import { useCurrentWidgetPosition } from '@rastrokit/ui/hooks'
 import { queryClient } from '@rastrokit/ui/lib'
-import { Metrics, TimeEntries } from '@rastrokit/ui/pages'
+import {
+  AnalyticsDashboardPage,
+  AnalyticsLayout,
+  TimeEntries,
+} from '@rastrokit/ui/pages'
 import {
   DataSourceConnectionsProvider,
   EnvironmentProvider,
@@ -548,7 +552,7 @@ function MockSidebar({
       navigate('/workspaces/' + workspaceId + '/time-entries')
       return
     }
-    navigate('/workspaces/' + workspaceId + '/my-metric')
+    navigate('/workspaces/' + workspaceId + '/analytics')
   }
 
   // MODO ÍCONES (Sidebar Colapsada)
@@ -978,9 +982,11 @@ function MockDesktopShell({ workspaceId }: { workspaceId: string }) {
                     element={<TimeEntries />}
                   />
                   <Route
-                    path="/workspaces/:workspaceId/my-metric"
-                    element={<Metrics />}
-                  />
+                    path="/workspaces/:workspaceId/analytics/:pageId?"
+                    element={<AnalyticsLayout />}
+                  >
+                    <Route index element={<AnalyticsDashboardPage />} />
+                  </Route>
                   <Route path="*" element={<TimeEntries />} />
                 </Routes>
               </div>

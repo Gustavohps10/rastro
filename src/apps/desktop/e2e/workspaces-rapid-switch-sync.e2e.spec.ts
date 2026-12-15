@@ -56,7 +56,7 @@ test.describe('E2E - Troca Rápida de Workspaces durante Sincronização (STR-04
     // 8. Valida que o Workspace 1 re-inicializa o banco e o motor de sincronização perfeitamente
     await expect(syncIndicator).toBeVisible({ timeout: 60000 })
 
-    // 9. Valida que os apontamentos do Workspace 1 permanecem íntegros e funcionais
+    // 9. Valida que as entradas de tempo do Workspace 1 permanecem íntegros e funcionais
     await expect(actionTriggers).toHaveCount(initialCountWs1, {
       timeout: 15000,
     })

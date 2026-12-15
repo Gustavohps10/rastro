@@ -62,8 +62,8 @@ export function TimeEntrySuggestionBanner({
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-foreground text-xs font-semibold">
             {count === 1
-              ? '1 sugestão de apontamento gerada por:'
-              : `${count} sugestões de apontamento geradas por:`}
+              ? '1 sugestão de entrada de tempo gerada por:'
+              : `${count} sugestões de entrada de tempo geradas por:`}
           </p>
 
           <div className="flex flex-wrap items-center gap-1.5">

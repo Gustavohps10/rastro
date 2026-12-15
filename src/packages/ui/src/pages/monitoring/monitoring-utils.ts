@@ -462,14 +462,14 @@ export function resolveEntryLabel(
   }
 
   if (timeStatus === 'running') {
-    return 'Apontamento em andamento'
+    return 'Entrada de Tempo em andamento'
   }
 
   if (timeStatus === 'paused') {
-    return 'Apontamento pausado'
+    return 'Entrada de Tempo pausado'
   }
 
-  return 'Apontamento sem tarefa'
+  return 'Entrada de Tempo sem tarefa'
 }
 
 export function resolveAddonVariant(

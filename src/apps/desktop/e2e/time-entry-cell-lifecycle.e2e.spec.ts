@@ -11,7 +11,7 @@ const renamedActivitySchema = z.object({
   name: z.string(),
 })
 
-test('menu aberto mantém identidade quando metadata da atividade muda sem alterar o apontamento', async ({
+test('menu aberto mantém identidade quando metadata da atividade muda sem alterar o entrada de tempo', async ({
   page,
 }) => {
   const workspace = seedWorkspaces.workspaces.find(

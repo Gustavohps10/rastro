@@ -118,8 +118,8 @@ export function SyncStatusCell({
                 Atividade Não Selecionada
               </p>
               <p className="text-muted-foreground text-[10px]">
-                Selecione uma atividade para que o apontamento possa ser enviado
-                ao servidor ao finalizar.
+                Selecione uma atividade para que o entrada de tempo possa ser
+                enviado ao servidor ao finalizar.
               </p>
             </TooltipContent>
           </Tooltip>
@@ -241,7 +241,7 @@ export function SyncStatusCell({
                 Confirmar nova tentativa de criação?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                O servidor pode ter criado o apontamento antes da falha de
+                O servidor pode ter criado o entrada de tempo antes da falha de
                 comunicação. Verifique no servidor remoto se ele não existe.
                 Continue somente se confirmou que a criação não foi concluída;
                 caso contrário, poderá gerar um duplicado.
@@ -280,8 +280,8 @@ export function SyncStatusCell({
               Atividade Pendente
             </p>
             <p className="text-muted-foreground text-[10px]">
-              Selecione uma atividade para sincronizar este apontamento com o
-              servidor remoto.
+              Selecione uma atividade para sincronizar esta entrada de tempo com
+              o servidor remoto.
             </p>
           </TooltipContent>
         </Tooltip>
@@ -306,7 +306,7 @@ export function SyncStatusCell({
           </TooltipTrigger>
           <TooltipContent side="top" className="text-xs">
             <p className="text-[11px] font-semibold">
-              Apontamento Apenas Local
+              Entrada de Tempo Apenas Local
             </p>
             <p className="text-muted-foreground text-[10px]">
               Este registro não possui tarefa remota vinculada e não será
@@ -336,7 +336,7 @@ export function SyncStatusCell({
   const pushInfo = (() => {
     if (isSyncError) {
       let detail =
-        'Ocorreu um erro ao tentar enviar este apontamento ao servidor remoto.'
+        'Ocorreu um erro ao tentar enviar esta entrada de tempo ao servidor remoto.'
       if (original.syncError) detail = original.syncError
       return {
         title: 'Falha na Sincronização (Push)',
@@ -346,7 +346,7 @@ export function SyncStatusCell({
     }
     if (isCreating) {
       return {
-        title: 'Enviando apontamento (Push)',
+        title: 'Envianda entrada de tempo (Push)',
         detail: 'A criação no servidor remoto está em andamento.',
         color: 'text-emerald-500',
       }
@@ -355,7 +355,7 @@ export function SyncStatusCell({
       return {
         title: 'Preparado para Envio (Push)',
         detail:
-          'Apontamento vinculado à tarefa remota. Alterações locais aguardando envio.',
+          'Entrada de Tempo vinculado à tarefa remota. Alterações locais aguardando envio.',
         color: 'text-amber-500',
       }
     }

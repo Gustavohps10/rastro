@@ -14,7 +14,7 @@ test.describe('E2E - Cenários Extremos (Concorrência e Duplo Clique no Salvar)
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-    // 3. Aguarda a estabilização completa dos apontamentos carregados
+    // 3. Aguarda a estabilização completa das entradas de tempo carregados
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -23,7 +23,7 @@ test.describe('E2E - Cenários Extremos (Concorrência e Duplo Clique no Salvar)
     const initialCount = await actionTriggers.count()
     expect(initialCount).toBeGreaterThan(0)
 
-    // 4. Duplica o primeiro apontamento para entrar em Ghost Mode
+    // 4. Duplica o primeiro entrada de tempo para entrar em Ghost Mode
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -44,7 +44,7 @@ test.describe('E2E - Cenários Extremos (Concorrência e Duplo Clique no Salvar)
     // 7. Garante que o modo de edição encerrou
     await expect(saveBtn).not.toBeVisible()
 
-    // 8. Garante que foi criado estritamente 1 novo apontamento (sem duplicatas extras pelo duplo clique)
+    // 8. Garante que foi criado estritamente 1 nova entrada de tempo (sem duplicatas extras pelo duplo clique)
     await expect(actionTriggers).toHaveCount(initialCount + 1)
 
     // 9. Recarrega a página para validar persistência no banco local

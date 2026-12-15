@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/electron-fixture'
 
 test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
-  test('deve isolar completamente apontamentos e bancos IndexedDB entre workspaces diferentes', async ({
+  test('deve isolar completamente entradas de tempo e bancos IndexedDB entre workspaces diferentes', async ({
     page,
   }) => {
     // 1. Identifica os links dos workspaces no rail lateral
@@ -18,7 +18,7 @@ test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
     )
     await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-    // 4. Valida que os apontamentos do Workspace 1 são carregados
+    // 4. Valida que as entradas de tempo do Workspace 1 são carregados
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -34,7 +34,7 @@ test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
       timeout: 15000,
     })
 
-    // 7. Garante que nenhum apontamento do Workspace 1 vazou para o Workspace 2
+    // 7. Garante que nenhuma entrada de tempo do Workspace 1 vazou para o Workspace 2
     await expect(actionTriggers).toHaveCount(0, {
       timeout: 10000,
     })
@@ -48,7 +48,7 @@ test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
       timeout: 15000,
     })
 
-    // 9. Garante que os apontamentos do Workspace 1 continuam intactos
+    // 9. Garante que as entradas de tempo do Workspace 1 continuam intactos
     await expect(actionTriggers).toHaveCount(initialCountWs1, {
       timeout: 15000,
     })

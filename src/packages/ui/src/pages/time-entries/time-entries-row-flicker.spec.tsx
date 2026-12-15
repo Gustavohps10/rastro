@@ -486,7 +486,7 @@ describe('TimeEntries Row Observability & Flicker Tests', () => {
     expect(wasInitialRowRemoved).toBe(false)
 
     // 3. Action: Click "Adicionar" to add a new draft
-    const addBtn = screen.getByTitle('Adicionar novo apontamento')
+    const addBtn = screen.getByTitle('Adicionar nova entrada de tempo')
     act(() => {
       fireEvent.click(addBtn)
     })
@@ -518,7 +518,7 @@ describe('TimeEntries Row Observability & Flicker Tests', () => {
     expect(removedNodes.includes(initialRowEl)).toBe(false)
 
     // 5. Action: Click Save on the draft
-    const saveButtons = screen.getAllByTitle('Salvar apontamento')
+    const saveButtons = screen.getAllByTitle('Salvar entrada de tempo')
     expect(saveButtons.length).toBeGreaterThan(0)
     const draftSaveBtn = saveButtons[saveButtons.length - 1]
     if (draftSaveBtn) {

@@ -151,7 +151,7 @@ export function MonitoringTimelineBoard({
                   <ChevronRight className="text-muted-foreground size-3.5 shrink-0" />
                 )}
                 <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
-                  Apontamentos &amp; Ociosidade
+                  Entradas de Tempo &amp; Ociosidade
                 </span>
               </div>
 
@@ -161,7 +161,9 @@ export function MonitoringTimelineBoard({
                   className="rounded-md font-mono text-[10px] text-emerald-700 dark:text-emerald-300"
                 >
                   {trackedCount}{' '}
-                  {trackedCount === 1 ? 'apontamento' : 'apontamentos'}
+                  {trackedCount === 1
+                    ? 'entrada de tempo'
+                    : 'entradas de tempo'}
                 </Badge>
 
                 {gapCount > 0 && (
@@ -199,7 +201,7 @@ export function MonitoringTimelineBoard({
               onSelectItem={onSelectItem}
               nowMs={nowMs}
               showNowIndicator={showNowIndicator}
-              emptyLabel="Nenhum apontamento registrado nesta data"
+              emptyLabel="Nenhuma entrada de tempo registrado nesta data"
             />
 
             <MonitoringTimelineRow

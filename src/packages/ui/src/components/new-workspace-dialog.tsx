@@ -114,7 +114,7 @@ export function NewWorkspaceDialog({
         <DialogHeader className="shrink-0 px-6 pt-6 pr-12 pb-4">
           <DialogTitle>Novo workspace</DialogTitle>
           <DialogDescription>
-            Crie um espaço para organizar seus apontamentos.
+            Crie um espaço para organizar suas entradas de tempo.
           </DialogDescription>
         </DialogHeader>
 

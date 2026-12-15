@@ -42,7 +42,7 @@ export function TimeEntriesSyncIndicator({
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin opacity-80" />
           <span className="font-medium">
-            Buscando novos apontamentos do servidor...
+            Buscando novas entradas de tempo do servidor...
           </span>
         </Badge>
       </div>
@@ -63,7 +63,7 @@ export function TimeEntriesSyncIndicator({
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin opacity-80" />
           <span className="font-medium">
-            Enviando apontamentos para o servidor...
+            Envianda entrada de tempos para o servidor...
           </span>
         </Badge>
       </div>

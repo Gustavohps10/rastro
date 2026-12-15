@@ -54,7 +54,7 @@ async function openDetectedConflict(page: Page) {
   return dialog
 }
 test.describe('E2E - Resolução de Conflitos Locais vs Remotos (SYNC-03, SYNC-04, SYNC-05)', () => {
-  test('deve detectar conflito ao editar um apontamento alterado remotamente e permitir resolução', async ({
+  test('deve detectar conflito ao editar uma entrada de tempo alterado remotamente e permitir resolução', async ({
     page,
   }) => {
     // 1. Navegar para o workspace

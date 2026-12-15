@@ -1,4 +1,4 @@
-import { Fingerprint, GraphPath, Timer } from 'lucide-react'
+import { AudioLines, Fingerprint, Hourglass } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ export const timerBarPages = {
     id: 'overview',
     label: 'Entrada de Tempo',
     route: 'time-entries',
-    icon: Timer,
+    icon: Hourglass,
     testId: 'timerbar-overview-button',
   },
   punch: {
@@ -24,7 +24,7 @@ export const timerBarPages = {
     id: 'observers',
     label: 'Timeline',
     route: 'watch',
-    icon: GraphPath,
+    icon: AudioLines,
     testId: 'timerbar-observers-button',
   },
 }

@@ -26,8 +26,20 @@ interface DataTableProps<TData> {
   expanded?: ExpandedState
   onExpandedChange?: OnChangeFn<ExpandedState>
   getRowClassName?: (row: TData, depth: number) => string
+  onRowClick?: (row: TData) => void
   onRowDoubleClick?: (row: TData) => void
+  focusedRowId?: string | null
   compact?: boolean
+}
+
+function isInteractiveElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+
+  return Boolean(
+    target.closest(
+      'button, a, input, textarea, select, [role="button"], [role="combobox"], [role="menuitem"]',
+    ),
+  )
 }
 
 export function DataTable<
@@ -43,7 +55,9 @@ export function DataTable<
   expanded = {},
   onExpandedChange,
   getRowClassName,
+  onRowClick,
   onRowDoubleClick,
+  focusedRowId,
   compact = false,
 }: DataTableProps<TData>) {
   const table = useReactTable({
@@ -118,72 +132,85 @@ export function DataTable<
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow
-                key={row.id}
-                data-testid="time-entry-row"
-                data-entry-id={row.original.id}
-                data-is-suggestion={
-                  row.original.isSuggestion ||
-                  row.original.timeStatus === 'suggestion'
-                    ? 'true'
-                    : 'false'
-                }
-                data-state={row.getIsExpanded() ? 'expanded' : 'collapsed'}
-                onDoubleClick={() => {
-                  const isGroupMaster =
-                    (row.original.subRows?.length ?? 0) > 1 &&
-                    !row.getParentRow()
-                  if (!isGroupMaster) {
-                    onRowDoubleClick?.(row.original)
-                  }
-                }}
-                className={cn(
-                  'group transition-colors select-none',
-                  row.getIsExpanded() && 'bg-muted/10',
-                  row.depth > 0 && 'italic',
-                  getRowClassName?.(row.original, row.depth),
-                )}
-              >
-                {row.getVisibleCells().map((cell) => {
-                  const isHiddenOnCompact =
-                    compact && cell.column.id === 'createdAt'
+            table.getRowModel().rows.map((row) => {
+              const isGroupMaster =
+                (row.original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+              const isFocused =
+                !isGroupMaster &&
+                Boolean(focusedRowId && focusedRowId === row.original.id)
 
-                  return (
-                    <TableCell
-                      key={cell.id}
-                      style={{ width: cell.column.getSize() }}
-                      className={cn(
-                        'border-border/40 border-b',
-                        compact ? 'py-1 text-[11px]' : 'py-2 text-sm',
-                        cell.column.id === 'actions' && 'px-0 pr-1',
-                        cell.column.id === 'syncStatus' &&
-                          (compact ? 'px-2' : 'px-2.5'),
-                        cell.column.id !== 'actions' &&
-                          cell.column.id !== 'syncStatus' &&
-                          'px-1.5',
-                        isHiddenOnCompact && 'hidden',
-                        !compact &&
-                          cell.column.id === 'createdAt' &&
-                          'hidden md:table-cell',
-                        !compact &&
+              return (
+                <TableRow
+                  key={row.id}
+                  data-testid="time-entry-row"
+                  data-entry-id={row.original.id}
+                  data-focused={isFocused ? 'true' : 'false'}
+                  data-is-suggestion={
+                    row.original.isSuggestion ||
+                    row.original.timeStatus === 'suggestion'
+                      ? 'true'
+                      : 'false'
+                  }
+                  data-state={row.getIsExpanded() ? 'expanded' : 'collapsed'}
+                  onClick={(event) => {
+                    if (isGroupMaster) return
+                    if (isInteractiveElement(event.target)) return
+                    onRowClick?.(row.original)
+                  }}
+                  onDoubleClick={(event) => {
+                    if (isGroupMaster) return
+                    if (isInteractiveElement(event.target)) return
+                    onRowDoubleClick?.(row.original)
+                  }}
+                  className={cn(
+                    'group transition-colors select-none',
+                    row.getIsExpanded() && 'bg-muted/10',
+                    row.depth > 0 && 'italic',
+                    getRowClassName?.(row.original, row.depth),
+                    isFocused &&
+                      'ring-primary/35 bg-muted/45 ring-1 ring-inset',
+                  )}
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const isHiddenOnCompact =
+                      compact && cell.column.id === 'createdAt'
+
+                    return (
+                      <TableCell
+                        key={cell.id}
+                        style={{ width: cell.column.getSize() }}
+                        className={cn(
+                          'border-border/40 border-b',
+                          compact ? 'py-1 text-[11px]' : 'py-2 text-sm',
+                          cell.column.id === 'actions' && 'px-0 pr-1',
                           cell.column.id === 'syncStatus' &&
-                          'hidden sm:table-cell',
-                        cell.column.id === 'comments' &&
-                          'min-w-0 overflow-hidden',
-                        cell.column.id === 'hours' &&
-                          'shrink-0 whitespace-nowrap',
-                      )}
-                    >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  )
-                })}
-              </TableRow>
-            ))
+                            (compact ? 'px-2' : 'px-2.5'),
+                          cell.column.id !== 'actions' &&
+                            cell.column.id !== 'syncStatus' &&
+                            'px-1.5',
+                          isHiddenOnCompact && 'hidden',
+                          !compact &&
+                            cell.column.id === 'createdAt' &&
+                            'hidden md:table-cell',
+                          !compact &&
+                            cell.column.id === 'syncStatus' &&
+                            'hidden sm:table-cell',
+                          cell.column.id === 'comments' &&
+                            'min-w-0 overflow-hidden',
+                          cell.column.id === 'hours' &&
+                            'shrink-0 whitespace-nowrap',
+                        )}
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
+              )
+            })
           ) : (
             <TableRow>
               <TableCell

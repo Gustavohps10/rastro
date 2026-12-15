@@ -379,10 +379,10 @@ function ConnectionFields({
             </p>
 
             <p className="text-muted-foreground/75 text-[11px] leading-relaxed">
-              Para assegurar a integridade dos dados e apontamentos existentes,
-              os parâmetros de servidor desta instância estão fixados. Insira as
-              credenciais de acesso correspondentes a esta mesma conta para
-              reconectar.
+              Para assegurar a integridade dos dados e entradas de tempo
+              existentes, os parâmetros de servidor desta instância estão
+              fixados. Insira as credenciais de acesso correspondentes a esta
+              mesma conta para reconectar.
             </p>
           </div>
         )}

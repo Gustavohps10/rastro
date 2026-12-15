@@ -17,7 +17,7 @@ test.describe('E2E - Timer Lifecycle e Crash Recovery (TMR-01, TMR-02, TMR-03)',
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-    // 3. Inicia um timer via timerbar (cria um novo apontamento em estado "running")
+    // 3. Inicia um timer via timerbar (cria um nova entrada de tempo em estado "running")
     const startBtn = page.locator('[data-testid="timerbar-start-btn"]').first()
     await expect(startBtn).toBeVisible({ timeout: 10000 })
     await startBtn.click()
@@ -56,7 +56,7 @@ test.describe('E2E - Timer Lifecycle e Crash Recovery (TMR-01, TMR-02, TMR-03)',
       value: { entry: { id: entryId, status: 'paused' } },
     })
 
-    // 6. Aguarda o botão de Continuar Apontamento aparecer na linha da tabela
+    // 6. Aguarda o botão de Continuar Entrada de Tempo aparecer na linha da tabela
     const resumeBtn = timerRow.getByTestId('time-entry-resume-btn')
     await expect(resumeBtn).toBeVisible({ timeout: 10000 })
 

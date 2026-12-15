@@ -380,7 +380,7 @@ export function MonitoringDetailModal({
 
                   <DialogDescription className="text-xs">
                     {formatTimeRange(selected.startMs, selected.endMs)} · Houve
-                    atividade observada sem apontamento correspondente.
+                    atividade observada sem entrada de tempo correspondente.
                   </DialogDescription>
                 </div>
               </div>
@@ -410,7 +410,7 @@ export function MonitoringDetailModal({
                 }
               >
                 <Plus className="size-3.5" />
-                Criar apontamento
+                Criar entrada de tempo
               </Button>
             </DialogFooter>
           </>
@@ -472,7 +472,7 @@ export function MonitoringDetailModal({
                 className="rounded-md text-xs"
                 onClick={onOpenTimeEntries}
               >
-                Ver em Apontamentos
+                Ver em Entradas de Tempo
               </Button>
             </DialogFooter>
           </>

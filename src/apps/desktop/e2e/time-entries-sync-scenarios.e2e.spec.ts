@@ -2,7 +2,7 @@ import { expect, test } from './fixtures/electron-fixture'
 import { syncStatusIndicator } from './fixtures/sync-status'
 
 test.describe('E2E - Cenários de Sincronização, Fuso Noturno, Comments Null e Caóticos', () => {
-  test('deve criar apontamento noturno e persistir intacto pós-reload no DataSource Fake (CI & Local)', async ({
+  test('deve criar entrada de tempo noturno e persistir intacto pós-reload no DataSource Fake (CI & Local)', async ({
     page,
   }) => {
     // 1. Navega para o Workspace de Teste (Fake DataSource)
@@ -14,14 +14,14 @@ test.describe('E2E - Cenários de Sincronização, Fuso Noturno, Comments Null e
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 3. Aguarda os apontamentos carregados
+    // 3. Aguarda as entradas de tempo carregados
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
     await expect(actionTriggers.first()).toBeVisible({ timeout: 15000 })
     const initialCount = await actionTriggers.count()
 
-    // 4. Duplica um apontamento para gerar rascunho com ID estável
+    // 4. Duplica uma entrada de tempo para gerar rascunho com ID estável
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -72,7 +72,7 @@ test.describe('E2E - Cenários de Sincronização, Fuso Noturno, Comments Null e
     await expect(actionTriggers.first()).toBeVisible({ timeout: 15000 })
     const initialCount = await actionTriggers.count()
 
-    // Duplica o primeiro apontamento
+    // Duplica o primeiro entrada de tempo
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -86,13 +86,13 @@ test.describe('E2E - Cenários de Sincronização, Fuso Noturno, Comments Null e
     const saveBtn = page.locator('[data-testid="time-entry-save-btn"]').first()
     await expect(saveBtn).toBeVisible({ timeout: 5000 })
 
-    // Salva o novo apontamento
+    // Salva o nova entrada de tempo
     await saveBtn.click()
     await expect(saveBtn).not.toBeVisible({ timeout: 10000 })
     await expect(syncIndicator).toBeVisible({ timeout: 20000 })
     await expect(actionTriggers).toHaveCount(initialCount + 1)
 
-    // Recarrega a página e valida que o apontamento permanece íntegro
+    // Recarrega a página e valida que o entrada de tempo permanece íntegro
     await page.reload()
     await page.waitForLoadState('domcontentloaded')
 
@@ -149,7 +149,7 @@ test.describe('E2E - Cenários de Sincronização, Fuso Noturno, Comments Null e
 
     await expect(actionTriggers).toHaveCount(initialCount + 2)
 
-    // Recarrega e valida que ambos os apontamentos persistem
+    // Recarrega e valida que ambos as entradas de tempo persistem
     await page.reload()
     await page.waitForLoadState('domcontentloaded')
 

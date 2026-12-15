@@ -1177,7 +1177,7 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
         fireEvent.click(screen.getByTestId('overview-tab-weekly'))
       })
       expect(
-        screen.getByRole('status', { name: 'Carregando apontamentos' }),
+        screen.getByRole('status', { name: 'Carreganda entrada de tempos' }),
       ).toBeTruthy()
 
       // Switch to Monthly view
@@ -1185,7 +1185,7 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
         fireEvent.click(screen.getByTestId('overview-tab-monthly'))
       })
       expect(
-        screen.getByRole('status', { name: 'Carregando apontamentos' }),
+        screen.getByRole('status', { name: 'Carreganda entrada de tempos' }),
       ).toBeTruthy()
     })
 

@@ -580,14 +580,14 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
   }) => {
     await openWorkspace(page)
 
-    // 1. Criar um apontamento existente e uma sugestão sobreposta no mesmo intervalo de hoje via runtime real
+    // 1. Criar uma entrada de tempo existente e uma sugestão sobreposta no mesmo intervalo de hoje via runtime real
     const wsId = workspace.id
     const createResults = await page.evaluate(async (targetWorkspaceId) => {
       const now = new Date()
       const start = new Date(now.getTime() - 1800 * 1000).toISOString()
       const end = now.toISOString()
 
-      // Apontamento existente no intervalo [now - 30m, now]
+      // Entrada de Tempo existente no intervalo [now - 30m, now]
       const res1 = await window.api.localRuntime.request({
         action: 'create',
         workspaceId: targetWorkspaceId,
@@ -598,7 +598,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
           connectionInstanceId: 'rastro-datasource-alpha-c1',
           userId: '201',
           userName: 'Beatriz Alpha',
-          comments: 'Apontamento Ativo Conflitante',
+          comments: 'Entrada de Tempo Ativo Conflitante',
           timeSpentSeconds: 1800,
           startDate: start,
           endDate: end,
@@ -660,7 +660,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     await expect(confirmOverlapBtn).toBeEnabled()
     await confirmOverlapBtn.click()
 
-    // Diálogo se fecha e sugestão é convertida em apontamento regular
+    // Diálogo se fecha e sugestão é convertida em entrada de tempo regular
     await expect(dialog).not.toBeVisible({ timeout: 10000 })
     await expect(
       page.locator('[data-testid="time-entry-row"][data-is-suggestion="true"]'),

@@ -15,7 +15,7 @@ test.describe('E2E - Horários e Timer Cruzando Meia-Noite (TMR-04)', () => {
     )
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 3. Abre o menu de ações do primeiro apontamento e entra em modo de edição
+    // 3. Abre o menu de ações do primeiro entrada de tempo e entra em modo de edição
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )

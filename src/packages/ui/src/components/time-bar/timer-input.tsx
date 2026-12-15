@@ -105,7 +105,7 @@ export function TimerInput(props: TimerInputProps) {
     }
     if (parsed < min) {
       setInvalid(true)
-      onError?.('Não é permitido apontamento zerado.')
+      onError?.('Não é permitida entrada de tempo zerado.')
       setTimeout(() => setInvalid(false), 2000)
       return
     }

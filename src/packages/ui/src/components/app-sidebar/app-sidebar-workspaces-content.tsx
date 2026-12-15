@@ -1,6 +1,6 @@
 import type { SidebarMenuItem as AddonSidebarMenuItem } from '@rastrokit/sdk'
 import {
-  CalendarDays,
+  AudioLines,
   ChartColumnBig,
   ChevronRight,
   Code2,
@@ -8,15 +8,13 @@ import {
   FolderGit2,
   GitMerge,
   GitPullRequest,
-  GraphPath,
+  Hourglass,
   Layers,
+  ListChecks,
   ListTodo,
-  ListTodoIcon,
   Lock,
   type LucideIcon,
   Puzzle as PuzzleIcon,
-  Timer,
-  Workflow,
 } from 'lucide-react'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
@@ -68,21 +66,21 @@ export interface NavItem {
 
 const personalItems: NavItem[] = [
   {
+    title: 'Linha do Tempo',
+    path: 'watch',
+    icon: AudioLines,
+  },
+  {
     title: 'Tarefas',
     path: 'activities',
-    icon: ListTodoIcon,
+    icon: ListChecks,
     isBlocked: false,
     blockedReason: 'Em breve',
   },
   {
     title: 'Entrada de Tempo',
     path: 'time-entries',
-    icon: Timer,
-  },
-  {
-    title: 'Timeline',
-    path: 'watch',
-    icon: GraphPath,
+    icon: Hourglass,
   },
   {
     title: 'Ponto',
@@ -90,26 +88,14 @@ const personalItems: NavItem[] = [
     icon: Fingerprint,
   },
   {
-    title: 'Métricas',
-    path: 'my-metric',
+    title: 'Análises',
+    path: 'analytics',
     icon: ChartColumnBig,
   },
   {
-    title: 'Analytics',
-    path: 'analytics',
-    icon: Workflow,
-  },
-  {
-    title: 'Code Review',
+    title: 'Revisão de Código',
     path: 'code-review',
     icon: GitPullRequest,
-  },
-  {
-    title: 'Calendário',
-    path: 'calendar',
-    icon: CalendarDays,
-    isBlocked: false,
-    blockedReason: 'Em breve',
   },
 ]
 
@@ -508,7 +494,7 @@ function SidebarAddonSection({
   if (addonMenus.length === 0) return null
 
   return (
-    <SidebarSection title="Addons">
+    <SidebarSection title="Extensões">
       <SidebarMenu className={cn('gap-1', !open && 'items-center')}>
         {addonMenus.map((menu) => {
           const Icon = resolveIcon(menu.icon)

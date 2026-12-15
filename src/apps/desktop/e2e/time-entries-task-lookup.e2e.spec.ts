@@ -6,7 +6,7 @@ import { fakeSyncScope } from './fixtures/fake-sync-observer'
 import { syncStatusIndicator } from './fixtures/sync-status'
 
 test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
-  test('TSK-07: confirmar ID ausente do cache e enviar o apontamento ao provider fake', async ({
+  test('TSK-07: confirmar ID ausente do cache e enviar o entrada de tempo ao provider fake', async ({
     page,
   }, testInfo) => {
     await page
@@ -269,7 +269,7 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     ).toBeVisible()
   })
 
-  test('deve pesquisar tarefa e atualizar apontamento (TSK-01)', async ({
+  test('deve pesquisar tarefa e atualizar entrada de tempo (TSK-01)', async ({
     page,
   }, testInfo) => {
     const workspaceLink = page.locator('nav a[href*="/workspaces/"]').first()
@@ -489,7 +489,7 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // Valida que apontamentos sincronizados no pull exibem o título completo da tarefa
+    // Valida que entradas de tempo sincronizados no pull exibem o título completo da tarefa
     const rowWithTitle = page
       .locator('text=Ajustar responsividade do dashboard (API-240)')
       .first()

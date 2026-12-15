@@ -90,7 +90,7 @@ describe('Monitoring page integration & interactive E2E', () => {
     }
   })
 
-  it('does not show "Apontamento em andamento" for finished entries and renders separated Window Watcher lanes', async () => {
+  it('does not show "Entrada de Tempo em andamento" for finished entries and renders separated Window Watcher lanes', async () => {
     const today = new Date()
     const startA = new Date(
       today.getFullYear(),
@@ -179,8 +179,8 @@ describe('Monitoring page integration & interactive E2E', () => {
 
     renderMonitoring()
 
-    expect(screen.queryByText('Apontamento em andamento')).toBeNull()
-    expect(screen.getByText('Apontamento sem tarefa')).toBeTruthy()
+    expect(screen.queryByText('Entrada de Tempo em andamento')).toBeNull()
+    expect(screen.getByText('Entrada de Tempo sem tarefa')).toBeTruthy()
 
     await waitFor(() => {
       expect(screen.getByText('chrome')).toBeTruthy()
@@ -290,7 +290,7 @@ describe('Monitoring page integration & interactive E2E', () => {
     // 1. Click tracked block -> detail modal opens -> close -> disappears
     fireEvent.click(screen.getByText('Implementação API'))
     expect(screen.getByRole('dialog')).toBeTruthy()
-    expect(screen.getByText('Ver em Apontamentos')).toBeTruthy()
+    expect(screen.getByText('Ver em Entradas de Tempo')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).toBeNull()
 
@@ -305,7 +305,7 @@ describe('Monitoring page integration & interactive E2E', () => {
     fireEvent.click(screen.getByText('Gap · 30m'))
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.getByText('Intervalo não apontado (Gap)')).toBeTruthy()
-    expect(screen.getByText('Criar apontamento')).toBeTruthy()
+    expect(screen.getByText('Criar entrada de tempo')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).toBeNull()
 

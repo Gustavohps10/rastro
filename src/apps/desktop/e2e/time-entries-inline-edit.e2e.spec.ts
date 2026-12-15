@@ -23,7 +23,7 @@ const inlineDiagnosticsSchema = z.object({
 })
 
 test.describe('E2E - Edição Inline Direta (Ghost Mode)', () => {
-  test('deve editar comentário de um apontamento e garantir persistência (TE-04)', async ({
+  test('deve editar comentário de uma entrada de tempo e garantir persistência (TE-04)', async ({
     page,
   }, testInfo) => {
     const observations: SyncObservation[] = []
@@ -80,7 +80,7 @@ test.describe('E2E - Edição Inline Direta (Ghost Mode)', () => {
       const syncIndicator = syncStatusIndicator(page, 'synced')
       await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-      // 3. Aguarda a estabilização completa dos apontamentos carregados
+      // 3. Aguarda a estabilização completa das entradas de tempo carregados
       const actionTriggers = page.locator(
         '[data-testid="time-entry-actions-trigger"]',
       )
@@ -88,7 +88,7 @@ test.describe('E2E - Edição Inline Direta (Ghost Mode)', () => {
 
       const before = await diagnostics()
 
-      // 4. Abre o menu de contexto do primeiro apontamento e clica em "Editar"
+      // 4. Abre o menu de contexto do primeiro entrada de tempo e clica em "Editar"
       const editBtn = page.locator('[data-testid="time-entry-edit-btn"]')
       await expect(async () => {
         await actionTriggers.first().scrollIntoViewIfNeeded()

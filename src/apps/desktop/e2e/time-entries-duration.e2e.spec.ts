@@ -61,7 +61,7 @@ function observeDurationSync() {
 }
 
 test.describe('E2E - Edição de Duração e Horários (TE-05)', () => {
-  test('deve alterar início e fim de um apontamento, recalcular duração automaticamente e persistir pós-reload', async ({
+  test('deve alterar início e fim de uma entrada de tempo, recalcular duração automaticamente e persistir pós-reload', async ({
     page,
   }, testInfo) => {
     test.setTimeout(90000)

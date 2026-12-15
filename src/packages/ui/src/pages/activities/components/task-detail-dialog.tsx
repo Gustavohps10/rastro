@@ -160,7 +160,7 @@ export const TaskDetailDialog = React.memo(function TaskDetailDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {/* Coluna Principal: Descrição, Journals e Apontamentos */}
+            {/* Coluna Principal: Descrição, Journals e Entradas de Tempo */}
             <div className="space-y-6 lg:col-span-2">
               <section className="space-y-2">
                 <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
@@ -242,7 +242,7 @@ export const TaskDetailDialog = React.memo(function TaskDetailDialog({
                 <div className="flex items-center justify-between">
                   <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase">
                     <Timer className="size-3.5" />
-                    Apontamentos Vinculados
+                    Entradas de Tempo Vinculados
                   </h3>
                   <Badge variant="secondary" className="font-mono text-[10px]">
                     {timeEntries.length} ·{' '}
@@ -252,7 +252,7 @@ export const TaskDetailDialog = React.memo(function TaskDetailDialog({
 
                 {timeEntries.length === 0 ? (
                   <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-xs italic">
-                    Nenhum apontamento local vinculado a esta tarefa.
+                    Nenhuma entrada de tempo local vinculado a esta tarefa.
                   </p>
                 ) : (
                   <div className="space-y-2">

@@ -584,7 +584,7 @@ describe('WorkspaceAddonConnectionsManager', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        /esta instância possui 2 apontamentos locais pendentes/i,
+        /esta instância possui 2 entradas de tempo locais pendentes/i,
       ),
     ).toBeInTheDocument()
     expect(

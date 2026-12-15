@@ -1,12 +1,11 @@
 import {
+  AudioLines,
   ChartColumnBig,
   Fingerprint,
-  GraphPath,
+  Hourglass,
   LayoutDashboard,
-  ListTodo,
+  ListChecks,
   Puzzle,
-  Timer,
-  Workflow,
 } from 'lucide-react'
 import { Outlet, useLocation, useParams } from 'react-router'
 
@@ -44,40 +43,30 @@ export function WorkspaceLayout() {
     if (location.pathname.includes('analytics')) {
       return [
         ...base,
-        { label: 'Workspace' },
-        { label: 'Analytics 2D Canvas', icon: Workflow },
+        { label: 'Pessoal' },
+        { label: 'Analytics', icon: ChartColumnBig },
       ]
     }
 
-    if (
-      location.pathname.includes('my-metric') ||
-      location.pathname.includes('metrics')
-    ) {
-      return [
-        ...base,
-        { label: 'Pessoal' },
-        { label: 'Métricas', icon: ChartColumnBig },
-      ]
-    }
     if (location.pathname.includes('time-entries')) {
       return [
         ...base,
         { label: 'Pessoal' },
-        { label: 'Entrada de Tempo', icon: Timer },
+        { label: 'Entrada de Tempo', icon: Hourglass },
       ]
     }
     if (location.pathname.includes('/watch')) {
       return [
         ...base,
         { label: 'Pessoal' },
-        { label: 'Timeline', icon: GraphPath },
+        { label: 'Timeline', icon: AudioLines },
       ]
     }
     if (location.pathname.includes('activities')) {
       return [
         ...base,
         { label: 'Pessoal' },
-        { label: 'Tarefas', icon: ListTodo },
+        { label: 'Tarefas', icon: ListChecks },
       ]
     }
     if (location.pathname.includes('calendar')) {

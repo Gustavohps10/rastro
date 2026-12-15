@@ -26,6 +26,7 @@ import { useTimeEntriesData } from '@/pages/time-entries/hooks/use-time-entries-
 import { useTimeEntryMutations } from '@/pages/time-entries/hooks/use-time-entry-mutations'
 import {
   extractPureTaskId,
+  getItemDateIso,
   SuggestionRow,
 } from '@/pages/time-entries/lib/time-entries-utils'
 import { usePendingTimeEntryDraftStore } from '@/stores/pendingTimeEntryDraftStore'
@@ -97,6 +98,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     {},
   )
   const [scrollToEntryId, setScrollToEntryId] = useState<string | null>(null)
+  const [focusedRowId, setFocusedRowId] = useState<string | null>(null)
 
   const pendingDraft = usePendingTimeEntryDraftStore((s) => s.draft)
   const consumePendingDraft = usePendingTimeEntryDraftStore(
@@ -174,9 +176,10 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
 
     daysInRange.forEach((day) => {
       const dayKey = format(day, 'yyyy-MM-dd')
-      const entries = allEntries.filter(
-        (e) => e.startDate && isSameDay(parseISO(e.startDate), day),
-      )
+      const entries = allEntries.filter((e) => {
+        const iso = getItemDateIso(e)
+        return Boolean(iso && isSameDay(parseISO(iso), day))
+      })
       entries.forEach((e) => {
         const pureId = extractPureTaskId(e.task?.id)
         const groupKey = `${dayKey}-${pureId || 'no-task'}`
@@ -196,8 +199,12 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
         const currentExpanded =
           typeof updater === 'function' ? updater(expandedRows) : updater
         if (typeof currentExpanded === 'object' && currentExpanded !== null) {
-          Object.entries(currentExpanded).forEach(([key, isExpanded]) => {
-            if (isExpanded) {
+          const allKnownKeys = new Set([
+            ...Object.keys(expandedRows),
+            ...Object.keys(currentExpanded),
+          ])
+          allKnownKeys.forEach((key) => {
+            if (currentExpanded[key]) {
               delete nextCollapsed[key]
               return
             }
@@ -290,6 +297,17 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     [db, activeTimeEntry, setActive, stopCurrentTimeEntry],
   )
 
+  const handleAddAndFocus = useCallback(
+    (day: Date, parentTask?: { id: string }) => {
+      const createdId = handleAddNewEntry(day, parentTask)
+      if (!createdId) return
+
+      setFocusedRowId(createdId)
+      setScrollToEntryId(createdId)
+    },
+    [handleAddNewEntry],
+  )
+
   const columnOptions = useMemo<CreateColumnsOptions>(() => {
     return {
       activities,
@@ -315,7 +333,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       onResumeTimer: handleResumeTimer,
       onStopTimer: handleStopTimer,
       isGrouped,
-      onAddNewEntry: handleAddNewEntry,
+      onAddNewEntry: handleAddAndFocus,
       onResolveConflict: handleResolveConflict,
       onOpenConflict: handleOpenConflictResolution,
       onConfirmRetryAmbiguousCreation: handleConfirmRetryAmbiguousCreation,
@@ -345,22 +363,115 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     handleResumeTimer,
     handleStopTimer,
     isGrouped,
-    handleAddNewEntry,
+    handleAddAndFocus,
     handleResolveConflict,
     handleConfirmRetryAmbiguousCreation,
     handleOpenConflictResolution,
   ])
+
   const columns = useMemo(
-    () => createTimeEntriesColumns(columnOptions),
-    [columnOptions],
+    () => createTimeEntriesColumns({ ...columnOptions, compact }),
+
+    [compact],
   )
 
-  const handleRowDoubleClick = useCallback((row: SuggestionRow) => {
-    setEditingRows((prev) => ({
-      ...prev,
-      [row.id]: true,
-    }))
+  const handleRowClick = useCallback((row: SuggestionRow) => {
+    setFocusedRowId(row.id)
   }, [])
+
+  const handleRowDoubleClick = useCallback(
+    (row: SuggestionRow) => {
+      setFocusedRowId(row.id)
+      setEditingRows((prev) => ({
+        ...prev,
+        [row.id]: true,
+      }))
+    },
+    [setEditingRows],
+  )
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (taskLookupOpen) return
+
+      const target = event.target
+      const isEditable =
+        target instanceof HTMLElement &&
+        (target.tagName.toLowerCase() === 'input' ||
+          target.tagName.toLowerCase() === 'textarea' ||
+          target.tagName.toLowerCase() === 'select' ||
+          target.isContentEditable)
+
+      if (
+        (event.key === 's' || event.key === 'S') &&
+        (event.ctrlKey || event.metaKey)
+      ) {
+        const editingIds = Object.keys(editingRows).filter(
+          (id) => editingRows[id],
+        )
+        if (editingIds.length === 0) return
+
+        event.preventDefault()
+        for (const id of editingIds) {
+          void handleSaveRow(id)
+        }
+        return
+      }
+
+      if (
+        (event.key === 'z' || event.key === 'Z') &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey
+      ) {
+        const editingIds = Object.keys(editingRows).filter(
+          (id) => editingRows[id],
+        )
+        if (editingIds.length === 0) return
+
+        event.preventDefault()
+        for (const id of editingIds) {
+          void handleCancelEdit(id)
+        }
+        return
+      }
+
+      if (isEditable || event.ctrlKey || event.metaKey || event.altKey) return
+
+      if (event.key === 'Escape' && focusedRowId) {
+        setFocusedRowId(null)
+        return
+      }
+
+      if (event.key === 'Delete' && focusedRowId) {
+        event.preventDefault()
+        void handleDeleteEntry(focusedRowId)
+        setFocusedRowId(null)
+        return
+      }
+
+      if (event.key === 'n' || event.key === 'N') {
+        const today = new Date()
+        const targetDay =
+          daysInRange.find((d) => isSameDay(d, today)) || daysInRange[0]
+        if (!targetDay) return
+
+        event.preventDefault()
+        handleAddAndFocus(targetDay)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [
+    taskLookupOpen,
+    editingRows,
+    focusedRowId,
+    daysInRange,
+    handleSaveRow,
+    handleCancelEdit,
+    handleDeleteEntry,
+    handleAddAndFocus,
+  ])
 
   return (
     <div
@@ -406,8 +517,10 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
                 compact={compact}
                 onAcceptAllSuggestions={handleAcceptAllSuggestions}
                 onDismissAllSuggestions={handleDismissAllSuggestions}
-                onAddNewEntry={handleAddNewEntry}
+                onAddNewEntry={handleAddAndFocus}
+                onRowClick={handleRowClick}
                 onRowDoubleClick={handleRowDoubleClick}
+                focusedRowId={focusedRowId}
               />
             </TimeEntriesColumnsProvider>
           ))}

@@ -498,7 +498,7 @@ export function TimeEntriesCalendarView({
                     isDayToday && 'bg-primary/5 z-10',
                     'hover:bg-muted/40',
                   )}
-                  title={`Ver apontamentos de ${format(day, "dd 'de' MMMM", { locale: ptBR })}`}
+                  title={`Ver entradas de tempo de ${format(day, "dd 'de' MMMM", { locale: ptBR })}`}
                 >
                   {isDayToday && (
                     <div className="border-primary/80 pointer-events-none absolute inset-0 z-10 border-2" />
@@ -580,7 +580,7 @@ export function TimeEntriesCalendarView({
                         resolvedTracker.icon,
                       )
 
-                      let displayLabel = 'Apontamento'
+                      let displayLabel = 'Entrada de Tempo'
                       if (isNoTask) {
                         displayLabel = entry.comments || 'Sem tarefa'
                       }
@@ -698,11 +698,11 @@ export function TimeEntriesCalendarView({
                   ? format(selectedDay, "EEEE, dd 'de' MMMM 'de' yyyy", {
                       locale: ptBR,
                     })
-                  : 'Apontamentos do Dia'}
+                  : 'Entradas de Tempo do Dia'}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Gerencie, edite ou adicione apontamentos com todas as ações do
-                modo lista
+                Gerencie, edite ou adicione entradas de tempo com todas as ações
+                do modo lista
               </DialogDescription>
             </DialogHeader>
 

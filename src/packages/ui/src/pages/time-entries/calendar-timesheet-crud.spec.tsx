@@ -298,7 +298,7 @@ describe('Calendar and Timesheet Decoupling & Reactive CRUD Tests', () => {
       )
       const { rerender } = render(renderView())
       expect(
-        screen.getByRole('status', { name: 'Carregando apontamentos' }),
+        screen.getByRole('status', { name: 'Carreganda entrada de tempos' }),
       ).toBeTruthy()
       expect(screen.queryByText('Total:')).toBeNull()
       expect(screen.queryByText('Tarefa / Atividade')).toBeNull()

@@ -14,14 +14,14 @@ test.describe('E2E - Alternância de Visões (TE-07)', () => {
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 15000 })
 
-    // 3. Valida que inicia no Modo Lista com a tabela de apontamentos renderizada
+    // 3. Valida que inicia no Modo Lista com a tabela de entradas de tempo renderizada
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
     await expect(actionTriggers.first()).toBeVisible({ timeout: 15000 })
 
     // 4. Alterna para a Grade Mensal (Calendário)
-    const calendarLink = page.locator('a:has-text("Grade Mensal")').first()
+    const calendarLink = page.locator('a:has-text("Calendário")').first()
     await expect(calendarLink).toBeVisible({ timeout: 10000 })
     await calendarLink.click()
 
@@ -31,7 +31,7 @@ test.describe('E2E - Alternância de Visões (TE-07)', () => {
     await expect(segHeader).toBeVisible({ timeout: 10000 })
 
     // 6. Alterna para a Grade Semanal (Timesheet)
-    const timesheetLink = page.locator('a:has-text("Grade Semanal")').first()
+    const timesheetLink = page.locator('a:has-text("Semanal")').first()
     await expect(timesheetLink).toBeVisible({ timeout: 10000 })
     await timesheetLink.click()
 
@@ -41,11 +41,11 @@ test.describe('E2E - Alternância de Visões (TE-07)', () => {
     await expect(totalColumnHeader).toBeVisible({ timeout: 10000 })
 
     // 8. Retorna para o Modo Lista
-    const listLink = page.locator('a:has-text("Modo Lista")').first()
+    const listLink = page.locator('a:has-text("Lista")').first()
     await expect(listLink).toBeVisible({ timeout: 10000 })
     await listLink.click()
 
-    // 9. Valida que retornou ao Modo Lista e os apontamentos continuam visíveis
+    // 9. Valida que retornou ao Modo Lista e as entradas de tempo continuam visíveis
     await expect(page).not.toHaveURL(/.*\/timesheet/)
     await expect(page).not.toHaveURL(/.*\/calendar/)
     await expect(actionTriggers.first()).toBeVisible({ timeout: 15000 })

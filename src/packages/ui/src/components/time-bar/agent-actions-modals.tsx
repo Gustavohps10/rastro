@@ -715,7 +715,7 @@ export function AgentActionsConfigDialog({
                     onChange={(nextPrompt) =>
                       updateSelected({ prompt: nextPrompt })
                     }
-                    placeholder="Ex: Analise {{observer}} em {{date}} e gere sugestões de apontamento, ou escreva um resumo da daily em Markdown…"
+                    placeholder="Ex: Analise {{observer}} em {{date}} e gere sugestões de entrada de tempo, ou escreva um resumo da daily em Markdown…"
                   />
                 </div>
                 <AgentConfigCommandPreview

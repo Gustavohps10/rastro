@@ -130,7 +130,7 @@ export function explainReplicationError(
         shortLabel: 'Sem permissão (403)',
         title: 'Acesso negado (HTTP 403)',
         description:
-          'Sua conta está conectada e válida, mas o servidor remoto negou acesso a este recurso (permissão insuficiente no provedor para visualizar ou gerenciar apontamentos/tarefas).',
+          'Sua conta está conectada e válida, mas o servidor remoto negou acesso a este recurso (permissão insuficiente no provedor para visualizar ou gerenciar entradas de tempo/tarefas).',
         technicalDetails,
       }
     }

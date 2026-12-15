@@ -21,24 +21,24 @@ describe('Monitoring timeline utils', () => {
     })
   })
   describe('resolveEntryLabel', () => {
-    it('does NOT label a finished entry without task/comment as "Apontamento em andamento"', () => {
+    it('does NOT label a finished entry without task/comment as "Entrada de Tempo em andamento"', () => {
       expect(resolveEntryLabel('', '', '', 'finished')).toBe(
-        'Apontamento sem tarefa',
+        'Entrada de Tempo sem tarefa',
       )
       expect(resolveEntryLabel(null, undefined, '', undefined)).toBe(
-        'Apontamento sem tarefa',
+        'Entrada de Tempo sem tarefa',
       )
     })
 
-    it('labels a paused entry without task/comment as "Apontamento pausado"', () => {
+    it('labels a paused entry without task/comment as "Entrada de Tempo pausado"', () => {
       expect(resolveEntryLabel('', '', '', 'paused')).toBe(
-        'Apontamento pausado',
+        'Entrada de Tempo pausado',
       )
     })
 
-    it('labels a running entry without task/comment as "Apontamento em andamento"', () => {
+    it('labels a running entry without task/comment as "Entrada de Tempo em andamento"', () => {
       expect(resolveEntryLabel('', '', '', 'running')).toBe(
-        'Apontamento em andamento',
+        'Entrada de Tempo em andamento',
       )
     })
 

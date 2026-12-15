@@ -7,10 +7,10 @@ import {
 } from '@rastrokit/shared/helpers'
 import {
   AlertTriangle,
+  AudioLines,
   Calendar,
   Clock,
   Database,
-  GraphPath,
   KeyRound,
   Palette,
   RotateCcw,
@@ -80,7 +80,7 @@ export function resolveAddonCapabilities(
     capabilities.push({
       id: 'observer',
       label: 'Observar',
-      icon: GraphPath,
+      icon: AudioLines,
       description:
         'Regras de monitoramento de chamadas e automações em tempo real.',
     })

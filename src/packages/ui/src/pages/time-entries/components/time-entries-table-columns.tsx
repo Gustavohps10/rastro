@@ -292,7 +292,43 @@ function SuggestionSquareBadge({ source }: { source?: AddonSourceInfo }) {
 }
 
 function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
-  const { isGrouped = true, compact = false } = useTimeEntriesColumnsOptions()
+  const {
+    isGrouped = true,
+    compact = false,
+    onAddNewEntry,
+  } = useTimeEntriesColumnsOptions()
+
+  const handleQuickAddSameTask = (event: React.MouseEvent) => {
+    event.stopPropagation()
+
+    if (!onAddNewEntry) return
+
+    const day = row.original.startDate
+      ? parseISO(row.original.startDate)
+      : new Date()
+    const parentTask =
+      row.original.task?.id && !hasNoTask(row.original)
+        ? { id: row.original.task.id }
+        : undefined
+
+    onAddNewEntry(day, parentTask)
+  }
+
+  const quickAddButton = onAddNewEntry ? (
+    <button
+      type="button"
+      data-testid="time-entry-row-add-same-task"
+      onClick={handleQuickAddSameTask}
+      aria-label="Adicionar outro entrada de tempo nesta tarefa"
+      title="Adicionar outro entrada de tempo nesta tarefa"
+      className={cn(
+        'border-border/60 bg-background text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center rounded border opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100',
+        compact ? 'size-4' : 'size-5',
+      )}
+    >
+      <Plus className={compact ? 'size-2.5' : 'size-3'} />
+    </button>
+  ) : null
 
   if (row.original.isSuggestion || row.original.timeStatus === 'suggestion') {
     return (
@@ -337,16 +373,19 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     (row.original.subRows?.length ?? 0) > 1 && !row.getParentRow()
 
   if (!isGroupMaster) {
-    // Em modo sem agrupar, não exibe o número 1
     if (!isGrouped) {
-      return null
+      return (
+        <div className="flex items-center justify-start pl-1">
+          {quickAddButton}
+        </div>
+      )
     }
 
     return (
       <div
         className={cn(
-          'flex items-center justify-start',
-          compact ? 'pl-[19px]' : 'pl-[22px]',
+          'flex items-center justify-start gap-1',
+          compact ? 'pl-[10px]' : 'pl-[12px]',
         )}
       >
         <Badge
@@ -355,6 +394,7 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
         >
           1
         </Badge>
+        {quickAddButton}
       </div>
     )
   }
@@ -365,6 +405,7 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     <div className="flex items-center justify-start gap-1">
       <button
         type="button"
+        data-testid="time-entry-group-toggle"
         onClick={row.getToggleExpandedHandler()}
         className={cn(
           'hover:bg-muted/70 flex h-6 cursor-pointer items-center rounded-sm font-semibold transition-all select-none active:scale-95',
@@ -394,6 +435,7 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
           {count || 1}
         </Badge>
       </button>
+      {quickAddButton}
     </div>
   )
 }
@@ -516,6 +558,7 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
         <TaskPopover
           side="bottom"
           align="start"
+          hideDetails
           isRemote={isRemote}
           taskId={currentTaskId}
           onSelectReference={(taskId, connectionInstanceId, context) => {
@@ -1333,6 +1376,7 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const {
     editingRows,
+    setEditingRows,
     getRowData,
     setTempData,
     tempData,
@@ -1418,6 +1462,13 @@ function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
         }
         timeSpent={mergedRow.timeSpent ?? 0}
         disabled={isGroupMaster && !original.isSuggestion}
+        locked={!isEditing && !original.isSuggestion}
+        onDoubleClick={() => {
+          setEditingRows((prev) => ({
+            ...prev,
+            [rowKey]: true,
+          }))
+        }}
         onChange={(newData) => {
           if (original.isSuggestion || isEditing) {
             setTempData((p) => ({
@@ -1479,7 +1530,7 @@ function ActionsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
             'text-foreground hover:text-foreground/80 h-6 gap-1 px-1 font-medium select-none',
             compact && 'h-5 px-0.5 text-[11px]',
           )}
-          title="Adicionar apontamento para esta tarefa"
+          title="Adicionar entrada de tempo para esta tarefa"
         >
           <Plus
             className={cn('shrink-0', compact ? 'h-2.5 w-2.5' : 'h-3 w-3')}
@@ -1540,9 +1591,9 @@ export function createTimeEntriesColumns(
     {
       id: 'expand',
       header: '',
-      size: compact ? 46 : 50,
-      minSize: compact ? 42 : 44,
-      maxSize: compact ? 52 : 70,
+      size: compact ? 58 : 66,
+      minSize: compact ? 54 : 60,
+      maxSize: compact ? 66 : 80,
       cell: ExpandCell,
     },
 

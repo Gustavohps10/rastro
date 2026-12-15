@@ -62,7 +62,7 @@ test.describe('E2E - Sweep Reconcile Local-First (SYNC-06)', () => {
     // 5. Aguarda conclusão do sync
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 6. Confirma que o apontamento foi varrido localmente
+    // 6. Confirma que o entrada de tempo foi varrido localmente
     await expect(async () => {
       const newCount = await page
         .locator('[data-testid="time-entry-actions-trigger"]')

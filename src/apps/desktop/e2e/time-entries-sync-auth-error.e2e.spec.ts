@@ -16,7 +16,7 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     )
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 3. Obtém contagem inicial de apontamentos
+    // 3. Obtém contagem inicial de entradas de tempo
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -46,7 +46,7 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     )
     await expect(authErrorIndicator).toBeVisible({ timeout: 15000 })
 
-    // 7. Cria um novo apontamento localmente enquanto a autenticação está rompida
+    // 7. Cria um nova entrada de tempo localmente enquanto a autenticação está rompida
     const beforeDuplicateCount = await actionTriggers.count()
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
@@ -67,7 +67,7 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
       timeout: 10000,
     })
 
-    // Valida que o apontamento permanece seguro com pending_push na fila local
+    // Valida que o entrada de tempo permanece seguro com pending_push na fila local
     const pendingPushStatus = page.locator(
       '[data-testid="sync-status-pending-push"]',
     )
@@ -90,7 +90,7 @@ test.describe('E2E - Resiliência a Erro 401 / Token Expirado (SYNC-07)', () => 
     // 10. Valida que o sistema retorna ao estado normal "synced"
     await expect(syncIndicator).toBeVisible({ timeout: 45000 })
 
-    // 11. Valida persistência íntegra de todos os apontamentos
+    // 11. Valida persistência íntegra de todos as entradas de tempo
     await expect(actionTriggers).toHaveCount(initialCount + 1, {
       timeout: 10000,
     })

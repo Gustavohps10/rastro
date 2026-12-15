@@ -252,10 +252,10 @@ export function Monitoring() {
       const isPending = entry.syncStatus !== 'synced' || timing.isRunning
       let sourceName = 'Rastro Core'
       if (timing.isRunning) {
-        sourceName = 'Apontamento ativo'
+        sourceName = 'Entrada de Tempo ativo'
       }
       if (entry.timeStatus === 'paused') {
-        sourceName = 'Apontamento pausado'
+        sourceName = 'Entrada de Tempo pausado'
       }
 
       items.push({
@@ -388,7 +388,7 @@ export function Monitoring() {
         span: gap,
         variant: 'gap',
         title: `Gap · ${formatDuration(durationSeconds)}`,
-        subtitle: 'Tempo observado sem apontamento correspondente',
+        subtitle: 'Tempo observado sem entrada de tempo correspondente',
         sourceName: 'Detecção de Gaps',
         durationSeconds,
       }

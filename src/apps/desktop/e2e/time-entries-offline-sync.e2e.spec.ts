@@ -15,7 +15,7 @@ test.describe('E2E - Sincronização e Resiliência Offline (SYNC-02)', () => {
     }
   })
 
-  test('deve criar apontamento offline com pending_push e sincronizar ao restaurar rede (SYNC-02)', async ({
+  test('deve criar entrada de tempo offline com pending_push e sincronizar ao restaurar rede (SYNC-02)', async ({
     page,
   }, testInfo) => {
     // 1. Navega para o primeiro workspace configurado
@@ -29,7 +29,7 @@ test.describe('E2E - Sincronização e Resiliência Offline (SYNC-02)', () => {
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
-    // 3. Obtém contagem inicial de apontamentos
+    // 3. Obtém contagem inicial de entradas de tempo
     const actionTriggers = page.locator(
       '[data-testid="time-entry-actions-trigger"]',
     )
@@ -51,7 +51,7 @@ test.describe('E2E - Sincronização e Resiliência Offline (SYNC-02)', () => {
     const before = await fakeSyncDiagnostics(page)
     await page.context().setOffline(true)
 
-    // 5. Realiza duplicação de um apontamento existente enquanto offline
+    // 5. Realiza duplicação de uma entrada de tempo existente enquanto offline
     const duplicateBtn = page.locator(
       '[data-testid="time-entry-duplicate-btn"]',
     )
@@ -148,7 +148,7 @@ test.describe('E2E - Sincronização e Resiliência Offline (SYNC-02)', () => {
       (entry) => entry.id === draftId,
     )
     expect(restored?.comments).toBe(comment)
-    // A contagem deve permanecer exatamente com o novo apontamento preservado
+    // A contagem deve permanecer exatamente com o nova entrada de tempo preservado
     await expect(actionTriggers).toHaveCount(initialCount + 1, {
       timeout: 15000,
     })

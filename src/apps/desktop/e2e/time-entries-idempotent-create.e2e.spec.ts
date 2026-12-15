@@ -75,7 +75,7 @@ async function duplicateAndSaveFirstEntry(page: Page): Promise<void> {
   await expect(saveButton).not.toBeVisible({ timeout: 10000 })
 }
 
-test.describe('E2E - Criação idempotente de apontamentos', () => {
+test.describe('E2E - Criação idempotente de entradas de tempo', () => {
   test('duas janelas sincronizando o mesmo rascunho criam um único registro remoto', async ({
     electronApp,
     page,
@@ -183,7 +183,7 @@ test.describe('E2E - Criação idempotente de apontamentos', () => {
       .toBe(true)
   })
 
-  test('resposta perdida é reconciliada automaticamente sem duplicar o apontamento', async ({
+  test('resposta perdida é reconciliada automaticamente sem duplicar o entrada de tempo', async ({
     page,
   }) => {
     await openFakeWorkspace(page)

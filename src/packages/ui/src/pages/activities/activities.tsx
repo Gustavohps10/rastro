@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { DottedCanvas } from '@/components/ui/dotted-canvas'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDataSourceConnections } from '@/contexts/DataSourceConnectionsContext'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
@@ -860,14 +861,9 @@ function KanbanBoard({
         }}
       />
 
-      <div
+      <DottedCanvas
         data-testid="kanban-canvas"
-        className="border-border/60 bg-muted/15 min-h-[calc(100vh-14rem)] w-full min-w-0 flex-1 cursor-grab overflow-hidden rounded-lg border select-none active:cursor-grabbing"
-        style={{
-          backgroundImage:
-            'radial-gradient(color-mix(in oklab, var(--muted-foreground) 24%, transparent) 1px, transparent 1px)',
-          backgroundSize: '18px 18px',
-        }}
+        className="min-h-[calc(100vh-14rem)] flex-1 cursor-grab overflow-hidden select-none active:cursor-grabbing"
       >
         <Board
           board={boardWithActions}
@@ -876,7 +872,7 @@ function KanbanBoard({
           onTaskClick={handleTaskClick}
           onAddTask={handleOpenAddTask}
         />
-      </div>
+      </DottedCanvas>
 
       <AlertDialog
         open={isDeleteAlertOpen}

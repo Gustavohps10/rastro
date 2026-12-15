@@ -12,6 +12,7 @@ import type {
   AnalyticsSpaceConfig,
   AnalyticsUpstreamSourceStatus,
   ReferenceLineMode,
+  SpaceWidgetConfig,
   WidgetId,
 } from '../lib/analytics-types'
 import { GenericWidgetRenderer } from './generic-widget-renderer'
@@ -164,6 +165,8 @@ function renderWidget(
   secondaryMetricColumn: string | undefined,
   referenceLineMode?: ReferenceLineMode,
   referenceLineTarget?: number,
+  remoteAggregate = false,
+  widgetOverrides: Partial<SpaceWidgetConfig> = {},
 ) {
   render(
     <GenericWidgetRenderer
@@ -184,6 +187,7 @@ function renderWidget(
         secondaryMetricColumn,
         referenceLineMode,
         referenceLineTarget,
+        ...widgetOverrides,
       }}
       activeSpace={space}
       warehousePlan={[
@@ -200,7 +204,9 @@ function renderWidget(
           selectionKey: 'other-selection',
         },
       ]}
-      publicationVersion="generation"
+      sourceRevisions={{
+        source: { generationId: 'generation', remoteAggregate },
+      }}
       onUnauthorized={calls.unauthorized}
       resolveRowsForWorkflowNode={() => ({ columns: [], rows: [] })}
       onGenericDrillDown={vi.fn()}
@@ -241,6 +247,7 @@ describe('Native widget query contract', () => {
           }),
         }),
       )
+      expect(calls.query).toHaveBeenCalledTimes(1)
     },
   )
 
@@ -282,7 +289,14 @@ describe('Native widget query contract', () => {
           remoteAggregate: true,
         },
       }))
-      renderWidget(visual, 'published_primary', 'published_secondary')
+      renderWidget(
+        visual,
+        'published_primary',
+        'published_secondary',
+        undefined,
+        undefined,
+        true,
+      )
       await waitFor(() => expect(calls.charts).toHaveBeenCalled())
       const keys: string[] = []
       for (const [tree] of calls.charts.mock.calls) collectKeys(tree, keys)
@@ -293,6 +307,32 @@ describe('Native widget query contract', () => {
       expect(keys).not.toContain('analytics_metric_secondary')
     },
   )
+
+  it('reports a missing configured field from the published remote schema', async () => {
+    calls.query.mockImplementation(async ({ body }) => ({
+      isSuccess: true,
+      statusCode: 200,
+      data: { ...queryData(body), remoteAggregate: true },
+    }))
+
+    renderWidget(
+      'kpi_card',
+      'removed_hours',
+      undefined,
+      undefined,
+      undefined,
+      true,
+      {
+        outputNodeId: 'chart',
+        stackColumn: undefined,
+      },
+    )
+
+    expect(
+      await screen.findByText(/a coluna “removed_hours” não existe/),
+    ).toBeVisible()
+    expect(calls.query).toHaveBeenCalledTimes(1)
+  })
 
   it('invalidates only inputs of the failed widget query', async () => {
     calls.query.mockResolvedValue({
@@ -366,7 +406,7 @@ describe('Native widget query contract', () => {
     async (mode) => {
       renderWidget('line_reference', 'hours', undefined, mode, 12)
       await waitFor(() => expect(calls.charts).toHaveBeenCalled())
-      expect(calls.query).toHaveBeenCalledTimes(2)
+      expect(calls.query).toHaveBeenCalledTimes(1)
       expect(
         calls.query.mock.calls.some(
           ([request]) => request.body.groupBy?.length === 0,
@@ -400,7 +440,14 @@ describe('Native widget query contract', () => {
           },
         }
       })
-      renderWidget('line_reference', 'remote_total', 'remote_capacity', mode)
+      renderWidget(
+        'line_reference',
+        'remote_total',
+        'remote_capacity',
+        mode,
+        undefined,
+        true,
+      )
       await waitFor(() => expect(calls.charts).toHaveBeenCalled())
       fireEvent.click(
         await screen.findByRole('button', { name: 'Ver avisos do gráfico' }),
@@ -498,7 +545,9 @@ describe('Native widget query contract', () => {
               selectionKey: 'selection',
             },
           ]}
-          publicationVersion="generation"
+          sourceRevisions={{
+            source: { generationId: 'generation', remoteAggregate: true },
+          }}
           onUnauthorized={calls.unauthorized}
           resolveRowsForWorkflowNode={() => ({ columns: [], rows: [] })}
           onGenericDrillDown={vi.fn()}
@@ -553,7 +602,7 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={[]}
-        publicationVersion="[]"
+        sourceRevisions={{}}
         upstreamStatus={upstreamStatus}
         onRetrySource={onRetrySource}
         onUnauthorized={calls.unauthorized}
@@ -603,7 +652,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={plan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,
@@ -647,7 +698,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={plan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,
@@ -692,7 +745,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={plan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,
@@ -763,7 +818,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={testPlan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,
@@ -845,7 +902,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={testPlan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,
@@ -947,7 +1006,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={testPlan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,
@@ -1022,7 +1083,9 @@ describe('Native widget query contract', () => {
         }}
         activeSpace={space}
         warehousePlan={testPlan}
-        publicationVersion="gen-1"
+        sourceRevisions={{
+          source: { generationId: 'gen-1', remoteAggregate: false },
+        }}
         upstreamStatus={{
           hasPublication: true,
           isInitialLoading: false,

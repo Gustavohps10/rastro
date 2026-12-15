@@ -57,6 +57,21 @@ describe('Multi-source authorization failures', () => {
     )
   })
 
+  it('shares an identical request across widgets and delivers the result to both', async () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    renderHook(() => {
+      useAnalyticsQuery(input, 'version', first)
+      useAnalyticsQuery(input, 'version', second)
+    })
+
+    await waitFor(() => {
+      expect(first).toHaveBeenCalledWith(['A'], 'DENIED_A')
+      expect(second).toHaveBeenCalledWith(['A'], 'DENIED_A')
+    })
+    expect(calls.query).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps healthy ancestors when combined node preview is forbidden', async () => {
     const onUnauthorized = vi.fn()
     calls.query.mockImplementation(async ({ body }) => {
@@ -89,7 +104,9 @@ describe('Multi-source authorization failures', () => {
         0,
         'workspace',
         nodes,
-        'version',
+        new Set(nodes.map((node) => node.id)),
+        false,
+        {},
         onUnauthorized,
         undefined,
       ),

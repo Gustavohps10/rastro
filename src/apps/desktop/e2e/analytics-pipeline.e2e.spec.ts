@@ -246,14 +246,25 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
       exact: true,
     })
     .click()
+  await page.getByRole('checkbox', { name: 'Detalhes dos cards' }).check()
+  const publishedChart = page.locator('[data-slot="sortable-item"]').filter({
+    has: page.getByText('Horas consolidadas', { exact: true }),
+  })
+  await expect(publishedChart).toBeVisible()
+  await publishedChart.scrollIntoViewIfNeeded()
   await expect(
-    page.getByText('Horas consolidadas', { exact: true }),
+    publishedChart.getByText(/\d+ grupos · Cobertura parcial/),
   ).toBeVisible()
-  await expect(page.getByText(/\d+ grupos · Cobertura parcial/)).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Modelo visual da visualização' }),
   ).toHaveCount(0)
-  await expect(page.getByTitle('Largura Total (12/12)')).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Modo de edição' }).check()
+  await publishedChart
+    .getByRole('button', { name: /^Ajustar dimensões/ })
+    .click()
+  await expect(
+    page.getByRole('button', { name: 'Largura Total (12/12)' }),
+  ).toBeVisible()
 })
 
 test('analytics publishes a declared remote aggregate without selecting raw columns', async ({
@@ -352,9 +363,15 @@ test('analytics publishes a declared remote aggregate without selecting raw colu
       exact: true,
     })
     .click()
-  await expect(page.getByText('Remote chart', { exact: true })).toBeVisible()
   await page.getByLabel('Detalhes dos cards').check()
-  await expect(page.getByText(/\d+ grupos · Dados completos/)).toBeVisible()
+  const remoteChart = page.locator('[data-slot="sortable-item"]').filter({
+    has: page.getByText('Remote chart', { exact: true }),
+  })
+  await expect(remoteChart).toBeVisible()
+  await remoteChart.scrollIntoViewIfNeeded()
+  await expect(
+    remoteChart.getByText(/\d+ grupos · Dados completos/),
+  ).toBeVisible()
 })
 
 test('hydrates offline analytics state, runs incremental changes upsert/delete and full reconcile without blocking personal flows', async ({
@@ -752,6 +769,11 @@ test('deduplicates identical source scopes across multiple workflow nodes', asyn
   )
   expect(workspace).toBeDefined()
   if (!workspace) return
+  const connection = workspace.connections.find(
+    (candidate) => candidate.addonId === 'rastro-datasource-fake',
+  )
+  expect(connection).toBeDefined()
+  if (connection === undefined) return
 
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Analytics', exact: true }).click()
@@ -814,7 +836,9 @@ test('deduplicates identical source scopes across multiple workflow nodes', asyn
         workspace.id,
       )
       if (!hydrated.isSuccess || hydrated.data === undefined) return -1
-      return hydrated.data.publications.length
+      return hydrated.data.publications.filter(
+        (item) => item.publication.connectionInstanceId === connection.id,
+      ).length
     })
     .toBe(1)
 })

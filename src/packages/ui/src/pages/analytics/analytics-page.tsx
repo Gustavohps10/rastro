@@ -20,9 +20,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 
 import { AnalyticsError } from './components/analytics-error'
+import { AnalyticsPageSkeleton } from './components/analytics-skeletons'
 import { AnalyticsTopBar } from './components/analytics-top-bar'
 import { CreateSpaceDialog } from './components/create-space-dialog'
 import { DrillDownDialog } from './components/drill-down-dialog'
@@ -120,20 +120,7 @@ export function Analytics() {
       </Card>
     )
 
-  if (!vm.isHydrated)
-    return (
-      <div
-        role="status"
-        aria-label="Carregando Analytics"
-        className="flex flex-col gap-4"
-      >
-        <Skeleton className="h-24 w-full" />
-        <div className="grid grid-cols-2 gap-4">
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
-      </div>
-    )
+  if (!vm.isHydrated) return <AnalyticsPageSkeleton />
 
   const nodeConfig = (
     <WorkflowNodeConfigDialog
@@ -258,7 +245,7 @@ export function Analytics() {
         <GenericWidgetRenderer
           onUnauthorized={vm.clearConnectionPublications}
           warehousePlan={vm.warehousePlan}
-          publicationVersion={vm.publicationVersion}
+          sourceRevisions={vm.publications}
           widget={inspectedWidget}
           activeSpace={vm.activeSpace}
           upstreamStatus={
@@ -414,7 +401,7 @@ export function Analytics() {
           onUnauthorized={vm.clearConnectionPublications}
           warehousePlan={vm.warehousePlan}
           widgetInputErrors={vm.widgetInputErrors}
-          publicationVersion={vm.publicationVersion}
+          sourceRevisions={vm.publications}
           activeSpace={vm.activeSpace}
           upstreamStatusByNodeId={vm.upstreamStatusByNodeId}
           onRetrySourceNode={handleRetrySourceNode}

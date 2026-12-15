@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import type { SpaceWorkflowNodeConfig } from '../lib/analytics-types'
+import { AnalyticsTableSkeleton } from './analytics-skeletons'
 import {
   pipelineNodeIcons,
   pipelineNodeKindLabels,
@@ -196,8 +197,11 @@ export function NodeInspectionDialog({
   )
   const hasActiveSearch = nodeModalSearch.trim() !== ''
 
-  let dadosTabLabel = `Dados (${queryTotalRows})`
-  if (hasActiveSearch && queryTotalRows !== stageTotalRows)
+  const hasDataSchema = inspectedNodeResolvedData.columns.length > 0
+  const isLoadingInitialPage = isLoadingBatch && !hasDataSchema
+  let dadosTabLabel = 'Dados'
+  if (hasDataSchema) dadosTabLabel = `Dados (${queryTotalRows})`
+  if (hasDataSchema && hasActiveSearch && queryTotalRows !== stageTotalRows)
     dadosTabLabel = `Dados (${queryTotalRows} de ${stageTotalRows})`
 
   let tableOffset = 0
@@ -264,7 +268,7 @@ export function NodeInspectionDialog({
               </DialogTitle>
             </div>
             <div className="mr-4 flex items-center gap-2">
-              {!isOutput && (
+              {!isOutput && hasDataSchema && (
                 <Badge variant="secondary" className="font-mono text-[11px]">
                   {stageTotalRows} registros no estágio • Janela [{startDate} ..{' '}
                   {endDate}]
@@ -317,14 +321,15 @@ export function NodeInspectionDialog({
                       >
                         <StepIcon aria-hidden className="size-3" />
                         <span>{stepNode.label}</span>
-                        {stepNode.kind !== 'output' && (
-                          <Badge
-                            variant="secondary"
-                            className="font-mono text-[10px]"
-                          >
-                            {stepStageTotal}
-                          </Badge>
-                        )}
+                        {stepNode.kind !== 'output' &&
+                          stepData.columns.length > 0 && (
+                            <Badge
+                              variant="secondary"
+                              className="font-mono text-[10px]"
+                            >
+                              {stepStageTotal}
+                            </Badge>
+                          )}
                       </Button>
                       {nextStep?.upstreamNodeIds.includes(stepNode.id) && (
                         <ArrowRight
@@ -413,11 +418,21 @@ export function NodeInspectionDialog({
                 {editor}
               </TabsContent>
               <TabsContent value="table" className="mt-3 flex flex-col gap-3">
-                <VirtualizedNodeTable
-                  columns={inspectedNodeResolvedData.columns}
-                  rows={inspectedNodeResolvedData.rows}
-                  offset={tableOffset}
-                />
+                {isLoadingInitialPage && (
+                  <div
+                    role="status"
+                    aria-label="Carregando os dados do estágio"
+                  >
+                    <AnalyticsTableSkeleton />
+                  </div>
+                )}
+                {!isLoadingInitialPage && (
+                  <VirtualizedNodeTable
+                    columns={inspectedNodeResolvedData.columns}
+                    rows={inspectedNodeResolvedData.rows}
+                    offset={tableOffset}
+                  />
+                )}
                 {paginationContent}
               </TabsContent>
 

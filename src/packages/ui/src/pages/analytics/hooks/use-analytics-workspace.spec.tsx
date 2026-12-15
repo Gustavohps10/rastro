@@ -234,9 +234,17 @@ describe('Analytics UI independent capability', () => {
 })
 
 describe('Native warehouse UI', () => {
-  it('loads the whole selection through the host and receives only a local result page', async () => {
+  it('leaves node previews idle on the dashboard and pages the inspected node on demand', async () => {
     const { result, node } = await createSource()
     if (node === undefined) return
+    await waitFor(() =>
+      expect(
+        result.current.upstreamStatusByNodeId[node.id]?.hasPublication,
+      ).toBe(true),
+    )
+    expect(calls.queryAnalytics).not.toHaveBeenCalled()
+    act(() => result.current.setInspectedNodeId(node.id))
+
     await waitFor(() =>
       expect(result.current.resolveRowsForWorkflowNode(node).rows).toEqual([
         { value: 7 },
@@ -289,6 +297,8 @@ describe('Native warehouse UI', () => {
   it('retains the last publication after a failed refresh and exposes the provider failure', async () => {
     const { result, node } = await createSource()
     if (node === undefined) return
+    act(() => result.current.setInspectedNodeId(node.id))
+
     await waitFor(() =>
       expect(result.current.resolveRowsForWorkflowNode(node).rows).toHaveLength(
         1,
@@ -389,9 +399,9 @@ describe('Native warehouse UI', () => {
     const { result, node } = await createSource()
     if (node === undefined) return
     await waitFor(() =>
-      expect(result.current.resolveRowsForWorkflowNode(node).rows).toHaveLength(
-        1,
-      ),
+      expect(
+        result.current.upstreamStatusByNodeId[node.id]?.hasPublication,
+      ).toBe(true),
     )
     act(() => result.current.handleOpenEditNode(node.id))
     await waitFor(() =>
@@ -453,6 +463,8 @@ describe('Native warehouse UI', () => {
     )
     const { result, node } = await createSource(3)
     if (node === undefined) return
+    act(() => result.current.setLayerMode('background'))
+
     await waitFor(() =>
       expect(result.current.resolveRowsForWorkflowNode(node).rows).toHaveLength(
         1,
@@ -926,6 +938,7 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
     const [hydratedNode] = result.current.activeSpace.workflowNodes
     expect(hydratedNode).toBeDefined()
     if (hydratedNode === undefined) return
+    act(() => result.current.setInspectedNodeId(hydratedNode.id))
 
     await waitFor(() =>
       expect(
@@ -1288,6 +1301,8 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
     )
     expect(nodeB).toBeDefined()
     if (nodeB !== undefined) {
+      act(() => result.current.setInspectedNodeId(nodeB.id))
+
       await waitFor(() =>
         expect(result.current.resolveRowsForWorkflowNode(nodeB).rows).toEqual([
           { value: 7 },
@@ -1609,6 +1624,7 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
     const { result, node } = await createSource()
     expect(node).toBeDefined()
     if (node === undefined) return
+    act(() => result.current.setInspectedNodeId(node.id))
 
     await waitFor(() =>
       expect(result.current.resolveRowsForWorkflowNode(node).totalRows).toBe(
@@ -1616,7 +1632,6 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
       ),
     )
 
-    act(() => result.current.setInspectedNodeId(node.id))
     await waitFor(() => expect(result.current.inspectedBatch?.index).toBe(0))
     expect(result.current.inspectedNodeResolvedData.stageTotalRows).toBe(250)
 

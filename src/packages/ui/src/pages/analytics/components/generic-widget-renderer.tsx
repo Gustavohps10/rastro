@@ -16,10 +16,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Slider } from '@/components/ui/slider'
 
 import { useAnalyticsQuery } from '../hooks/use-analytics-query'
+import {
+  type AnalyticsSourceRevisions,
+  getAnalyticsPublicationVersion,
+  selectAnalyticsQueryInputs,
+} from '../lib/analytics-plan'
 import type {
   AnalyticsLoadProgressEvent,
   AnalyticsSpaceConfig,
@@ -27,8 +31,10 @@ import type {
   SpaceWidgetConfig,
   SpaceWorkflowNodeConfig,
 } from '../lib/analytics-types'
+import { chartInputIssues } from '../lib/chart-input'
 import { AnalyticsChartContent } from './analytics-chart-content'
 import { AnalyticsError } from './analytics-error'
+import { AnalyticsWidgetSkeleton } from './analytics-skeletons'
 
 function formatBatchProgressLabel(
   progress: AnalyticsLoadProgressEvent | undefined,
@@ -124,11 +130,22 @@ function WidgetUnavailable({
   )
 }
 
-function WidgetLoading({ label }: { label: string }) {
+function WidgetLoading({
+  label,
+  widget,
+}: {
+  label: string
+  widget: SpaceWidgetConfig
+}) {
+  let statusClass = 'text-muted-foreground truncate text-xs'
+  if (widget.rowSpan === 0.5) statusClass = 'sr-only'
+
   return (
-    <div>
-      <WidgetFeedback loadingLabel={label} />
-      <Skeleton aria-hidden className="h-64 w-full rounded-md" />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className={statusClass} role="status">
+        {label}
+      </div>
+      <AnalyticsWidgetSkeleton widget={widget} />
     </div>
   )
 }
@@ -136,7 +153,7 @@ function WidgetLoading({ label }: { label: string }) {
 export interface GenericWidgetRendererProps {
   onUnauthorized: (connectionIds: string[], message: string) => void
   warehousePlan: AnalyticsPlanNode[]
-  publicationVersion: string
+  sourceRevisions: AnalyticsSourceRevisions
   widget: SpaceWidgetConfig
   activeSpace: AnalyticsSpaceConfig
   upstreamStatus?: AnalyticsUpstreamSourceStatus
@@ -167,7 +184,7 @@ function GenericWidgetRendererInner({
   widget,
   activeSpace,
   warehousePlan,
-  publicationVersion,
+  sourceRevisions,
   upstreamStatus,
   onRetrySource,
   onGenericDrillDown,
@@ -196,17 +213,30 @@ function GenericWidgetRendererInner({
     sourceReadyInPlan &&
     (upstreamStatus === undefined || upstreamStatus.hasPublication)
 
+  const scopedNodes = selectAnalyticsQueryInputs(
+    warehousePlan,
+    widget.sourceNodeId,
+  )
+  const publicationVersion = getAnalyticsPublicationVersion(
+    scopedNodes,
+    sourceRevisions,
+  )
+  const remoteAggregate = scopedNodes.some(
+    (item) =>
+      item.kind === 'source' &&
+      sourceRevisions[item.id]?.remoteAggregate === true,
+  )
+
   let baseInput: AnalyticsQueryInput | undefined
   if (canQuerySource && workspaceId !== undefined && node !== undefined)
     baseInput = {
       workspaceId,
-      nodes: warehousePlan,
+      nodes: scopedNodes,
       targetNodeId: node.id,
       offset: 0,
-      limit: 1,
+      limit: 100,
     }
 
-  const base = useAnalyticsQuery(baseInput, publicationVersion, onUnauthorized)
   const groups: string[] = []
   if (widget.categoryColumn !== undefined && widget.categoryColumn !== '')
     groups.push(widget.categoryColumn)
@@ -242,10 +272,10 @@ function GenericWidgetRendererInner({
     visual === 'conditional_table'
   const hasSideTable = visual === 'split_pane_chart'
 
-  if (baseInput !== undefined && base.data !== undefined) {
-    input = { ...baseInput, offset: 0, limit: 100 }
+  if (baseInput !== undefined) {
+    input = baseInput
 
-    if (!base.data.remoteAggregate) {
+    if (!remoteAggregate) {
       if (visual === 'kpi_card') input = { ...input, groupBy: [], measures }
       if (visual !== 'kpi_card') input = { ...input, groupBy: groups, measures }
     }
@@ -262,7 +292,7 @@ function GenericWidgetRendererInner({
         widget.categoryColumn !== undefined &&
         hasStackColumn &&
         widget.metricColumn !== undefined) ||
-      (base.data.remoteAggregate && visual === 'pivot_matrix')
+      (remoteAggregate && visual === 'pivot_matrix')
     ) {
       let pivotOperator: AnalyticsAggregationOperator = 'sum'
       let valueColumn: string | undefined = widget.metricColumn
@@ -292,7 +322,7 @@ function GenericWidgetRendererInner({
 
     if (
       visual === 'tree_grid' &&
-      (widget.hierarchyColumns !== undefined || base.data.remoteAggregate)
+      (widget.hierarchyColumns !== undefined || remoteAggregate)
     ) {
       let hierarchy: string[] = []
       if (widget.hierarchyColumns !== undefined)
@@ -312,7 +342,7 @@ function GenericWidgetRendererInner({
       visual === 'conditional_table' &&
       ((widget.secondaryMetricColumn !== undefined &&
         widget.secondaryMetricColumn !== '') ||
-        base.data.remoteAggregate)
+        remoteAggregate)
     )
       input = {
         ...input,
@@ -387,7 +417,7 @@ function GenericWidgetRendererInner({
     onUnauthorized,
   )
 
-  let retrySourceAction = base.retry
+  let retrySourceAction = result.retry
   if (onRetrySource !== undefined) retrySourceAction = onRetrySource
 
   if (upstreamStatus !== undefined && !upstreamStatus.hasPublication) {
@@ -395,6 +425,7 @@ function GenericWidgetRendererInner({
       return (
         <WidgetLoading
           label={formatBatchProgressLabel(upstreamStatus.progress)}
+          widget={widget}
         />
       )
 
@@ -411,21 +442,13 @@ function GenericWidgetRendererInner({
       return (
         <WidgetLoading
           label={formatBatchProgressLabel(upstreamStatus.progress)}
+          widget={widget}
         />
       )
   }
 
-  if (base.loading || result.loading)
-    return <WidgetLoading label="Carregando gráfico…" />
-
-  if (base.error !== undefined && base.data === undefined)
-    return (
-      <WidgetUnavailable
-        message={base.error}
-        details={base.details}
-        retry={base.retry}
-      />
-    )
+  if (result.loading)
+    return <WidgetLoading label="Carregando gráfico…" widget={widget} />
 
   if (result.error !== undefined && result.data === undefined)
     return (
@@ -440,6 +463,12 @@ function GenericWidgetRendererInner({
     return <p>Selecione a fonte, a dimensão e a métrica da visualização.</p>
 
   const data = result.data
+
+  if (data.remoteAggregate && widget.outputNodeId !== undefined) {
+    const issues = chartInputIssues(visual, widget, data.columns, true)
+    if (issues.length > 0)
+      return <AnalyticsError message={issues.join(' ')} details={undefined} />
+  }
 
   let refreshErrorMessage: string | undefined
   let refreshErrorDetails: Record<string, string[]> | undefined
@@ -457,16 +486,10 @@ function GenericWidgetRendererInner({
     refreshRetryAction = result.retry
   }
 
-  if (refreshErrorMessage === undefined && base.error !== undefined) {
-    refreshErrorMessage = base.error
-    refreshErrorDetails = base.details
-    refreshRetryAction = base.retry
-  }
-
   let loadingLabel: string | undefined
   if (summaryInput !== undefined && (summary.loading || summary.isRefreshing))
     loadingLabel = 'Calculando referência…'
-  if (upstreamStatus?.isRefreshing || base.isRefreshing || result.isRefreshing)
+  if (upstreamStatus?.isRefreshing || result.isRefreshing)
     loadingLabel = 'Atualizando em segundo plano...'
   if (upstreamStatus?.isRefreshing && upstreamStatus.progress !== undefined)
     loadingLabel = formatBatchProgressLabel(upstreamStatus.progress)
@@ -730,7 +753,7 @@ function areGenericWidgetPropsEqual(
   next: GenericWidgetRendererProps,
 ): boolean {
   if (prev.widget !== next.widget) return false
-  if (prev.publicationVersion !== next.publicationVersion) return false
+  if (prev.sourceRevisions !== next.sourceRevisions) return false
   if (prev.warehousePlan !== next.warehousePlan) return false
   if (prev.upstreamStatus !== next.upstreamStatus) return false
   if (prev.activeSpace.workflowNodes !== next.activeSpace.workflowNodes)

@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
+import type { AnalyticsSourceRevisions } from '../lib/analytics-plan'
 import type {
   AnalyticsUpstreamSourceStatus,
   CanvasLayerMode,
@@ -62,6 +63,7 @@ import {
   type WidgetColSpan,
   type WidgetRowSpan,
 } from '../lib/analytics-types'
+import { AnalyticsWidgetSkeleton } from './analytics-skeletons'
 import { GenericWidgetRenderer } from './generic-widget-renderer'
 
 const COL_SPAN_CLASSES: Record<WidgetColSpan, string> = {
@@ -201,7 +203,7 @@ export interface SmartGridViewProps {
   onUnauthorized: (connectionIds: string[], message: string) => void
   widgetInputErrors: Record<string, string>
   warehousePlan: AnalyticsPlanNode[]
-  publicationVersion: string
+  sourceRevisions: AnalyticsSourceRevisions
   activeSpace: AnalyticsSpaceConfig
   upstreamStatusByNodeId: Record<string, AnalyticsUpstreamSourceStatus>
   onRetrySourceNode: (nodeId: string) => void
@@ -252,7 +254,7 @@ interface SortableGridCardProps {
   showCardDetails: boolean
   onUnauthorized: (connectionIds: string[], message: string) => void
   warehousePlan: AnalyticsPlanNode[]
-  publicationVersion: string
+  sourceRevisions: AnalyticsSourceRevisions
   activeSpace: AnalyticsSpaceConfig
   upstreamStatus: AnalyticsUpstreamSourceStatus | undefined
   onRetrySourceNode: (nodeId: string) => void
@@ -276,7 +278,7 @@ const SortableGridCard = memo(function SortableGridCard({
   showCardDetails,
   onUnauthorized,
   warehousePlan,
-  publicationVersion,
+  sourceRevisions,
   activeSpace,
   upstreamStatus,
   onRetrySourceNode,
@@ -299,6 +301,30 @@ const SortableGridCard = memo(function SortableGridCard({
   const handleRef = useRef<HTMLDivElement | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [isDraggedOver, setIsDraggedOver] = useState(false)
+  const [hasApproachedViewport, setHasApproachedViewport] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  )
+
+  useEffect(() => {
+    const card = cardRef.current
+    if (card === null || hasApproachedViewport || inputError !== undefined)
+      return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        observer.disconnect()
+        setHasApproachedViewport(true)
+      },
+      {
+        root: card.closest('[data-slot="workspace-scroll"]'),
+        rootMargin: '240px 0px',
+      },
+    )
+    observer.observe(card)
+
+    return () => observer.disconnect()
+  }, [hasApproachedViewport, inputError])
 
   useEffect(() => {
     if (!isEditMode) return
@@ -343,6 +369,10 @@ const SortableGridCard = memo(function SortableGridCard({
 
   let dragOverAttr: '' | undefined = undefined
   if (isDraggedOver) dragOverAttr = ''
+
+  let placeholderTabIndex: number | undefined
+  if (inputError === undefined && !hasApproachedViewport)
+    placeholderTabIndex = 0
 
   const WidgetIcon = resolveLucideIcon(widget.icon)
   const isHalfRow = widget.rowSpan === 0.5
@@ -391,6 +421,8 @@ const SortableGridCard = memo(function SortableGridCard({
       data-slot="sortable-item"
       data-dragging={draggingStateAttr}
       data-drag-over={dragOverAttr}
+      tabIndex={placeholderTabIndex}
+      onFocus={() => setHasApproachedViewport(true)}
       style={placementStyle}
       className={cn(
         'border-border/70 relative flex h-full min-h-0 overflow-hidden shadow-xs transition-[border-color,background-color,box-shadow,opacity]',
@@ -607,11 +639,14 @@ const SortableGridCard = memo(function SortableGridCard({
             {inputError} Ajuste o gráfico no Background.
           </p>
         )}
-        {inputError === undefined && (
+        {inputError === undefined && !hasApproachedViewport && (
+          <AnalyticsWidgetSkeleton widget={widget} />
+        )}
+        {inputError === undefined && hasApproachedViewport && (
           <GenericWidgetRenderer
             onUnauthorized={onUnauthorized}
             warehousePlan={warehousePlan}
-            publicationVersion={publicationVersion}
+            sourceRevisions={sourceRevisions}
             widget={widget}
             activeSpace={activeSpace}
             upstreamStatus={upstreamStatus}
@@ -636,7 +671,7 @@ export function SmartGridView({
   onUnauthorized,
   warehousePlan,
   widgetInputErrors,
-  publicationVersion,
+  sourceRevisions,
   activeSpace,
   upstreamStatusByNodeId,
   onRetrySourceNode,
@@ -750,7 +785,7 @@ export function SmartGridView({
             showCardDetails={showCardDetails}
             onUnauthorized={onUnauthorized}
             warehousePlan={warehousePlan}
-            publicationVersion={publicationVersion}
+            sourceRevisions={sourceRevisions}
             activeSpace={activeSpace}
             upstreamStatus={upstreamStatusByNodeId[widget.sourceNodeId]}
             onRetrySourceNode={onRetrySourceNode}

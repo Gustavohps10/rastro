@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { AnalyticsSpaceConfig } from '../lib/analytics-types'
 import { SmartGridView } from './smart-grid-view'
@@ -86,13 +86,33 @@ function createSpace(): AnalyticsSpaceConfig {
 }
 
 describe('SmartGridView', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('renders 12-column dense grid with colSpan and rowSpan classes', () => {
+    const approachViewport = vi.fn<() => void>()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          onIntersection: (entries: { isIntersecting: boolean }[]) => void,
+        ) {
+          approachViewport.mockImplementation(() =>
+            onIntersection([{ isIntersecting: true }]),
+          )
+        }
+
+        observe() {}
+
+        disconnect() {}
+      },
+    )
+
     const { container } = render(
       <SmartGridView
         onUnauthorized={vi.fn()}
         widgetInputErrors={{}}
         warehousePlan={[]}
-        publicationVersion="1"
+        sourceRevisions={{}}
         activeSpace={createSpace()}
         upstreamStatusByNodeId={{}}
         onRetrySourceNode={vi.fn()}
@@ -126,6 +146,12 @@ describe('SmartGridView', () => {
     expect(card?.getAttribute('draggable')).toBe('true')
     expect(screen.queryByLabelText('Mover para trás')).toBeNull()
     expect(screen.queryByLabelText('Mover para frente')).toBeNull()
+    expect(screen.queryByText('MockWidget')).not.toBeInTheDocument()
+    expect(card?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
+
+    act(() => approachViewport())
+
+    expect(screen.getByText('MockWidget')).toBeVisible()
   })
 
   it('calls onUpdateWidgetLayout from quick buttons and custom layout popover', () => {
@@ -136,7 +162,7 @@ describe('SmartGridView', () => {
         onUnauthorized={vi.fn()}
         widgetInputErrors={{}}
         warehousePlan={[]}
-        publicationVersion="1"
+        sourceRevisions={{}}
         activeSpace={createSpace()}
         upstreamStatusByNodeId={{}}
         onRetrySourceNode={vi.fn()}
@@ -207,7 +233,7 @@ describe('SmartGridView', () => {
         onUnauthorized={vi.fn()}
         widgetInputErrors={{}}
         warehousePlan={[]}
-        publicationVersion="1"
+        sourceRevisions={{}}
         activeSpace={twoWidgetSpace}
         upstreamStatusByNodeId={{}}
         onRetrySourceNode={vi.fn()}
@@ -305,7 +331,7 @@ describe('SmartGridView', () => {
         onUnauthorized={vi.fn()}
         widgetInputErrors={{}}
         warehousePlan={[]}
-        publicationVersion="1"
+        sourceRevisions={{}}
         activeSpace={sectionedSpace}
         upstreamStatusByNodeId={{}}
         onRetrySourceNode={vi.fn()}
@@ -379,7 +405,7 @@ describe('SmartGridView', () => {
         onUnauthorized={vi.fn()}
         widgetInputErrors={{}}
         warehousePlan={[]}
-        publicationVersion="1"
+        sourceRevisions={{}}
         activeSpace={packedSpace}
         upstreamStatusByNodeId={{}}
         onRetrySourceNode={vi.fn()}

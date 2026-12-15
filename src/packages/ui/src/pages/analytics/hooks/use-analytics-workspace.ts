@@ -1741,32 +1741,35 @@ export function useAnalyticsWorkspace() {
     ],
   )
 
-  const publications: Record<string, AnalyticsPublication> = {}
+  const publications = useMemo(() => {
+    const published: Record<string, AnalyticsPublication> = {}
 
-  for (const node of activeSpace.workflowNodes) {
-    if (node.kind !== 'source') continue
-    const plan = nodeSelectionPlans[node.id]
-    if (plan === undefined) continue
-    const entry = selectionEntries[plan.selKey]
-    if (
-      entry === undefined ||
-      entry.workspaceId !== workspaceId ||
-      entry.connectionId !== node.connectionId
-    )
-      continue
+    for (const node of activeSpace.workflowNodes) {
+      if (node.kind !== 'source') continue
+      const plan = nodeSelectionPlans[node.id]
+      if (plan === undefined) continue
+      const entry = selectionEntries[plan.selKey]
+      if (
+        entry === undefined ||
+        entry.workspaceId !== workspaceId ||
+        entry.connectionId !== node.connectionId
+      )
+        continue
 
-    publications[node.id] = entry.publication
-  }
+      published[node.id] = entry.publication
+    }
 
-  const warehousePlan = buildAnalyticsPlan(
+    return published
+  }, [
     activeSpace.workflowNodes,
-    publications,
-  )
-  const publicationVersion = JSON.stringify(
-    Object.entries(publications).map(([id, publication]) => [
-      id,
-      publication.generationId,
-    ]),
+    nodeSelectionPlans,
+    selectionEntries,
+    workspaceId,
+  ])
+
+  const warehousePlan = useMemo(
+    () => buildAnalyticsPlan(activeSpace.workflowNodes, publications),
+    [activeSpace.workflowNodes, publications],
   )
 
   const findProgressForPlan = useCallback(
@@ -1954,13 +1957,37 @@ export function useAnalyticsWorkspace() {
   const previewInputAliases = txTransformInputs.map((item) => item.alias)
 
   const queryNodes: AnalyticsPlanNode[] = [...warehousePlan]
+  const requestedNodeIds = new Set<string>()
+
+  for (const node of activeSpace.workflowNodes) {
+    node.filterBindings?.forEach((binding) =>
+      requestedNodeIds.add(binding.upstreamNodeId),
+    )
+  }
+
+  if (isAddNodeModalOpen) {
+    if (selectedAddNodeType === 'source')
+      newNodeFilterBindings.forEach((binding) =>
+        requestedNodeIds.add(binding.upstreamNodeId),
+      )
+
+    if (selectedAddNodeType === 'output')
+      requestedNodeIds.add(outputSourceNodeId)
+
+    if (selectedAddNodeType === 'transform')
+      previewInputIds.forEach((id) => requestedNodeIds.add(id))
+  }
 
   if (
     isAddNodeModalOpen &&
     selectedAddNodeType === 'transform' &&
     previewInputIds.length > 0 &&
+    previewInputIds.every((id) =>
+      warehousePlan.some((node) => node.id === id),
+    ) &&
     sqlQueryText.trim() !== ''
-  )
+  ) {
+    requestedNodeIds.add('analytics_sql_preview')
     queryNodes.push({
       id: 'analytics_sql_preview',
       kind: 'sql',
@@ -1970,6 +1997,7 @@ export function useAnalyticsWorkspace() {
         inputAliases: previewInputAliases,
       },
     })
+  }
 
   let inspection:
     | {
@@ -1988,6 +2016,8 @@ export function useAnalyticsWorkspace() {
     inspectedNodeConfig !== undefined &&
     inspectedNodeConfig.kind !== 'output'
   ) {
+    requestedNodeIds.add(inspectedNodeConfig.id)
+
     inspection = {
       id: inspectedNodeConfig.id,
       search: nodeModalSearch,
@@ -2007,7 +2037,9 @@ export function useAnalyticsWorkspace() {
     nativeRevision,
     workspaceId,
     queryNodes,
-    publicationVersion,
+    requestedNodeIds,
+    layerMode === 'background',
+    publications,
     clearConnectionPublications,
     inspection,
   )
@@ -2658,7 +2690,7 @@ export function useAnalyticsWorkspace() {
 
   const initialPipelineNodes = useMemo<Array<Node<PipelineNodeData>>>(() => {
     return activeSpace.workflowNodes.map((nodeCfg) => {
-      let rowCount = 0
+      let rowCount = publications[nodeCfg.id]?.rowCount
       const page = nodePages[nodeCfg.id]
 
       if (page?.stageTotalRows !== undefined) rowCount = page.stageTotalRows
@@ -2713,6 +2745,7 @@ export function useAnalyticsWorkspace() {
     handleRequestRemoveNode,
     nodePages,
     nodeSelectionPlans,
+    publications,
     selectionErrors,
     widgetInputErrors,
   ])
@@ -3980,13 +4013,19 @@ export function useAnalyticsWorkspace() {
     inspectedNodeConfig.kind !== 'output'
   ) {
     const page = nodePages[inspectedNodeConfig.id]
-    const plan = nodeSelectionPlans[inspectedNodeConfig.id]
-    const isSourceSyncing =
-      plan !== undefined && activeSelectionModes[plan.selKey] !== undefined
-    inspectedSourceLoading = isSourceSyncing || page === undefined
+    const upstreamStatus = upstreamStatusByNodeId[inspectedNodeConfig.id]
+    const canQuery = warehousePlan.some(
+      (node) => node.id === inspectedNodeConfig.id,
+    )
     inspectedSourceError = page?.error
-    if (plan !== undefined && selectionErrors[plan.selKey] !== undefined)
-      inspectedSourceError = selectionErrors[plan.selKey]
+    if (upstreamStatus?.error !== undefined)
+      inspectedSourceError = upstreamStatus.error
+
+    inspectedSourceLoading =
+      inspectedSourceError === undefined &&
+      (upstreamStatus?.isInitialLoading === true ||
+        upstreamStatus?.isRefreshing === true ||
+        (canQuery && page === undefined))
 
     if (page?.data !== undefined) {
       inspectedBatch = {
@@ -4107,7 +4146,7 @@ export function useAnalyticsWorkspace() {
     setQueryExecution,
     warehousePlan,
     widgetInputErrors,
-    publicationVersion,
+    publications,
     previewError: previewPage?.error,
     previewDetails: previewPage?.details,
     filterOptionsFailures: Object.entries(filterOptionsErrors).map(

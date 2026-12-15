@@ -402,7 +402,7 @@ export interface PipelineNodeData extends Record<
   badge: string
   kind: WorkflowNodeKind
   dataSourceName: string
-  rowCount: number
+  rowCount?: number
   datasetId: string
   chartInputError?: string
   nodeError?: string

@@ -93,9 +93,11 @@ export const PipelineCanvasNode = memo(function PipelineCanvasNode({
           </Badge>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-muted-foreground font-mono text-[10px]">
-            {data.rowCount} reg.
-          </span>
+          {data.rowCount !== undefined && (
+            <span className="text-muted-foreground font-mono text-[10px]">
+              {data.rowCount} reg.
+            </span>
+          )}
           {data.onRequestRemove !== undefined && (
             <button
               type="button"

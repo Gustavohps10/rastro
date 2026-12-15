@@ -179,7 +179,10 @@ export function WorkspaceLayout() {
                   data-testid="workspace-content"
                   className="bg-muted/10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                 >
-                  <div className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+                  <div
+                    data-slot="workspace-scroll"
+                    className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
+                  >
                     <section className="w-full min-w-0 px-4 py-3">
                       <Outlet />
                     </section>

@@ -7,7 +7,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useHostBridge } from '@/hooks'
 
-import { selectAnalyticsQueryInputs } from '../lib/analytics-plan'
+import {
+  type AnalyticsSourceRevisions,
+  getAnalyticsPublicationVersion,
+  selectAnalyticsQueryInputs,
+} from '../lib/analytics-plan'
 
 function computePageStructuralKey(input: AnalyticsQueryInput): string {
   return JSON.stringify({
@@ -38,7 +42,9 @@ export function useAnalyticsNodePages(
   revision: number,
   workspaceId: string | undefined,
   nodes: AnalyticsPlanNode[],
-  publicationVersion: string,
+  requestedNodeIds: ReadonlySet<string>,
+  showStageCounts: boolean,
+  sourceRevisions: AnalyticsSourceRevisions,
   onUnauthorized: (connectionIds: string[], message: string) => void,
   inspection:
     | {
@@ -67,16 +73,26 @@ export function useAnalyticsNodePages(
   >({})
   const tail = useRef(Promise.resolve())
   const requests = useRef(new Map<string, string>())
-  const inputs: Record<string, AnalyticsQueryInput> = {}
+  const inputs: Record<
+    string,
+    { input: AnalyticsQueryInput; publicationVersion: string }
+  > = {}
 
   if (workspaceId !== undefined)
     for (const node of nodes) {
+      const needsRows = requestedNodeIds.has(node.id)
+      if (!showStageCounts && !needsRows) continue
+
+      let limit = 1
+      if (needsRows) limit = 100
+
+      const scopedNodes = selectAnalyticsQueryInputs(nodes, node.id)
       const input: AnalyticsQueryInput = {
         workspaceId,
-        nodes: selectAnalyticsQueryInputs(nodes, node.id),
+        nodes: scopedNodes,
         targetNodeId: node.id,
         offset: 0,
-        limit: 100,
+        limit,
       }
 
       if (inspection?.id === node.id) {
@@ -91,22 +107,28 @@ export function useAnalyticsNodePages(
         })
       }
 
-      inputs[node.id] = input
+      inputs[node.id] = {
+        input,
+        publicationVersion: getAnalyticsPublicationVersion(
+          scopedNodes,
+          sourceRevisions,
+        ),
+      }
     }
 
-  const identity = JSON.stringify([inputs, publicationVersion, revision])
+  const identity = JSON.stringify([inputs, revision])
 
   useEffect(() => {
     for (const id of requests.current.keys())
       if (inputs[id] === undefined) requests.current.delete(id)
 
-    for (const [id, input] of Object.entries(inputs)) {
+    for (const [id, { input, publicationVersion }] of Object.entries(inputs)) {
       const signature = JSON.stringify([input, publicationVersion, revision])
       const structuralKey = computePageStructuralKey(input)
       const baseKey = computeBaseNodeKey(input, publicationVersion, revision)
       if (requests.current.get(id) === signature) continue
       requests.current.set(id, signature)
-      tail.current = tail.current.then(async () => {
+      const loadPage = async () => {
         if (requests.current.get(id) !== signature) return
         const response = await bridge.addons.queryAnalytics({ body: input })
         if (requests.current.get(id) !== signature) return
@@ -181,7 +203,15 @@ export function useAnalyticsNodePages(
             },
           }
         })
-      })
+      }
+
+      // An inspection can start while the canvas is still loading its counts.
+      if (inspection?.id === id) {
+        void loadPage()
+        continue
+      }
+
+      tail.current = tail.current.then(loadPage)
     }
 
     // Each entry is invalidated separately; changing one preview cannot cancel another.
@@ -197,7 +227,7 @@ export function useAnalyticsNodePages(
   return useMemo(() => {
     const current: typeof pages = {}
 
-    for (const [id, input] of Object.entries(inputs)) {
+    for (const [id, { input, publicationVersion }] of Object.entries(inputs)) {
       const page = pages[id]
       const expectedSignature = JSON.stringify([
         input,

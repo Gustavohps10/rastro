@@ -5,6 +5,30 @@ import type {
 
 import type { SpaceWorkflowNodeConfig, WidgetId } from './analytics-types'
 
+export type AnalyticsSourceRevisions = Readonly<
+  Partial<
+    Record<
+      string,
+      Pick<AnalyticsPublication, 'generationId' | 'remoteAggregate'>
+    >
+  >
+>
+
+export function getAnalyticsPublicationVersion(
+  nodes: AnalyticsPlanNode[],
+  publications: AnalyticsSourceRevisions,
+): string {
+  return JSON.stringify(
+    nodes.flatMap((node) => {
+      if (node.kind !== 'source') return []
+      const publication = publications[node.id]
+      if (publication === undefined) return []
+
+      return [[node.id, publication.generationId]]
+    }),
+  )
+}
+
 /** The request and any authorization invalidation belong only to this target's inputs. */
 
 export function selectAnalyticsQueryInputs(
@@ -204,5 +228,24 @@ export function buildAnalyticsPlan(
       })
   }
 
-  return result
+  const byId = new Map(result.map((node) => [node.id, node]))
+  const ready = new Map<string, boolean>()
+
+  function hasPublishedInputs(id: string): boolean {
+    const cached = ready.get(id)
+    if (cached !== undefined) return cached
+    const node = byId.get(id)
+    if (node === undefined) return false
+    if (node.kind === 'source') return true
+
+    // Mark the node while visiting it so a cycle never enters the query plan.
+    ready.set(id, false)
+    const complete =
+      node.upstreamNodeIds.length > 0 &&
+      node.upstreamNodeIds.every(hasPublishedInputs)
+    ready.set(id, complete)
+    return complete
+  }
+
+  return result.filter((node) => hasPublishedInputs(node.id))
 }

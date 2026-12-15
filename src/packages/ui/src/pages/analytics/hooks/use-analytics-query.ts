@@ -1,6 +1,7 @@
 import type {
   AnalyticsQueryInput,
   AnalyticsQueryResult,
+  IHostBridge,
 } from '@rastrokit/application'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -12,40 +13,68 @@ const MAX_CONCURRENT_ANALYTICS_QUERIES = 8
 let activeQueryCount = 0
 const pendingQueryQueue: Array<() => void> = []
 
-function enqueueAnalyticsQuery<T>(
-  isActive: () => boolean,
-  task: () => Promise<T>,
-  onComplete: (result: T) => void,
-): void {
+type AnalyticsQueryResponse = Awaited<
+  ReturnType<IHostBridge['addons']['queryAnalytics']>
+>
+type QueryListener = (response: AnalyticsQueryResponse) => void
+
+const queriesByBridge = new WeakMap<
+  IHostBridge['addons'],
+  Map<string, Set<QueryListener>>
+>()
+
+function enqueueAnalyticsQuery(
+  bridge: IHostBridge['addons'],
+  input: AnalyticsQueryInput,
+  signature: string,
+  onComplete: QueryListener,
+): () => void {
+  let queries = queriesByBridge.get(bridge)
+  if (queries === undefined) {
+    queries = new Map()
+    queriesByBridge.set(bridge, queries)
+  }
+
+  const existing = queries.get(signature)
+  if (existing !== undefined) {
+    existing.add(onComplete)
+    return () => existing.delete(onComplete)
+  }
+
+  const pending = queries
+  const listeners = new Set([onComplete])
+  pending.set(signature, listeners)
+
+  const finish = (response: AnalyticsQueryResponse) => {
+    pending.delete(signature)
+    activeQueryCount -= 1
+    for (const listener of listeners) listener(response)
+    pendingQueryQueue.shift()?.()
+  }
+
   const runNext = () => {
-    if (!isActive()) {
-      const next = pendingQueryQueue.shift()
-      if (next !== undefined) next()
+    if (listeners.size === 0) {
+      pending.delete(signature)
+      pendingQueryQueue.shift()?.()
       return
     }
 
     activeQueryCount += 1
-    void task().then(
-      (result) => {
-        activeQueryCount -= 1
-        const next = pendingQueryQueue.shift()
-        if (next !== undefined) next()
-        onComplete(result)
-      },
-      () => {
-        activeQueryCount -= 1
-        const next = pendingQueryQueue.shift()
-        if (next !== undefined) next()
-      },
+    void bridge.queryAnalytics({ body: input }).then(finish, () =>
+      finish({
+        isSuccess: false,
+        statusCode: 500,
+        error: 'ANALYTICS_QUERY_FAILED',
+      }),
     )
   }
 
-  if (activeQueryCount < MAX_CONCURRENT_ANALYTICS_QUERIES) {
-    runNext()
-    return
-  }
+  if (activeQueryCount >= MAX_CONCURRENT_ANALYTICS_QUERIES)
+    pendingQueryQueue.push(runNext)
 
-  pendingQueryQueue.push(runNext)
+  if (activeQueryCount < MAX_CONCURRENT_ANALYTICS_QUERIES) runNext()
+
+  return () => listeners.delete(onComplete)
 }
 
 function computeStructuralKey(input: AnalyticsQueryInput | undefined): string {
@@ -112,8 +141,6 @@ export function useAnalyticsQuery(
       return
     }
 
-    let active = true
-
     setState((previous) => {
       if (
         previous.structuralKey === structuralKey &&
@@ -130,12 +157,11 @@ export function useAnalyticsQuery(
       return { signature, structuralKey, loading: true }
     })
 
-    enqueueAnalyticsQuery(
-      () => active,
-      () => bridge.addons.queryAnalytics({ body: query }),
+    return enqueueAnalyticsQuery(
+      bridge.addons,
+      query,
+      signature,
       (response) => {
-        if (!active) return
-
         if (response.isSuccess && response.data !== undefined) {
           setState({
             signature,
@@ -180,9 +206,6 @@ export function useAnalyticsQuery(
       },
     )
 
-    return () => {
-      active = false
-    }
     // The serialized request is the complete query identity.
   }, [bridge.addons, signature])
 

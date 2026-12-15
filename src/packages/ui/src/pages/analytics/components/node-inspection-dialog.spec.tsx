@@ -167,6 +167,23 @@ describe('NodeInspectionDialog', () => {
     }
   }
 
+  it('shows a table skeleton while waiting for the first requested page', () => {
+    renderDialog({
+      batch: undefined,
+      isLoadingBatch: true,
+      inspectedNodeResolvedData: { columns: [], rows: [] },
+    })
+
+    const dadosTab = screen.getByRole('tab', { name: /^Dados$/ })
+    fireEvent.mouseDown(dadosTab, { button: 0, ctrlKey: false })
+    fireEvent.click(dadosTab)
+
+    expect(
+      screen.getByRole('status', { name: 'Carregando os dados do estágio' }),
+    ).toBeVisible()
+    expect(screen.queryByText(/0 registros no estágio/)).not.toBeInTheDocument()
+  })
+
   it('displays real stage totals across top badge, lineage chips and Dados tab', () => {
     renderDialog()
 

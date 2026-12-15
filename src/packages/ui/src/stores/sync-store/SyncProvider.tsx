@@ -29,6 +29,10 @@ import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { useEnvironment } from '@/hooks'
 import { useHostBridge } from '@/hooks/use-host-bridge'
 import {
+  type LocalRxdbAnalyticsBridgeHandle,
+  setupLocalRxdbAnalyticsBridge,
+} from '@/local-db/local-rxdb-analytics-bridge'
+import {
   type RxDBQueryCacheSyncHandle,
   setupRxDBQueryCacheSync,
 } from '@/local-db/rxdb-query-cache-sync'
@@ -69,6 +73,8 @@ export const SyncProvider: React.FC<SyncProviderProps> = ({
 
   const activeStoreRef = useRef<StoreApi<SyncStore> | null>(null)
   const cacheSyncHandleRef = useRef<RxDBQueryCacheSyncHandle | null>(null)
+  const analyticsBridgeHandleRef =
+    useRef<LocalRxdbAnalyticsBridgeHandle | null>(null)
   const startedConnections = useRef<
     Map<ConnectionInstanceId, { dataSourceId: string }>
   >(new Map())
@@ -118,6 +124,8 @@ export const SyncProvider: React.FC<SyncProviderProps> = ({
     startedConnections.current.clear()
     cacheSyncHandleRef.current?.unsubscribe()
     cacheSyncHandleRef.current = null
+    analyticsBridgeHandleRef.current?.unsubscribe()
+    analyticsBridgeHandleRef.current = null
     setActiveStoreEntry(null)
     if (previous) await previous.getState().destroy()
   }, [])
@@ -218,6 +226,11 @@ export const SyncProvider: React.FC<SyncProviderProps> = ({
       const db = store.getState().db
       if (!db) return
       cacheSyncHandleRef.current = setupRxDBQueryCacheSync(db, queryClient)
+      analyticsBridgeHandleRef.current = setupLocalRxdbAnalyticsBridge(
+        db,
+        workspaceId,
+        bridge,
+      )
       registerDatabaseScope(db, workspaceId)
       store.setState({
         forceSync: async (connectionInstanceId, direction) => {

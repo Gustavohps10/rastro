@@ -402,8 +402,8 @@ export class DuckDBAnalyticsEngine implements IAnalyticsEngine {
   ): Promise<Either<AppError, T>> {
     if (this.closed) return Promise.resolve(failure('ANALYTICS_ENGINE_CLOSED'))
 
-    let queueLimit = 32
-    if (admission === 'cleanup') queueLimit = 40
+    let queueLimit = 64
+    if (admission === 'cleanup') queueLimit = 80
     if (this.pending >= queueLimit)
       return Promise.resolve(
         Either.failure(AppError.Http(429, 'ANALYTICS_ENGINE_QUEUE_LIMIT')),

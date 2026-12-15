@@ -25,6 +25,8 @@ export type AnalyticsWidgetId =
   | 'tree_grid'
   | 'conditional_table'
   | 'kpi_card'
+  | 'calendar_heatmap'
+  | 'matrix_heatmap'
 
 export type AnalyticsReferenceLineMode =
   'none' | 'average' | 'weighted_ratio' | 'fixed_target'
@@ -51,6 +53,8 @@ export const ANALYTICS_WIDGET_IDS: [AnalyticsWidgetId, ...AnalyticsWidgetId[]] =
     'tree_grid',
     'conditional_table',
     'kpi_card',
+    'calendar_heatmap',
+    'matrix_heatmap',
   ]
 
 export const ANALYTICS_REFERENCE_LINE_MODES: [
@@ -344,14 +348,15 @@ function isValidWidget(value: JsonValue): boolean {
     return false
   }
 
+  const allowedRowSpans = new Set([0.5, 1, 2, 3, 4, 5, 6])
   if (
     !isJsonFiniteNumber(value.rowSpan) ||
-    !Number.isInteger(value.rowSpan) ||
-    value.rowSpan < 1 ||
-    value.rowSpan > 6
+    !allowedRowSpans.has(value.rowSpan)
   ) {
     return false
   }
+  if (!isOptionalJsonString(value.icon)) return false
+  if (!isOptionalJsonString(value.sectionId)) return false
   if (typeof value.visible !== 'boolean') return false
   if (!isOptionalJsonString(value.categoryColumn)) return false
   if (!isOptionalJsonString(value.metricColumn)) return false
@@ -445,12 +450,29 @@ function isValidWorkflowEdge(value: JsonValue): boolean {
   )
 }
 
+function isValidSection(value: JsonValue): boolean {
+  if (!isJsonObject(value)) return false
+
+  return (
+    isNonEmptyJsonString(value.id) &&
+    isJsonString(value.title) &&
+    isOptionalJsonString(value.subtitle)
+  )
+}
+
 function isValidSpace(value: JsonValue): boolean {
   if (!isJsonObject(value)) return false
   if (!isNonEmptyJsonString(value.id)) return false
   if (!isJsonString(value.title)) return false
   if (!isJsonString(value.subtitle)) return false
   if (!isJsonString(value.badge)) return false
+
+  if (
+    value.sections !== undefined &&
+    (!Array.isArray(value.sections) || !value.sections.every(isValidSection))
+  ) {
+    return false
+  }
 
   if (!Array.isArray(value.widgets) || !value.widgets.every(isValidWidget))
     return false

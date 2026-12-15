@@ -1,4 +1,6 @@
 import {
+  type AnalyticsDatasetQueryInput,
+  type AnalyticsDatasetResult,
   type AnalyticsProviderContext,
   AnalyticsService,
   CredentialReferenceFactory,
@@ -6,11 +8,14 @@ import {
   type IAnalyticsProvider,
   type ICredentialsVault,
   type IWorkspacesRepository,
+  LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+  LOCAL_RXDB_TIME_ENTRIES_DATASET_ID,
 } from '@rastrokit/application'
 import { Workspace } from '@rastrokit/domain'
-import { Either } from '@rastrokit/shared/helpers'
+import { AppError, Either } from '@rastrokit/shared/helpers'
 import { describe, expect, it, vi } from 'vitest'
 
+import { type ILocalRxdbAnalyticsTransport } from '@/main/adapters/analytics/LocalRxdbAnalyticsProvider'
 import {
   ElectronHttpClientFactory,
   NodeFetchTransport,
@@ -18,6 +23,39 @@ import {
 
 import { createLoader } from '../services/addons/loader/capabilities/AddonLoader.Capabilities.fixture'
 import { AnalyticsResolver } from './analytics-resolver'
+
+function createMockLocalTransport(): ILocalRxdbAnalyticsTransport {
+  return {
+    fetchDataset: vi.fn(
+      async (
+        workspaceId: string,
+        query: AnalyticsDatasetQueryInput,
+      ): Promise<Either<AppError, AnalyticsDatasetResult>> => {
+        if (!workspaceId)
+          return Either.failure(AppError.ValidationError('WORKSPACE_REQUIRED'))
+
+        return Either.success({
+          dataset: {
+            id: LOCAL_RXDB_TIME_ENTRIES_DATASET_ID,
+            name: 'Apontamentos Locais (RxDB)',
+            description: 'Local',
+            extraction: {
+              modes: ['snapshot', 'changes'],
+              identity: { kind: 'row', columns: ['id'] },
+            },
+            sourceFormat: 'json',
+            endpoint: 'local://rxdb/time_entries',
+            columns: [{ name: 'id', label: 'ID', type: 'string' }],
+          },
+          rows: [{ id: 'te-local-1' }],
+          fetchedAt: '2026-12-14T00:00:00Z',
+          execution: { kind: 'snapshot', coverage: 'complete', scope: query },
+        })
+      },
+    ),
+    getFilterOptions: vi.fn(async () => Either.success([])),
+  }
+}
 
 function fixture() {
   const workspace = Workspace.create({ name: 'Analytics workspace' }).success
@@ -125,11 +163,13 @@ function fixture() {
   loader
     .createContext('analytics-only')
     .contributions.analytics.register({ createInstance })
+  const localTransport = createMockLocalTransport()
   const resolver = new AnalyticsResolver(
     repository,
     vault,
     new ElectronHttpClientFactory({}, new NodeFetchTransport()),
     loader,
+    localTransport,
   )
   return {
     workspace,
@@ -138,6 +178,7 @@ function fixture() {
     loader,
     contexts,
     createInstance,
+    localTransport,
     resolver,
     service: new AnalyticsService(resolver),
   }
@@ -255,6 +296,7 @@ describe('Analytics connection resolution and application path', () => {
       expect(result.isSuccess()).toBe(true)
       expect(result.success.map((item) => item.connectionInstanceId)).toEqual([
         'b',
+        LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
       ])
       expect(f.createInstance).not.toHaveBeenCalled()
     },
@@ -269,10 +311,11 @@ describe('Analytics connection resolution and application path', () => {
       f.vault,
       new ElectronHttpClientFactory({}, new NodeFetchTransport()),
       f.loader,
+      f.localTransport,
     )
     const auths = await fresh.resolveWorkspaceAuthorizations(f.workspace.id)
     expect(auths.isSuccess()).toBe(true)
-    expect(auths.success).toHaveLength(2)
+    expect(auths.success).toHaveLength(3)
     expect(auths.success).toContainEqual({
       connectionInstanceId: 'a',
       authorizationKey: resolvedA.success.authorizationKey,
@@ -289,11 +332,33 @@ describe('Analytics connection resolution and application path', () => {
         connectionInstanceId: 'a',
         authorizationKey: resolvedA.success.authorizationKey,
       },
+      {
+        connectionInstanceId: LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+        authorizationKey: 'local-rxdb-v1',
+      },
     ])
 
     vi.mocked(f.vault.getToken).mockResolvedValueOnce({ kind: 'unavailable' })
     expect(
       (await fresh.resolveWorkspaceAuthorizations(f.workspace.id)).isFailure(),
     ).toBe(true)
+  })
+
+  it('resolves the built-in local RxDB analytics provider without vault credentials', async () => {
+    const f = fixture()
+    const datasets = await f.service.listAnalyticsDatasets({
+      workspaceId: f.workspace.id,
+      connectionInstanceId: LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+    })
+    expect(datasets.isSuccess()).toBe(true)
+    expect(datasets.success[0]?.id).toBe(LOCAL_RXDB_TIME_ENTRIES_DATASET_ID)
+
+    const fetched = await f.service.fetchAnalyticsDataset({
+      workspaceId: f.workspace.id,
+      connectionInstanceId: LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+      query: { datasetId: LOCAL_RXDB_TIME_ENTRIES_DATASET_ID },
+    })
+    expect(fetched.isSuccess()).toBe(true)
+    expect(fetched.success.rows).toEqual([{ id: 'te-local-1' }])
   })
 })

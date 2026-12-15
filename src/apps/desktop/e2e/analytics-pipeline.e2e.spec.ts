@@ -60,7 +60,7 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Analytics', exact: true }).click()
   await expect(
-    page.getByRole('heading', { name: 'Meu Espaço Analítico' }),
+    page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()
   await page.getByRole('button', { name: /^Background/ }).click()
   const addSource = page.getByRole('button', {
@@ -353,6 +353,7 @@ test('analytics publishes a declared remote aggregate without selecting raw colu
     })
     .click()
   await expect(page.getByText('Remote chart', { exact: true })).toBeVisible()
+  await page.getByLabel('Detalhes dos cards').check()
   await expect(page.getByText(/\d+ grupos · Dados completos/)).toBeVisible()
 })
 
@@ -418,7 +419,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
 
     await page.getByRole('link', { name: 'Analytics', exact: true }).click()
     await expect(
-      page.getByRole('heading', { name: 'Meu Espaço Analítico' }),
+      page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
     await page.getByRole('button', { name: /^Background/ }).click()
     await page
@@ -571,7 +572,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
 
     await page.getByRole('link', { name: 'Analytics', exact: true }).click()
     await expect(
-      page.getByRole('heading', { name: 'Meu Espaço Analítico' }),
+      page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
     await expect(pollingCombobox).toContainText('Atualização: Manual')
 
@@ -596,7 +597,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
 
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Meu Espaço Analítico' }),
+      page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
     await expect(pollingCombobox).toContainText('Atualização: Manual')
 
@@ -651,7 +652,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
 
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Meu Espaço Analítico' }),
+      page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
     await page.getByRole('button', { name: /^Background/ }).click()
     await expect(tarefasNode.getByText('2 reg.', { exact: true })).toBeVisible()
@@ -755,7 +756,7 @@ test('deduplicates identical source scopes across multiple workflow nodes', asyn
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Analytics', exact: true }).click()
   await expect(
-    page.getByRole('heading', { name: 'Meu Espaço Analítico' }),
+    page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()
   await page.getByRole('button', { name: /^Background/ }).click()
 

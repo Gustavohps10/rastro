@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Plus,
   RefreshCw,
+  RotateCcw,
   Workflow,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -16,6 +17,7 @@ import type { DateRange } from 'react-day-picker'
 import { DatePickerWithRange } from '@/components'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Command,
   CommandEmpty,
@@ -26,6 +28,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Popover,
   PopoverContent,
@@ -96,6 +99,11 @@ export interface AnalyticsTopBarProps {
   onPollingIntervalChange: (minutes: number) => void
   onSyncAllSources: () => void
   onSetLayerMode: (mode: CanvasLayerMode) => void
+  isEditMode?: boolean
+  onToggleEditMode?: (enabled: boolean) => void
+  showCardDetails?: boolean
+  onToggleShowCardDetails?: (enabled: boolean) => void
+  onRequestResetDefaultSpace?: () => void
 }
 
 export function AnalyticsTopBar({
@@ -115,6 +123,11 @@ export function AnalyticsTopBar({
   onPollingIntervalChange,
   onSyncAllSources,
   onSetLayerMode,
+  isEditMode = false,
+  onToggleEditMode,
+  showCardDetails = false,
+  onToggleShowCardDetails,
+  onRequestResetDefaultSpace,
 }: AnalyticsTopBarProps) {
   const [spaceMenuOpen, setSpaceMenuOpen] = useState<boolean>(false)
   const [isCustomPollingSelected, setIsCustomPollingSelected] =
@@ -466,6 +479,58 @@ export function AnalyticsTopBar({
             {activeSpace.subtitle}
           </p>
         </div>
+
+        {layerMode === 'front' &&
+          onToggleEditMode !== undefined &&
+          onToggleShowCardDetails !== undefined && (
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="analytics-edit-mode"
+                  checked={isEditMode}
+                  onCheckedChange={(checked) =>
+                    onToggleEditMode(checked === true)
+                  }
+                />
+                <Label
+                  htmlFor="analytics-edit-mode"
+                  className="text-muted-foreground cursor-pointer text-xs font-medium"
+                >
+                  Modo de edição
+                </Label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="analytics-card-details"
+                  checked={showCardDetails}
+                  onCheckedChange={(checked) =>
+                    onToggleShowCardDetails(checked === true)
+                  }
+                />
+                <Label
+                  htmlFor="analytics-card-details"
+                  className="text-muted-foreground cursor-pointer text-xs font-medium"
+                >
+                  Detalhes dos cards
+                </Label>
+              </div>
+
+              {activeSpace.id === 'minhas-metricas' &&
+                onRequestResetDefaultSpace !== undefined && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 text-xs"
+                    onClick={onRequestResetDefaultSpace}
+                  >
+                    <RotateCcw className="size-3" />
+                    Restaurar padrão
+                  </Button>
+                )}
+            </div>
+          )}
       </div>
     </>
   )

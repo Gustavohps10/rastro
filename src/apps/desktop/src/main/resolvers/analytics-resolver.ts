@@ -10,11 +10,20 @@ import type {
   IHttpClientFactory,
   IWorkspacesRepository,
 } from '@rastrokit/application'
-import { CredentialReferenceFactory } from '@rastrokit/application'
+import {
+  CredentialReferenceFactory,
+  LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+} from '@rastrokit/application'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
+import {
+  type ILocalRxdbAnalyticsTransport,
+  LocalRxdbAnalyticsProvider,
+} from '@/main/adapters/analytics/LocalRxdbAnalyticsProvider'
 import { parseConnectionCredentialPayload } from '@/main/utils/credentialPayload'
 import { selectPrimaryAuthorization } from '@/main/utils/selectPrimaryAuthorization'
+
+const LOCAL_RXDB_AUTHORIZATION_KEY = 'local-rxdb-v1'
 
 export interface IAddonAnalyticsLoader {
   getAnalytics(addonId: string): IAnalyticsSource | undefined
@@ -33,6 +42,7 @@ function hashSignature(signature: string): string {
 /** Resolves analytics directly from an authorized connection, without a datasource. */
 export class AnalyticsResolver implements IAnalyticsResolver {
   private readonly cache = new Map<string, CachedAnalytics>()
+  private readonly localProviders = new Map<string, IAnalyticsProvider>()
   private readonly pending = new Map<
     string,
     Promise<
@@ -48,6 +58,7 @@ export class AnalyticsResolver implements IAnalyticsResolver {
     private readonly credentialsVault: ICredentialsVault,
     private readonly httpClientFactory: IHttpClientFactory,
     private readonly analyticsLoader: IAddonAnalyticsLoader,
+    private readonly localRxdbTransport: ILocalRxdbAnalyticsTransport,
   ) {}
 
   public resolve(
@@ -162,6 +173,11 @@ export class AnalyticsResolver implements IAnalyticsResolver {
       stable.push(candidate)
     }
 
+    stable.push({
+      connectionInstanceId: LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+      authorizationKey: LOCAL_RXDB_AUTHORIZATION_KEY,
+    })
+
     return Either.success(stable)
   }
 
@@ -182,6 +198,23 @@ export class AnalyticsResolver implements IAnalyticsResolver {
     if (workspace.isFailure()) return workspace.forwardFailure()
     if (!workspace.success)
       return Either.failure(AppError.NotFound('WORKSPACE_NAO_ENCONTRADO'))
+
+    if (connectionInstanceId === LOCAL_RXDB_ANALYTICS_CONNECTION_ID) {
+      let localProvider = this.localProviders.get(workspaceId)
+
+      if (localProvider === undefined) {
+        localProvider = new LocalRxdbAnalyticsProvider(
+          workspaceId,
+          this.localRxdbTransport,
+        )
+        this.localProviders.set(workspaceId, localProvider)
+      }
+
+      return Either.success({
+        provider: localProvider,
+        authorizationKey: LOCAL_RXDB_AUTHORIZATION_KEY,
+      })
+    }
 
     const connection = workspace.success.connections.find(
       (item) => item.id === connectionInstanceId,

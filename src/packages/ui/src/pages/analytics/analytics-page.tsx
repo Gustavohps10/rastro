@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 
 import {
   AlertDialog,
@@ -35,6 +35,9 @@ import { useAnalyticsWorkspace } from './hooks/use-analytics-workspace'
 
 export function Analytics() {
   const vm = useAnalyticsWorkspace()
+  const [isEditMode, setIsEditMode] = useState(false)
+  const [showCardDetails, setShowCardDetails] = useState(false)
+  const [isResetDefaultOpen, setIsResetDefaultOpen] = useState(false)
   const handleRetrySourceNode = useCallback(
     (nodeId: string) => void vm.retrySourceNode(nodeId),
     [vm.retrySourceNode],
@@ -151,6 +154,8 @@ export function Analytics() {
       newNodeWidgetType={vm.newNodeWidgetType}
       newNodeColSpan={vm.newNodeColSpan}
       newNodeRowSpan={vm.newNodeRowSpan}
+      newNodeIcon={vm.newNodeIcon}
+      newNodeSectionId={vm.newNodeSectionId}
       outputSourceNodeId={vm.outputSourceNodeId}
       outputCategoryColumn={vm.outputCategoryColumn}
       outputMetricColumn={vm.outputMetricColumn}
@@ -203,6 +208,8 @@ export function Analytics() {
       onSelectWidgetType={vm.setNewNodeWidgetType}
       onSelectColSpan={vm.setNewNodeColSpan}
       onSelectRowSpan={vm.setNewNodeRowSpan}
+      onSelectIcon={vm.setNewNodeIcon}
+      onSelectSectionId={vm.setNewNodeSectionId}
       onSetOutputSourceNodeId={vm.setOutputSourceNodeId}
       onSetOutputCategoryColumn={vm.setOutputCategoryColumn}
       onSetOutputMetricColumn={vm.setOutputMetricColumn}
@@ -395,6 +402,11 @@ export function Analytics() {
         onPollingIntervalChange={vm.setPollingIntervalMinutes}
         onSyncAllSources={vm.handleSyncAllSources}
         onSetLayerMode={vm.setLayerMode}
+        isEditMode={isEditMode}
+        onToggleEditMode={setIsEditMode}
+        showCardDetails={showCardDetails}
+        onToggleShowCardDetails={setShowCardDetails}
+        onRequestResetDefaultSpace={() => setIsResetDefaultOpen(true)}
       />
 
       {vm.layerMode === 'front' && (
@@ -411,12 +423,18 @@ export function Analytics() {
           onSetLayerMode={vm.setLayerMode}
           onUpdateWidgetLayout={vm.updateWidgetLayout}
           onReorderWidgets={vm.reorderWidgets}
+          onAddSection={vm.addSection}
+          onUpdateSection={vm.updateSection}
+          onDeleteSection={vm.deleteSection}
+          onMoveSection={vm.moveSection}
           overloadTolerancePct={vm.overloadTolerancePct}
           onSetOverloadTolerancePct={vm.setOverloadTolerancePct}
           idleTolerancePct={vm.idleTolerancePct}
           onSetIdleTolerancePct={vm.setIdleTolerancePct}
           estimationTolerancePct={vm.estimationTolerancePct}
           onSetEstimationTolerancePct={vm.setEstimationTolerancePct}
+          isEditMode={isEditMode}
+          showCardDetails={showCardDetails}
         />
       )}
 
@@ -523,6 +541,36 @@ export function Analytics() {
               onClick={vm.handleConfirmRemoveNode}
             >
               Remover node
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={isResetDefaultOpen}
+        onOpenChange={setIsResetDefaultOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Restaurar modelo padrão &ldquo;Minhas Métricas&rdquo;?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Isso restaurará todas as seções, tamanhos, ícones, ordem dos cards
+              e consultas originais do painel padrão &ldquo;Minhas
+              Métricas&rdquo;. Alterações manuais feitas neste espaço serão
+              substituídas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                vm.resetDefaultPersonalSpace()
+                setIsResetDefaultOpen(false)
+              }}
+            >
+              Restaurar padrão
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

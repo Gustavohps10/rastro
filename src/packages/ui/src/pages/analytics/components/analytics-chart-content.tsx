@@ -48,7 +48,9 @@ import type {
   WidgetId,
 } from '../lib/analytics-types'
 import { getPaletteColor } from '../lib/analytics-utils'
+import { AnalyticsCalendarHeatmap } from './analytics-calendar-heatmap'
 import { AnalyticsHierarchyTable } from './analytics-hierarchy-table'
+import { AnalyticsMatrixHeatmap } from './analytics-matrix-heatmap'
 
 interface AnalyticsChartContentProps {
   data: Pick<AnalyticsQueryResult, 'columns' | 'rows' | 'groupingColumn'>
@@ -75,6 +77,7 @@ interface AnalyticsChartContentProps {
   overloadTolerancePct: number
   idleTolerancePct: number
   estimationTolerancePct: number
+  compactKpi?: boolean
   clickRow?: (row: AnalyticsDatasetRow) => void
 }
 
@@ -250,6 +253,7 @@ export function AnalyticsChartContent({
   overloadTolerancePct,
   idleTolerancePct,
   estimationTolerancePct,
+  compactKpi = false,
   clickRow,
 }: AnalyticsChartContentProps) {
   let stackId: string | undefined
@@ -937,32 +941,128 @@ export function AnalyticsChartContent({
         </div>
       </div>
     )
-  if (visual === 'kpi_card')
+  if (visual === 'calendar_heatmap') {
+    let resolvedMetricLabel = metric
+    if (metricLabel !== undefined && metricLabel.trim().length > 0)
+      resolvedMetricLabel = metricLabel
+
     content = (
-      <div className="flex min-h-0 flex-1 flex-col justify-center px-1 py-0 text-2xl leading-none font-semibold tabular-nums">
-        {data.rows.map((row, index) => {
-          const rawValue = row[metric]
-          let formatted = String(rawValue)
-          if (typeof rawValue === 'number' && Number.isFinite(rawValue))
-            formatted = new Intl.NumberFormat('pt-BR', {
-              maximumFractionDigits: 2,
-            }).format(rawValue)
-          return (
-            <div key={index} className="truncate">
-              {formatted}
-            </div>
-          )
-        })}
-        {reference !== undefined && (
-          <p className="text-muted-foreground text-sm">
-            Referência:{' '}
-            {new Intl.NumberFormat('pt-BR', {
-              maximumFractionDigits: 2,
-            }).format(reference)}
-          </p>
+      <AnalyticsCalendarHeatmap
+        rows={data.rows}
+        category={category}
+        metric={metric}
+        metricLabel={resolvedMetricLabel}
+      />
+    )
+  }
+  if (visual === 'matrix_heatmap') {
+    let resolvedMetricLabel = metric
+    if (metricLabel !== undefined && metricLabel.trim().length > 0)
+      resolvedMetricLabel = metricLabel
+
+    content = (
+      <AnalyticsMatrixHeatmap
+        columnsMeta={data.columns}
+        rows={data.rows}
+        category={category}
+        series={series}
+        metricLabel={resolvedMetricLabel}
+      />
+    )
+  }
+  if (visual === 'kpi_card') {
+    const firstRow = data.rows.find(() => true)
+    const rawNumeric =
+      firstRow !== undefined && typeof firstRow[metric] === 'number'
+        ? firstRow[metric]
+        : undefined
+    const hasProgressTarget =
+      reference !== undefined &&
+      reference > 0 &&
+      rawNumeric !== undefined &&
+      Number.isFinite(rawNumeric)
+    const percentage = hasProgressTarget
+      ? Math.min(100, Math.max(0, (rawNumeric / reference) * 100))
+      : 0
+
+    let rowClassName =
+      'flex min-h-0 flex-1 items-center justify-between gap-4 px-1 py-0'
+    let valueClassName =
+      'flex min-w-0 flex-col justify-center text-2xl leading-none font-semibold tabular-nums'
+    let metaClassName = 'text-muted-foreground mt-1.5 text-xs font-normal'
+    let donutBoxClassName =
+      'relative flex h-16 w-16 shrink-0 items-center justify-center'
+    let donutSize = 64
+    let donutInnerRadius = 22
+    let donutOuterRadius = 28
+    let donutTextClassName =
+      'text-foreground absolute text-xs font-semibold tabular-nums'
+
+    if (compactKpi) {
+      rowClassName = 'flex min-h-0 items-center justify-end gap-3 px-0 py-0'
+      valueClassName =
+        'flex min-w-0 flex-col items-end justify-center text-xl leading-none font-semibold tabular-nums'
+      metaClassName =
+        'text-muted-foreground mt-0.5 text-[11px] leading-tight font-normal'
+      donutBoxClassName =
+        'relative flex h-9 w-9 shrink-0 items-center justify-center'
+      donutSize = 36
+      donutInnerRadius = 12
+      donutOuterRadius = 16
+      donutTextClassName =
+        'text-foreground absolute text-[9px] font-semibold tabular-nums'
+    }
+
+    content = (
+      <div className={rowClassName}>
+        <div className={valueClassName}>
+          {data.rows.map((row, index) => {
+            const rawValue = row[metric]
+            let formatted = String(rawValue)
+            if (typeof rawValue === 'number' && Number.isFinite(rawValue))
+              formatted = new Intl.NumberFormat('pt-BR', {
+                maximumFractionDigits: 2,
+              }).format(rawValue)
+            return (
+              <div key={index} className="truncate">
+                {formatted}
+              </div>
+            )
+          })}
+          {reference !== undefined && (
+            <p className={metaClassName}>
+              Meta:{' '}
+              {new Intl.NumberFormat('pt-BR', {
+                maximumFractionDigits: 2,
+              }).format(reference)}
+            </p>
+          )}
+        </div>
+        {hasProgressTarget && (
+          <div className={donutBoxClassName}>
+            <PieChart width={donutSize} height={donutSize}>
+              <Pie
+                data={[
+                  { name: 'Progresso', value: percentage },
+                  { name: 'Restante', value: Math.max(0, 100 - percentage) },
+                ]}
+                dataKey="value"
+                innerRadius={donutInnerRadius}
+                outerRadius={donutOuterRadius}
+                startAngle={90}
+                endAngle={-270}
+                stroke="none"
+              >
+                <Cell fill={getPaletteColor(0)} />
+                <Cell fill="var(--muted)" />
+              </Pie>
+            </PieChart>
+            <span className={donutTextClassName}>{percentage.toFixed(0)}%</span>
+          </div>
         )}
       </div>
     )
+  }
 
   return (
     <div className="[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border flex min-h-0 min-w-0 flex-1 flex-col [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden">

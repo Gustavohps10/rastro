@@ -104,7 +104,7 @@ function reply(
   }
 }
 
-async function createSource(expectedConnections = 1) {
+async function createSource(expectedConnections = 2) {
   const rendered = renderHook(() => useAnalyticsWorkspace())
   await waitFor(() => {
     expect(rendered.result.current.isHydrated).toBe(true)
@@ -203,11 +203,13 @@ describe('Analytics UI independent capability', () => {
     await waitFor(() =>
       expect(
         result.current.connectionDisplayOptions.map((option) => option.id),
-      ).toEqual(['reader']),
+      ).toEqual(['rastro-local-rxdb', 'reader']),
     )
     expect(result.current.newNodeSelectedConnectionId).toBe('')
     expect(result.current.newNodeDatasetId).toBe('')
-    expect(calls.listAnalyticsDatasets).not.toHaveBeenCalled()
+    expect(calls.listAnalyticsDatasets).not.toHaveBeenCalledWith({
+      body: { workspaceId: 'ws-1', connectionInstanceId: 'reader' },
+    })
     act(() => result.current.setNewNodeSelectedConnectionId('reader'))
     await waitFor(() =>
       expect(result.current.nodeSourceDatasets).toHaveLength(1),
@@ -303,9 +305,11 @@ describe('Native warehouse UI', () => {
     expect(result.current.resolveRowsForWorkflowNode(node).rows).toEqual([
       { value: 7 },
     ])
-    expect(result.current.sourceFailures).toEqual([
-      { nodeId: node.id, label: node.label, message: 'PROVIDER_UNAVAILABLE' },
-    ])
+    expect(result.current.sourceFailures).toContainEqual({
+      nodeId: node.id,
+      label: node.label,
+      message: 'PROVIDER_UNAVAILABLE',
+    })
   })
   it('exposes permission errors from the filter catalog', async () => {
     calls.getAnalyticsFilterOptions.mockResolvedValue({
@@ -447,7 +451,7 @@ describe('Native warehouse UI', () => {
         }
       },
     )
-    const { result, node } = await createSource(2)
+    const { result, node } = await createSource(3)
     if (node === undefined) return
     await waitFor(() =>
       expect(result.current.resolveRowsForWorkflowNode(node).rows).toHaveLength(
@@ -584,7 +588,7 @@ describe('Native warehouse UI', () => {
     })
     const { result } = renderHook(() => useAnalyticsWorkspace())
     await waitFor(() =>
-      expect(result.current.connectionDisplayOptions).toHaveLength(1),
+      expect(result.current.connectionDisplayOptions).toHaveLength(2),
     )
     act(() => result.current.setNewNodeSelectedConnectionId('reader'))
     await waitFor(() =>
@@ -601,7 +605,12 @@ describe('Native warehouse UI', () => {
       result.current.setNewNodeLabel('Remote count')
     })
     act(() => result.current.handleAddWorkflowNode())
-    expect(result.current.activeSpace.workflowNodes).toHaveLength(1)
+    expect(
+      result.current.activeSpace.workflowNodes.some(
+        (item) => item.label === 'Selected source' || item.kind === 'source',
+      ),
+    ).toBe(true)
+    expect(result.current.activeSpace.workflowNodes).toHaveLength(38)
     await waitFor(() =>
       expect(calls.loadAnalyticsDataset).toHaveBeenCalledWith({
         body: expect.objectContaining({
@@ -762,7 +771,7 @@ describe('Native warehouse UI', () => {
     })
     const { result } = renderHook(() => useAnalyticsWorkspace())
     await waitFor(() =>
-      expect(result.current.connectionDisplayOptions).toHaveLength(1),
+      expect(result.current.connectionDisplayOptions).toHaveLength(2),
     )
     act(() => result.current.setNewNodeSelectedConnectionId('reader'))
     await waitFor(() =>
@@ -1247,7 +1256,7 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
     const { result } = renderHook(() => useAnalyticsWorkspace())
     await waitFor(() => {
       expect(result.current.isHydrated).toBe(true)
-      expect(result.current.connectionDisplayOptions).toHaveLength(1)
+      expect(result.current.connectionDisplayOptions).toHaveLength(2)
     })
 
     act(() => result.current.setNewNodeSelectedConnectionId('reader'))
@@ -1463,7 +1472,7 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
     const rendered = renderHook(() => useAnalyticsWorkspace())
     await waitFor(() => {
       expect(rendered.result.current.isHydrated).toBe(true)
-      expect(rendered.result.current.connectionDisplayOptions).toHaveLength(1)
+      expect(rendered.result.current.connectionDisplayOptions).toHaveLength(2)
     })
 
     act(() => rendered.result.current.setNewNodeSelectedConnectionId('reader'))
@@ -1710,14 +1719,12 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
         await result.current.handleSyncAllSources()
       })
 
-      expect(result.current.sourceFailures).toEqual([
-        {
-          nodeId: node.id,
-          label: node.label,
-          message: 'HTTP_RATE_LIMIT_DEFERRED',
-          details: { retryAfter: ['15'] },
-        },
-      ])
+      expect(result.current.sourceFailures).toContainEqual({
+        nodeId: node.id,
+        label: node.label,
+        message: 'HTTP_RATE_LIMIT_DEFERRED',
+        details: { retryAfter: ['15'] },
+      })
     } finally {
       nowSpy.mockRestore()
     }
@@ -1747,7 +1754,10 @@ describe('Phase 3 offline hydration, polling, deduplication and progress UI hook
     })
 
     const sources = result.current.activeSpace.workflowNodes.filter(
-      (node) => node.kind === 'source',
+      (node) =>
+        node.kind === 'source' &&
+        node.id !== 'src_local_time_entries' &&
+        node.id !== 'src_local_hourly_slots',
     )
     expect(sources.length).toBe(2)
     expect(sources[1].positionY - sources[0].positionY).toBeGreaterThanOrEqual(

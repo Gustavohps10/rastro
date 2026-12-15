@@ -55,6 +55,7 @@ import installExtension, {
 
 import { AnalyticsDiagnosticAdapter } from '@/main/adapters/analytics/AnalyticsDiagnosticAdapter'
 import { DuckDBAnalyticsEngine } from '@/main/adapters/analytics/DuckDBAnalyticsEngine'
+import { ElectronLocalRxdbAnalyticsTransport } from '@/main/adapters/analytics/ElectronLocalRxdbAnalyticsTransport'
 import {
   DefaultElectronFetchTransport,
   ElectronHttpClientFactory,
@@ -848,6 +849,7 @@ if (gotTheLock) {
           credentialsVault,
           electronHttpClientFactory,
           addonLoader,
+          new ElectronLocalRxdbAnalyticsTransport(),
         ),
         httpClient: electronHttpClient,
         httpClientFactory: electronHttpClientFactory,

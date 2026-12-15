@@ -110,14 +110,14 @@ describe('SmartGridView', () => {
       />,
     )
 
-    const grid = container.firstElementChild
+    const grid = container.querySelector('.grid')
     expect(grid?.className).toContain('lg:grid-cols-12')
     expect(grid?.className).toContain('grid-flow-dense')
-    expect(grid?.className).toContain('lg:auto-rows-[160px]')
+    expect(grid?.className).toContain('lg:auto-rows-[74px]')
 
     const card = grid?.firstElementChild
     expect(card?.className).toContain('lg:col-span-8')
-    expect(card?.className).toContain('lg:row-span-4')
+    expect(card?.className).toContain('lg:row-span-8')
 
     const dragHandle = screen.getByLabelText('Arrastar KPI Principal')
     expect(dragHandle.className).toContain('cursor-grab')
@@ -154,6 +154,8 @@ describe('SmartGridView', () => {
       />,
     )
 
+    fireEvent.click(screen.getByLabelText('Ajustar dimensões (8/12 × 4L)'))
+
     fireEvent.click(screen.getByLabelText('4 Colunas (4/12)'))
     expect(onUpdateWidgetLayout).toHaveBeenCalledWith('widget-1', {
       colSpan: 4,
@@ -164,7 +166,6 @@ describe('SmartGridView', () => {
       colSpan: 12,
     })
 
-    fireEvent.click(screen.getByLabelText('Ajustar dimensões (8/12 × 4L)'))
     fireEvent.click(screen.getByRole('button', { name: '3' }))
     expect(onUpdateWidgetLayout).toHaveBeenCalledWith('widget-1', {
       colSpan: 3,
@@ -173,6 +174,11 @@ describe('SmartGridView', () => {
     fireEvent.click(screen.getByRole('button', { name: '5L' }))
     expect(onUpdateWidgetLayout).toHaveBeenCalledWith('widget-1', {
       rowSpan: 5,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '0.5L' }))
+    expect(onUpdateWidgetLayout).toHaveBeenCalledWith('widget-1', {
+      rowSpan: 0.5,
     })
   })
 
@@ -273,5 +279,133 @@ describe('SmartGridView', () => {
     } finally {
       document.elementsFromPoint = originalElementsFromPoint
     }
+  })
+
+  it('renders configurable sections, creates new sections, and deletes a section', () => {
+    const onAddSection = vi.fn()
+    const onDeleteSection = vi.fn()
+    const baseSpace = createSpace()
+    const [firstWidget] = baseSpace.widgets
+    if (firstWidget === undefined) throw new Error('Expected first widget')
+
+    const sectionedSpace: AnalyticsSpaceConfig = {
+      ...baseSpace,
+      sections: [
+        {
+          id: 'sec_overview',
+          title: 'Resumo & Metas',
+          subtitle: 'Totais do período',
+        },
+      ],
+      widgets: [{ ...firstWidget, sectionId: 'sec_overview' }],
+    }
+
+    render(
+      <SmartGridView
+        onUnauthorized={vi.fn()}
+        widgetInputErrors={{}}
+        warehousePlan={[]}
+        publicationVersion="1"
+        activeSpace={sectionedSpace}
+        upstreamStatusByNodeId={{}}
+        onRetrySourceNode={vi.fn()}
+        resolveRowsForWorkflowNode={() => ({ columns: [], rows: [] })}
+        onGenericDrillDown={vi.fn()}
+        onSetLayerMode={vi.fn()}
+        onUpdateWidgetLayout={vi.fn()}
+        onReorderWidgets={vi.fn()}
+        onAddSection={onAddSection}
+        onDeleteSection={onDeleteSection}
+        overloadTolerancePct={10}
+        onSetOverloadTolerancePct={vi.fn()}
+        idleTolerancePct={15}
+        onSetIdleTolerancePct={vi.fn()}
+        estimationTolerancePct={15}
+        onSetEstimationTolerancePct={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Resumo & Metas')).toBeTruthy()
+    expect(screen.getByText('Totais do período')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nova seção' }))
+    fireEvent.change(screen.getByPlaceholderText('Ex: Resumo & Metas'), {
+      target: { value: 'Foco & Qualidade' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar seção' }))
+    expect(onAddSection).toHaveBeenCalledWith('Foco & Qualidade', '')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Excluir seção Resumo & Metas' }),
+    )
+    expect(onDeleteSection).toHaveBeenCalledWith('sec_overview')
+  })
+
+  it('stacks two 0.5L cards vertically in the same column next to a 1L card and pulls the next 1L card left', () => {
+    const baseSpace = createSpace()
+    const [template] = baseSpace.widgets
+    if (template === undefined) throw new Error('Expected template widget')
+
+    const packedSpace: AnalyticsSpaceConfig = {
+      ...baseSpace,
+      widgets: [
+        { ...template, id: 'w_1l', title: 'Deep Work', colSpan: 3, rowSpan: 1 },
+        {
+          ...template,
+          id: 'w_half_1',
+          title: 'Troca de Contexto',
+          colSpan: 3,
+          rowSpan: 0.5,
+        },
+        {
+          ...template,
+          id: 'w_half_2',
+          title: 'Focus Score',
+          colSpan: 3,
+          rowSpan: 0.5,
+        },
+        {
+          ...template,
+          id: 'w_next_1l',
+          title: 'Consistência',
+          colSpan: 3,
+          rowSpan: 1,
+        },
+      ],
+    }
+
+    const { container } = render(
+      <SmartGridView
+        onUnauthorized={vi.fn()}
+        widgetInputErrors={{}}
+        warehousePlan={[]}
+        publicationVersion="1"
+        activeSpace={packedSpace}
+        upstreamStatusByNodeId={{}}
+        onRetrySourceNode={vi.fn()}
+        resolveRowsForWorkflowNode={() => ({ columns: [], rows: [] })}
+        onGenericDrillDown={vi.fn()}
+        onSetLayerMode={vi.fn()}
+        onUpdateWidgetLayout={vi.fn()}
+        onReorderWidgets={vi.fn()}
+        overloadTolerancePct={10}
+        onSetOverloadTolerancePct={vi.fn()}
+        idleTolerancePct={15}
+        onSetIdleTolerancePct={vi.fn()}
+        estimationTolerancePct={15}
+        onSetEstimationTolerancePct={vi.fn()}
+      />,
+    )
+
+    const cards = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-slot="sortable-item"]'),
+    )
+    expect(cards).toHaveLength(4)
+    expect(cards[1]?.style.getPropertyValue('--lg-col-start')).toBe('4')
+    expect(cards[1]?.style.getPropertyValue('--lg-row-start')).toBe('1')
+    expect(cards[2]?.style.getPropertyValue('--lg-col-start')).toBe('4')
+    expect(cards[2]?.style.getPropertyValue('--lg-row-start')).toBe('2')
+    expect(cards[3]?.style.getPropertyValue('--lg-col-start')).toBe('7')
+    expect(cards[3]?.style.getPropertyValue('--lg-row-start')).toBe('1')
   })
 })

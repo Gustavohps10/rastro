@@ -115,6 +115,7 @@ import {
   type ChartRealPreviewInput,
 } from './chart-model-example'
 import { SourceExecutionControl } from './source-execution-control'
+import { WidgetIconPicker } from './widget-icon-picker'
 
 export interface WorkflowNodeConfigDialogProps {
   queryExecution: AnalyticsExecutionRequest | undefined
@@ -134,6 +135,8 @@ export interface WorkflowNodeConfigDialogProps {
   newNodeWidgetType: WidgetId
   newNodeColSpan: WidgetColSpan
   newNodeRowSpan: WidgetRowSpan
+  newNodeIcon?: string
+  newNodeSectionId?: string
   outputSourceNodeId: string
   outputCategoryColumn: string
   outputMetricColumn: string
@@ -190,6 +193,8 @@ export interface WorkflowNodeConfigDialogProps {
   onSelectWidgetType: (val: WidgetId) => void
   onSelectColSpan: (val: WidgetColSpan) => void
   onSelectRowSpan: (val: WidgetRowSpan) => void
+  onSelectIcon?: (val: string | undefined) => void
+  onSelectSectionId?: (val: string | undefined) => void
   onSetOutputSourceNodeId: (val: string) => void
   onSetOutputCategoryColumn: (val: string) => void
   onSetOutputMetricColumn: (val: string) => void
@@ -643,6 +648,8 @@ export function WorkflowNodeConfigDialog({
   newNodeWidgetType,
   newNodeColSpan,
   newNodeRowSpan,
+  newNodeIcon = undefined,
+  newNodeSectionId = undefined,
   outputSourceNodeId,
   outputCategoryColumn,
   outputMetricColumn,
@@ -691,6 +698,8 @@ export function WorkflowNodeConfigDialog({
   onSelectWidgetType,
   onSelectColSpan,
   onSelectRowSpan,
+  onSelectIcon,
+  onSelectSectionId,
   onSetOutputSourceNodeId,
   onSetOutputCategoryColumn,
   onSetOutputMetricColumn,
@@ -714,6 +723,9 @@ export function WorkflowNodeConfigDialog({
   onAddWorkflowNode,
   resolveRowsForWorkflowNode,
 }: WorkflowNodeConfigDialogProps) {
+  let sectionSelectValue = '__none__'
+  if (newNodeSectionId !== undefined) sectionSelectValue = newNodeSectionId
+
   let dialogTitle = `Adicionar Fonte (Extract) — “${activeSpace.title}”`
   let dialogDescription =
     'Configure a conexão, o dataset, as colunas e os filtros de extração.'
@@ -2419,6 +2431,48 @@ export function WorkflowNodeConfigDialog({
                 )}
               </div>
 
+              <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+                <Label className="text-xs font-semibold">
+                  Ícone do Gráfico
+                </Label>
+                <WidgetIconPicker
+                  value={newNodeIcon}
+                  onChange={(icon) => onSelectIcon?.(icon)}
+                />
+              </div>
+
+              {activeSpace.sections !== undefined &&
+                activeSpace.sections.length > 0 && (
+                  <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+                    <Label className="text-xs font-semibold">Seção</Label>
+                    <Select
+                      value={sectionSelectValue}
+                      onValueChange={(val) => {
+                        if (val === '__none__') {
+                          onSelectSectionId?.(undefined)
+                          return
+                        }
+
+                        onSelectSectionId?.(val)
+                      }}
+                    >
+                      <SelectTrigger className="w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="__none__">Sem seção</SelectItem>
+                          {activeSpace.sections.map((section) => (
+                            <SelectItem key={section.id} value={section.id}>
+                              {section.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
               <div className="grid grid-cols-2 gap-3 sm:col-span-2">
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label className="text-xs font-semibold">
@@ -2474,6 +2528,7 @@ export function WorkflowNodeConfigDialog({
                     value={String(newNodeRowSpan)}
                     onValueChange={(val) => {
                       const rowMap: Record<string, WidgetRowSpan> = {
+                        '0.5': 0.5,
                         '1': 1,
                         '2': 2,
                         '3': 3,
@@ -2490,6 +2545,9 @@ export function WorkflowNodeConfigDialog({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
+                        <SelectItem value="0.5">
+                          0,5 linha (74px · Mini)
+                        </SelectItem>
                         <SelectItem value="1">
                           1 linha (160px · Compacto)
                         </SelectItem>

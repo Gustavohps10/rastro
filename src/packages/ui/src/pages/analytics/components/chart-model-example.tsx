@@ -62,6 +62,19 @@ export function ChartModelExample({
   }
 
   if (visual === 'kpi_card') data.rows = [{ value: 133 }]
+  if (visual === 'calendar_heatmap') {
+    data.columns = [
+      { name: 'category', label: 'Data', type: 'date' },
+      { name: 'value', label: 'Horas', type: 'number' },
+    ]
+    data.rows = [
+      { category: '2026-12-01', value: 4.5 },
+      { category: '2026-12-02', value: 6.2 },
+      { category: '2026-12-03', value: 2.0 },
+      { category: '2026-12-04', value: 7.5 },
+      { category: '2026-12-05', value: 5.1 },
+    ]
+  }
   if (visual === 'conditional_table') {
     data.columns.push({ name: 'ratio', label: '% da meta', type: 'number' })
     data.rows = data.rows.map((row, index) => ({
@@ -70,7 +83,7 @@ export function ChartModelExample({
     }))
   }
 
-  if (visual === 'pivot_matrix') {
+  if (visual === 'pivot_matrix' || visual === 'matrix_heatmap') {
     data.columns.push({ name: 'total', label: 'Total', type: 'number' })
     data.rows = data.rows.map((row) => ({
       ...row,

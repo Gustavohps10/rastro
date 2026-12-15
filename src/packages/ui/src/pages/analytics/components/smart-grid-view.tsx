@@ -10,16 +10,21 @@ import type {
   AnalyticsPlanNode,
 } from '@rastrokit/application'
 import {
+  ArrowDown,
+  ArrowUp,
   Columns2,
   Columns3,
   FolderOpen,
   GripVertical,
-  SlidersHorizontal,
+  Pencil,
+  Plus,
   Square,
+  Trash2,
   Workflow,
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { resolveLucideIcon } from '@/components/mapping-config-modal'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -28,16 +33,27 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 import type {
   AnalyticsUpstreamSourceStatus,
   CanvasLayerMode,
+  SpaceSectionConfig,
   SpaceWidgetConfig,
 } from '../lib/analytics-types'
 import {
@@ -64,17 +80,109 @@ const COL_SPAN_CLASSES: Record<WidgetColSpan, string> = {
 }
 
 const ROW_SPAN_CLASSES: Record<WidgetRowSpan, string> = {
-  1: 'lg:row-span-1',
-  2: 'lg:row-span-2',
-  3: 'lg:row-span-3',
-  4: 'lg:row-span-4',
-  5: 'lg:row-span-5',
-  6: 'lg:row-span-6',
+  0.5: 'lg:row-span-1',
+  1: 'lg:row-span-2',
+  2: 'lg:row-span-4',
+  3: 'lg:row-span-6',
+  4: 'lg:row-span-8',
+  5: 'lg:row-span-10',
+  6: 'lg:row-span-12',
 }
 
 const ALL_COL_SPANS: WidgetColSpan[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 
-const ALL_ROW_SPANS: WidgetRowSpan[] = [1, 2, 3, 4, 5, 6]
+const ALL_ROW_SPANS: WidgetRowSpan[] = [0.5, 1, 2, 3, 4, 5, 6]
+
+interface GridPlacement {
+  colStart: number
+  rowStart: number
+}
+
+function computeDenseGridPlacement(
+  widgets: SpaceWidgetConfig[],
+): Map<string, GridPlacement> {
+  const gridCols = 12
+  const occupied: boolean[][] = []
+
+  const isFree = (
+    row: number,
+    col: number,
+    rowTracks: number,
+    colSpan: number,
+  ): boolean => {
+    for (let r = row; r < row + rowTracks; r += 1) {
+      const rowArr = occupied[r]
+      if (rowArr === undefined) continue
+
+      for (let c = col; c < col + colSpan; c += 1) {
+        if (rowArr[c] === true) return false
+      }
+    }
+
+    return true
+  }
+
+  const markOccupied = (
+    row: number,
+    col: number,
+    rowTracks: number,
+    colSpan: number,
+  ) => {
+    for (let r = row; r < row + rowTracks; r += 1) {
+      let rowArr = occupied[r]
+      if (rowArr === undefined) {
+        rowArr = []
+        occupied[r] = rowArr
+      }
+
+      for (let c = col; c < col + colSpan; c += 1) {
+        rowArr[c] = true
+      }
+    }
+  }
+
+  const placements = new Map<string, GridPlacement>()
+  let bandTop = 1
+  let bandBottom = 0
+
+  for (const widget of widgets) {
+    const colSpan = widget.colSpan
+    const rowTracks = Math.max(1, Math.round(widget.rowSpan * 2))
+
+    let placedRow: number | undefined = undefined
+    let placedCol: number | undefined = undefined
+
+    for (let c = 1; c <= gridCols - colSpan + 1; c += 1) {
+      for (let r = bandTop; r <= bandBottom - rowTracks + 1; r += 1) {
+        if (isFree(r, c, rowTracks, colSpan)) {
+          placedRow = r
+          placedCol = c
+          break
+        }
+      }
+
+      if (placedRow !== undefined) break
+    }
+
+    if (placedRow === undefined || placedCol === undefined) {
+      if (bandBottom > 0) bandTop = bandBottom + 1
+      bandBottom = bandTop + rowTracks - 1
+      placedRow = bandTop
+      placedCol = 1
+    }
+
+    markOccupied(placedRow, placedCol, rowTracks, colSpan)
+    if (placedRow + rowTracks - 1 > bandBottom)
+      bandBottom = placedRow + rowTracks - 1
+
+    placements.set(widget.id, {
+      colStart: placedCol,
+      rowStart: placedRow,
+    })
+  }
+
+  return placements
+}
 
 function moveWidgetId(
   ids: string[],
@@ -110,21 +218,38 @@ export interface SmartGridViewProps {
   onSetLayerMode: (mode: CanvasLayerMode) => void
   onUpdateWidgetLayout: (
     widgetId: string,
-    layout: { colSpan?: WidgetColSpan; rowSpan?: WidgetRowSpan },
+    layout: {
+      colSpan?: WidgetColSpan
+      rowSpan?: WidgetRowSpan
+      icon?: string
+      sectionId?: string
+    },
   ) => void
   onReorderWidgets: (orderedVisibleIds: string[]) => void
+  onAddSection?: (title: string, subtitle?: string) => void
+  onUpdateSection?: (
+    sectionId: string,
+    patch: { title?: string; subtitle?: string },
+  ) => void
+  onDeleteSection?: (sectionId: string) => void
+  onMoveSection?: (sectionId: string, direction: 'up' | 'down') => void
   overloadTolerancePct: number
   onSetOverloadTolerancePct: (val: number) => void
   idleTolerancePct: number
   onSetIdleTolerancePct: (val: number) => void
   estimationTolerancePct: number
   onSetEstimationTolerancePct: (val: number) => void
+  isEditMode?: boolean
+  showCardDetails?: boolean
 }
 
 interface SortableGridCardProps {
   widget: SpaceWidgetConfig
+  placement: GridPlacement | undefined
   inputError: string | undefined
   isAnyDragging: boolean
+  isEditMode: boolean
+  showCardDetails: boolean
   onUnauthorized: (connectionIds: string[], message: string) => void
   warehousePlan: AnalyticsPlanNode[]
   publicationVersion: string
@@ -144,8 +269,11 @@ interface SortableGridCardProps {
 
 const SortableGridCard = memo(function SortableGridCard({
   widget,
+  placement,
   inputError,
   isAnyDragging,
+  isEditMode,
+  showCardDetails,
   onUnauthorized,
   warehousePlan,
   publicationVersion,
@@ -173,6 +301,8 @@ const SortableGridCard = memo(function SortableGridCard({
   const [isDraggedOver, setIsDraggedOver] = useState(false)
 
   useEffect(() => {
+    if (!isEditMode) return
+
     const cardEl = cardRef.current
     const handleEl = handleRef.current
     if (cardEl === null || handleEl === null) return
@@ -196,7 +326,7 @@ const SortableGridCard = memo(function SortableGridCard({
         onDrop: () => setIsDraggedOver(false),
       }),
     )
-  }, [widget.id])
+  }, [isEditMode, widget.id])
 
   const colSpanClass = COL_SPAN_CLASSES[widget.colSpan]
   const rowSpanClass = ROW_SPAN_CLASSES[widget.rowSpan]
@@ -214,14 +344,59 @@ const SortableGridCard = memo(function SortableGridCard({
   let dragOverAttr: '' | undefined = undefined
   if (isDraggedOver) dragOverAttr = ''
 
+  const WidgetIcon = resolveLucideIcon(widget.icon)
+  const isHalfRow = widget.rowSpan === 0.5
+  let resolvedVisual = widget.widgetType
+  if (widget.chartVisualType !== undefined)
+    resolvedVisual = widget.chartVisualType
+  const isHalfKpi = isHalfRow && resolvedVisual === 'kpi_card'
+
+  let cardLayoutClass = 'flex-col justify-start gap-2 p-4'
+  let headerClass = 'shrink-0 p-0'
+  let contentClass = 'flex min-h-0 flex-1 flex-col p-0'
+  if (isHalfRow) {
+    cardLayoutClass = 'flex-row items-center justify-between gap-3 px-4 py-2.5'
+    headerClass = 'w-1/3 min-w-0 shrink-0 p-0'
+    contentClass = 'flex h-full min-w-0 flex-1 flex-col p-0'
+  }
+
+  if (isHalfKpi) {
+    headerClass = 'min-w-0 flex-1 p-0'
+    contentClass = 'flex shrink-0 items-center p-0'
+    if (isEditMode) contentClass = 'flex shrink-0 items-center p-0 pr-14'
+  }
+
+  let sections: SpaceSectionConfig[] = []
+  if (activeSpace.sections !== undefined) sections = activeSpace.sections
+
+  let widgetSectionValue = '__none__'
+  if (widget.sectionId !== undefined) widgetSectionValue = widget.sectionId
+
+  let placementStyle:
+    | (React.CSSProperties & {
+        '--lg-col-start'?: string
+        '--lg-row-start'?: string
+      })
+    | undefined = undefined
+  if (placement !== undefined) {
+    placementStyle = {
+      '--lg-col-start': String(placement.colStart),
+      '--lg-row-start': String(placement.rowStart),
+    }
+  }
+
   return (
     <Card
       ref={cardRef}
       data-slot="sortable-item"
       data-dragging={draggingStateAttr}
       data-drag-over={dragOverAttr}
+      style={placementStyle}
       className={cn(
-        'border-border/70 relative flex h-full min-h-0 flex-col justify-start gap-2 overflow-hidden p-4 shadow-xs transition-[border-color,background-color,box-shadow,opacity]',
+        'border-border/70 relative flex h-full min-h-0 overflow-hidden shadow-xs transition-[border-color,background-color,box-shadow,opacity]',
+        placement !== undefined &&
+          'lg:[grid-column-start:var(--lg-col-start)] lg:[grid-row-start:var(--lg-row-start)]',
+        cardLayoutClass,
         colSpanClass,
         rowSpanClass,
         isAnyDragging && !isDragging && !isDraggedOver && 'border-border/90',
@@ -238,145 +413,194 @@ const SortableGridCard = memo(function SortableGridCard({
         </div>
       )}
 
-      <CardHeader className="shrink-0 p-0">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <CardTitle className="truncate text-sm font-semibold">
-              {widget.title}
-            </CardTitle>
-            <CardDescription className="mt-0.5 truncate text-xs">
-              {widget.subtitle}
-            </CardDescription>
-          </div>
+      {isEditMode && (
+        <div className="bg-background/90 absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 rounded-md border p-0.5 shadow-xs backdrop-blur-xs">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-6"
+                title={`Ajustar dimensões (${widget.colSpan}/12 × ${widget.rowSpan}L)`}
+                aria-label={`Ajustar dimensões (${widget.colSpan}/12 × ${widget.rowSpan}L)`}
+              >
+                <Pencil className="size-3" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 space-y-3 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold">
+                  Atalhos de largura
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant={span4Variant}
+                    className="size-6"
+                    title="4 Colunas (4/12)"
+                    aria-label="4 Colunas (4/12)"
+                    onClick={() =>
+                      onUpdateWidgetLayout(widget.id, { colSpan: 4 })
+                    }
+                  >
+                    <Square className="size-3" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant={span8Variant}
+                    className="size-6"
+                    title="8 Colunas (8/12)"
+                    aria-label="8 Colunas (8/12)"
+                    onClick={() =>
+                      onUpdateWidgetLayout(widget.id, { colSpan: 8 })
+                    }
+                  >
+                    <Columns2 className="size-3" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant={span12Variant}
+                    className="size-6"
+                    title="Largura Total (12/12)"
+                    aria-label="Largura Total (12/12)"
+                    onClick={() =>
+                      onUpdateWidgetLayout(widget.id, { colSpan: 12 })
+                    }
+                  >
+                    <Columns3 className="size-3" />
+                  </Button>
+                </div>
+              </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              size="icon"
-              variant={span4Variant}
-              className="size-6"
-              title="4 Colunas (4/12)"
-              aria-label="4 Colunas (4/12)"
-              onClick={() => onUpdateWidgetLayout(widget.id, { colSpan: 4 })}
-            >
-              <Square className="size-3" />
-            </Button>
-            <Button
-              size="icon"
-              variant={span8Variant}
-              className="size-6"
-              title="8 Colunas (8/12)"
-              aria-label="8 Colunas (8/12)"
-              onClick={() => onUpdateWidgetLayout(widget.id, { colSpan: 8 })}
-            >
-              <Columns2 className="size-3" />
-            </Button>
-            <Button
-              size="icon"
-              variant={span12Variant}
-              className="size-6"
-              title="Largura Total (12/12)"
-              aria-label="Largura Total (12/12)"
-              onClick={() => onUpdateWidgetLayout(widget.id, { colSpan: 12 })}
-            >
-              <Columns3 className="size-3" />
-            </Button>
-
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-6 gap-1 px-1.5 text-[10px] font-medium"
-                  title="Ajustar largura (1-12) e altura (1-6)"
-                  aria-label={`Ajustar dimensões (${widget.colSpan}/12 × ${widget.rowSpan}L)`}
-                >
-                  <SlidersHorizontal className="size-2.5" />
-                  <span>
-                    {widget.colSpan}/12 · {widget.rowSpan}L
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <span>Largura (Colunas)</span>
+                  <span className="text-muted-foreground">
+                    {widget.colSpan}/12
                   </span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 space-y-3 p-3">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold">
-                    <span>Largura (Colunas)</span>
-                    <span className="text-muted-foreground">
-                      {widget.colSpan}/12
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-6 gap-1">
-                    {ALL_COL_SPANS.map((col) => {
-                      let colVariant: 'default' | 'outline' = 'outline'
-                      if (widget.colSpan === col) colVariant = 'default'
-
-                      return (
-                        <Button
-                          key={col}
-                          size="sm"
-                          variant={colVariant}
-                          className="h-6 px-0 text-[11px]"
-                          onClick={() =>
-                            onUpdateWidgetLayout(widget.id, { colSpan: col })
-                          }
-                        >
-                          {col}
-                        </Button>
-                      )
-                    })}
-                  </div>
                 </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {ALL_COL_SPANS.map((col) => {
+                    let colVariant: 'default' | 'outline' = 'outline'
+                    if (widget.colSpan === col) colVariant = 'default'
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold">
-                    <span>Altura (Linhas · 160px/L)</span>
-                    <span className="text-muted-foreground">
-                      {widget.rowSpan}L
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-6 gap-1">
-                    {ALL_ROW_SPANS.map((row) => {
-                      let rowVariant: 'default' | 'outline' = 'outline'
-                      if (widget.rowSpan === row) rowVariant = 'default'
-
-                      return (
-                        <Button
-                          key={row}
-                          size="sm"
-                          variant={rowVariant}
-                          className="h-6 px-0 text-[11px]"
-                          onClick={() =>
-                            onUpdateWidgetLayout(widget.id, { rowSpan: row })
-                          }
-                        >
-                          {row}L
-                        </Button>
-                      )
-                    })}
-                  </div>
+                    return (
+                      <Button
+                        key={col}
+                        type="button"
+                        size="sm"
+                        variant={colVariant}
+                        className="h-6 px-0 text-[11px]"
+                        onClick={() =>
+                          onUpdateWidgetLayout(widget.id, { colSpan: col })
+                        }
+                      >
+                        {col}
+                      </Button>
+                    )
+                  })}
                 </div>
-              </PopoverContent>
-            </Popover>
+              </div>
 
-            <div
-              ref={handleRef}
-              role="button"
-              tabIndex={0}
-              data-slot="sortable-item-handle"
-              className="text-muted-foreground hover:text-foreground hover:bg-accent inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md select-none active:cursor-grabbing"
-              title="Arrastar para reordenar"
-              aria-label={`Arrastar ${widget.title}`}
-            >
-              <GripVertical className="size-3.5" />
-            </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <span>Altura (Linhas · 160px/L)</span>
+                  <span className="text-muted-foreground">
+                    {widget.rowSpan}L
+                  </span>
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {ALL_ROW_SPANS.map((row) => {
+                    let rowVariant: 'default' | 'outline' = 'outline'
+                    if (widget.rowSpan === row) rowVariant = 'default'
+
+                    return (
+                      <Button
+                        key={row}
+                        type="button"
+                        size="sm"
+                        variant={rowVariant}
+                        className="h-6 px-0 text-[11px]"
+                        onClick={() =>
+                          onUpdateWidgetLayout(widget.id, { rowSpan: row })
+                        }
+                      >
+                        {row}L
+                      </Button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {sections.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-semibold">Seção</Label>
+                  <Select
+                    value={widgetSectionValue}
+                    onValueChange={(val) => {
+                      if (val === '__none__') {
+                        onUpdateWidgetLayout(widget.id, {
+                          sectionId: undefined,
+                        })
+                        return
+                      }
+
+                      onUpdateWidgetLayout(widget.id, { sectionId: val })
+                    }}
+                  >
+                    <SelectTrigger className="h-7 w-full text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="__none__">Sem seção</SelectItem>
+                        {sections.map((section) => (
+                          <SelectItem key={section.id} value={section.id}>
+                            {section.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
+
+          <div
+            ref={handleRef}
+            role="button"
+            tabIndex={0}
+            data-slot="sortable-item-handle"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm select-none active:cursor-grabbing"
+            title="Arrastar para reordenar"
+            aria-label={`Arrastar ${widget.title}`}
+          >
+            <GripVertical className="size-3.5" />
           </div>
+        </div>
+      )}
+
+      <CardHeader className={headerClass}>
+        <div className="min-w-0">
+          <CardTitle className="flex items-center gap-1.5 truncate text-sm font-semibold">
+            {WidgetIcon !== undefined && (
+              <WidgetIcon className="text-muted-foreground size-4 shrink-0" />
+            )}
+            <span className="truncate">{widget.title}</span>
+          </CardTitle>
+          <CardDescription className="mt-0.5 truncate text-xs">
+            {widget.subtitle}
+          </CardDescription>
         </div>
       </CardHeader>
 
       <CardContent
-        className={cn(
-          'flex min-h-0 flex-1 flex-col p-0',
-          isAnyDragging && 'pointer-events-none',
-        )}
+        className={cn(contentClass, isAnyDragging && 'pointer-events-none')}
       >
         {inputError !== undefined && (
           <p role="alert" className="text-destructive text-sm">
@@ -400,6 +624,7 @@ const SortableGridCard = memo(function SortableGridCard({
             onSetIdleTolerancePct={onSetIdleTolerancePct}
             estimationTolerancePct={estimationTolerancePct}
             onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+            showDetails={showCardDetails}
           />
         )}
       </CardContent>
@@ -420,17 +645,36 @@ export function SmartGridView({
   onSetLayerMode,
   onUpdateWidgetLayout,
   onReorderWidgets,
+  onAddSection,
+  onUpdateSection,
+  onDeleteSection,
+  onMoveSection,
   overloadTolerancePct,
   onSetOverloadTolerancePct,
   idleTolerancePct,
   onSetIdleTolerancePct,
   estimationTolerancePct,
   onSetEstimationTolerancePct,
+  isEditMode = true,
+  showCardDetails = true,
 }: SmartGridViewProps) {
+  const [newSectionOpen, setNewSectionOpen] = useState(false)
+  const [newSectionTitle, setNewSectionTitle] = useState('')
+  const [newSectionSubtitle, setNewSectionSubtitle] = useState('')
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null)
+  const [editSectionTitle, setEditSectionTitle] = useState('')
+  const [editSectionSubtitle, setEditSectionSubtitle] = useState('')
+
   const visibleWidgets = useMemo(
     () => activeSpace.widgets.filter((w) => w.visible),
     [activeSpace.widgets],
   )
+
+  const sections = useMemo(() => {
+    if (activeSpace.sections === undefined) return []
+
+    return activeSpace.sections
+  }, [activeSpace.sections])
 
   const [isAnyDragging, setIsAnyDragging] = useState(false)
 
@@ -490,31 +734,309 @@ export function SmartGridView({
     )
   }
 
+  const renderWidgetGrid = (widgetsToRender: SpaceWidgetConfig[]) => {
+    const placements = computeDenseGridPlacement(widgetsToRender)
+
+    return (
+      <div className="grid w-full min-w-0 grid-flow-dense grid-cols-1 gap-3 lg:auto-rows-[74px] lg:grid-cols-12">
+        {widgetsToRender.map((widget) => (
+          <SortableGridCard
+            key={widget.id}
+            widget={widget}
+            placement={placements.get(widget.id)}
+            inputError={widgetInputErrors[widget.id]}
+            isAnyDragging={isAnyDragging}
+            isEditMode={isEditMode}
+            showCardDetails={showCardDetails}
+            onUnauthorized={onUnauthorized}
+            warehousePlan={warehousePlan}
+            publicationVersion={publicationVersion}
+            activeSpace={activeSpace}
+            upstreamStatus={upstreamStatusByNodeId[widget.sourceNodeId]}
+            onRetrySourceNode={onRetrySourceNode}
+            resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
+            onGenericDrillDown={onGenericDrillDown}
+            onUpdateWidgetLayout={onUpdateWidgetLayout}
+            overloadTolerancePct={overloadTolerancePct}
+            onSetOverloadTolerancePct={onSetOverloadTolerancePct}
+            idleTolerancePct={idleTolerancePct}
+            onSetIdleTolerancePct={onSetIdleTolerancePct}
+            estimationTolerancePct={estimationTolerancePct}
+            onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  const addSectionControl = isEditMode && onAddSection !== undefined && (
+    <div className="flex items-center justify-end">
+      <Popover open={newSectionOpen} onOpenChange={setNewSectionOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1.5 text-xs"
+          >
+            <Plus className="size-3.5" />
+            Nova seção
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 space-y-2.5 p-3">
+          <div className="space-y-1">
+            <Label className="text-[11px] font-semibold">Título da seção</Label>
+            <Input
+              value={newSectionTitle}
+              onChange={(e) => setNewSectionTitle(e.target.value)}
+              placeholder="Ex: Resumo & Metas"
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[11px] font-semibold">
+              Subtítulo (opcional)
+            </Label>
+            <Input
+              value={newSectionSubtitle}
+              onChange={(e) => setNewSectionSubtitle(e.target.value)}
+              placeholder="Descrição curta da seção"
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-1.5 pt-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs"
+              onClick={() => setNewSectionOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-xs"
+              disabled={newSectionTitle.trim() === ''}
+              onClick={() => {
+                onAddSection(newSectionTitle, newSectionSubtitle)
+                setNewSectionTitle('')
+                setNewSectionSubtitle('')
+                setNewSectionOpen(false)
+              }}
+            >
+              Criar seção
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+
+  if (sections.length === 0) {
+    return (
+      <div className="flex flex-col gap-3">
+        {addSectionControl}
+        {renderWidgetGrid(visibleWidgets)}
+      </div>
+    )
+  }
+
+  const sectionIds = new Set(sections.map((s) => s.id))
+  const ungroupedWidgets = visibleWidgets.filter(
+    (w) => w.sectionId === undefined || !sectionIds.has(w.sectionId),
+  )
+
   return (
-    <div className="grid w-full min-w-0 grid-flow-dense grid-cols-1 gap-3 lg:auto-rows-[160px] lg:grid-cols-12">
-      {visibleWidgets.map((widget) => (
-        <SortableGridCard
-          key={widget.id}
-          widget={widget}
-          inputError={widgetInputErrors[widget.id]}
-          isAnyDragging={isAnyDragging}
-          onUnauthorized={onUnauthorized}
-          warehousePlan={warehousePlan}
-          publicationVersion={publicationVersion}
-          activeSpace={activeSpace}
-          upstreamStatus={upstreamStatusByNodeId[widget.sourceNodeId]}
-          onRetrySourceNode={onRetrySourceNode}
-          resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
-          onGenericDrillDown={onGenericDrillDown}
-          onUpdateWidgetLayout={onUpdateWidgetLayout}
-          overloadTolerancePct={overloadTolerancePct}
-          onSetOverloadTolerancePct={onSetOverloadTolerancePct}
-          idleTolerancePct={idleTolerancePct}
-          onSetIdleTolerancePct={onSetIdleTolerancePct}
-          estimationTolerancePct={estimationTolerancePct}
-          onSetEstimationTolerancePct={onSetEstimationTolerancePct}
-        />
-      ))}
+    <div className="flex flex-col gap-6">
+      {addSectionControl}
+
+      {sections.map((section, sectionIndex) => {
+        const sectionWidgets = visibleWidgets.filter(
+          (w) => w.sectionId === section.id,
+        )
+
+        if (!isEditMode && sectionWidgets.length === 0) return null
+
+        return (
+          <section key={section.id} className="flex flex-col gap-3">
+            <div className="border-border/60 flex flex-wrap items-center justify-between gap-2 border-b pb-1.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="truncate text-sm font-semibold">
+                    {section.title}
+                  </h3>
+                  <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium">
+                    {sectionWidgets.length}
+                  </span>
+                </div>
+                {section.subtitle !== undefined &&
+                  section.subtitle.trim() !== '' && (
+                    <p className="text-muted-foreground truncate text-xs">
+                      {section.subtitle}
+                    </p>
+                  )}
+              </div>
+
+              {isEditMode && (
+                <div className="flex shrink-0 items-center gap-1">
+                  {onMoveSection !== undefined && (
+                    <>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-6"
+                        disabled={sectionIndex === 0}
+                        title="Mover seção para cima"
+                        aria-label={`Mover ${section.title} para cima`}
+                        onClick={() => onMoveSection(section.id, 'up')}
+                      >
+                        <ArrowUp className="size-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-6"
+                        disabled={sectionIndex === sections.length - 1}
+                        title="Mover seção para baixo"
+                        aria-label={`Mover ${section.title} para baixo`}
+                        onClick={() => onMoveSection(section.id, 'down')}
+                      >
+                        <ArrowDown className="size-3.5" />
+                      </Button>
+                    </>
+                  )}
+
+                  {onUpdateSection !== undefined && (
+                    <Popover
+                      open={editingSectionId === section.id}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          setEditingSectionId(null)
+                          return
+                        }
+
+                        setEditingSectionId(section.id)
+                        setEditSectionTitle(section.title)
+                        let currentSub = ''
+                        if (section.subtitle !== undefined)
+                          currentSub = section.subtitle
+                        setEditSectionSubtitle(currentSub)
+                      }}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-6"
+                          title="Editar seção"
+                          aria-label={`Editar seção ${section.title}`}
+                        >
+                          <Pencil className="size-3" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="end"
+                        className="w-72 space-y-2.5 p-3"
+                      >
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">
+                            Título
+                          </Label>
+                          <Input
+                            value={editSectionTitle}
+                            onChange={(e) =>
+                              setEditSectionTitle(e.target.value)
+                            }
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">
+                            Subtítulo
+                          </Label>
+                          <Input
+                            value={editSectionSubtitle}
+                            onChange={(e) =>
+                              setEditSectionSubtitle(e.target.value)
+                            }
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-1.5 pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs"
+                            onClick={() => setEditingSectionId(null)}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 text-xs"
+                            disabled={editSectionTitle.trim() === ''}
+                            onClick={() => {
+                              onUpdateSection(section.id, {
+                                title: editSectionTitle,
+                                subtitle: editSectionSubtitle,
+                              })
+                              setEditingSectionId(null)
+                            }}
+                          >
+                            Salvar
+                          </Button>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+
+                  {onDeleteSection !== undefined && (
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive size-6"
+                      title="Excluir seção"
+                      aria-label={`Excluir seção ${section.title}`}
+                      onClick={() => onDeleteSection(section.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {sectionWidgets.length > 0 && renderWidgetGrid(sectionWidgets)}
+
+            {sectionWidgets.length === 0 && isEditMode && (
+              <div className="border-border/60 text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+                Nenhum gráfico nesta seção. Abra o lápis de um card para movê-lo
+                para cá.
+              </div>
+            )}
+          </section>
+        )
+      })}
+
+      {ungroupedWidgets.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="border-border/60 flex items-center gap-2 border-b pb-1.5">
+            <h3 className="text-sm font-semibold">Outros Gráficos</h3>
+            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium">
+              {ungroupedWidgets.length}
+            </span>
+          </div>
+          {renderWidgetGrid(ungroupedWidgets)}
+        </section>
+      )}
     </div>
   )
 }

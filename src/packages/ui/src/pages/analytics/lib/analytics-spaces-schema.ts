@@ -29,6 +29,7 @@ const widgetColSpanSchema = z.union([
 ])
 
 const widgetRowSpanSchema = z.union([
+  z.literal(0.5),
   z.literal(1),
   z.literal(2),
   z.literal(3),
@@ -164,6 +165,8 @@ const spaceWidgetSchema = z.object({
   widgetType: widgetIdSchema,
   title: z.string(),
   subtitle: z.string(),
+  icon: z.string().optional(),
+  sectionId: z.string().optional(),
   datasetBadge: z.string(),
   sourceNodeId: z.string(),
   outputNodeId: z.string().optional(),
@@ -235,12 +238,19 @@ const spaceWorkflowEdgeSchema = z.object({
   label: z.string().optional(),
 })
 
+const spaceSectionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  subtitle: z.string().optional(),
+})
+
 export const analyticsSpacesSchema: z.ZodType<AnalyticsSpaceConfig[]> = z.array(
   z.object({
     id: z.string().min(1),
     title: z.string(),
     subtitle: z.string(),
     badge: z.string(),
+    sections: z.array(spaceSectionSchema).optional(),
     widgets: z.array(spaceWidgetSchema),
     workflowNodes: z.array(spaceWorkflowNodeSchema),
     workflowEdges: z.array(spaceWorkflowEdgeSchema),

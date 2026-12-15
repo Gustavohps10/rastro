@@ -19,6 +19,7 @@ import type {
 import {
   analyticsSelectionKey,
   createAnalyticsDatasetScope,
+  LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
 } from '@rastrokit/application'
 import type { AddonManifestViewModel } from '@rastrokit/sdk'
 import { isAnalytics } from '@rastrokit/shared/helpers'
@@ -47,6 +48,10 @@ import {
   resolveWorkflowFilterDependencies,
   syncEdgesForNode,
 } from '../lib/analytics-cross-source'
+import {
+  applyDefaultPersonalWidgetIcons,
+  createDefaultPersonalMetricsSpace,
+} from '../lib/analytics-default-personal-space'
 import {
   buildAnalyticsPlan,
   collectUpstreamSourceNodeIds,
@@ -77,7 +82,6 @@ import {
   type AvailableProjectOption,
   type CanvasLayerMode,
   type ConnectionDisplayOption,
-  createDefaultBlankSpace,
   type DrillDownSelection,
   GENERIC_CHART_MODELS,
   type PipelineNodeData,
@@ -178,7 +182,7 @@ export function useAnalyticsWorkspace() {
   const bridge = useHostBridge()
 
   const [spaces, setSpaces] = useState<AnalyticsSpaceConfig[]>(() => [
-    createDefaultBlankSpace(),
+    createDefaultPersonalMetricsSpace(),
   ])
   const [layerMode, setLayerMode] = useState<CanvasLayerMode>('front')
   const [workspace, setWorkspace] = useState<WorkspaceViewModel | null>(null)
@@ -333,6 +337,10 @@ export function useAnalyticsWorkspace() {
     useState<WidgetId>('bar_vertical')
   const [newNodeColSpan, setNewNodeColSpan] = useState<WidgetColSpan>(8)
   const [newNodeRowSpan, setNewNodeRowSpan] = useState<WidgetRowSpan>(2)
+  const [newNodeIcon, setNewNodeIcon] = useState<string | undefined>(undefined)
+  const [newNodeSectionId, setNewNodeSectionId] = useState<string | undefined>(
+    undefined,
+  )
   const [outputSourceNodeId, setOutputSourceNodeId] = useState<string>('')
   const [outputCategoryColumn, setOutputCategoryColumn] = useState<string>('')
   const [outputMetricColumn, setOutputMetricColumn] = useState<string>('')
@@ -413,7 +421,7 @@ export function useAnalyticsWorkspace() {
     const [firstSpace] = spaces
     if (firstSpace) return firstSpace
 
-    return createDefaultBlankSpace()
+    return createDefaultPersonalMetricsSpace()
   }, [pageId, spaces])
 
   const activeWorkflowNodesRef = useRef(activeSpace.workflowNodes)
@@ -716,7 +724,7 @@ export function useAnalyticsWorkspace() {
           return
         }
 
-        let restoredSpaces = [createDefaultBlankSpace()]
+        let restoredSpaces = [createDefaultPersonalMetricsSpace()]
         let restoredPolling = DEFAULT_POLLING_INTERVAL_MINUTES
         let restoredStart = '2026-08-01'
         let restoredEnd = '2026-10-31'
@@ -745,7 +753,8 @@ export function useAnalyticsWorkspace() {
               return
             }
 
-            if (parsed.success.length > 0) restoredSpaces = parsed.success
+            if (parsed.success.length > 0)
+              restoredSpaces = applyDefaultPersonalWidgetIcons(parsed.success)
           }
         }
 
@@ -895,7 +904,7 @@ export function useAnalyticsWorkspace() {
     lastSavedWorkspaceSnapshotRef.current = ''
     canAutoPersistSettingsRef.current = false
     userMutatedStateRef.current = false
-    setSpaces([createDefaultBlankSpace()])
+    setSpaces([createDefaultPersonalMetricsSpace()])
     setPollingIntervalMinutes(DEFAULT_POLLING_INTERVAL_MINUTES)
     setStartDate('2026-08-01')
     setEndDate('2026-10-31')
@@ -964,9 +973,18 @@ export function useAnalyticsWorkspace() {
   }, [applyResetAnalyticsState, bridge.events, workspaceId])
 
   const connectionDisplayOptions = useMemo<ConnectionDisplayOption[]>(() => {
-    if (!workspace || workspace.connections.length === 0) return []
+    if (!workspace) return []
 
-    const options: ConnectionDisplayOption[] = []
+    const options: ConnectionDisplayOption[] = [
+      {
+        id: LOCAL_RXDB_ANALYTICS_CONNECTION_ID,
+        addonName: 'Rastro Local',
+        identityName: 'Apontamentos (RxDB)',
+        logoUrl: '',
+      },
+    ]
+
+    if (workspace.connections.length === 0) return options
 
     for (const conn of workspace.connections) {
       if (conn.status !== 'connected') continue
@@ -2389,6 +2407,8 @@ export function useAnalyticsWorkspace() {
       let nextWidgetType: WidgetId = 'bar_vertical'
       let nextColSpan: WidgetColSpan = 8
       let nextRowSpan: WidgetRowSpan = 2
+      let nextIcon: string | undefined = undefined
+      let nextSectionId: string | undefined = undefined
       let nextCategoryColumn = ''
       let nextMetricColumn = ''
       let nextSecondaryMetricColumn = ''
@@ -2417,6 +2437,8 @@ export function useAnalyticsWorkspace() {
             nextWidgetType = linkedWidget.chartVisualType
           nextColSpan = linkedWidget.colSpan
           nextRowSpan = linkedWidget.rowSpan
+          nextIcon = linkedWidget.icon
+          nextSectionId = linkedWidget.sectionId
           nextSubtitle = linkedWidget.subtitle
           if (!nextOutputSource && linkedWidget.sourceNodeId)
             nextOutputSource = linkedWidget.sourceNodeId
@@ -2458,6 +2480,8 @@ export function useAnalyticsWorkspace() {
       setNewNodeWidgetType(nextWidgetType)
       setNewNodeColSpan(nextColSpan)
       setNewNodeRowSpan(nextRowSpan)
+      setNewNodeIcon(nextIcon)
+      setNewNodeSectionId(nextSectionId)
       setOutputCategoryColumn(nextCategoryColumn)
       setOutputMetricColumn(nextMetricColumn)
       setOutputSecondaryMetricColumn(nextSecondaryMetricColumn)
@@ -2509,6 +2533,8 @@ export function useAnalyticsWorkspace() {
       setNewNodeWidgetType('bar_vertical')
       setNewNodeColSpan(8)
       setNewNodeRowSpan(2)
+      setNewNodeIcon(undefined)
+      setNewNodeSectionId(undefined)
       setOutputCategoryColumn('')
       setOutputMetricColumn('')
       setOutputSecondaryMetricColumn('')
@@ -2756,7 +2782,12 @@ export function useAnalyticsWorkspace() {
   const updateWidgetLayout = useCallback(
     (
       widgetId: string,
-      layout: { colSpan?: WidgetColSpan; rowSpan?: WidgetRowSpan },
+      layout: {
+        colSpan?: WidgetColSpan
+        rowSpan?: WidgetRowSpan
+        icon?: string
+        sectionId?: string
+      },
     ) => {
       userMutatedStateRef.current = true
       setSpaces((prev) =>
@@ -2766,17 +2797,174 @@ export function useAnalyticsWorkspace() {
             ...space,
             widgets: space.widgets.map((w) => {
               if (w.id === widgetId) {
+                let nextIcon = w.icon
+                if ('icon' in layout) nextIcon = layout.icon
+
+                let nextSectionId = w.sectionId
+                if ('sectionId' in layout) nextSectionId = layout.sectionId
+
                 return {
                   ...w,
                   colSpan:
                     layout.colSpan !== undefined ? layout.colSpan : w.colSpan,
                   rowSpan:
                     layout.rowSpan !== undefined ? layout.rowSpan : w.rowSpan,
+                  icon: nextIcon,
+                  sectionId: nextSectionId,
                 }
               }
 
               return w
             }),
+          }
+        }),
+      )
+    },
+    [activeSpace.id],
+  )
+
+  const addSection = useCallback(
+    (title: string, subtitle?: string) => {
+      const cleanTitle = title.trim()
+      if (cleanTitle === '') return
+
+      let cleanSubtitle: string | undefined = undefined
+      if (subtitle !== undefined && subtitle.trim() !== '')
+        cleanSubtitle = subtitle.trim()
+
+      userMutatedStateRef.current = true
+      setSpaces((prev) =>
+        prev.map((space) => {
+          if (space.id !== activeSpace.id) return space
+
+          let currentSections = space.sections
+          if (currentSections === undefined) currentSections = []
+
+          return {
+            ...space,
+            sections: [
+              ...currentSections,
+              {
+                id: `sec_${Date.now()}_${currentSections.length + 1}`,
+                title: cleanTitle,
+                subtitle: cleanSubtitle,
+              },
+            ],
+          }
+        }),
+      )
+    },
+    [activeSpace.id],
+  )
+
+  const updateSection = useCallback(
+    (sectionId: string, patch: { title?: string; subtitle?: string }) => {
+      userMutatedStateRef.current = true
+      setSpaces((prev) =>
+        prev.map((space) => {
+          if (space.id !== activeSpace.id || space.sections === undefined)
+            return space
+
+          return {
+            ...space,
+            sections: space.sections.map((section) => {
+              if (section.id !== sectionId) return section
+
+              let nextTitle = section.title
+              if (patch.title !== undefined && patch.title.trim() !== '')
+                nextTitle = patch.title.trim()
+
+              let nextSubtitle = section.subtitle
+              if ('subtitle' in patch) {
+                nextSubtitle = undefined
+                if (
+                  patch.subtitle !== undefined &&
+                  patch.subtitle.trim() !== ''
+                ) {
+                  nextSubtitle = patch.subtitle.trim()
+                }
+              }
+
+              return {
+                ...section,
+                title: nextTitle,
+                subtitle: nextSubtitle,
+              }
+            }),
+          }
+        }),
+      )
+    },
+    [activeSpace.id],
+  )
+
+  const deleteSection = useCallback(
+    (sectionId: string) => {
+      userMutatedStateRef.current = true
+      setSpaces((prev) =>
+        prev.map((space) => {
+          if (space.id !== activeSpace.id || space.sections === undefined)
+            return space
+
+          return {
+            ...space,
+            sections: space.sections.filter((s) => s.id !== sectionId),
+            widgets: space.widgets.map((w) => {
+              if (w.sectionId !== sectionId) return w
+
+              return { ...w, sectionId: undefined }
+            }),
+          }
+        }),
+      )
+    },
+    [activeSpace.id],
+  )
+
+  const resetDefaultPersonalSpace = useCallback(() => {
+    if (activeSpace.id !== 'minhas-metricas') return
+
+    userMutatedStateRef.current = true
+    setEditingNodeId(null)
+    setInspectedNodeId(null)
+    setIsAddNodeModalOpen(false)
+    setSpaces((prev) =>
+      prev.map((space) => {
+        if (space.id !== 'minhas-metricas') return space
+
+        return createDefaultPersonalMetricsSpace()
+      }),
+    )
+  }, [activeSpace.id])
+
+  const moveSection = useCallback(
+    (sectionId: string, direction: 'up' | 'down') => {
+      userMutatedStateRef.current = true
+      setSpaces((prev) =>
+        prev.map((space) => {
+          if (space.id !== activeSpace.id || space.sections === undefined)
+            return space
+
+          const index = space.sections.findIndex((s) => s.id === sectionId)
+          if (index < 0) return space
+
+          let targetIndex = index + 1
+          if (direction === 'up') targetIndex = index - 1
+          if (targetIndex < 0 || targetIndex >= space.sections.length)
+            return space
+
+          const nextSections = [...space.sections]
+          const currentItem = nextSections[index]
+          const targetItem = nextSections[targetIndex]
+          if (currentItem === undefined || targetItem === undefined)
+            return space
+
+          nextSections[index] = targetItem
+          nextSections[targetIndex] = currentItem
+
+          return {
+            ...space,
+            sections: nextSections,
           }
         }),
       )
@@ -3156,6 +3344,8 @@ export function useAnalyticsWorkspace() {
             chartVisualType: newNodeWidgetType,
             colSpan: newNodeColSpan,
             rowSpan: newNodeRowSpan,
+            icon: newNodeIcon,
+            sectionId: newNodeSectionId,
             visible: true,
             categoryColumn: catCol,
             metricColumn: metCol,
@@ -3226,7 +3416,9 @@ export function useAnalyticsWorkspace() {
     newNodeLabel,
     newNodeSelectedConnectionId,
     newNodeColSpan,
+    newNodeIcon,
     newNodeRowSpan,
+    newNodeSectionId,
     newNodeWidgetType,
     nodeCustomFieldTypes,
     nodeSelectedColumns,
@@ -3496,6 +3688,8 @@ export function useAnalyticsWorkspace() {
                 chartVisualType: newNodeWidgetType,
                 colSpan: newNodeColSpan,
                 rowSpan: newNodeRowSpan,
+                icon: newNodeIcon,
+                sectionId: newNodeSectionId,
                 sourceNodeId: outputSourceNodeId,
                 outputNodeId: editingNodeId,
                 categoryColumn: catCol,
@@ -3575,7 +3769,9 @@ export function useAnalyticsWorkspace() {
     newNodeLabel,
     newNodeSelectedConnectionId,
     newNodeColSpan,
+    newNodeIcon,
     newNodeRowSpan,
+    newNodeSectionId,
     newNodeWidgetType,
     nodeCustomFieldTypes,
     nodeSelectedColumns,
@@ -3959,6 +4155,11 @@ export function useAnalyticsWorkspace() {
     resolveRowsForWorkflowNode,
     handleGenericChartDrillDown,
     updateWidgetLayout,
+    addSection,
+    updateSection,
+    deleteSection,
+    moveSection,
+    resetDefaultPersonalSpace,
     reorderWidgets,
     overloadTolerancePct,
     setOverloadTolerancePct,
@@ -4026,6 +4227,10 @@ export function useAnalyticsWorkspace() {
     setNewNodeColSpan,
     newNodeRowSpan,
     setNewNodeRowSpan,
+    newNodeIcon,
+    setNewNodeIcon,
+    newNodeSectionId,
+    setNewNodeSectionId,
     outputSourceNodeId,
     setOutputSourceNodeId,
     outputCategoryColumn,

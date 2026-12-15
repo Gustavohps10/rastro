@@ -24,7 +24,7 @@ export type CanvasLayerMode = 'front' | 'background'
 
 export type WidgetColSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 
-export type WidgetRowSpan = 1 | 2 | 3 | 4 | 5 | 6
+export type WidgetRowSpan = 0.5 | 1 | 2 | 3 | 4 | 5 | 6
 
 export type WidgetId =
   | 'bar_vertical'
@@ -44,6 +44,8 @@ export type WidgetId =
   | 'tree_grid'
   | 'conditional_table'
   | 'kpi_card'
+  | 'calendar_heatmap'
+  | 'matrix_heatmap'
 
 export interface GenericChartModelOption {
   id: WidgetId
@@ -162,6 +164,19 @@ export const GENERIC_CHART_MODELS: GenericChartModelOption[] = [
     description: 'Gráfico polar comparando múltiplos atributos',
     category: 'other',
   },
+  {
+    id: 'calendar_heatmap',
+    label: 'Mapa de Calor (Calendário)',
+    description: 'Distribuição diária em grade de calendário por intensidade',
+    category: 'other',
+  },
+  {
+    id: 'matrix_heatmap',
+    label: 'Mapa de Calor (Matriz 2D)',
+    description:
+      'Cruzamento Linha × Coluna colorido por intensidade (ex: Dia × Hora)',
+    category: 'other',
+  },
 ]
 
 export type ChartVisualType = WidgetId
@@ -179,6 +194,8 @@ export interface SpaceWidgetConfig {
   widgetType: WidgetId
   title: string
   subtitle: string
+  icon?: string
+  sectionId?: string
   datasetBadge: string
   sourceNodeId: string
   outputNodeId?: string
@@ -321,11 +338,18 @@ export interface SpaceWorkflowEdgeConfig {
   label?: string
 }
 
+export interface SpaceSectionConfig {
+  id: string
+  title: string
+  subtitle?: string
+}
+
 export interface AnalyticsSpaceConfig {
   id: string
   title: string
   subtitle: string
   badge: string
+  sections?: SpaceSectionConfig[]
   widgets: SpaceWidgetConfig[]
   workflowNodes: SpaceWorkflowNodeConfig[]
   workflowEdges: SpaceWorkflowEdgeConfig[]

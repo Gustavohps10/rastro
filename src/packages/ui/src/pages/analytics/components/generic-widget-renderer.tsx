@@ -51,6 +51,8 @@ function WidgetFeedback({
   loadingLabel?: string
   warnings?: ReactNode
 }) {
+  if (loadingLabel === undefined && warnings === undefined) return null
+
   return (
     <div className="relative flex h-8 min-w-0 items-center justify-between gap-2">
       <div role="status" className="text-muted-foreground min-w-0 text-xs">
@@ -155,6 +157,7 @@ export interface GenericWidgetRendererProps {
   onSetIdleTolerancePct: (val: number) => void
   estimationTolerancePct: number
   onSetEstimationTolerancePct: (val: number) => void
+  showDetails?: boolean
 }
 
 /** Rendering consumes server aggregates. It never groups the preview rows. */
@@ -174,6 +177,7 @@ function GenericWidgetRendererInner({
   onSetIdleTolerancePct,
   estimationTolerancePct,
   onSetEstimationTolerancePct,
+  showDetails = true,
 }: GenericWidgetRendererProps) {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const [page, setPage] = useState<{
@@ -251,6 +255,7 @@ function GenericWidgetRendererInner({
 
     if (
       ((visual === 'pivot_matrix' ||
+        visual === 'matrix_heatmap' ||
         visual === 'bar_stacked' ||
         visual === 'bar_horizontal_stacked' ||
         visual === 'area_stacked') &&
@@ -696,18 +701,26 @@ function GenericWidgetRendererInner({
         overloadTolerancePct={overloadTolerancePct}
         idleTolerancePct={idleTolerancePct}
         estimationTolerancePct={estimationTolerancePct}
+        compactKpi={widget.rowSpan === 0.5}
         clickRow={clickRow}
       />
-      <div className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 text-xs">
-        <span>
-          {!isTable && data.hasMore && (
-            <>Gráfico exibe os primeiros {data.rows.length} de </>
-          )}
-          {data.totalRows} grupos ·{' '}
-          <span title={coverageTitle}>{coverageLabel}</span> · {loadedAtLabel}
-        </span>
-        {isTable && pagination}
-      </div>
+      {(showDetails || isTable) && (
+        <div className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 text-xs">
+          <span>
+            {showDetails && (
+              <>
+                {!isTable && data.hasMore && (
+                  <>Gráfico exibe os primeiros {data.rows.length} de </>
+                )}
+                {data.totalRows} grupos ·{' '}
+                <span title={coverageTitle}>{coverageLabel}</span> ·{' '}
+                {loadedAtLabel}
+              </>
+            )}
+          </span>
+          {isTable && pagination}
+        </div>
+      )}
     </div>
   )
 }
@@ -725,6 +738,7 @@ function areGenericWidgetPropsEqual(
   if (prev.overloadTolerancePct !== next.overloadTolerancePct) return false
   if (prev.idleTolerancePct !== next.idleTolerancePct) return false
   if (prev.estimationTolerancePct !== next.estimationTolerancePct) return false
+  if (prev.showDetails !== next.showDetails) return false
   if (prev.onUnauthorized !== next.onUnauthorized) return false
   if (prev.onGenericDrillDown !== next.onGenericDrillDown) return false
   return true

@@ -8,6 +8,46 @@ import { useHostBridge } from '@/hooks'
 
 import { selectAnalyticsQueryInputs } from '../lib/analytics-plan'
 
+const MAX_CONCURRENT_ANALYTICS_QUERIES = 8
+let activeQueryCount = 0
+const pendingQueryQueue: Array<() => void> = []
+
+function enqueueAnalyticsQuery<T>(
+  isActive: () => boolean,
+  task: () => Promise<T>,
+  onComplete: (result: T) => void,
+): void {
+  const runNext = () => {
+    if (!isActive()) {
+      const next = pendingQueryQueue.shift()
+      if (next !== undefined) next()
+      return
+    }
+
+    activeQueryCount += 1
+    void task().then(
+      (result) => {
+        activeQueryCount -= 1
+        const next = pendingQueryQueue.shift()
+        if (next !== undefined) next()
+        onComplete(result)
+      },
+      () => {
+        activeQueryCount -= 1
+        const next = pendingQueryQueue.shift()
+        if (next !== undefined) next()
+      },
+    )
+  }
+
+  if (activeQueryCount < MAX_CONCURRENT_ANALYTICS_QUERIES) {
+    runNext()
+    return
+  }
+
+  pendingQueryQueue.push(runNext)
+}
+
 function computeStructuralKey(input: AnalyticsQueryInput | undefined): string {
   if (input === undefined) return ''
 
@@ -90,51 +130,55 @@ export function useAnalyticsQuery(
       return { signature, structuralKey, loading: true }
     })
 
-    void bridge.addons.queryAnalytics({ body: query }).then((response) => {
-      if (!active) return
+    enqueueAnalyticsQuery(
+      () => active,
+      () => bridge.addons.queryAnalytics({ body: query }),
+      (response) => {
+        if (!active) return
 
-      if (response.isSuccess && response.data !== undefined) {
-        setState({
-          signature,
-          structuralKey,
-          data: response.data,
-          loading: false,
-        })
-        return
-      }
-
-      let error = 'ANALYTICS_QUERY_FAILED'
-      if (response.error !== undefined) error = response.error
-
-      if (response.statusCode === 401 || response.statusCode === 403) {
-        if (response.details?.connectionInstanceIds !== undefined)
-          onUnauthorized(response.details.connectionInstanceIds, error)
-        setState({
-          signature,
-          structuralKey,
-          data: undefined,
-          error,
-          details: response.details,
-          loading: false,
-        })
-        return
-      }
-
-      setState((previous) => {
-        let retainedData: AnalyticsQueryResult | undefined
-        if (previous.structuralKey === structuralKey)
-          retainedData = previous.data
-
-        return {
-          signature,
-          structuralKey,
-          data: retainedData,
-          error,
-          details: response.details,
-          loading: false,
+        if (response.isSuccess && response.data !== undefined) {
+          setState({
+            signature,
+            structuralKey,
+            data: response.data,
+            loading: false,
+          })
+          return
         }
-      })
-    })
+
+        let error = 'ANALYTICS_QUERY_FAILED'
+        if (response.error !== undefined) error = response.error
+
+        if (response.statusCode === 401 || response.statusCode === 403) {
+          if (response.details?.connectionInstanceIds !== undefined)
+            onUnauthorized(response.details.connectionInstanceIds, error)
+          setState({
+            signature,
+            structuralKey,
+            data: undefined,
+            error,
+            details: response.details,
+            loading: false,
+          })
+          return
+        }
+
+        setState((previous) => {
+          let retainedData: AnalyticsQueryResult | undefined
+          if (previous.structuralKey === structuralKey)
+            retainedData = previous.data
+
+          return {
+            signature,
+            structuralKey,
+            data: retainedData,
+            error,
+            details: response.details,
+            loading: false,
+          }
+        })
+      },
+    )
 
     return () => {
       active = false

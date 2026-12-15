@@ -206,6 +206,49 @@ export interface IAnalyticsProvider {
   ): Promise<Either<AppError, AnalyticsFilterOption[]>>
 }
 
+export const LOCAL_RXDB_ANALYTICS_CONNECTION_ID = 'rastro-local-rxdb'
+export const LOCAL_RXDB_TIME_ENTRIES_DATASET_ID = 'local_time_entries'
+export const LOCAL_RXDB_HOURLY_SLOTS_DATASET_ID =
+  'local_time_entry_hourly_slots'
+export const LOCAL_RXDB_ANALYTICS_FETCH_CHANNEL =
+  'analytics:local-rxdb:fetch-request'
+export const LOCAL_RXDB_ANALYTICS_FETCH_RESPONSE_CHANNEL =
+  'analytics:local-rxdb:fetch-response'
+export const LOCAL_RXDB_ANALYTICS_FILTER_OPTIONS_CHANNEL =
+  'analytics:local-rxdb:filter-options-request'
+export const LOCAL_RXDB_ANALYTICS_FILTER_OPTIONS_RESPONSE_CHANNEL =
+  'analytics:local-rxdb:filter-options-response'
+export const LOCAL_RXDB_ANALYTICS_INVALIDATED_CHANNEL =
+  'analytics:local-rxdb:invalidated'
+
+export interface LocalRxdbAnalyticsFetchRequest {
+  requestId: string
+  workspaceId: string
+  query: AnalyticsDatasetQueryInput
+}
+
+export interface LocalRxdbAnalyticsFetchResponse {
+  requestId: string
+  workspaceId: string
+  isSuccess: boolean
+  data?: AnalyticsDatasetResult
+  errorKey?: string
+}
+
+export interface LocalRxdbAnalyticsFilterOptionsRequest {
+  requestId: string
+  workspaceId: string
+  source: AnalyticsFilterDynamicSource
+}
+
+export interface LocalRxdbAnalyticsFilterOptionsResponse {
+  requestId: string
+  workspaceId: string
+  isSuccess: boolean
+  options?: AnalyticsFilterOption[]
+  errorKey?: string
+}
+
 /** A continuation changes progress, never the identity of the selected data. */
 export function createAnalyticsDatasetScope(
   input: AnalyticsDatasetQueryInput,

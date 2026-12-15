@@ -23,6 +23,7 @@ export function chartInputRequirements(visual: WidgetId) {
       visual === 'conditional_table',
     series:
       visual === 'pivot_matrix' ||
+      visual === 'matrix_heatmap' ||
       visual === 'bar_stacked' ||
       visual === 'bar_horizontal_stacked' ||
       visual === 'area_stacked',

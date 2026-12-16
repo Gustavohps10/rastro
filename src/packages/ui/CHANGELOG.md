@@ -1,5 +1,21 @@
 ﻿# @rastrokit/ui
 
+## 1.21.0
+
+### Minor Changes
+
+- 641668e: Add a configurable personal Analytics dashboard backed by local RxDB time entries, with a default template, heatmaps, and editable widget sections.
+
+### Patch Changes
+
+- a1abaee: Open Analytics with viewport-prioritized widgets and on-demand workflow previews. Share identical widget queries and use structured loading placeholders for charts, indicators, and inspection tables.
+- 66f55ab: Support the Lucide Link2 icon in the workspace extension sidebar.
+- c3d9c42: Release the floating timer widget's mouse capture when its view unloads, reloads, or its renderer exits.
+- Updated dependencies [641668e]
+- Updated dependencies [66f55ab]
+  - @rastrokit/application@2.10.0
+  - @rastrokit/sdk@0.21.0
+
 ## 1.20.0
 
 ### Minor Changes

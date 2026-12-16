@@ -16,11 +16,7 @@ import {
 } from '@rastrokit/ui/components'
 import { useCurrentWidgetPosition } from '@rastrokit/ui/hooks'
 import { queryClient } from '@rastrokit/ui/lib'
-import {
-  AnalyticsDashboardPage,
-  AnalyticsLayout,
-  TimeEntries,
-} from '@rastrokit/ui/pages'
+import { Analytics, TimeEntries } from '@rastrokit/ui/pages'
 import {
   DataSourceConnectionsProvider,
   EnvironmentProvider,
@@ -983,10 +979,8 @@ function MockDesktopShell({ workspaceId }: { workspaceId: string }) {
                   />
                   <Route
                     path="/workspaces/:workspaceId/analytics/:pageId?"
-                    element={<AnalyticsLayout />}
-                  >
-                    <Route index element={<AnalyticsDashboardPage />} />
-                  </Route>
+                    element={<Analytics />}
+                  />
                   <Route path="*" element={<TimeEntries />} />
                 </Routes>
               </div>

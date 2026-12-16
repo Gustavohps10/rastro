@@ -22,6 +22,7 @@ import { IAddon, IAddonManifest } from '@rastrokit/sdk'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { describe, expect, it, vi } from 'vitest'
 
+import { NoOpAddonPeerSignaling } from '@/main/adapters/DesktopAddonPeerSignaling'
 import { DataSourceResolver } from '@/main/resolvers/data-source-resolver'
 
 import { unavailableCore } from '../../core/addon-core-test-fixture'
@@ -1046,6 +1047,7 @@ describe('AddonLoader - Capabilities & Granular Lifetime - Execution Policy & Pr
             Either.success({ items: [], total: 0, page: 1, pageSize: 50 }),
         },
         'rastro://oauth/callback',
+        new NoOpAddonPeerSignaling(),
       )
 
       const dsManifest: IAddonManifest = {

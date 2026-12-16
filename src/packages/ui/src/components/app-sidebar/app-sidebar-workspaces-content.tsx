@@ -10,6 +10,7 @@ import {
   GitPullRequest,
   Hourglass,
   Layers,
+  Link2,
   ListChecks,
   ListTodo,
   Lock,
@@ -410,6 +411,7 @@ function SidebarSection({ title, children }: SidebarSectionProps) {
 
 const iconMap: Record<string, LucideIcon> = {
   Layers,
+  Link2,
   ListTodo,
   FolderGit2,
   GitPullRequest,

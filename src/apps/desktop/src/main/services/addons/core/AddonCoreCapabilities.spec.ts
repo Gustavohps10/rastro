@@ -22,6 +22,8 @@ import { AppError, Either } from '@rastrokit/shared/helpers'
 import { NoOpSystemEventEmitter } from '@rastrokit/shared/transport'
 import { describe, expect, it, vi } from 'vitest'
 
+import { NoOpAddonPeerSignaling } from '@/main/adapters/DesktopAddonPeerSignaling'
+
 import { TaskLookupService } from '../../tasks/TaskLookupService'
 import { AddonCoreCapabilities } from './AddonCoreCapabilities'
 
@@ -273,6 +275,7 @@ function fixture(
       new NoOpSystemEventEmitter(),
       taskLookupService,
       'rastro://oauth/callback',
+      new NoOpAddonPeerSignaling(),
     ),
   }
 }

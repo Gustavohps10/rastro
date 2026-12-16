@@ -56,6 +56,7 @@ import installExtension, {
 import { AnalyticsDiagnosticAdapter } from '@/main/adapters/analytics/AnalyticsDiagnosticAdapter'
 import { DuckDBAnalyticsEngine } from '@/main/adapters/analytics/DuckDBAnalyticsEngine'
 import { ElectronLocalRxdbAnalyticsTransport } from '@/main/adapters/analytics/ElectronLocalRxdbAnalyticsTransport'
+import { DesktopAddonPeerSignaling } from '@/main/adapters/DesktopAddonPeerSignaling'
 import {
   DefaultElectronFetchTransport,
   ElectronHttpClientFactory,
@@ -695,6 +696,10 @@ if (gotTheLock) {
         new DefaultElectronFetchTransport(),
       )
       const electronHttpClient = electronHttpClientFactory.createClient({})
+      const peerSignaling = new DesktopAddonPeerSignaling(
+        serviceProvider.resolve('licensingStateRepository'),
+        licensingApiConfiguration.baseUrl,
+      )
       let addonLoader: AddonLoader
       const onLoadFailuresChanged = (snapshot: AddonLoadFailuresSnapshot) => {
         for (const webContent of webContents.getAllWebContents()) {
@@ -744,6 +749,7 @@ if (gotTheLock) {
             addonLoader.systemEventEmitter,
             serviceProvider.resolve<IListTasksUseCase>('taskLookupService'),
             `${oauthCallbackProtocol}://oauth/callback`,
+            peerSignaling,
           ),
         addonAccessService,
         credentialRegistry,

@@ -1,4 +1,5 @@
 export * from '../utils/credential-reference'
+export * from './addons/IAddonPeerSignalingAPI'
 export * from './addons/settings/AddonSettingsSchema'
 export * from './addons/settings/IAddonScopeOwnershipValidator'
 export * from './addons/settings/IAddonSettingsAPI'

@@ -14,6 +14,9 @@ export * from './utils/MarkupConverter'
 export * from './utils/pkce'
 export type {
   AddonConnectionAuthenticator,
+  AddonPeerDescription,
+  AddonPeerSignalCommand,
+  AddonPeerSignalState,
   AddonSidebarMenuItem,
   AddonTimerbarActionItem,
   AddonTimerbarMenuItem,
@@ -23,6 +26,7 @@ export type {
   AuthenticationResult,
   CreatedTaskResult,
   CreatedTimeEntryResult,
+  IAddonPeerSignalingAPI,
   IHttpClient,
   IHttpClientConfig,
   IHttpClientFactory,

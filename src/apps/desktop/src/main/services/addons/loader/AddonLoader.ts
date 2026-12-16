@@ -1026,6 +1026,12 @@ export class AddonLoader implements IAddonReloader {
 
   public createContext(addonId: string): AddonContext {
     const addonCore = this.coreForAddon(addonId)
+    const caps = this.addonCapabilities.get(addonId)
+    const hasObserverCapability =
+      caps !== undefined && caps.includes('observer')
+    const peerSignaling = hasObserverCapability
+      ? addonCore.peerSignaling
+      : undefined
     const lifetime = new AddonLifetime()
     this.lifetimes.get(addonId)?.dispose()
     this.lifetimes.set(addonId, lifetime)
@@ -1474,6 +1480,7 @@ export class AddonLoader implements IAddonReloader {
           request.workspaceId,
           request.date,
           request.localOnly,
+          request.addonId,
         )
         if (snapshotResult.isFailure()) return snapshotResult
 
@@ -1666,6 +1673,17 @@ export class AddonLoader implements IAddonReloader {
         oauth,
         webSession,
         http: addonHttpClient,
+        ...(peerSignaling !== undefined && {
+          peerSignaling: {
+            exchange: (command) => {
+              if (!lifetime.isActive())
+                return Promise.resolve(
+                  Either.failure(AppError.Unauthorized('ADDON_INACTIVE')),
+                )
+              return peerSignaling.exchange(command)
+            },
+          },
+        }),
       },
       http: addonHttpClient,
     }
@@ -2841,8 +2859,10 @@ export class AddonLoader implements IAddonReloader {
     workspaceId: string,
     date: string,
     localOnly = false,
+    addonId?: string,
   ): Promise<Either<AppError, AddonObserverTimelineSnapshot>> {
-    if (!localOnly) await this.refreshObserverTimeline(workspaceId, date)
+    if (!localOnly)
+      await this.refreshObserverTimeline(workspaceId, date, addonId)
 
     const persisted = await this.observerTimelineRepository.readDay(
       workspaceId,
@@ -2940,8 +2960,9 @@ export class AddonLoader implements IAddonReloader {
   private refreshObserverTimeline(
     workspaceId: string,
     date: string,
+    selectedAddonId?: string,
   ): Promise<void> {
-    const key = JSON.stringify([workspaceId, date])
+    const key = JSON.stringify([workspaceId, date, selectedAddonId])
     const pending = this.observerTimelineRefreshes.get(key)
     if (pending) return pending
 
@@ -2949,6 +2970,8 @@ export class AddonLoader implements IAddonReloader {
       Array.from(
         this.addonObserverTimelineProviders,
         async ([addonId, provider]) => {
+          if (selectedAddonId !== undefined && addonId !== selectedAddonId)
+            return
           if (!this.hasActiveAddon(addonId)) return
 
           try {

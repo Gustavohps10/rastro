@@ -26,6 +26,8 @@ import { AppError, Either } from '@rastrokit/shared/helpers'
 import { NoOpSystemEventEmitter } from '@rastrokit/shared/transport'
 import { describe, expect, it, vi } from 'vitest'
 
+import { NoOpAddonPeerSignaling } from '@/main/adapters/DesktopAddonPeerSignaling'
+
 import {
   ElectronHttpClientFactory,
   NodeFetchTransport,
@@ -247,6 +249,7 @@ function setupIntegrationFixture() {
         Either.success({ items: [], total: 0, page: 1, pageSize: 50 }),
     },
     'rastro://oauth/callback',
+    new NoOpAddonPeerSignaling(),
   )
 
   return {
@@ -447,6 +450,7 @@ describe('M07 host unit: addon connection auth via registry', () => {
           Either.success({ items: [], total: 0, page: 1, pageSize: 50 }),
       },
       'rastro://oauth/callback',
+      new NoOpAddonPeerSignaling(),
     )
 
     const fakeCredentialsVault = emptyAddonCredentialsVault()
@@ -710,6 +714,7 @@ describe('M07 host unit: addon connection auth via registry', () => {
           Either.success({ items: [], total: 0, page: 1, pageSize: 50 }),
       },
       'rastro://oauth/callback',
+      new NoOpAddonPeerSignaling(),
     )
 
     const fakeCredentialsVault = emptyAddonCredentialsVault()
@@ -923,6 +928,7 @@ describe('M07 host unit: addon connection auth via registry', () => {
           Either.success({ items: [], total: 0, page: 1, pageSize: 50 }),
       },
       'rastro://oauth/callback',
+      new NoOpAddonPeerSignaling(),
     )
 
     const fakeCredentialsVault = emptyAddonCredentialsVault()
@@ -1219,6 +1225,7 @@ describe('M07 host unit: addon connection auth via registry', () => {
           Either.success({ items: [], total: 0, page: 1, pageSize: 50 }),
       },
       'rastro://oauth/callback',
+      new NoOpAddonPeerSignaling(),
     )
 
     const fakeCredentialsVault = emptyAddonCredentialsVault()

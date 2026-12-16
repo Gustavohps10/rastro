@@ -15,6 +15,7 @@ import type {
   CoreWorkspace,
   IAddonAuthenticatorRegistry,
   IAddonConnectionProfilesResolver,
+  IAddonPeerSignalingAPI,
   IConnectAddonConnectionUseCase,
   IConnectionLifecycleCoordinator,
   ICoreAddonCapabilities,
@@ -76,6 +77,7 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
     private readonly systemEventEmitter: ISystemEventEmitter,
     private readonly taskLookupService: IListTasksUseCase,
     private readonly defaultOAuthRedirectUri: string,
+    readonly peerSignaling: IAddonPeerSignalingAPI,
   ) {
     this.listCoreConnectionsService = new ListCoreConnectionsService(
       this.repository,

@@ -453,6 +453,16 @@ if (gotTheLock) {
     })
     secondaryWindow.windowType = 'widget'
 
+    const widgetWindow = secondaryWindow
+    const releaseWidgetMouse = () => {
+      if (widgetWindow.isDestroyed()) return
+      widgetWindow.setIgnoreMouseEvents(true, { forward: true })
+    }
+
+    // The floating window spans the monitor. Only a live renderer can opt into mouse events.
+    widgetWindow.webContents.on('did-start-loading', releaseWidgetMouse)
+    widgetWindow.webContents.on('render-process-gone', releaseWidgetMouse)
+
     if (process.platform === 'win32' && nativeOverlay) {
       const handle = secondaryWindow.getNativeWindowHandle()
       nativeOverlay.applyOverlayStyles(handle)
@@ -462,11 +472,11 @@ if (gotTheLock) {
       if (secondaryWindow && !secondaryWindow.isDestroyed()) {
         const bounds = secondaryWindow.getBounds()
         secondaryWindow.webContents.send('window:bounds-changed', bounds)
-        secondaryWindow.setIgnoreMouseEvents(true, { forward: true })
+        releaseWidgetMouse()
       }
     })
 
-    secondaryWindow.setIgnoreMouseEvents(true, { forward: true })
+    releaseWidgetMouse()
 
     secondaryWindow.once('ready-to-show', () => {
       secondaryWindow?.show()

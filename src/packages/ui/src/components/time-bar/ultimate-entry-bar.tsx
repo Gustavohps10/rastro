@@ -654,6 +654,7 @@ export const UltimateTimeTracker = ({
       window.removeEventListener('pointerleave', onWindowLeaveOrBlur)
       window.removeEventListener('blur', onWindowLeaveOrBlur)
       observer.disconnect()
+      setIgnoreState(true)
     }
   }, [])
   // -- FIM DA LÓGICA DE BLINDAGEM DE HOVER / IPC OTIMIZADA --

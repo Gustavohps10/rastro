@@ -416,6 +416,27 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
       })
     })
 
+    it('releases mouse capture when the hovered widget unmounts', () => {
+      window.location.hash = '#/widgets/ultimate-timer'
+      const { container, unmount } = renderWithProviders(
+        <div data-widget-drag-boundary="true">
+          <UltimateTimeTracker />
+        </div>,
+      )
+
+      const card = container.querySelector('[data-widget-card]')
+      if (!card) throw new Error('Expected the timer widget card')
+      fireEvent.pointerMove(card)
+      expect(mockSetIgnoreMouseEvents).toHaveBeenLastCalledWith({
+        body: { ignore: false, forward: true },
+      })
+
+      unmount()
+      expect(mockSetIgnoreMouseEvents).toHaveBeenLastCalledWith({
+        body: { ignore: true, forward: true },
+      })
+    })
+
     it('restores ignore: true on window pointerleave and blur', () => {
       window.location.hash = '#/widgets/ultimate-timer'
 

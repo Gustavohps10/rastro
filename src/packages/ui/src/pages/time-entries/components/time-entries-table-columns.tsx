@@ -93,6 +93,7 @@ export interface CreateColumnsOptions {
   ) => Promise<void> | void
   onOpenConflict?: (row: SuggestionRow) => void
   onConfirmRetryAmbiguousCreation?: (rowId: string) => Promise<void> | void
+  onRetrySync?: (rowId: string) => Promise<void> | void
   compact?: boolean
 }
 
@@ -922,6 +923,7 @@ function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     onResolveConflict,
     onOpenConflict,
     onConfirmRetryAmbiguousCreation,
+    onRetrySync,
     compact = false,
   } = useTimeEntriesColumnsOptions()
 
@@ -936,6 +938,7 @@ function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       onResolveConflict={onResolveConflict}
       onOpenConflict={onOpenConflict}
       onConfirmRetryAmbiguousCreation={onConfirmRetryAmbiguousCreation}
+      onRetrySync={onRetrySync}
       compact={compact}
     />
   )

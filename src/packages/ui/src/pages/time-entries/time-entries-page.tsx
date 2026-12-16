@@ -88,6 +88,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     handleDismissSuggestion,
     handleResolveConflict,
     handleConfirmRetryAmbiguousCreation,
+    handleRetryFailedSync,
     handleOpenConflictResolution,
     pendingOverlapResolution,
     setPendingOverlapResolution,
@@ -337,6 +338,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       onResolveConflict: handleResolveConflict,
       onOpenConflict: handleOpenConflictResolution,
       onConfirmRetryAmbiguousCreation: handleConfirmRetryAmbiguousCreation,
+      onRetrySync: handleRetryFailedSync,
       compact,
     }
   }, [
@@ -366,6 +368,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     handleAddAndFocus,
     handleResolveConflict,
     handleConfirmRetryAmbiguousCreation,
+    handleRetryFailedSync,
     handleOpenConflictResolution,
   ])
 

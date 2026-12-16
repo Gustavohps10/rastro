@@ -1173,6 +1173,62 @@ export function useTimeEntryMutations(
     [db, queryClient, bridge, forceSync],
   )
 
+  const handleRetryFailedSync = useCallback(
+    async (rowId: string) => {
+      if (!db) {
+        toast.error('Banco local indisponível para reenviar')
+        return
+      }
+
+      try {
+        const doc = await db.timeEntries.findOne(rowId).exec()
+        if (!doc) {
+          toast.error('Entrada de Tempo não encontrada para reenvio')
+          return
+        }
+
+        const currentData = doc.toMutableJSON()
+        if (currentData.syncStatus !== 'error') {
+          toast.error('O estado da entrada de tempo mudou. Atualize a lista.')
+          return
+        }
+
+        const retryResult = await requestEntryPersistence(bridge, db, {
+          action: 'editRecord',
+          entryId: rowId,
+          changes: {},
+        })
+
+        if (retryResult.isFailure()) {
+          toast.error(retryResult.failure.messageKey)
+          return
+        }
+
+        const updatedData = retryResult.success
+        if (!updatedData) return
+
+        queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+          { queryKey: ['time-entries-range'] },
+          (previous) => {
+            if (!previous) return previous
+            return previous.map((item) =>
+              item.id === updatedData.id ? updatedData : item,
+            )
+          },
+        )
+        bridge.events.emit('time-entry:sync', updatedData)
+
+        if (updatedData.syncStatus === 'pending_push' && forceSync) {
+          await forceSync(updatedData.connectionInstanceId, 'push')
+        }
+      } catch (error) {
+        console.error('Erro ao tentar reenviar entrada de tempo:', error)
+        toast.error('Não foi possível reenviar a entrada de tempo')
+      }
+    },
+    [db, queryClient, bridge, forceSync],
+  )
+
   const handleResolveConflictAndClose = useCallback(
     async (rowId: string, resolution: 'local' | 'remote') => {
       try {
@@ -1208,6 +1264,7 @@ export function useTimeEntryMutations(
     handleDismissSuggestion,
     handleResolveConflict,
     handleConfirmRetryAmbiguousCreation,
+    handleRetryFailedSync,
     conflictRowBeingResolved,
     setConflictRowBeingResolved,
     handleOpenConflictResolution,

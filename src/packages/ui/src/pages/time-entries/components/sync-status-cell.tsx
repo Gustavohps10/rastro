@@ -7,6 +7,7 @@ import {
   CloudOff,
   Lightbulb,
   Pause,
+  RefreshCcw,
   XCircle,
 } from 'lucide-react'
 import React from 'react'
@@ -43,6 +44,7 @@ export interface SyncStatusCellProps {
   ) => Promise<void> | void
   onOpenConflict?: (row: SuggestionRow) => void
   onConfirmRetryAmbiguousCreation?: (rowId: string) => Promise<void> | void
+  onRetrySync?: (rowId: string) => Promise<void> | void
   compact?: boolean
 }
 
@@ -62,9 +64,11 @@ export function SyncStatusCell({
   isGroupMaster,
   onOpenConflict,
   onConfirmRetryAmbiguousCreation,
+  onRetrySync,
   compact = false,
 }: SyncStatusCellProps) {
   const [isAmbiguousRetryOpen, setIsAmbiguousRetryOpen] = React.useState(false)
+  const [isRetrying, setIsRetrying] = React.useState(false)
   const openConflictModal = useConflictModalStore(
     (state) => state.openConflictModal,
   )
@@ -463,6 +467,50 @@ export function SyncStatusCell({
           </p>
         </TooltipContent>
       </Tooltip>
+
+      {isSyncError && onRetrySync && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={isRetrying}
+              data-testid="sync-status-retry-button"
+              aria-label="Reenviar entrada de tempo"
+              className={cn(
+                'text-muted-foreground hover:text-foreground',
+                compact ? 'h-4 w-4' : 'h-5 w-5',
+              )}
+              onClick={async (event) => {
+                event.stopPropagation()
+
+                if (isRetrying) return
+                setIsRetrying(true)
+
+                try {
+                  await onRetrySync(original.id)
+                } finally {
+                  setIsRetrying(false)
+                }
+              }}
+              onDoubleClick={(event) => {
+                event.stopPropagation()
+              }}
+            >
+              <RefreshCcw
+                className={cn(
+                  compact ? 'h-2.5 w-2.5' : 'h-3 w-3',
+                  isRetrying && 'animate-spin',
+                )}
+              />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="text-xs">
+            Tentar sincronizar novamente
+          </TooltipContent>
+        </Tooltip>
+      )}
     </div>
   )
 }

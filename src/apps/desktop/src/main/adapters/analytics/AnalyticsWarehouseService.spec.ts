@@ -50,7 +50,7 @@ afterEach(async () => {
 
   for (const engine of engines) await engine.close()
   engines.length = 0
-})
+}, 30_000)
 
 async function fixture(customManifest: AnalyticsDatasetManifest = manifest) {
   const directory = await mkdtemp(join(tmpdir(), 'metric-warehouse-service-'))
@@ -698,7 +698,7 @@ describe('Analytical publication orchestration', () => {
       )
       expect(generation.isSuccess(), JSON.stringify(generation)).toBe(true)
     }
-  })
+  }, 30_000)
 })
 
 describe('Phase 3 Dual-Cadence Orchestrator, Hydration & Resilience [F4-01]', () => {

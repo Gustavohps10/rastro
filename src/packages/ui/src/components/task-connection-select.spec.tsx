@@ -35,8 +35,8 @@ describe('task connection names', () => {
       }),
     ).toEqual({
       id: 'opaque-id',
-      label: 'Produção',
-      description: 'Integração de tarefas',
+      label: 'Integração de tarefas',
+      description: 'Produção',
       logo: '',
     })
   })

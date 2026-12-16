@@ -660,7 +660,7 @@ describe('Analytical publication orchestration', () => {
             expect(result.isSuccess()).toBe(true)
           }),
       )
-      for (let index = 0; index < 31; index += 1)
+      for (let index = 0; index < 63; index += 1)
         queued.push(
           f.engine
             .query(input, [

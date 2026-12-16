@@ -1,5 +1,12 @@
 # @rastrokit/application
 
+## 2.10.0
+
+### Minor Changes
+
+- 641668e: Add a configurable personal Analytics dashboard backed by local RxDB time entries, with a default template, heatmaps, and editable widget sections.
+- 66f55ab: Disponibiliza sinalização WebRTC autenticada ao addon Plus Rastro entre PCs e permite consultar a linha do tempo de um único observador pela SDK.
+
 ## 2.9.0
 
 ### Minor Changes

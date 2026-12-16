@@ -1,5 +1,11 @@
 # @rastrokit/sdk
 
+## 0.21.0
+
+### Minor Changes
+
+- 66f55ab: Disponibiliza sinalização WebRTC autenticada ao addon Plus Rastro entre PCs e permite consultar a linha do tempo de um único observador pela SDK.
+
 ## 0.20.0
 
 ### Minor Changes

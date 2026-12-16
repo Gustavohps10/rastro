@@ -1,5 +1,25 @@
 ﻿# @rastrokit/desktop
 
+## 0.22.0
+
+### Minor Changes
+
+- 641668e: Add a configurable personal Analytics dashboard backed by local RxDB time entries, with a default template, heatmaps, and editable widget sections.
+- 66f55ab: Disponibiliza sinalização WebRTC autenticada ao addon Plus Rastro entre PCs e permite consultar a linha do tempo de um único observador pela SDK.
+
+### Patch Changes
+
+- 66f55ab: Support the Lucide Link2 icon in the workspace extension sidebar.
+- c3d9c42: Release the floating timer widget's mouse capture when its view unloads, reloads, or its renderer exits.
+- Updated dependencies [a1abaee]
+- Updated dependencies [641668e]
+- Updated dependencies [66f55ab]
+- Updated dependencies [66f55ab]
+- Updated dependencies [c3d9c42]
+  - @rastrokit/ui@1.21.0
+  - @rastrokit/application@2.10.0
+  - @rastrokit/adapters@1.6.7
+
 ## 0.21.3
 
 ### Patch Changes

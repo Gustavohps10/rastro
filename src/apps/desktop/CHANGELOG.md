@@ -1,5 +1,11 @@
 ﻿# @rastrokit/desktop
 
+## 0.22.1
+
+### Patch Changes
+
+- 6da1177: Add the cat-2026-02 catalog signing public key for verifying Plus addon packages.
+
 ## 0.22.0
 
 ### Minor Changes

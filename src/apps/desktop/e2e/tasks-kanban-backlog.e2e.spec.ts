@@ -13,14 +13,14 @@ test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', (
     const syncIndicator = syncStatusIndicator(page, 'synced')
     await expect(syncIndicator).toBeVisible({ timeout: 20000 })
 
-    // 2. Valida labels e ordem na sidebar: Tarefas -> Entrada de Tempo -> Timeline
+    // 2. Valida labels e ordem na sidebar: Linha do Tempo -> Tarefas -> Entrada de Tempo
     const tarefasLink = page.locator('a[href*="/activities"]').first()
     const entradaTempoLink = page.locator('a[href*="/time-entries"]').first()
     const timelineLink = page.locator('a[href*="/watch"]').first()
 
     await expect(tarefasLink).toContainText('Tarefas')
     await expect(entradaTempoLink).toContainText('Entrada de Tempo')
-    await expect(timelineLink).toContainText('Timeline')
+    await expect(timelineLink).toContainText('Linha do Tempo')
 
     const tarefasBox = await tarefasLink.boundingBox()
     const entradaBox = await entradaTempoLink.boundingBox()
@@ -28,8 +28,8 @@ test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', (
     expect(tarefasBox).not.toBeNull()
     expect(entradaBox).not.toBeNull()
     expect(timelineBox).not.toBeNull()
+    expect(timelineBox!.y).toBeLessThan(tarefasBox!.y)
     expect(tarefasBox!.y).toBeLessThan(entradaBox!.y)
-    expect(entradaBox!.y).toBeLessThan(timelineBox!.y)
 
     // 3. Abre a tela de Tarefas e valida o canvas pontilhado do Kanban
     await tarefasLink.click()

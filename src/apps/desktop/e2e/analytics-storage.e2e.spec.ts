@@ -40,7 +40,7 @@ test('unsupported analytics storage blocks editing, retries safely and preserves
   instance.closeSync()
 
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(
     'ANALYTICS_STORAGE_FORMAT_UNSUPPORTED',
   )
@@ -86,7 +86,7 @@ test('invalid saved spaces fail closed and remain intact instead of becoming an 
   )
   expect(saved.isSuccess).toBe(true)
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(
     'ANALYTICS_SPACES_STATE_INVALID',
   )
@@ -137,7 +137,7 @@ test('blocked Analytics screen confirms reset via AlertDialog before wiping lega
   instance.closeSync()
 
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
 
   await expect(page.getByRole('alert')).toContainText(
     'ANALYTICS_STORAGE_FORMAT_UNSUPPORTED',
@@ -172,7 +172,7 @@ test('blocked Analytics screen confirms reset via AlertDialog before wiping lega
     page.getByRole('button', { name: 'Novo Espaço', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Abrir Background e Conectar Dados' }),
+    page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()
   await expect(page.getByTestId('runtime-status-indicator-btn')).toHaveCount(0)
 
@@ -246,7 +246,7 @@ test('Diagnostics tab surfaces analytics storage errors, resets via AlertDialog,
 
   // Opening Analytics emits live runtime storage error and lights up RuntimeStatusIndicator
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Analytics indisponível' }),
   ).toBeVisible()

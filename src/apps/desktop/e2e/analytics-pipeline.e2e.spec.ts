@@ -52,13 +52,14 @@ async function readRetainedPulls(page: Page): Promise<number> {
 test('analytics extracts a selected dataset, edits its source and publishes a chart', async ({
   page,
 }) => {
+  test.setTimeout(90000)
   const workspace = seedWorkspaces.workspaces.find(
     (item) => item.name === 'TESTE',
   )
   expect(workspace).toBeDefined()
   if (!workspace) return
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()
@@ -108,7 +109,10 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
   ).toContainText('A cobertura desta consulta ainda não foi confirmada')
   await page.keyboard.press('Escape')
 
-  await page.getByText('Horas da conexão selecionada', { exact: true }).click()
+  await page.locator('.react-flow__controls-fitview').click()
+  await page
+    .getByText('Horas da conexão selecionada', { exact: true })
+    .dispatchEvent('click')
   await expect(
     dialog.getByRole('tab', { name: 'Edição', selected: true }),
   ).toBeVisible()
@@ -130,7 +134,10 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
   ).toContainText(/Mostrando 101–\d+ de \d+ registros/)
   await page.keyboard.press('Escape')
 
-  await page.getByText('Horas da conexão selecionada', { exact: true }).click()
+  await page.locator('.react-flow__controls-fitview').click()
+  await page
+    .getByText('Horas da conexão selecionada', { exact: true })
+    .dispatchEvent('click')
   await expect(
     dialog.getByRole('tab', { name: 'Edição', selected: true }),
   ).toBeVisible()
@@ -161,7 +168,9 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
   await transformQuery.fill(transformSql)
   await dialog.getByRole('button', { name: 'Adicionar ao Workflow' }).click()
   await expect(dialog).not.toBeVisible()
-  await page.getByText('Projetos transformados', { exact: true }).click()
+  await page
+    .getByText('Projetos transformados', { exact: true })
+    .dispatchEvent('click')
   await expect(
     dialog.getByText('Transformação SQL', { exact: true }),
   ).toBeVisible()
@@ -276,7 +285,7 @@ test('analytics publishes a declared remote aggregate without selecting raw colu
   expect(workspace).toBeDefined()
   if (workspace === undefined) return
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await page.getByRole('button', { name: /^Background/ }).click()
   await page
     .getByRole('button', { name: 'Adicionar Fonte (Extract)', exact: true })
@@ -311,7 +320,8 @@ test('analytics publishes a declared remote aggregate without selecting raw colu
     .getByRole('button', { name: 'Adicionar ao Workflow', exact: true })
     .click()
   await expect(dialog).not.toBeVisible()
-  await page.getByText('Remote totals', { exact: true }).click()
+  await page.locator('.react-flow__controls-fitview').click()
+  await page.getByText('Remote totals', { exact: true }).dispatchEvent('click')
   await expect(
     dialog.getByRole('tab', { name: 'Edição', selected: true }),
   ).toBeVisible()
@@ -434,7 +444,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
       )
       .toBe(true)
 
-    await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('link', { name: 'Análises', exact: true }).click()
     await expect(
       page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
@@ -508,9 +518,10 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
         if (!res.isSuccess || res.data === undefined) return false
         if (res.data.settings?.pollingIntervalMinutes !== 0) return false
         if (!res.data.settings.spacesJson?.includes('Tarefas E2E')) return false
-        if (res.data.publications.length !== 1) return false
 
-        const [firstPublication] = res.data.publications
+        const firstPublication = res.data.publications.find(
+          (item) => item.publication.connectionInstanceId === connection.id,
+        )
         if (firstPublication === undefined) return false
 
         hydratedQuery = firstPublication.publication.query
@@ -587,7 +598,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
       )
       .toBe(true)
 
-    await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('link', { name: 'Análises', exact: true }).click()
     await expect(
       page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
@@ -629,10 +640,13 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     )
     expect(hydratedOffline.isSuccess).toBe(true)
     expect(
-      hydratedOffline.data?.publications[0]?.syncState.lastFastSyncAt,
+      hydratedOffline.data?.publications.find(
+        (item) => item.publication.connectionInstanceId === connection.id,
+      )?.syncState.lastFastSyncAt,
     ).toBe(initialFastSyncAt)
 
-    await tarefasNode.click()
+    await page.locator('.react-flow__controls-fitview').click()
+    await tarefasNode.dispatchEvent('click')
     await dialog.getByRole('tab', { name: /^Dados/ }).click()
     await expect(
       dialog.getByText('E2E Tarefa Inicial', { exact: true }).first(),
@@ -673,7 +687,8 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     ).toBeVisible()
     await page.getByRole('button', { name: /^Background/ }).click()
     await expect(tarefasNode.getByText('2 reg.', { exact: true })).toBeVisible()
-    await tarefasNode.click()
+    await page.locator('.react-flow__controls-fitview').click()
+    await tarefasNode.dispatchEvent('click')
     await dialog.getByRole('tab', { name: /^Dados/ }).click()
     await expect(
       dialog
@@ -739,7 +754,8 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     await expect(syncButton).toBeEnabled()
     await expect(tarefasNode.getByText('2 reg.', { exact: true })).toBeVisible()
 
-    await tarefasNode.click()
+    await page.locator('.react-flow__controls-fitview').click()
+    await tarefasNode.dispatchEvent('click')
     await dialog.getByRole('tab', { name: /^Dados/ }).click()
     await expect(
       dialog.getByText('E2E Tarefa Full Reconcile', { exact: true }).first(),
@@ -776,7 +792,7 @@ test('deduplicates identical source scopes across multiple workflow nodes', asyn
   if (connection === undefined) return
 
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()

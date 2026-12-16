@@ -861,11 +861,17 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
     const before = await diagnostics(page)
     await command(page, 'fake-db:legacy-update-and-lose-canonical-read')
     const row = page.locator('tr').filter({ hasText: comments }).first()
-    const start = row
-      .getByRole('textbox', { name: '00:00', exact: true })
+    await row.getByTestId('time-entry-actions-trigger').click()
+    await page.getByTestId('time-entry-edit-btn').click()
+    const editingRow = page
+      .locator('tr')
+      .filter({ has: page.getByTestId('time-entry-save-btn') })
       .first()
+    const start = editingRow.getByTestId('time-entry-start-time-input').first()
     await start.fill('09:45')
     await start.press('Enter')
+    const save = page.getByTestId('time-entry-save-btn').first()
+    if (await save.isVisible().catch(() => false)) await save.click()
     await expect
       .poll(async () => (await diagnostics(page)).canonicalReadFailures)
       .toBe(before.canonicalReadFailures + 1)
@@ -881,7 +887,9 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
         timeout: 45000,
       })
       .toBeGreaterThanOrEqual(before.findByIdAttempts + 3)
-    await expect(start).toHaveValue('12:00')
+    await expect(
+      row.getByTestId('time-entry-start-time-input').first(),
+    ).toHaveValue('12:00')
     await expect(
       page.getByText('DISCARDED_TEMPORARY_EDIT', { exact: true }),
     ).not.toBeVisible()

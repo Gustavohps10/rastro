@@ -30,6 +30,14 @@ export const addonPackageVerificationConfiguration: IAddonPackageVerificationCon
           x: 'FQu7vY7EJtrZarydSZRX-UMOsMszVptn5G_e2QzSCgo',
         },
       },
+      {
+        keyId: 'cat-2026-02',
+        publicKeyJwk: {
+          kty: 'OKP',
+          crv: 'Ed25519',
+          x: 'N1vmdGhNQGFV0X1qV8lBNhxnDN977C_dO15ERfTUfN8',
+        },
+      },
     ],
   }
 

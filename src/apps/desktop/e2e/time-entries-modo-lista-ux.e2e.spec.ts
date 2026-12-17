@@ -22,12 +22,13 @@ test.describe('E2E - Modo Lista UX (Agrupar, + na Linha, Seleção Rápida, Atal
       path: testInfo.outputPath('modo-lista-v1.png'),
     })
 
-    // 2. Clique simples foca a linha, duplo clique entra em edição
+    // 2. Clique simples na célula de comentário foca a linha, duplo clique entra em edição
     const firstRow = rows.first()
-    await firstRow.click({ position: { x: 400, y: 12 } })
+    const firstRowCommentCell = firstRow.locator('td').nth(4)
+    await firstRowCommentCell.click()
     await expect(firstRow).toHaveAttribute('data-focused', 'true')
 
-    await firstRow.dblclick({ position: { x: 400, y: 12 } })
+    await firstRowCommentCell.dblclick()
     const editInput = page.getByTestId('time-entry-comment-input').first()
     await expect(editInput).toBeVisible({ timeout: 5000 })
     await editInput.fill('Editado via duplo clique + Ctrl+S')

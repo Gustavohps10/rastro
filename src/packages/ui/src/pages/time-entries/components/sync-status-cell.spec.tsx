@@ -74,9 +74,33 @@ describe('SyncStatusCell', () => {
       </TooltipProvider>,
     )
 
-    expect(screen.getByTestId('sync-status-synced')).toBeInTheDocument()
+    const syncedPush = screen.getByTestId('sync-status-synced')
+    expect(syncedPush).toBeInTheDocument()
+    expect(syncedPush.parentElement?.className).toContain('gap-0')
     expect(
       screen.queryByTestId('sync-status-retry-button'),
     ).not.toBeInTheDocument()
+
+    // Ao passar o mouse na seta de push sincronizada, ativa animateTransform
+    expect(syncedPush.querySelector('animateTransform')).toBeNull()
+    fireEvent.mouseEnter(syncedPush)
+    expect(syncedPush.querySelector('animateTransform')).not.toBeNull()
+  })
+
+  it('animates push arrow when entry is pending_push', () => {
+    render(
+      <TooltipProvider>
+        <SyncStatusCell
+          original={makeRow({
+            syncStatus: 'pending_push',
+            syncError: undefined,
+          })}
+          isGroupMaster={false}
+        />
+      </TooltipProvider>,
+    )
+
+    const pendingPush = screen.getByTestId('sync-status-pending-push')
+    expect(pendingPush.querySelector('animateTransform')).not.toBeNull()
   })
 })

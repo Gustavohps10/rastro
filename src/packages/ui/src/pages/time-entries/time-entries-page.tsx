@@ -1,9 +1,9 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { ExpandedState } from '@tanstack/react-table'
-import { endOfDay, format, isSameDay, parseISO, startOfDay } from 'date-fns'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ColumnDef, ExpandedState } from '@tanstack/react-table'
+import { endOfDay, isSameDay, parseISO, startOfDay } from 'date-fns'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { TaskLookup } from '@/components/task-lookup'
@@ -26,10 +26,144 @@ import { useTimeEntriesData } from '@/pages/time-entries/hooks/use-time-entries-
 import { useTimeEntryMutations } from '@/pages/time-entries/hooks/use-time-entry-mutations'
 import {
   extractPureTaskId,
-  getItemDateIso,
+  getEntryLocalDayKey,
+  getLocalDayKey,
   SuggestionRow,
 } from '@/pages/time-entries/lib/time-entries-utils'
 import { usePendingTimeEntryDraftStore } from '@/stores/pendingTimeEntryDraftStore'
+
+const EMPTY_ENTRIES: SyncTimeEntryRxDBDTO[] = []
+const EMPTY_DRAFTS: SuggestionRow[] = []
+const EMPTY_EDITING_ROWS: Record<string, boolean> = {}
+const EMPTY_TEMP_DATA: Record<string, Partial<SyncTimeEntryRxDBDTO>> = {}
+const EMPTY_EXPANDED_ROWS: Record<string, boolean> = {}
+
+function isShallowEqualRecord<T>(
+  prev: Record<string, T> | undefined,
+  next: Record<string, T>,
+): boolean {
+  if (!prev) return false
+  if (prev === next) return true
+
+  const prevKeys = Object.keys(prev)
+  const nextKeys = Object.keys(next)
+  if (prevKeys.length !== nextKeys.length) return false
+
+  for (const key of nextKeys) {
+    if (!Object.prototype.hasOwnProperty.call(prev, key)) return false
+    if (prev[key] !== next[key]) return false
+  }
+
+  return true
+}
+
+function stabilizeDaySlices<T>(
+  previousCache: Record<string, Record<string, T>>,
+  rawByDay: Record<string, Record<string, T>>,
+  emptySentinel: Record<string, T>,
+): Record<string, Record<string, T>> {
+  const nextCache: Record<string, Record<string, T>> = {}
+
+  for (const [dayKey, slice] of Object.entries(rawByDay)) {
+    if (Object.keys(slice).length === 0) {
+      nextCache[dayKey] = emptySentinel
+      continue
+    }
+
+    const prevSlice = previousCache[dayKey]
+    if (isShallowEqualRecord(prevSlice, slice)) {
+      nextCache[dayKey] = prevSlice
+      continue
+    }
+
+    nextCache[dayKey] = slice
+  }
+
+  return nextCache
+}
+
+type BaseColumnOptions = Omit<
+  CreateColumnsOptions,
+  'editingRows' | 'tempData' | 'autoOpenTaskRowId'
+>
+
+interface TimeEntriesDaySectionProps {
+  day: Date
+  entries: SyncTimeEntryRxDBDTO[]
+  draftEntries: SuggestionRow[]
+  editingRows: Record<string, boolean>
+  tempData: Record<string, Partial<SyncTimeEntryRxDBDTO>>
+  expandedRows: Record<string, boolean>
+  autoOpenTaskRowId: string | null
+  baseColumnOptions: BaseColumnOptions
+  columns: ColumnDef<SuggestionRow>[]
+  onExpandedChange: React.Dispatch<React.SetStateAction<ExpandedState>>
+  isGrouped: boolean
+  isPulling: boolean
+  compact?: boolean
+  onAcceptAllSuggestions: (rows: SuggestionRow[]) => void
+  onDismissAllSuggestions: (rows: SuggestionRow[]) => void
+  onAddNewEntry: (day: Date) => void
+  onRowClick: (row: SuggestionRow) => void
+  onRowDoubleClick: (row: SuggestionRow) => void
+  focusedRowId: string | null
+}
+
+const TimeEntriesDaySection = React.memo(function TimeEntriesDaySection({
+  day,
+  entries,
+  draftEntries,
+  editingRows,
+  tempData,
+  expandedRows,
+  autoOpenTaskRowId,
+  baseColumnOptions,
+  columns,
+  onExpandedChange,
+  isGrouped,
+  isPulling,
+  compact,
+  onAcceptAllSuggestions,
+  onDismissAllSuggestions,
+  onAddNewEntry,
+  onRowClick,
+  onRowDoubleClick,
+  focusedRowId,
+}: TimeEntriesDaySectionProps) {
+  const dayColumnOptions = useMemo<CreateColumnsOptions>(
+    () => ({
+      ...baseColumnOptions,
+      editingRows,
+      tempData,
+      autoOpenTaskRowId,
+    }),
+    [baseColumnOptions, editingRows, tempData, autoOpenTaskRowId],
+  )
+
+  return (
+    <TimeEntriesColumnsProvider value={dayColumnOptions}>
+      <TimeEntriesDayCard
+        day={day}
+        entries={entries}
+        draftEntries={draftEntries}
+        tempData={tempData}
+        editingRowIds={editingRows}
+        columns={columns}
+        expandedRows={expandedRows}
+        onExpandedChange={onExpandedChange}
+        isGrouped={isGrouped}
+        isPulling={isPulling}
+        compact={compact}
+        onAcceptAllSuggestions={onAcceptAllSuggestions}
+        onDismissAllSuggestions={onDismissAllSuggestions}
+        onAddNewEntry={onAddNewEntry}
+        onRowClick={onRowClick}
+        onRowDoubleClick={onRowDoubleClick}
+        focusedRowId={focusedRowId}
+      />
+    </TimeEntriesColumnsProvider>
+  )
+})
 
 export interface TimeEntriesProps {
   className?: string
@@ -98,8 +232,12 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   const [collapsedRows, setCollapsedRows] = useState<Record<string, boolean>>(
     {},
   )
-  const [scrollToEntryId, setScrollToEntryId] = useState<string | null>(null)
   const [focusedRowId, setFocusedRowId] = useState<string | null>(null)
+  const [autoOpenTaskRowId, setAutoOpenTaskRowId] = useState<string | null>(
+    null,
+  )
+  const pendingScrollEntryIdRef = useRef<string | null>(null)
+  const pendingScrollAutoOpenRef = useRef(false)
 
   const pendingDraft = usePendingTimeEntryDraftStore((s) => s.draft)
   const consumePendingDraft = usePendingTimeEntryDraftStore(
@@ -127,7 +265,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       consumed.taskId ? { id: consumed.taskId } : undefined,
       consumed,
     )
-    setScrollToEntryId(createdDraftId)
+    pendingScrollEntryIdRef.current = createdDraftId
   }, [
     pendingDraft,
     isLoading,
@@ -138,15 +276,20 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   ])
 
   useEffect(() => {
-    if (!scrollToEntryId) return
+    const targetEntryId = pendingScrollEntryIdRef.current
+    if (!targetEntryId) return
 
     const rowElement = document.querySelector<HTMLElement>(
-      `tr[data-entry-id="${scrollToEntryId}"]`,
+      `tr[data-entry-id="${targetEntryId}"]`,
     )
     if (!rowElement) return
 
+    pendingScrollEntryIdRef.current = null
+    const skipCommentFocus = pendingScrollAutoOpenRef.current
+    pendingScrollAutoOpenRef.current = false
+
     if (typeof rowElement.scrollIntoView === 'function') {
-      rowElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      rowElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }
 
     if (typeof rowElement.animate === 'function') {
@@ -155,68 +298,205 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
           { backgroundColor: 'rgba(14, 165, 233, 0.22)' },
           { backgroundColor: 'transparent' },
         ],
-        { duration: 1400, easing: 'ease-out' },
+        { duration: 900, easing: 'ease-out' },
       )
     }
 
-    const firstEditableField = rowElement.querySelector<HTMLElement>(
-      'input:not([disabled]), textarea:not([disabled])',
-    )
-    if (firstEditableField && typeof firstEditableField.focus === 'function') {
-      firstEditableField.focus()
+    if (!skipCommentFocus) {
+      const firstEditableField = rowElement.querySelector<HTMLElement>(
+        'input:not([disabled]), textarea:not([disabled])',
+      )
+      if (
+        firstEditableField &&
+        typeof firstEditableField.focus === 'function'
+      ) {
+        firstEditableField.focus()
+      }
+    }
+  }, [draftEntries, daysInRange])
+
+  const entriesByDay = useMemo(() => {
+    const buckets: Record<string, SyncTimeEntryRxDBDTO[]> = {}
+
+    for (const entry of timeEntries) {
+      const dayKey = getEntryLocalDayKey(entry)
+      if (!dayKey) continue
+
+      const list = buckets[dayKey]
+      if (list) {
+        list.push(entry)
+        continue
+      }
+
+      buckets[dayKey] = [entry]
     }
 
-    setScrollToEntryId(null)
-  }, [scrollToEntryId, draftEntries, daysInRange])
+    return buckets
+  }, [timeEntries])
 
-  // Compute expanded rows synchronously: all groups expanded by default on frame zero,
+  const draftsByDay = useMemo(() => {
+    const buckets: Record<string, SuggestionRow[]> = {}
+
+    for (const draft of draftEntries) {
+      const dayKey = getEntryLocalDayKey(draft)
+      if (!dayKey) continue
+
+      const list = buckets[dayKey]
+      if (list) {
+        list.push(draft)
+        continue
+      }
+
+      buckets[dayKey] = [draft]
+    }
+
+    return buckets
+  }, [draftEntries])
+
+  const entryIdToDayKey = useMemo(() => {
+    const map = new Map<string, string>()
+
+    for (const [dayKey, list] of Object.entries(entriesByDay)) {
+      for (const entry of list) {
+        if (entry.id) map.set(entry.id, dayKey)
+      }
+    }
+
+    for (const [dayKey, list] of Object.entries(draftsByDay)) {
+      for (const draft of list) {
+        if (draft.id) map.set(draft.id, dayKey)
+      }
+    }
+
+    return map
+  }, [entriesByDay, draftsByDay])
+
+  const editingSlicesCacheRef = useRef<Record<string, Record<string, boolean>>>(
+    {},
+  )
+  const editingRowsByDay = useMemo(() => {
+    const raw: Record<string, Record<string, boolean>> = {}
+
+    for (const [entryId, isEditing] of Object.entries(editingRows)) {
+      if (!isEditing) continue
+
+      const dayKey = entryIdToDayKey.get(entryId)
+      if (!dayKey) continue
+
+      if (!raw[dayKey]) raw[dayKey] = {}
+      raw[dayKey][entryId] = true
+    }
+
+    const stabilized = stabilizeDaySlices(
+      editingSlicesCacheRef.current,
+      raw,
+      EMPTY_EDITING_ROWS,
+    )
+    editingSlicesCacheRef.current = stabilized
+    return stabilized
+  }, [editingRows, entryIdToDayKey])
+
+  const tempDataSlicesCacheRef = useRef<
+    Record<string, Record<string, Partial<SyncTimeEntryRxDBDTO>>>
+  >({})
+  const tempDataByDay = useMemo(() => {
+    const raw: Record<
+      string,
+      Record<string, Partial<SyncTimeEntryRxDBDTO>>
+    > = {}
+
+    for (const [entryId, patch] of Object.entries(tempData)) {
+      if (!patch) continue
+
+      const dayKey = entryIdToDayKey.get(entryId)
+      if (!dayKey) continue
+
+      if (!raw[dayKey]) raw[dayKey] = {}
+      raw[dayKey][entryId] = patch
+    }
+
+    const stabilized = stabilizeDaySlices(
+      tempDataSlicesCacheRef.current,
+      raw,
+      EMPTY_TEMP_DATA,
+    )
+    tempDataSlicesCacheRef.current = stabilized
+    return stabilized
+  }, [tempData, entryIdToDayKey])
+
+  const expandedSlicesCacheRef = useRef<
+    Record<string, Record<string, boolean>>
+  >({})
+
+  // Compute expanded rows synchronously per day: all groups expanded by default on frame zero,
   // unless explicitly collapsed by user interaction.
-  const expandedRows = useMemo<ExpandedState>(() => {
-    const allEntries = [...timeEntries, ...draftEntries]
-    const state: Record<string, boolean> = {}
+  const expandedRowsByDay = useMemo(() => {
+    const raw: Record<string, Record<string, boolean>> = {}
 
-    daysInRange.forEach((day) => {
-      const dayKey = format(day, 'yyyy-MM-dd')
-      const entries = allEntries.filter((e) => {
-        const iso = getItemDateIso(e)
-        return Boolean(iso && isSameDay(parseISO(iso), day))
-      })
-      entries.forEach((e) => {
-        const pureId = extractPureTaskId(e.task?.id)
-        const groupKey = `${dayKey}-${pureId || 'no-task'}`
-        state[groupKey] = !collapsedRows[groupKey]
-      })
-    })
+    for (const day of daysInRange) {
+      const dayKey = getLocalDayKey(day)
+      const persisted = entriesByDay[dayKey]
+      const drafts = draftsByDay[dayKey]
+      const state: Record<string, boolean> = {}
 
-    return state
-  }, [timeEntries, draftEntries, daysInRange, collapsedRows])
+      if (persisted) {
+        for (const entry of persisted) {
+          const pureId = extractPureTaskId(entry.task?.id)
+          const groupKey = `${dayKey}-${pureId || 'no-task'}`
+          state[groupKey] = !collapsedRows[groupKey]
+        }
+      }
+
+      if (drafts) {
+        for (const draft of drafts) {
+          const pureId = extractPureTaskId(draft.task?.id)
+          const groupKey = `${dayKey}-${pureId || 'no-task'}`
+          state[groupKey] = !collapsedRows[groupKey]
+        }
+      }
+
+      raw[dayKey] = state
+    }
+
+    const stabilized = stabilizeDaySlices(
+      expandedSlicesCacheRef.current,
+      raw,
+      EMPTY_EXPANDED_ROWS,
+    )
+    expandedSlicesCacheRef.current = stabilized
+    return stabilized
+  }, [daysInRange, entriesByDay, draftsByDay, collapsedRows])
+
+  const expandedRowsByDayRef = useRef(expandedRowsByDay)
+  expandedRowsByDayRef.current = expandedRowsByDay
 
   const handleExpandedChange: React.Dispatch<
     React.SetStateAction<ExpandedState>
-  > = useCallback(
-    (updater) => {
-      setCollapsedRows((prev) => {
-        const nextCollapsed = { ...prev }
-        const currentExpanded =
-          typeof updater === 'function' ? updater(expandedRows) : updater
-        if (typeof currentExpanded === 'object' && currentExpanded !== null) {
-          const allKnownKeys = new Set([
-            ...Object.keys(expandedRows),
-            ...Object.keys(currentExpanded),
-          ])
-          allKnownKeys.forEach((key) => {
-            if (currentExpanded[key]) {
-              delete nextCollapsed[key]
-              return
-            }
-            nextCollapsed[key] = true
-          })
+  > = useCallback((updater) => {
+    const mergedExpanded: Record<string, boolean> = {}
+    for (const dayState of Object.values(expandedRowsByDayRef.current)) {
+      Object.assign(mergedExpanded, dayState)
+    }
+
+    setCollapsedRows((prev) => {
+      const nextCollapsed = { ...prev }
+      const currentExpanded =
+        typeof updater === 'function' ? updater(mergedExpanded) : updater
+
+      if (typeof currentExpanded === 'object' && currentExpanded !== null) {
+        for (const [key, isExpanded] of Object.entries(currentExpanded)) {
+          if (isExpanded) {
+            delete nextCollapsed[key]
+            continue
+          }
+
+          nextCollapsed[key] = true
         }
-        return nextCollapsed
-      })
-    },
-    [expandedRows],
-  )
+      }
+
+      return nextCollapsed
+    })
+  }, [])
 
   const handleDismissAllSuggestions = useCallback(
     async (suggestions: SuggestionRow[]) => {
@@ -298,28 +578,36 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     [db, activeTimeEntry, setActive, stopCurrentTimeEntry],
   )
 
+  const handleConsumeAutoOpenTaskRow = useCallback((rowId: string) => {
+    setAutoOpenTaskRowId((prev) => (prev === rowId ? null : prev))
+  }, [])
+
   const handleAddAndFocus = useCallback(
     (day: Date, parentTask?: { id: string }) => {
       const createdId = handleAddNewEntry(day, parentTask)
       if (!createdId) return
 
+      const shouldAutoOpenTask = !parentTask?.id
+      pendingScrollEntryIdRef.current = createdId
+      pendingScrollAutoOpenRef.current = shouldAutoOpenTask
       setFocusedRowId(createdId)
-      setScrollToEntryId(createdId)
+
+      if (shouldAutoOpenTask) {
+        setAutoOpenTaskRowId(createdId)
+      }
     },
     [handleAddNewEntry],
   )
 
-  const columnOptions = useMemo<CreateColumnsOptions>(() => {
+  const baseColumnOptions = useMemo<BaseColumnOptions>(() => {
     return {
       activities,
       activitiesByConnection,
       tasksById,
       mappings,
-      editingRows,
       getRowData,
       setEditingRows,
       setTempData,
-      tempData,
       setRowBeingEdited,
       setTaskLookupOpen,
       onSaveRow: handleSaveRow,
@@ -339,6 +627,8 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       onOpenConflict: handleOpenConflictResolution,
       onConfirmRetryAmbiguousCreation: handleConfirmRetryAmbiguousCreation,
       onRetrySync: handleRetryFailedSync,
+      onConsumeAutoOpenTaskRow: handleConsumeAutoOpenTaskRow,
+      onFocusRow: setFocusedRowId,
       compact,
     }
   }, [
@@ -346,8 +636,6 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     activitiesByConnection,
     tasksById,
     mappings,
-    editingRows,
-    tempData,
     compact,
     getRowData,
     setEditingRows,
@@ -370,10 +658,17 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     handleConfirmRetryAmbiguousCreation,
     handleRetryFailedSync,
     handleOpenConflictResolution,
+    handleConsumeAutoOpenTaskRow,
   ])
 
   const columns = useMemo(
-    () => createTimeEntriesColumns({ ...columnOptions, compact }),
+    () =>
+      createTimeEntriesColumns({
+        ...baseColumnOptions,
+        editingRows: EMPTY_EDITING_ROWS,
+        tempData: EMPTY_TEMP_DATA,
+        compact,
+      }),
 
     [compact],
   )
@@ -385,17 +680,42 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   const handleRowDoubleClick = useCallback(
     (row: SuggestionRow) => {
       setFocusedRowId(row.id)
-      setEditingRows((prev) => ({
-        ...prev,
-        [row.id]: true,
-      }))
+      setEditingRows((prev) => {
+        if (prev[row.id]) return prev
+        return {
+          ...prev,
+          [row.id]: true,
+        }
+      })
     },
     [setEditingRows],
   )
 
+  const keyDownStateRef = useRef({
+    taskLookupOpen,
+    editingRows,
+    focusedRowId,
+    daysInRange,
+    handleSaveRow,
+    handleCancelEdit,
+    handleDeleteEntry,
+    handleAddAndFocus,
+  })
+  keyDownStateRef.current = {
+    taskLookupOpen,
+    editingRows,
+    focusedRowId,
+    daysInRange,
+    handleSaveRow,
+    handleCancelEdit,
+    handleDeleteEntry,
+    handleAddAndFocus,
+  }
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (taskLookupOpen) return
+      const state = keyDownStateRef.current
+      if (state.taskLookupOpen) return
 
       const target = event.target
       const isEditable =
@@ -409,15 +729,17 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
         (event.key === 's' || event.key === 'S') &&
         (event.ctrlKey || event.metaKey)
       ) {
-        const editingIds = Object.keys(editingRows).filter(
-          (id) => editingRows[id],
+        const editingIds = Object.keys(state.editingRows).filter(
+          (id) => state.editingRows[id],
         )
         if (editingIds.length === 0) return
 
         event.preventDefault()
+
         for (const id of editingIds) {
-          void handleSaveRow(id)
+          void state.handleSaveRow(id)
         }
+
         return
       }
 
@@ -426,28 +748,30 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
         (event.ctrlKey || event.metaKey) &&
         !event.shiftKey
       ) {
-        const editingIds = Object.keys(editingRows).filter(
-          (id) => editingRows[id],
+        const editingIds = Object.keys(state.editingRows).filter(
+          (id) => state.editingRows[id],
         )
         if (editingIds.length === 0) return
 
         event.preventDefault()
+
         for (const id of editingIds) {
-          void handleCancelEdit(id)
+          void state.handleCancelEdit(id)
         }
+
         return
       }
 
       if (isEditable || event.ctrlKey || event.metaKey || event.altKey) return
 
-      if (event.key === 'Escape' && focusedRowId) {
+      if (event.key === 'Escape' && state.focusedRowId) {
         setFocusedRowId(null)
         return
       }
 
-      if (event.key === 'Delete' && focusedRowId) {
+      if (event.key === 'Delete' && state.focusedRowId) {
         event.preventDefault()
-        void handleDeleteEntry(focusedRowId)
+        void state.handleDeleteEntry(state.focusedRowId)
         setFocusedRowId(null)
         return
       }
@@ -455,26 +779,25 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       if (event.key === 'n' || event.key === 'N') {
         const today = new Date()
         const targetDay =
-          daysInRange.find((d) => isSameDay(d, today)) || daysInRange[0]
+          state.daysInRange.find((d) => isSameDay(d, today)) ||
+          state.daysInRange[0]
         if (!targetDay) return
 
         event.preventDefault()
-        handleAddAndFocus(targetDay)
+        state.handleAddAndFocus(targetDay)
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [
-    taskLookupOpen,
-    editingRows,
-    focusedRowId,
-    daysInRange,
-    handleSaveRow,
-    handleCancelEdit,
-    handleDeleteEntry,
-    handleAddAndFocus,
-  ])
+  }, [])
+
+  const focusedDayKey = focusedRowId
+    ? entryIdToDayKey.get(focusedRowId)
+    : undefined
+  const autoOpenDayKey = autoOpenTaskRowId
+    ? entryIdToDayKey.get(autoOpenTaskRowId)
+    : undefined
 
   return (
     <div
@@ -501,19 +824,40 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
         <TimeEntriesSkeleton />
       ) : (
         <div className={cn('flex flex-col gap-6', compact && 'gap-3')}>
-          {daysInRange.map((day) => (
-            <TimeEntriesColumnsProvider
-              value={columnOptions}
-              key={day.toISOString()}
-            >
-              <TimeEntriesDayCard
-                key={day.toISOString()}
+          {daysInRange.map((day) => {
+            const dayKey = getLocalDayKey(day)
+            const dayEntries = entriesByDay[dayKey]
+              ? entriesByDay[dayKey]
+              : EMPTY_ENTRIES
+            const dayDrafts = draftsByDay[dayKey]
+              ? draftsByDay[dayKey]
+              : EMPTY_DRAFTS
+            const dayEditingRows = editingRowsByDay[dayKey]
+              ? editingRowsByDay[dayKey]
+              : EMPTY_EDITING_ROWS
+            const dayTempData = tempDataByDay[dayKey]
+              ? tempDataByDay[dayKey]
+              : EMPTY_TEMP_DATA
+            const dayExpandedRows = expandedRowsByDay[dayKey]
+              ? expandedRowsByDay[dayKey]
+              : EMPTY_EXPANDED_ROWS
+            const dayFocusedRowId =
+              focusedDayKey === dayKey ? focusedRowId : null
+            const dayAutoOpenTaskRowId =
+              autoOpenDayKey === dayKey ? autoOpenTaskRowId : null
+
+            return (
+              <TimeEntriesDaySection
+                key={dayKey}
                 day={day}
-                entries={timeEntries}
-                draftEntries={draftEntries}
-                tempData={tempData}
+                entries={dayEntries}
+                draftEntries={dayDrafts}
+                editingRows={dayEditingRows}
+                tempData={dayTempData}
+                expandedRows={dayExpandedRows}
+                autoOpenTaskRowId={dayAutoOpenTaskRowId}
+                baseColumnOptions={baseColumnOptions}
                 columns={columns}
-                expandedRows={expandedRows}
                 onExpandedChange={handleExpandedChange}
                 isGrouped={isGrouped}
                 isPulling={isPulling}
@@ -523,10 +867,10 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
                 onAddNewEntry={handleAddAndFocus}
                 onRowClick={handleRowClick}
                 onRowDoubleClick={handleRowDoubleClick}
-                focusedRowId={focusedRowId}
+                focusedRowId={dayFocusedRowId}
               />
-            </TimeEntriesColumnsProvider>
-          ))}
+            )
+          })}
         </div>
       )}
 

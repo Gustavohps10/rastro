@@ -10,7 +10,7 @@ import {
   parse,
   parseISO,
 } from 'date-fns'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -88,7 +88,7 @@ interface TimeEntryInputsProps {
   compact?: boolean
 }
 
-export const TimeEntryInputs = ({
+export const TimeEntryInputs = memo(function TimeEntryInputs({
   startDate,
   endDate,
   timeSpent,
@@ -98,7 +98,7 @@ export const TimeEntryInputs = ({
   onChange,
   className,
   compact = false,
-}: TimeEntryInputsProps) => {
+}: TimeEntryInputsProps) {
   const durationInputRef = useRef<HTMLInputElement | null>(null)
   const pendingDurationFocusRef = useRef(false)
   const isBlocked = Boolean(disabled || locked)
@@ -240,9 +240,10 @@ export const TimeEntryInputs = ({
   return (
     <div
       data-testid="time-entry-triple-inputs"
-      onDoubleClick={() => {
+      onDoubleClick={(event) => {
         if (!locked || disabled) return
 
+        event.stopPropagation()
         pendingDurationFocusRef.current = true
         onDoubleClick?.()
       }}
@@ -282,7 +283,7 @@ export const TimeEntryInputs = ({
         }}
         style={{ padding: 0, lineHeight: 1 }}
         className={cn(
-          'border-none bg-transparent px-0 text-center font-mono focus-visible:ring-0',
+          'border-none bg-transparent px-0 text-center font-mono tabular-nums focus-visible:ring-0',
           compact ? 'h-4 w-[45px] text-[10px]' : 'h-5 w-[46px] text-[11px]',
           locked && 'pointer-events-none',
           errors.start ? 'text-destructive font-bold' : 'text-muted-foreground',
@@ -323,7 +324,7 @@ export const TimeEntryInputs = ({
         }}
         style={{ padding: 0, lineHeight: 1 }}
         className={cn(
-          'border-none bg-transparent px-0 text-center font-mono focus-visible:ring-0',
+          'border-none bg-transparent px-0 text-center font-mono tabular-nums focus-visible:ring-0',
           compact ? 'h-4 w-[45px] text-[10px]' : 'h-5 w-[46px] text-[11px]',
           locked && 'pointer-events-none',
           errors.end ? 'text-destructive font-bold' : 'text-muted-foreground',
@@ -365,7 +366,7 @@ export const TimeEntryInputs = ({
         }}
         style={{ padding: 0, lineHeight: 1 }}
         className={cn(
-          'border-none bg-transparent px-0 text-center font-mono font-semibold focus-visible:ring-0',
+          'border-none bg-transparent px-0 text-center font-mono font-semibold tabular-nums focus-visible:ring-0',
           compact ? 'h-4 w-[68px] text-[10px]' : 'h-5 w-[72px] text-[11px]',
           locked && 'pointer-events-none',
           isSpentInvalid
@@ -378,4 +379,4 @@ export const TimeEntryInputs = ({
       />
     </div>
   )
-}
+})

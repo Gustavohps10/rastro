@@ -282,4 +282,65 @@ describe('TaskPopover - Activity selection and remote constraints', () => {
     expect(toastErrorSpy).not.toHaveBeenCalled()
     expect(screen.queryByText('Detalhes da Tarefa')).toBeNull()
   })
+
+  it('renders A1 compact layout with search on top, connection pills below, and detailed modal footer when hideDetails is true', () => {
+    const onConnectionChange = vi.fn()
+
+    function ControlledA1Popover() {
+      const [connId, setConnId] = useState('')
+
+      return (
+        <TaskPopover
+          hideDetails
+          trigger={<button>Selecionar</button>}
+          workspaceId="ws-1"
+          selectedConnectionId={connId}
+          onConnectionChange={(next) => {
+            onConnectionChange(next)
+            setConnId(next)
+          }}
+          connections={[
+            { id: 'conn-redmine', label: 'Redmine', logo: '/redmine.svg' },
+            { id: 'conn-jira', label: 'Jira', logo: '/jira.svg' },
+          ]}
+          tasks={[]}
+          activities={TEST_ACTIVITIES}
+        />
+      )
+    }
+
+    renderWithProviders(<ControlledA1Popover />)
+
+    fireEvent.click(screen.getByText('Selecionar'))
+
+    // A1: sem header "Detalhes da Tarefa", busca no topo, pills de conexão logo abaixo, botão Busca detalhada no rodapé
+    expect(screen.queryByText('Detalhes da Tarefa')).toBeNull()
+    expect(
+      screen.getByTestId('time-entry-task-lookup-input'),
+    ).toBeInTheDocument()
+
+    const allPill = screen.getByTestId('task-popover-conn-pill-all')
+    const redminePill = screen.getByTestId(
+      'task-popover-conn-pill-conn-redmine',
+    )
+    const jiraPill = screen.getByTestId('task-popover-conn-pill-conn-jira')
+    const localPill = screen.getByTestId('task-popover-conn-pill-none')
+
+    expect(allPill).toHaveAttribute('aria-pressed', 'true')
+    expect(redminePill).toHaveAttribute('aria-pressed', 'false')
+    expect(jiraPill).toHaveAttribute('aria-pressed', 'false')
+    expect(localPill).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(redminePill)
+    expect(onConnectionChange).toHaveBeenCalledWith('conn-redmine')
+    expect(allPill).toHaveAttribute('aria-pressed', 'false')
+    expect(redminePill).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(allPill)
+    expect(allPill).toHaveAttribute('aria-pressed', 'true')
+
+    expect(
+      screen.getByTestId('time-entry-task-lookup-modal-btn'),
+    ).toHaveTextContent('Busca detalhada')
+  })
 })

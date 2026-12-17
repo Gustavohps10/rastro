@@ -59,7 +59,7 @@ function formatSyncTimestamp(isoString?: string | null): string {
   return format(parsed, 'dd/MM/yyyy HH:mm:ss')
 }
 
-export function SyncStatusCell({
+export const SyncStatusCell = React.memo(function SyncStatusCell({
   original,
   isGroupMaster,
   onOpenConflict,
@@ -69,6 +69,9 @@ export function SyncStatusCell({
 }: SyncStatusCellProps) {
   const [isAmbiguousRetryOpen, setIsAmbiguousRetryOpen] = React.useState(false)
   const [isRetrying, setIsRetrying] = React.useState(false)
+  const [hoveredArrow, setHoveredArrow] = React.useState<
+    'pull' | 'push' | null
+  >(null)
   const openConflictModal = useConflictModalStore(
     (state) => state.openConflictModal,
   )
@@ -350,7 +353,7 @@ export function SyncStatusCell({
     }
     if (isCreating) {
       return {
-        title: 'Envianda entrada de tempo (Push)',
+        title: 'Enviando entrada de tempo (Push)',
         detail: 'A criação no servidor remoto está em andamento.',
         color: 'text-emerald-500',
       }
@@ -388,16 +391,15 @@ export function SyncStatusCell({
           : 'sync-status-unpushed'
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-center',
-        compact ? 'gap-0.5' : 'gap-1',
-      )}
-    >
+    <div className="flex items-center justify-center gap-0">
       {/* Indicador Pull (↓) */}
       <Tooltip>
         <TooltipTrigger asChild>
           <span
+            onMouseEnter={() => {
+              if (hasPulled) setHoveredArrow('pull')
+            }}
+            onMouseLeave={() => setHoveredArrow(null)}
             className={cn(
               'inline-flex cursor-help items-center justify-center transition-colors',
               hasPulled
@@ -407,6 +409,7 @@ export function SyncStatusCell({
           >
             <LottieJumpArrow
               direction="down"
+              animating={hasPulled && hoveredArrow === 'pull'}
               style={{ width: 8 }}
               className={cn(
                 hasPulled
@@ -429,6 +432,12 @@ export function SyncStatusCell({
         <TooltipTrigger asChild>
           <span
             data-testid={pushTestId}
+            onMouseEnter={() => {
+              if (hasPushed || isPendingPush || isCreating) {
+                setHoveredArrow('push')
+              }
+            }}
+            onMouseLeave={() => setHoveredArrow(null)}
             className={cn(
               'inline-flex cursor-help items-center justify-center transition-colors',
               pushInfo.color,
@@ -439,7 +448,11 @@ export function SyncStatusCell({
             ) : (
               <LottieJumpArrow
                 direction="up"
-                animating={isCreating}
+                animating={
+                  isCreating ||
+                  isPendingPush ||
+                  (hasPushed && hoveredArrow === 'push')
+                }
                 style={{ width: 8 }}
                 className={pushInfo.color}
               />
@@ -513,4 +526,4 @@ export function SyncStatusCell({
       )}
     </div>
   )
-}
+})

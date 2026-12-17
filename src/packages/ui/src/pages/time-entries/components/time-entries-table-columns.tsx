@@ -51,7 +51,10 @@ import {
 } from '@/pages/time-entries/lib/time-entries-utils'
 
 import { SyncStatusCell } from './sync-status-cell'
-import { useTimeEntriesColumnsOptions } from './time-entries-columns-context'
+import {
+  useTimeEntriesColumnsActions,
+  useTimeEntriesColumnsSelector,
+} from './time-entries-columns-context'
 
 export interface CreateColumnsOptions {
   activities: SyncMetadataItem[]
@@ -94,6 +97,9 @@ export interface CreateColumnsOptions {
   onOpenConflict?: (row: SuggestionRow) => void
   onConfirmRetryAmbiguousCreation?: (rowId: string) => Promise<void> | void
   onRetrySync?: (rowId: string) => Promise<void> | void
+  autoOpenTaskRowId?: string | null
+  onConsumeAutoOpenTaskRow?: (rowId: string) => void
+  onFocusRow?: (rowId: string) => void
   compact?: boolean
 }
 
@@ -116,7 +122,7 @@ function MasterGroupTotalTimeCell({ subRows }: { subRows?: SuggestionRow[] }) {
 
   return (
     <div className="flex items-center justify-end px-2">
-      <span className="text-foreground/80 font-mono text-xs font-semibold">
+      <span className="text-foreground/80 font-mono text-xs font-semibold tabular-nums">
         {totalHMS}
       </span>
     </div>
@@ -213,6 +219,7 @@ const MemoizedCommentInput = React.memo(
       <Input
         data-testid="time-entry-comment-input"
         value={localValue}
+        placeholder="Adicionar comentário..."
         className="border-primary/40 h-7 w-full min-w-0 text-xs focus-visible:ring-1"
         onFocus={() => {
           isFocusedRef.current = true
@@ -293,11 +300,15 @@ function SuggestionSquareBadge({ source }: { source?: AddonSourceInfo }) {
 }
 
 function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
-  const {
-    isGrouped = true,
-    compact = false,
-    onAddNewEntry,
-  } = useTimeEntriesColumnsOptions()
+  const isGrouped = useTimeEntriesColumnsSelector(
+    (options) => options.isGrouped !== false,
+  )
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
+  const onAddNewEntry = useTimeEntriesColumnsSelector(
+    (options) => options.onAddNewEntry,
+  )
 
   const handleQuickAddSameTask = (event: React.MouseEvent) => {
     event.stopPropagation()
@@ -320,8 +331,8 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       type="button"
       data-testid="time-entry-row-add-same-task"
       onClick={handleQuickAddSameTask}
-      aria-label="Adicionar outro entrada de tempo nesta tarefa"
-      title="Adicionar outro entrada de tempo nesta tarefa"
+      aria-label="Adicionar outra entrada de tempo nesta tarefa"
+      title="Adicionar outra entrada de tempo nesta tarefa"
       className={cn(
         'border-border/60 bg-background text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center rounded border opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100',
         compact ? 'size-4' : 'size-5',
@@ -442,19 +453,6 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 }
 
 function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
-  const {
-    activities,
-    activitiesByConnection,
-    tasksById,
-    mappings = {},
-    editingRows,
-    getRowData,
-    setEditingRows,
-    setTempData,
-    tempData,
-    compact = false,
-  } = useTimeEntriesColumnsOptions()
-
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
@@ -463,12 +461,75 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const isSuggestionRow =
     Boolean(original.isSuggestion) || original.timeStatus === 'suggestion'
 
-  const isEditing =
-    !isGroupMaster &&
-    (isSuggestionRow ||
-      Boolean(editingRows[rowKey] || editingRows[original.id]))
+  const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
+  )
+  const isAutoOpenTarget = useTimeEntriesColumnsSelector((options) =>
+    Boolean(
+      options.autoOpenTaskRowId &&
+      (options.autoOpenTaskRowId === rowKey ||
+        options.autoOpenTaskRowId === original.id),
+    ),
+  )
+  const rowTempEntry = useTimeEntriesColumnsSelector(
+    (options) => options.tempData?.[rowKey] ?? options.tempData?.[original.id],
+  )
+  const activities = useTimeEntriesColumnsSelector(
+    (options) => options.activities,
+  )
+  const activitiesByConnection = useTimeEntriesColumnsSelector(
+    (options) => options.activitiesByConnection,
+  )
+  const tasksById = useTimeEntriesColumnsSelector(
+    (options) => options.tasksById,
+  )
+  const mappings = useTimeEntriesColumnsSelector((options) => options.mappings)
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
+  const {
+    getRowData,
+    setEditingRows,
+    setTempData,
+    onConsumeAutoOpenTaskRow,
+    onFocusRow,
+  } = useTimeEntriesColumnsActions()
 
-  const data = resolveRowTempData(rowKey, original.id, tempData, getRowData)
+  const isEditing = !isGroupMaster && (isSuggestionRow || isRowEditingFlag)
+  const [isTaskPopoverOpen, setIsTaskPopoverOpen] = React.useState(false)
+  const prevEditingRef = React.useRef(isEditing)
+
+  React.useEffect(() => {
+    if (prevEditingRef.current && !isEditing) {
+      setIsTaskPopoverOpen(false)
+    }
+
+    prevEditingRef.current = isEditing
+  }, [isEditing])
+
+  React.useEffect(() => {
+    if (!isAutoOpenTarget || !isEditing) return
+
+    setIsTaskPopoverOpen(true)
+    onConsumeAutoOpenTaskRow?.(original.id)
+  }, [isAutoOpenTarget, isEditing, onConsumeAutoOpenTaskRow, original.id])
+
+  const focusRowCommentInput = React.useCallback(() => {
+    if (typeof window === 'undefined') return
+
+    window.requestAnimationFrame(() => {
+      const commentInput = document.querySelector<HTMLInputElement>(
+        `tr[data-entry-id="${original.id}"] input[data-testid="time-entry-comment-input"]`,
+      )
+      commentInput?.focus()
+    })
+  }, [original.id])
+
+  const effectivePopoverOpen = isTaskPopoverOpen || isAutoOpenTarget
+
+  const data = rowTempEntry
+    ? rowTempEntry
+    : resolveRowTempData(rowKey, original.id, undefined, getRowData)
 
   const mergedRow = { ...original, ...data }
 
@@ -504,7 +565,12 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     (taskLookupKey && tasksById ? tasksById[taskLookupKey] : undefined) ||
     mergedRow.taskData
   const trackerObj = associatedTask?.tracker
-  const resolvedTracker = resolveEntityMapping(trackerObj, 'tracker', mappings)
+  const resolvedMappings = mappings ? mappings : {}
+  const resolvedTracker = resolveEntityMapping(
+    trackerObj,
+    'tracker',
+    resolvedMappings,
+  )
   const TrackerIconComponent = getActivityIcon(resolvedTracker.icon)
 
   const resolvedConnectionInstanceId =
@@ -557,6 +623,8 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     return (
       <div className="flex w-full justify-start pl-1">
         <TaskPopover
+          open={effectivePopoverOpen}
+          onOpenChange={setIsTaskPopoverOpen}
           side="bottom"
           align="start"
           hideDetails
@@ -577,6 +645,7 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
               connectionInstanceId: remoteConnectionId,
               dataSourceId,
             })
+            focusRowCommentInput()
           }}
           onTaskIdChange={(id) => {
             const clean = extractPureTaskId(id)
@@ -741,6 +810,7 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
               dataSourceId: task.dataSourceId,
               ...activityUpdate,
             })
+            focusRowCommentInput()
           }}
           trigger={
             <Button
@@ -846,7 +916,7 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     )
   }
 
-  // Se a linha (sublinha ou isolada) não tem tarefa definida, exibe botão para escolher
+  // Se a linha (sublinha ou isolada) não tem tarefa definida, exibe botão unificado "Selecionar" que já abre o popover em 1 clique
   if (!cleanId) {
     return (
       <div className="flex w-full justify-start pl-1">
@@ -854,18 +924,21 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
           <TooltipTrigger asChild>
             <button
               type="button"
+              data-testid="time-entry-task-select-btn"
               onClick={(event) => {
                 event.stopPropagation()
+                onFocusRow?.(original.id)
+                setIsTaskPopoverOpen(true)
                 setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
               }}
               className="hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-dashed px-2 font-sans text-[11px] font-medium transition-all"
             >
               <Plus className="h-3 w-3" />
-              <span>Escolher...</span>
+              <span>Selecionar</span>
             </button>
           </TooltipTrigger>
           <TooltipContent side="right">
-            <p className="text-xs">Clique para definir uma tarefa</p>
+            <p className="text-xs">Clique para selecionar uma tarefa</p>
           </TooltipContent>
         </Tooltip>
       </div>
@@ -881,7 +954,17 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     <div className="flex w-full justify-start pl-1">
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="border-border/60 bg-secondary/70 hover:bg-secondary inline-flex max-w-[180px] cursor-help items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-2xs transition-colors">
+          <button
+            type="button"
+            data-testid="time-entry-task-badge-btn"
+            onClick={(event) => {
+              event.stopPropagation()
+              onFocusRow?.(original.id)
+              setIsTaskPopoverOpen(true)
+              setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
+            }}
+            className="group/task border-border/60 bg-secondary/70 text-foreground hover:border-primary/50 hover:bg-primary/10 hover:ring-primary/20 focus-visible:ring-ring/50 inline-flex max-w-[180px] cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 focus-visible:ring-2 active:scale-[0.98]"
+          >
             <DataSourceLogo
               connectionInstanceId={resolvedConnectionInstanceId}
               dataSourceId={resolvedDataSourceId}
@@ -894,24 +977,27 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
                 style={{ color: resolvedTracker.badgeColor }}
               />
             )}
-            <span className="shrink-0 font-mono font-bold">{`#${cleanId}`}</span>
+            <span className="group-hover/task:text-primary shrink-0 font-mono font-bold transition-colors">{`#${cleanId}`}</span>
             {taskTitle && (
               <>
                 <span className="text-muted-foreground/50 shrink-0 font-mono">
                   -
                 </span>
-                <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
+                <span className="text-muted-foreground group-hover/task:text-foreground/85 truncate font-sans text-[11px] font-normal transition-colors">
                   {taskTitle}
                 </span>
               </>
             )}
-          </div>
+          </button>
         </TooltipTrigger>
         <TooltipContent side="right" className="max-w-[320px]">
           <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
           {taskTitle && (
             <p className="text-muted-foreground mt-0.5 text-xs">{taskTitle}</p>
           )}
+          <p className="text-primary/80 mt-1 text-[10px] font-medium">
+            Clique para alterar tarefa
+          </p>
         </TooltipContent>
       </Tooltip>
     </div>
@@ -919,13 +1005,15 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 }
 
 function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
   const {
     onResolveConflict,
     onOpenConflict,
     onConfirmRetryAmbiguousCreation,
     onRetrySync,
-    compact = false,
-  } = useTimeEntriesColumnsOptions()
+  } = useTimeEntriesColumnsActions()
 
   const original = row.original
   const isGroupMaster =
@@ -945,27 +1033,48 @@ function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 }
 
 function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
-  const {
-    activities,
-    activitiesByConnection,
-    tasksById = {},
-    mappings = {},
-    editingRows,
-    getRowData,
-    setEditingRows,
-    setTempData,
-    tempData,
-    compact = false,
-  } = useTimeEntriesColumnsOptions()
-
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
     (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+
+  const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
+  )
+  const rowTempEntry = useTimeEntriesColumnsSelector(
+    (options) => options.tempData?.[rowKey] ?? options.tempData?.[original.id],
+  )
+  const activities = useTimeEntriesColumnsSelector(
+    (options) => options.activities,
+  )
+  const activitiesByConnection = useTimeEntriesColumnsSelector(
+    (options) => options.activitiesByConnection,
+  )
+  const tasksById = useTimeEntriesColumnsSelector(
+    (options) => options.tasksById,
+  )
+  const mappings = useTimeEntriesColumnsSelector((options) => options.mappings)
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
+  const { getRowData, setEditingRows, setTempData, onFocusRow } =
+    useTimeEntriesColumnsActions()
+
+  const [isSelectOpen, setIsSelectOpen] = React.useState(false)
+
+  const resolvedMappings = mappings ? mappings : {}
   const isEditing =
-    !isGroupMaster &&
-    (Boolean(original.isSuggestion) ||
-      Boolean(editingRows[rowKey] || editingRows[original.id]))
+    !isGroupMaster && (Boolean(original.isSuggestion) || isRowEditingFlag)
+
+  const prevEditingRef = React.useRef(isEditing)
+
+  React.useEffect(() => {
+    if (prevEditingRef.current && !isEditing) {
+      setIsSelectOpen(false)
+    }
+
+    prevEditingRef.current = isEditing
+  }, [isEditing])
 
   const updateField = (updates: Partial<SyncTimeEntryRxDBDTO>) => {
     setTempData((p) => ({
@@ -982,12 +1091,9 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   }
 
   if (isEditing) {
-    const rowData = resolveRowTempData(
-      rowKey,
-      original.id,
-      tempData,
-      getRowData,
-    )
+    const rowData = rowTempEntry
+      ? rowTempEntry
+      : resolveRowTempData(rowKey, original.id, undefined, getRowData)
     const mergedRow = { ...original, ...rowData }
     const isRemote = Boolean(
       (mergedRow.remoteId &&
@@ -1038,9 +1144,93 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       : ''
 
     const isSelectDisabled = !hasSelectedTask || rowActivities.length === 0
+    const placeholderText = !hasSelectedTask
+      ? compact
+        ? 'Sem tarefa'
+        : 'Selecione uma tarefa'
+      : rowActivities.length === 0
+        ? compact
+          ? 'Nenhuma'
+          : 'Sem atividade'
+        : 'Selecione'
+
+    if (!isSelectOpen) {
+      const selectedActivityItem = currentVal
+        ? rowActivities.find((a) => a.id === currentVal)
+        : undefined
+      const selectedResolved = selectedActivityItem
+        ? resolveEntityMapping(
+            selectedActivityItem,
+            'activity',
+            resolvedMappings,
+          )
+        : undefined
+      const SelectedIcon = selectedResolved?.icon
+        ? getActivityIcon(selectedResolved.icon)
+        : undefined
+
+      return (
+        <button
+          type="button"
+          role="combobox"
+          aria-controls={`activity-select-${rowKey}`}
+          aria-expanded={false}
+          disabled={isSelectDisabled}
+          onClick={(event) => {
+            event.stopPropagation()
+            if (isSelectDisabled) return
+            setIsSelectOpen(true)
+          }}
+          onKeyDown={(event) => {
+            if (isSelectDisabled) return
+            if (
+              event.key === 'ArrowDown' ||
+              event.key === 'Enter' ||
+              event.key === ' '
+            ) {
+              event.preventDefault()
+              setIsSelectOpen(true)
+            }
+          }}
+          className={cn(
+            'border-primary/40 text-foreground flex h-7 w-full max-w-full min-w-0 items-center justify-between gap-1.5 rounded-md border bg-transparent px-2 text-xs shadow-2xs transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+            compact && 'px-1.5 text-[11px]',
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1.5 truncate">
+            {selectedActivityItem ? (
+              <>
+                {SelectedIcon && (
+                  <SelectedIcon
+                    size={12}
+                    className="shrink-0"
+                    style={{ color: selectedResolved?.badgeColor }}
+                  />
+                )}
+                <span className="truncate">{selectedActivityItem.name}</span>
+              </>
+            ) : !isRemote && hasSelectedTask ? (
+              <>
+                <CircleDashed className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+                <span className="text-muted-foreground truncate italic">
+                  {compact ? 'Nenhuma' : 'Sem atividade'}
+                </span>
+              </>
+            ) : (
+              <span className="text-muted-foreground truncate">
+                {placeholderText}
+              </span>
+            )}
+          </span>
+          <ChevronDown className="text-muted-foreground h-3.5 w-3.5 shrink-0 opacity-60" />
+        </button>
+      )
+    }
 
     return (
       <Select
+        open={isSelectOpen}
+        onOpenChange={setIsSelectOpen}
         value={
           hasSelectedTask ? currentVal || (isRemote ? '' : '__NONE__') : ''
         }
@@ -1066,19 +1256,7 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
             compact && 'px-1.5 text-[11px]',
           )}
         >
-          <SelectValue
-            placeholder={
-              !hasSelectedTask
-                ? compact
-                  ? 'Sem tarefa'
-                  : 'Selecione uma tarefa'
-                : rowActivities.length === 0
-                  ? compact
-                    ? 'Nenhuma'
-                    : 'Sem atividade'
-                  : 'Selecione'
-            }
-          />
+          <SelectValue placeholder={placeholderText} />
         </SelectTrigger>
         <SelectContent>
           {!isRemote && (
@@ -1095,7 +1273,11 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
             </SelectItem>
           )}
           {rowActivities.map((a) => {
-            const resolved = resolveEntityMapping(a, 'activity', mappings)
+            const resolved = resolveEntityMapping(
+              a,
+              'activity',
+              resolvedMappings,
+            )
             const SelectIcon = resolved.icon
               ? getActivityIcon(resolved.icon)
               : undefined
@@ -1153,7 +1335,11 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       <div className="relative flex h-8 w-full min-w-0 items-center">
         <div className="relative h-6 w-full">
           {groupActivities.slice(0, 3).map((act, i) => {
-            const resolved = resolveEntityMapping(act, 'activity', mappings)
+            const resolved = resolveEntityMapping(
+              act,
+              'activity',
+              resolvedMappings,
+            )
             const IconComponent = resolved.icon
               ? getActivityIcon(resolved.icon)
               : undefined
@@ -1233,10 +1419,13 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
           <TooltipTrigger asChild>
             <button
               type="button"
+              data-testid="time-entry-activity-select-btn"
               disabled={!hasSelectedTask || rowActivities.length === 0}
               onClick={(event) => {
                 event.stopPropagation()
-                if (!hasSelectedTask) return
+                if (!hasSelectedTask || rowActivities.length === 0) return
+                onFocusRow?.(original.id)
+                setIsSelectOpen(true)
                 setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
               }}
               className={cn(
@@ -1273,7 +1462,7 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const resolved = resolveEntityMapping(
     { id: activityId, name: activityName },
     'activity',
-    mappings,
+    resolvedMappings,
   )
   const SingleIconComponent = resolved.icon
     ? getActivityIcon(resolved.icon)
@@ -1283,46 +1472,89 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const textColor = resolved.textColor
   const isNeutral = !badgeColor
 
+  const hasSelectedTaskForActivity = Boolean(
+    currentTaskId && currentTaskId.trim() !== '',
+  )
+  const canOpenActivityOptions =
+    hasSelectedTaskForActivity && rowActivities.length > 0
+
+  const handleOpenActivityFromBadge = (event: React.MouseEvent) => {
+    event.stopPropagation()
+    onFocusRow?.(original.id)
+
+    if (canOpenActivityOptions) {
+      setIsSelectOpen(true)
+    }
+
+    setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
+  }
+
   if (!isNeutral) {
     return (
-      <div
-        className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-2xs transition-all"
-        style={{
-          backgroundColor,
-          color: textColor,
-          borderColor: badgeColor,
-        }}
-      >
-        {SingleIconComponent && (
-          <SingleIconComponent size={12} className="shrink-0" />
-        )}
-        <span className="truncate">{activityName}</span>
-      </div>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            data-testid="time-entry-activity-badge-btn"
+            onClick={handleOpenActivityFromBadge}
+            className="hover:ring-primary/25 focus-visible:ring-ring/50 inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 hover:brightness-105 focus-visible:ring-2 active:scale-[0.98] dark:hover:brightness-115"
+            style={{
+              backgroundColor,
+              color: textColor,
+              borderColor: badgeColor,
+            }}
+          >
+            {SingleIconComponent && (
+              <SingleIconComponent size={12} className="shrink-0" />
+            )}
+            <span className="truncate">{activityName}</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          <p className="text-xs">Clique para alterar atividade</p>
+        </TooltipContent>
+      </Tooltip>
     )
   }
 
   return (
-    <div className="border-border/60 bg-secondary inline-flex max-w-full items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-2xs">
-      {SingleIconComponent && (
-        <SingleIconComponent size={12} className="shrink-0" />
-      )}
-      <span className="truncate">{activityName}</span>
-    </div>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          data-testid="time-entry-activity-badge-btn"
+          onClick={handleOpenActivityFromBadge}
+          className="border-border/60 bg-secondary text-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary hover:ring-primary/20 focus-visible:ring-ring/50 inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 focus-visible:ring-2 active:scale-[0.98]"
+        >
+          {SingleIconComponent && (
+            <SingleIconComponent size={12} className="shrink-0" />
+          )}
+          <span className="truncate">{activityName}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        <p className="text-xs">Clique para alterar atividade</p>
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
 function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
-  const { editingRows, getRowData, setTempData, tempData } =
-    useTimeEntriesColumnsOptions()
-
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
     (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+
+  const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
+  )
+  const rowTempEntry = useTimeEntriesColumnsSelector(
+    (options) => options.tempData?.[rowKey] ?? options.tempData?.[original.id],
+  )
+  const { getRowData, setTempData } = useTimeEntriesColumnsActions()
+
   const isEditing =
-    !isGroupMaster &&
-    (Boolean(original.isSuggestion) ||
-      Boolean(editingRows[rowKey] || editingRows[original.id]))
+    !isGroupMaster && (Boolean(original.isSuggestion) || isRowEditingFlag)
 
   const updateField = (updates: Partial<SyncTimeEntryRxDBDTO>) => {
     setTempData((p) => ({
@@ -1339,12 +1571,9 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   }
 
   if (isEditing) {
-    const rowData = resolveRowTempData(
-      rowKey,
-      original.id,
-      tempData,
-      getRowData,
-    )
+    const rowData = rowTempEntry
+      ? rowTempEntry
+      : resolveRowTempData(rowKey, original.id, undefined, getRowData)
     const currentVal = rowData.comments ?? original.comments ?? ''
     return (
       <div className="w-full min-w-0 pr-1">
@@ -1377,20 +1606,22 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 }
 
 function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
-  const {
-    editingRows,
-    setEditingRows,
-    getRowData,
-    setTempData,
-    tempData,
-    onTimeChangeDirect,
-    compact = false,
-  } = useTimeEntriesColumnsOptions()
-
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
     (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+
+  const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
+  )
+  const rowTempEntry = useTimeEntriesColumnsSelector(
+    (options) => options.tempData?.[rowKey] ?? options.tempData?.[original.id],
+  )
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
+  const { setEditingRows, getRowData, setTempData, onTimeChangeDirect } =
+    useTimeEntriesColumnsActions()
 
   if (isGroupMaster) {
     return <MasterGroupTotalTimeCell subRows={original.subRows} />
@@ -1447,11 +1678,11 @@ function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   }
 
   const isEditing =
-    !isGroupMaster &&
-    (Boolean(original.isSuggestion) ||
-      Boolean(editingRows[rowKey] || editingRows[original.id]))
+    !isGroupMaster && (Boolean(original.isSuggestion) || isRowEditingFlag)
 
-  const rowData = resolveRowTempData(rowKey, original.id, tempData, getRowData)
+  const rowData = rowTempEntry
+    ? rowTempEntry
+    : resolveRowTempData(rowKey, original.id, undefined, getRowData)
   const mergedRow = { ...original, ...rowData }
   const resolvedEndDate = mergedRow.endDate
   return (
@@ -1490,8 +1721,18 @@ function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 }
 
 function ActionsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
+  const original = row.original
+  const rowKey = getRowKey(original)
+  const isGroupMaster =
+    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+
+  const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
+  )
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
   const {
-    editingRows,
     setEditingRows,
     onSaveRow,
     onCancelEdit,
@@ -1503,13 +1744,7 @@ function ActionsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     onResumeTimer,
     onStopTimer,
     onAddNewEntry,
-    compact = false,
-  } = useTimeEntriesColumnsOptions()
-
-  const original = row.original
-  const rowKey = getRowKey(original)
-  const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+  } = useTimeEntriesColumnsActions()
 
   if (isGroupMaster) {
     return (
@@ -1545,9 +1780,7 @@ function ActionsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   }
 
   const isEditing =
-    !isGroupMaster &&
-    (Boolean(original.isSuggestion) ||
-      Boolean(editingRows[rowKey] || editingRows[original.id]))
+    !isGroupMaster && (Boolean(original.isSuggestion) || isRowEditingFlag)
 
   return (
     <TimeEntryRowActions

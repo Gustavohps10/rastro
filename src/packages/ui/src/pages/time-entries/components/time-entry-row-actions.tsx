@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { memo } from 'react'
 
 import { TimerHistory } from '@/components/time-bar/details/timer-history'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,7 @@ interface TimeEntryRowActionsProps {
   compact?: boolean
 }
 
-export function TimeEntryRowActions({
+export const TimeEntryRowActions = memo(function TimeEntryRowActions({
   row,
   isEditing,
   onToggleEdit,
@@ -97,12 +98,13 @@ export function TimeEntryRowActions({
           type="button"
           size="sm"
           variant="ghost"
-          className="text-primary hover:bg-primary/10 h-7 w-7 p-0"
+          className="bg-primary/10 text-primary hover:bg-primary/20 h-7 w-7 rounded-md p-0 transition-colors"
           onClick={(e) => {
             e.stopPropagation()
             onSave()
           }}
           title="Salvar entrada de tempo"
+          aria-label="Salvar entrada de tempo (Ctrl+S)"
           data-testid="time-entry-save-btn"
         >
           <Save className="h-3.5 w-3.5" />
@@ -111,16 +113,18 @@ export function TimeEntryRowActions({
           type="button"
           size="sm"
           variant="ghost"
-          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-7 w-7 p-0"
+          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-7 w-7 rounded-md p-0 transition-colors"
           onClick={(e) => {
             e.stopPropagation()
             if (onCancelEdit) {
               onCancelEdit()
-            } else {
-              onToggleEdit()
+              return
             }
+
+            onToggleEdit()
           }}
-          title="Cancelar"
+          title="Cancelar edição (Ctrl+Z)"
+          aria-label="Cancelar edição"
           data-testid="time-entry-cancel-btn"
         >
           <X className="h-3.5 w-3.5" />
@@ -264,7 +268,7 @@ export function TimeEntryRowActions({
             variant="ghost"
             size="icon"
             className={cn(
-              'text-muted-foreground hover:text-foreground p-0 opacity-0 transition-opacity group-hover:opacity-100',
+              'text-muted-foreground hover:text-foreground p-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100',
               compact ? 'h-6.5 w-6.5' : 'h-7 w-7',
             )}
             title="Histórico de Intervalos"
@@ -319,4 +323,4 @@ export function TimeEntryRowActions({
       </DropdownMenu>
     </div>
   )
-}
+})

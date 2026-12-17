@@ -15,6 +15,7 @@ import {
   ListTodo,
   Lock,
   type LucideIcon,
+  MonitorCog,
   Puzzle as PuzzleIcon,
 } from 'lucide-react'
 import * as React from 'react'
@@ -417,6 +418,7 @@ const iconMap: Record<string, LucideIcon> = {
   GitPullRequest,
   GitMerge,
   Code2,
+  MonitorCog,
   Puzzle: PuzzleIcon,
 }
 
@@ -487,9 +489,26 @@ function SidebarAddonSection({
       }
     }
 
-    loadAddonMenus()
+    void loadAddonMenus()
+
+    const unsubscribeInstalled = bridge.events?.on(
+      'addons:installed-changed',
+      () => {
+        void loadAddonMenus()
+      },
+    )
+
+    const unsubscribeFailures = bridge.events?.on(
+      'addons:load-failures-changed',
+      () => {
+        void loadAddonMenus()
+      },
+    )
+
     return () => {
       isMounted = false
+      unsubscribeInstalled?.()
+      unsubscribeFailures?.()
     }
   }, [bridge])
 

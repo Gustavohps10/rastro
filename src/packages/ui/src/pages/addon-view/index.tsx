@@ -62,6 +62,7 @@ export function AddonView() {
   const [descriptor, setDescriptor] = useState<AddonViewDescriptor | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
+  const [reloadVersion, setReloadVersion] = useState(0)
 
   const sessionNonce = useMemo(
     () => crypto.randomUUID(),
@@ -126,13 +127,31 @@ export function AddonView() {
       }
 
       setDescriptor(found)
+      setNotFound(false)
       setLoading(false)
     }
 
     void loadDescriptor()
 
+    const unsubscribeInstalled = bridge.events?.on(
+      'addons:installed-changed',
+      () => {
+        setReloadVersion((current) => current + 1)
+        void loadDescriptor()
+      },
+    )
+
+    const unsubscribeFailures = bridge.events?.on(
+      'addons:load-failures-changed',
+      () => {
+        void loadDescriptor()
+      },
+    )
+
     return () => {
       active = false
+      unsubscribeInstalled?.()
+      unsubscribeFailures?.()
     }
   }, [addonId, bridge, viewId])
 
@@ -328,9 +347,11 @@ export function AddonView() {
   return (
     <div className="flex h-[calc(100vh-6rem)] w-full flex-col overflow-hidden">
       <iframe
+        key={`${descriptor.addonId}:${descriptor.viewId}:${reloadVersion}`}
         ref={iframeRef}
         title={descriptor.title}
         src={descriptor.entryUrl}
+        allow="clipboard-write"
         sandbox="allow-scripts allow-same-origin"
         className="h-full w-full flex-1 border-0 bg-transparent"
         data-testid={`addon-view-iframe-${descriptor.addonId}-${descriptor.viewId}`}

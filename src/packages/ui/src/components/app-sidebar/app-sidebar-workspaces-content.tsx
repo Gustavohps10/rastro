@@ -68,6 +68,11 @@ export interface NavItem {
 
 const personalItems: NavItem[] = [
   {
+    title: 'Entrada de Tempo',
+    path: 'time-entries',
+    icon: Hourglass,
+  },
+  {
     title: 'Linha do Tempo',
     path: 'watch',
     icon: AudioLines,
@@ -78,11 +83,6 @@ const personalItems: NavItem[] = [
     icon: ListChecks,
     isBlocked: false,
     blockedReason: 'Em breve',
-  },
-  {
-    title: 'Entrada de Tempo',
-    path: 'time-entries',
-    icon: Hourglass,
   },
   {
     title: 'Ponto',

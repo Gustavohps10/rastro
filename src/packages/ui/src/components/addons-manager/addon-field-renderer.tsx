@@ -180,7 +180,10 @@ function AddonFieldControl({
     }
   }, [credentialConfigured, value])
 
-  let fieldValue: AddonSettingValue | undefined = value
+  const isReadOnlyField = 'readOnly' in field && field.readOnly === true
+  let fieldValue: AddonSettingValue | undefined = isReadOnlyField
+    ? undefined
+    : value
   if (fieldValue === undefined && field.scope !== 'credential') {
     if ('defaultValue' in field) {
       const defVal = field.defaultValue
@@ -658,12 +661,16 @@ function AddonFieldControl({
         <label className="text-sm font-medium">{field.label}</label>
         <Textarea
           disabled={disabled}
+          readOnly={isReadOnlyField}
           value={
             fieldValue !== undefined && fieldValue !== null
               ? String(fieldValue)
               : ''
           }
-          onChange={(e) => onChange(field.id, e.target.value)}
+          onChange={(e) => {
+            if (isReadOnlyField) return
+            onChange(field.id, e.target.value)
+          }}
           placeholder={field.placeholder}
           className={cn(
             'min-h-[80px]',
@@ -783,12 +790,14 @@ function AddonFieldControl({
                 : 'text'
           }
           disabled={disabled}
+          readOnly={isReadOnlyField}
           value={
             fieldValue !== undefined && fieldValue !== null
               ? String(fieldValue)
               : ''
           }
           onChange={(e) => {
+            if (isReadOnlyField) return
             const val = e.target.value
             if (field.type === 'number') {
               onChange(field.id, val === '' ? '' : Number(val))

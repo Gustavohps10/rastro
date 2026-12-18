@@ -1023,6 +1023,11 @@ function ScopedAddonSettingsRenderer({
 
     if (schema !== undefined) {
       for (const field of flattenSettingsFields(schema)) {
+        if ('readOnly' in field && field.readOnly === true) {
+          delete values[field.id]
+          continue
+        }
+
         if (field.scope === 'credential') continue
         if (values[field.id] !== undefined) continue
         if (!('defaultValue' in field)) continue
@@ -1051,6 +1056,8 @@ function ScopedAddonSettingsRenderer({
   }
 
   const fieldValue = (field: AddonSettingsField) => {
+    if ('readOnly' in field && field.readOnly === true) return undefined
+
     if (field.scope === 'credential') {
       const pendingValue = credentialValues[field.id]
       if (pendingValue === undefined) return ''

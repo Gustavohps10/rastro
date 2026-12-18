@@ -60,6 +60,7 @@ export interface AddonSettingsTextField extends AddonBaseSettingsField {
   readonly type: 'text'
   readonly defaultValue?: string
   readonly placeholder?: string
+  readonly readOnly?: boolean
 }
 
 export interface AddonSettingsTextareaField extends AddonBaseSettingsField {
@@ -67,6 +68,7 @@ export interface AddonSettingsTextareaField extends AddonBaseSettingsField {
   readonly defaultValue?: string
   readonly placeholder?: string
   readonly rows?: number
+  readonly readOnly?: boolean
 }
 
 export interface AddonSettingsNumberField extends AddonBaseSettingsField {
@@ -199,6 +201,7 @@ export interface AddonSettingsJsonField extends AddonBaseSettingsField {
   readonly type: 'json'
   readonly defaultValue?: string
   readonly placeholder?: string
+  readonly readOnly?: boolean
 }
 
 export interface AddonSettingsMappingField extends AddonBaseSettingsField {

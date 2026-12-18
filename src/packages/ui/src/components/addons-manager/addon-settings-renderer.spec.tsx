@@ -583,6 +583,109 @@ describe('AddonSettingsRenderer', () => {
     })
   })
 
+  it('renders readOnly json fields from schema defaultValue, skips persisting them, and updates on schema refetch', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    let currentToken = 'token-initial'
+    let saved: AddonSettingsView = {
+      schemaVersion: 1,
+      revision: 1,
+      values: {
+        port: 47821,
+        mcpClientSnippet: '{"token":"stale-saved-token"}',
+      },
+      credentialStates: {},
+      applicationStatus: 'applied',
+    }
+    const getSchema = vi.fn(async () => ({
+      isSuccess: true,
+      data: [
+        {
+          id: 'mcpClientSnippet',
+          type: 'json',
+          label: 'Configuração pronta',
+          readOnly: true,
+          defaultValue: JSON.stringify({ token: currentToken }),
+        },
+        {
+          id: 'port',
+          type: 'number',
+          label: 'Porta',
+          defaultValue: 47821,
+        },
+        {
+          id: 'rotateTokenButton',
+          type: 'button',
+          label: 'Rotacionar token Bearer',
+          actionId: 'rotateToken',
+        },
+      ] as AddonSettingsSchema,
+    }))
+    const executeAction = vi.fn(async () => {
+      currentToken = 'token-rotated'
+      return { isSuccess: true, data: { rotated: true } }
+    })
+    const saveSettings = vi.fn(
+      async ({
+        body,
+      }: {
+        body: { patch: Record<string, string | number | boolean> }
+      }) => {
+        saved = {
+          ...saved,
+          revision: saved.revision + 1,
+          values: { ...saved.values, ...body.patch },
+        }
+        return { isSuccess: true, data: saved }
+      },
+    )
+
+    vi.mocked(useHostBridge).mockReturnValue({
+      addons: {
+        getSchema,
+        getSettings: vi.fn(async () => ({ isSuccess: true, data: saved })),
+        listInstalled: vi.fn(async () => ({ isSuccess: true, data: [] })),
+        saveSettings,
+        executeAction,
+      },
+    } as unknown as ReturnType<typeof useHostBridge>)
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AddonSettingsRenderer
+          addonId="rastrokit-mcp"
+          activeCapability="general"
+          hideHeader={true}
+        />
+      </QueryClientProvider>,
+    )
+
+    const snippetInput = await screen.findByTestId(
+      'addon-field-input-mcpClientSnippet',
+    )
+    expect(snippetInput).toHaveValue('{"token":"token-initial"}')
+    expect(snippetInput).toHaveAttribute('readonly')
+
+    const portInput = screen.getByDisplayValue('47821')
+    fireEvent.change(portInput, { target: { value: '47822' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => {
+      expect(saveSettings).toHaveBeenCalled()
+    })
+    const patchArg = saveSettings.mock.calls[0]?.[0]?.body?.patch
+    expect(patchArg).toEqual({ port: 47822 })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rotacionar token Bearer' }),
+    )
+
+    await waitFor(() => {
+      expect(snippetInput).toHaveValue('{"token":"token-rotated"}')
+    })
+  })
+
   it('hides dataSource instances tab when activeCapability is observer', async () => {
     const schemaWithInstances: AddonSettingsSchema = [
       {

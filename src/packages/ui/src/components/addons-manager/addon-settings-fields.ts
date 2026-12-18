@@ -1,6 +1,10 @@
 import type { AddonSettingsField, AddonSettingsTab } from '@rastrokit/sdk'
 
 function isEditable(field: AddonSettingsField): boolean {
+  if ('readOnly' in field && field.readOnly === true) {
+    return false
+  }
+
   if (
     field.type === 'button' ||
     field.type === 'info-card' ||

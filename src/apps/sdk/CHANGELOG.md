@@ -1,5 +1,11 @@
 # @rastrokit/sdk
 
+## 0.22.0
+
+### Minor Changes
+
+- 5bf1974: Add `readOnly` support to `text`, `textarea`, and `json` addon settings fields so display-only fields always render the latest schema `defaultValue` without being persisted or shadowed by saved settings.
+
 ## 0.21.0
 
 ### Minor Changes

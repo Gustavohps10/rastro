@@ -1,5 +1,18 @@
 ﻿# @rastrokit/desktop
 
+## 0.22.2
+
+### Patch Changes
+
+- 442887c: Reduce remote polling frequency across RxDB sync collections and timeline observer queries while preserving real-time local event tracking, add exponential backoff with coalesced manual force-sync, add a 10-minute observer timeline TTL bypassable via explicit refresh, and abort remaining push batch items on HTTP 429 rate-limit responses.
+- Updated dependencies [5bf1974]
+- Updated dependencies [d488c2b]
+- Updated dependencies [442887c]
+- Updated dependencies [24c45ec]
+  - @rastrokit/application@2.11.0
+  - @rastrokit/ui@1.22.0
+  - @rastrokit/adapters@1.6.8
+
 ## 0.22.1
 
 ### Patch Changes

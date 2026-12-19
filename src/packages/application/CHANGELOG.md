@@ -1,5 +1,12 @@
 # @rastrokit/application
 
+## 2.11.0
+
+### Minor Changes
+
+- 5bf1974: Add `readOnly` support to `text`, `textarea`, and `json` addon settings fields so display-only fields always render the latest schema `defaultValue` without being persisted or shadowed by saved settings.
+- 442887c: Reduce remote polling frequency across RxDB sync collections and timeline observer queries while preserving real-time local event tracking, add exponential backoff with coalesced manual force-sync, add a 10-minute observer timeline TTL bypassable via explicit refresh, and abort remaining push batch items on HTTP 429 rate-limit responses.
+
 ## 2.10.0
 
 ### Minor Changes

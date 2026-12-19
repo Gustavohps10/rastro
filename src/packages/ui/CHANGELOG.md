@@ -1,5 +1,21 @@
 ﻿# @rastrokit/ui
 
+## 1.22.0
+
+### Minor Changes
+
+- 5bf1974: Add `readOnly` support to `text`, `textarea`, and `json` addon settings fields so display-only fields always render the latest schema `defaultValue` without being persisted or shadowed by saved settings.
+
+### Patch Changes
+
+- d488c2b: Reload sidebar addon menus and active addon view iframe when installed addons change, add `MonitorCog` icon mapping, and allow `clipboard-write` in addon iframes.
+- 442887c: Reduce remote polling frequency across RxDB sync collections and timeline observer queries while preserving real-time local event tracking, add exponential backoff with coalesced manual force-sync, add a 10-minute observer timeline TTL bypassable via explicit refresh, and abort remaining push batch items on HTTP 429 rate-limit responses.
+- 24c45ec: Reorder workspace sidebar navigation items to display Entrada de Tempo first, followed by Linha do Tempo and Tarefas.
+- Updated dependencies [5bf1974]
+- Updated dependencies [442887c]
+  - @rastrokit/application@2.11.0
+  - @rastrokit/sdk@0.22.0
+
 ## 1.21.0
 
 ### Minor Changes

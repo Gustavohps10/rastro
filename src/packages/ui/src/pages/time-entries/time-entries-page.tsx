@@ -492,6 +492,12 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
 
           nextCollapsed[key] = true
         }
+
+        for (const key of Object.keys(mergedExpanded)) {
+          if (currentExpanded[key] !== true) {
+            nextCollapsed[key] = true
+          }
+        }
       }
 
       return nextCollapsed

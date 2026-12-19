@@ -755,12 +755,12 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
       await page.getByTestId('time-entry-edit-btn').click()
       await page.getByTestId('time-entry-task-popover-trigger').first().click()
       const dialog = page.getByRole('dialog')
-      await dialog.getByRole('combobox', { name: 'Conexão' }).click()
-      await page
-        .locator('[role="option"][data-state="unchecked"]')
+      await dialog
+        .locator(
+          '[data-testid^="task-popover-conn-pill-"][aria-pressed="false"]',
+        )
         .filter({ hasText: 'DataSource Fake (Testes)' })
         .click()
-      await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
 
       const held = await diagnostics(page)
@@ -923,13 +923,11 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
       await page.getByTestId('time-entry-task-popover-trigger').first().click()
       await page
         .getByRole('dialog')
-        .getByRole('combobox', { name: 'Conexão' })
-        .click()
-      await page
-        .locator('[role="option"][data-state="unchecked"]')
+        .locator(
+          '[data-testid^="task-popover-conn-pill-"][aria-pressed="false"]',
+        )
         .filter({ hasText: 'DataSource Fake (Testes)' })
         .click()
-      await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       const save = page.getByTestId('time-entry-save-btn').first()
       await save.click()

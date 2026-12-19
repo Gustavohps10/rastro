@@ -299,14 +299,11 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     await expect(popoverTrigger).toBeVisible()
     await popoverTrigger.click()
 
-    // Valida que o popover abriu
-    await expect(page.getByText('Detalhes da Tarefa')).toBeVisible({
+    // Valida que o popover compacto abriu
+    const searchInput = page.getByTestId('time-entry-task-lookup-input')
+    await expect(searchInput).toBeVisible({
       timeout: 5000,
     })
-
-    // Input de busca compacto
-    const searchInput = page.getByTestId('time-entry-task-lookup-input')
-    await expect(searchInput).toBeVisible()
 
     // Valida que a mini-lista lista as tarefas sincronizadas inicialmente sem busca digitada
     const initialTask = page.locator('text=DEV-').first()
@@ -314,7 +311,7 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     const compactPopup = page
       .locator('[data-slot="popover-content"]')
       .filter({ has: searchInput })
-    await expect(compactPopup).toHaveCSS('width', '460px')
+    await expect(compactPopup).toHaveCSS('width', '440px')
     await page.screenshot({
       path: testInfo.outputPath('task-lookup-compact.png'),
     })
@@ -457,13 +454,18 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     await expect(popoverTrigger).toBeVisible()
     await popoverTrigger.click()
 
-    // Valida que o popover abriu
-    await expect(page.getByText('Detalhes da Tarefa')).toBeVisible({
+    // Valida que o popover compacto abriu
+    const searchInput = page.getByTestId('time-entry-task-lookup-input')
+    await expect(searchInput).toBeVisible({
       timeout: 5000,
     })
 
+    const popover = page
+      .locator('[data-slot="popover-content"]')
+      .filter({ has: searchInput })
+
     // Valida que a mini-lista já exibe tarefas sincronizadas imediatamente
-    const firstListedTask = page.locator('text=DEV-').first()
+    const firstListedTask = popover.locator('text=DEV-').first()
     await expect(firstListedTask).toBeVisible({ timeout: 10000 })
 
     // Clica diretamente na tarefa listada sem digitar nada no input de busca
@@ -515,26 +517,29 @@ test.describe('E2E - Seleção e Busca de Tarefa (TSK-01)', () => {
     await expect(popoverTrigger).toBeVisible()
     await popoverTrigger.click()
 
-    // Valida que o popover abriu
-    await expect(page.getByText('Detalhes da Tarefa')).toBeVisible({
+    // Valida que o popover compacto abriu
+    const searchInput = page.getByTestId('time-entry-task-lookup-input')
+    await expect(searchInput).toBeVisible({
       timeout: 5000,
     })
 
-    // Busca pela tarefa API-240
-    const searchInput = page.getByTestId('time-entry-task-lookup-input')
-    await expect(searchInput).toBeVisible()
+    const popover = page
+      .locator('[data-slot="popover-content"]')
+      .filter({ has: searchInput })
 
     // Aguarda o carregamento inicial da mini-lista reativa
-    const initialTask = page.locator('text=DEV-').first()
+    const initialTask = popover.locator('text=DEV-').first()
     await expect(initialTask).toBeVisible({ timeout: 10000 })
 
     await searchInput.fill('API-240')
 
     // Localiza o item da tarefa e valida o título completo
-    const taskItem = page.locator('text=API-240').first()
+    const taskItem = popover.locator('text=API-240').first()
     await expect(taskItem).toBeVisible({ timeout: 10000 })
     await expect(
-      page.getByText('Ajustar responsividade do dashboard (API-240)').first(),
+      popover
+        .getByText('Ajustar responsividade do dashboard (API-240)')
+        .first(),
     ).toBeVisible({
       timeout: 5000,
     })

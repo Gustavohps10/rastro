@@ -194,7 +194,7 @@ export const SyncProvider: React.FC<SyncProviderProps> = ({
         return
       }
 
-      const resolvedRetryTime = retryTime ?? (isTest ? 3000 : 30000)
+      const resolvedRetryTime = retryTime ?? (isTest ? 3000 : 120_000)
       const store = createSyncStore(
         workspaceId,
         bridge,

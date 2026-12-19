@@ -1,6 +1,6 @@
 import type { AddonObserverTimelineSnapshot } from '@rastrokit/application'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { useHostBridge } from '@/hooks'
 
@@ -31,6 +31,7 @@ export function useObserverTimelineQuery(
 ) {
   const bridge = useHostBridge()
   const queryClient = useQueryClient()
+  const forceRefreshRef = useRef(false)
   const isLive = options?.isLive === true
   const refetchIntervalMs =
     options?.refetchIntervalMs !== undefined
@@ -65,13 +66,19 @@ export function useObserverTimelineQuery(
     enabled: Boolean(workspaceId) && query.isFetched,
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
     refetchInterval: isLive ? refetchIntervalMs : false,
     refetchIntervalInBackground: false,
     queryFn: async () => {
+      const forceRefresh = forceRefreshRef.current
+      forceRefreshRef.current = false
       if (!workspaceId) return null
       const response = await bridge.addons.getObserverTimeline({
-        body: { workspaceId, date: dateKey },
+        body: {
+          workspaceId,
+          date: dateKey,
+          ...(forceRefresh ? { forceRefresh: true } : {}),
+        },
       })
       if (response?.isSuccess && response.data) {
         const hasLiveItems = response.data.tracks.some((track) =>
@@ -80,7 +87,7 @@ export function useObserverTimelineQuery(
               item.metadata?.isLive === true || item.itemId.startsWith('live-'),
           ),
         )
-        if (hasLiveItems) {
+        if (hasLiveItems || forceRefresh) {
           queryClient.setQueryData(
             getObserverTimelineQueryKey(workspaceId, dateKey),
             response.data,
@@ -119,9 +126,14 @@ export function useObserverTimelineQuery(
     }
   }, [bridge, workspaceId, dateKey, queryClient])
 
+  const manualRefetch = useCallback(() => {
+    forceRefreshRef.current = true
+    return refresh.refetch()
+  }, [refresh])
+
   return {
     ...query,
     isFetching: query.isFetching || refresh.isFetching,
-    refetch: refresh.refetch,
+    refetch: manualRefetch,
   }
 }

@@ -34,6 +34,18 @@ export class ReplicationModule<
   private pushInstance?: RxReplicationState<DocType, ReplicationCheckpoint>
   private subs: Subscription[] = []
   private resyncInterval?: NodeJS.Timeout
+  private pullFailures = 0
+  private pushFailures = 0
+  private pullCooldownUntilMs = 0
+  private pushCooldownUntilMs = 0
+  private lastPullError: Error | null = null
+  private lastPushError: Error | null = null
+  private manualPullActive = false
+  private manualPushActive = false
+  private inFlightForcePull?: Promise<void>
+  private inFlightForcePush?: Promise<void>
+  private pendingForcePull = false
+  private pendingForcePush = false
 
   constructor(
     private collection: RxCollection<DocType>,
@@ -54,6 +66,15 @@ export class ReplicationModule<
     return this.strategy.getDocumentError()
   }
 
+  private computeBackoffMs(
+    baseMs: number,
+    consecutiveFailures: number,
+  ): number {
+    const exponent = Math.max(0, consecutiveFailures - 1)
+    const maxMs = Math.max(baseMs, 15 * 60_000)
+    return Math.min(baseMs * Math.pow(2, exponent), maxMs)
+  }
+
   async start() {
     if (this.pullInstance || this.pushInstance) return
 
@@ -61,7 +82,7 @@ export class ReplicationModule<
       this.options.batchSize !== undefined ? this.options.batchSize : 25
 
     const retryTimeout =
-      this.options.retryTime !== undefined ? this.options.retryTime : 30000
+      this.options.retryTime !== undefined ? this.options.retryTime : 120_000
 
     this.pullInstance = replicateRxCollection<DocType, ReplicationCheckpoint>({
       collection: this.collection,
@@ -77,12 +98,20 @@ export class ReplicationModule<
           checkpoint: ReplicationCheckpoint | undefined,
           batch: number,
         ) => {
+          if (!this.manualPullActive && Date.now() < this.pullCooldownUntilMs) {
+            if (this.lastPullError !== null) throw this.lastPullError
+            throw new Error('SYNC_BACKOFF_ACTIVE')
+          }
+
           this.options.onStatusChange({
             isPulling: true,
             error: await this.documentError(),
           })
           try {
             const result = await this.strategy.pull(checkpoint, batch)
+            this.pullFailures = 0
+            this.pullCooldownUntilMs = 0
+            this.lastPullError = null
             this.options.onStatusChange({
               isPulling: false,
               lastPulledAt: new Date(),
@@ -92,10 +121,17 @@ export class ReplicationModule<
             })
             return result
           } catch (err) {
+            const normalized =
+              err instanceof Error ? err : new Error(String(err))
+            this.pullFailures += 1
+            this.pullCooldownUntilMs =
+              Date.now() +
+              this.computeBackoffMs(retryTimeout, this.pullFailures)
+            this.lastPullError = normalized
             this.options.onStatusChange({
               isPulling: false,
               lastPullResult: 'error',
-              error: err instanceof Error ? err : new Error(String(err)),
+              error: normalized,
             })
             throw err
           }
@@ -115,6 +151,14 @@ export class ReplicationModule<
           push: {
             batchSize: 20,
             handler: async (rows: RxReplicationWriteToMasterRow<DocType>[]) => {
+              if (
+                !this.manualPushActive &&
+                Date.now() < this.pushCooldownUntilMs
+              ) {
+                if (this.lastPushError !== null) throw this.lastPushError
+                throw new Error('SYNC_BACKOFF_ACTIVE')
+              }
+
               this.options.onStatusChange({
                 isPushing: true,
                 error: await this.documentError(),
@@ -124,6 +168,19 @@ export class ReplicationModule<
 
                 const documentError = await this.documentError()
                 const hasErrors = documentError !== null || result.length > 0
+
+                if (result.length > 0) {
+                  this.pushFailures += 1
+                  this.pushCooldownUntilMs =
+                    Date.now() +
+                    this.computeBackoffMs(retryTimeout, this.pushFailures)
+                }
+
+                if (!hasErrors) {
+                  this.pushFailures = 0
+                  this.pushCooldownUntilMs = 0
+                  this.lastPushError = null
+                }
 
                 this.options.onStatusChange({
                   isPushing: false,
@@ -138,10 +195,17 @@ export class ReplicationModule<
                 })
                 return result
               } catch (err) {
+                const normalized =
+                  err instanceof Error ? err : new Error(String(err))
+                this.pushFailures += 1
+                this.pushCooldownUntilMs =
+                  Date.now() +
+                  this.computeBackoffMs(retryTimeout, this.pushFailures)
+                this.lastPushError = normalized
                 this.options.onStatusChange({
                   isPushing: false,
                   lastPushResult: 'error',
-                  error: err instanceof Error ? err : new Error(String(err)),
+                  error: normalized,
                 })
                 throw err
               }
@@ -180,11 +244,95 @@ export class ReplicationModule<
     }
 
     if (this.options.resyncSeconds && this.options.resyncSeconds > 0) {
-      this.resyncInterval = setInterval(
-        () => this.pullInstance?.reSync(),
-        this.options.resyncSeconds * 1000,
-      )
+      this.resyncInterval = setInterval(() => {
+        if (Date.now() < this.pullCooldownUntilMs) return
+        this.pullInstance?.reSync()
+      }, this.options.resyncSeconds * 1000)
     }
+  }
+
+  private runForcePull(): Promise<void> {
+    if (this.inFlightForcePull) {
+      this.pendingForcePull = true
+      return this.inFlightForcePull
+    }
+
+    const pullInst = this.pullInstance
+    if (!pullInst) return Promise.resolve()
+
+    const exec = (async () => {
+      do {
+        this.pendingForcePull = false
+        this.pullCooldownUntilMs = 0
+        this.manualPullActive = true
+        this.options.onStatusChange({
+          isPulling: true,
+          error: await this.documentError(),
+        })
+        try {
+          pullInst.reSync()
+          const inSyncPromise = pullInst.awaitInSync()
+          const errorPromise = firstValueFrom(pullInst.error$).then((error) => {
+            throw error
+          })
+          await Promise.race([inSyncPromise, errorPromise])
+        } catch (err) {
+          if (err instanceof Error || err instanceof RxError) {
+            this.options.onStatusChange({ error: err })
+          }
+        } finally {
+          this.manualPullActive = false
+          this.options.onStatusChange({ isPulling: false })
+        }
+      } while (this.pendingForcePull && this.pullInstance === pullInst)
+    })().finally(() => {
+      this.inFlightForcePull = undefined
+    })
+
+    this.inFlightForcePull = exec
+    return exec
+  }
+
+  private runForcePush(): Promise<void> {
+    if (this.inFlightForcePush) {
+      this.pendingForcePush = true
+      return this.inFlightForcePush
+    }
+
+    const pushInst = this.pushInstance
+    if (!pushInst) return Promise.resolve()
+
+    const exec = (async () => {
+      do {
+        this.pendingForcePush = false
+        this.pushCooldownUntilMs = 0
+        this.manualPushActive = true
+        this.options.onStatusChange({
+          isPushing: true,
+          error: await this.documentError(),
+        })
+        try {
+          pushInst.reSync()
+          const inSyncPromise = pushInst.awaitInSync()
+          const errorPromise = firstValueFrom(pushInst.error$).then((error) => {
+            throw error
+          })
+          await Promise.race([inSyncPromise, errorPromise])
+        } catch (err) {
+          if (err instanceof Error || err instanceof RxError) {
+            this.options.onStatusChange({ error: err })
+          }
+        } finally {
+          this.manualPushActive = false
+          this.options.onStatusChange({ isPushing: false })
+        }
+      } while (this.pendingForcePush && this.pushInstance === pushInst)
+    })().finally(() => {
+      this.inFlightForcePush = undefined
+    })
+
+    this.inFlightForcePush = exec
+    return exec
   }
 
   async forceSync(direction: 'pull' | 'push' | 'both' = 'both'): Promise<void> {
@@ -200,54 +348,14 @@ export class ReplicationModule<
     const promises: Promise<void>[] = []
 
     if (shouldPull && this.pullInstance) {
-      this.options.onStatusChange({
-        isPulling: true,
-        error: await this.documentError(),
-      })
-      this.pullInstance.reSync()
-      const inSyncPromise = this.pullInstance.awaitInSync()
-      const errorPromise = firstValueFrom(this.pullInstance.error$).then(
-        (error) => {
-          throw error
-        },
-      )
-      promises.push(
-        Promise.race([inSyncPromise, errorPromise])
-          .then(() => undefined)
-          .finally(() => {
-            this.options.onStatusChange({ isPulling: false })
-          }),
-      )
+      promises.push(this.runForcePull())
     }
 
     if (shouldPush && this.pushInstance) {
-      this.options.onStatusChange({
-        isPushing: true,
-        error: await this.documentError(),
-      })
-      this.pushInstance.reSync()
-      const inSyncPromise = this.pushInstance.awaitInSync()
-      const errorPromise = firstValueFrom(this.pushInstance.error$).then(
-        (error) => {
-          throw error
-        },
-      )
-      promises.push(
-        Promise.race([inSyncPromise, errorPromise])
-          .then(() => undefined)
-          .finally(() => {
-            this.options.onStatusChange({ isPushing: false })
-          }),
-      )
+      promises.push(this.runForcePush())
     }
 
-    try {
-      await Promise.all(promises)
-    } catch (err) {
-      if (err instanceof Error || err instanceof RxError) {
-        this.options.onStatusChange({ error: err })
-      }
-    }
+    await Promise.all(promises)
   }
 
   async destroy() {
@@ -309,7 +417,7 @@ export const COLLECTION_CONFIGS: CollectionConfig[] = [
     hasPush: false,
     strategyFactory: (client, workspaceId, connId, dsId) =>
       new MetadataReplication(client, workspaceId, connId, dsId),
-    interval: 60 * 60, // 1 hora
+    interval: 60 * 60 * 12, // 12 horas
     batch: 10,
   },
   {
@@ -317,7 +425,7 @@ export const COLLECTION_CONFIGS: CollectionConfig[] = [
     hasPush: false,
     strategyFactory: (client, workspaceId, connId, dsId) =>
       new TasksReplication(client, workspaceId, connId, dsId),
-    interval: 60 * 15, // 15 minutos
+    interval: 60 * 45, // 45 minutos
     batch: 30,
   },
   {
@@ -325,7 +433,7 @@ export const COLLECTION_CONFIGS: CollectionConfig[] = [
     hasPush: true,
     strategyFactory: (client, workspaceId, connId, dsId, collection) =>
       new TimeEntriesReplication(client, workspaceId, connId, dsId, collection),
-    interval: 60 * 5, // 5 minutos
+    interval: 60 * 20, // 20 minutos
     batch: 200,
   },
 ]

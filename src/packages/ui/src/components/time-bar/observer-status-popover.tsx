@@ -39,10 +39,7 @@ import {
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { useHostBridge } from '@/hooks'
 import { cn } from '@/lib/utils'
-import {
-  OBSERVER_TIMELINE_LIVE_REFETCH_MS,
-  useObserverTimelineQuery,
-} from '@/pages/monitoring/hooks/use-observer-timeline-query'
+import { useObserverTimelineQuery } from '@/pages/monitoring/hooks/use-observer-timeline-query'
 import {
   formatDuration,
   groupAddonItemsByLane,
@@ -226,9 +223,9 @@ export function ObserverStatusPopover({
   } = useQuery<readonly AddonObserverSectionSummary[]>({
     queryKey: ['observer-snapshots', activeWorkspaceId],
     enabled: Boolean(activeWorkspaceId),
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-    refetchInterval: open ? OBSERVER_TIMELINE_LIVE_REFETCH_MS : false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
     refetchIntervalInBackground: false,
     queryFn: async () => {
       if (!activeWorkspaceId || !bridge.addons?.getObserverSnapshots) {

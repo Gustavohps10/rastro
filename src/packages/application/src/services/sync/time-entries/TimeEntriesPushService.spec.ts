@@ -472,6 +472,62 @@ describe('TimeEntriesPushService', () => {
     )
   })
 
+  it('aborts the remaining entries in a batch immediately when any 429 rate-limit occurs', async () => {
+    const second: SyncTimeEntryDTO = {
+      ...local,
+      id: '34cd-local-uuid',
+      correlationId: '34cd-local-uuid',
+      comments: 'second',
+    }
+    create.mockResolvedValue(
+      Either.failure(
+        AppError.Http(429, 'RATE_LIMIT_COOLDOWN', { retryAfter: ['60'] }),
+      ),
+    )
+    const result = await sut.execute({ ...input, entries: [local, second] })
+    expect(result.isSuccess()).toBe(true)
+    expect(lookup).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(result.success.at(0)?.creationAttempted).toBeUndefined()
+    expect(result.success.at(1)?.creationAttempted).toBeUndefined()
+    expect(result.success.at(0)).toMatchObject({
+      id: local.id,
+      syncRetryable: true,
+      validationError: {
+        statusCode: 429,
+        messageKey: 'RATE_LIMIT_COOLDOWN',
+      },
+    })
+    expect(result.success.at(1)).toMatchObject({
+      id: second.id,
+      syncRetryable: true,
+      validationError: {
+        statusCode: 429,
+        messageKey: 'RATE_LIMIT_COOLDOWN',
+      },
+    })
+  })
+
+  it('aborts batch immediately and skips create when lookup fails with 429', async () => {
+    const second: SyncTimeEntryDTO = {
+      ...local,
+      id: '34cd-local-uuid',
+      correlationId: '34cd-local-uuid',
+      comments: 'second',
+    }
+    lookup.mockResolvedValue(
+      Either.failure(AppError.Http(429, 'TOO_MANY_REQUESTS')),
+    )
+    const result = await sut.execute({ ...input, entries: [local, second] })
+    expect(result.isSuccess()).toBe(true)
+    expect(lookup).toHaveBeenCalledTimes(1)
+    expect(create).not.toHaveBeenCalled()
+    expect(result.success.at(0)?.syncRetryable).toBe(true)
+    expect(result.success.at(0)?.creationAttempted).toBeUndefined()
+    expect(result.success.at(1)?.syncRetryable).toBe(true)
+    expect(result.success.at(1)?.validationError?.statusCode).toBe(429)
+  })
+
   it.each(['none', 'native', 'reconcilable'])(
     'a POST timeout preserves creation recovery for %s providers',
     async (capability) => {

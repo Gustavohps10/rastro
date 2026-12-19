@@ -572,6 +572,9 @@ describe('Monitoring page integration & interactive E2E', () => {
       await waitFor(() =>
         expect(mockGetObserverTimeline).toHaveBeenCalledTimes(3),
       )
+      expect(
+        mockGetObserverTimeline.mock.calls[2]?.[0].body.forceRefresh,
+      ).toBeUndefined()
       capturedPushHandler?.({ workspaceId: 'ws-1' })
 
       await waitFor(() => {

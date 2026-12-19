@@ -652,7 +652,12 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
     event: IpcMainInvokeEvent,
     {
       body,
-    }: IRequest<{ workspaceId: string; date: string; localOnly?: boolean }>,
+    }: IRequest<{
+      workspaceId: string
+      date: string
+      localOnly?: boolean
+      forceRefresh?: boolean
+    }>,
   ): Promise<ViewModel<AddonObserverTimelineSnapshot>> {
     if (!event || !this.addonLoader)
       return { isSuccess: false, statusCode: 404, error: 'LOADER_NOT_FOUND' }
@@ -660,6 +665,8 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
       body.workspaceId,
       body.date,
       body.localOnly,
+      undefined,
+      body.forceRefresh,
     )
     return createResponseViewModel(result)
   }

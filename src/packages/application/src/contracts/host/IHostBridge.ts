@@ -680,6 +680,7 @@ export interface IAddonsAPI {
       workspaceId: string
       date: string
       localOnly?: boolean
+      forceRefresh?: boolean
     }>,
   ): Promise<ViewModel<AddonObserverTimelineSnapshot>>
   executeOperationalAction(

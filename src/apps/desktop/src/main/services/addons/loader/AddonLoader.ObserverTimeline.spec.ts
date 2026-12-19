@@ -95,4 +95,93 @@ describe('AddonLoader observer timeline', () => {
     expect(local.success.tracks[0]?.totalSeconds).toBe(45)
     expect(provider).toHaveBeenCalledTimes(1)
   })
+
+  it('skips redundant refreshes for non-live providers within the 10-minute TTL unless forceRefresh is true', async () => {
+    vi.useFakeTimers()
+    try {
+      const baseTime = new Date('2026-12-18T14:00:00.000Z')
+      vi.setSystemTime(baseTime)
+
+      const workspace = {
+        id: 'ws',
+        name: 'Teste',
+        status: 'configured',
+      } as const
+      const loader = createLoader(() => ({
+        ...unavailableCore,
+        workspaces: {
+          ...unavailableCore.workspaces,
+          get: async () => Either.success(workspace),
+        },
+      }))
+
+      const today = [
+        baseTime.getFullYear(),
+        String(baseTime.getMonth() + 1).padStart(2, '0'),
+        String(baseTime.getDate()).padStart(2, '0'),
+      ].join('-')
+      const pastDate = '2026-12-01'
+
+      const entry: AddonObserverTimelineItem = {
+        itemId: 'redmine-1',
+        title: 'Nota #100',
+        startedAt: baseTime.toISOString(),
+        endedAt: baseTime.toISOString(),
+        durationSeconds: 0,
+        availableActions: [],
+      }
+
+      const provider = vi.fn(() =>
+        Either.success<AddonObserverTimelineResponse, AppError>({
+          items: [entry],
+        }),
+      )
+
+      await loader.activateAddon('remote-observer', {
+        activate: (addonContext) => {
+          addonContext.contributions.settings.register([], {
+            observerTimelineProvider: provider,
+          })
+        },
+        deactivate: () => {},
+      })
+
+      await loader.getObserverTimeline(workspace.id, today)
+      expect(provider).toHaveBeenCalledTimes(1)
+
+      // Within 10-minute TTL: automatic refresh is skipped
+      await vi.advanceTimersByTimeAsync(15_000)
+      await loader.getObserverTimeline(workspace.id, today)
+      expect(provider).toHaveBeenCalledTimes(1)
+
+      // Manual forceRefresh bypasses TTL
+      await loader.getObserverTimeline(
+        workspace.id,
+        today,
+        false,
+        undefined,
+        true,
+      )
+      expect(provider).toHaveBeenCalledTimes(2)
+
+      // Past dates refresh once automatically, then stay cached even after 10 minutes
+      await loader.getObserverTimeline(workspace.id, pastDate)
+      expect(provider).toHaveBeenCalledTimes(3)
+
+      await vi.advanceTimersByTimeAsync(11 * 60_000)
+      await loader.getObserverTimeline(workspace.id, pastDate)
+      expect(provider).toHaveBeenCalledTimes(3)
+
+      await loader.getObserverTimeline(
+        workspace.id,
+        pastDate,
+        false,
+        undefined,
+        true,
+      )
+      expect(provider).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

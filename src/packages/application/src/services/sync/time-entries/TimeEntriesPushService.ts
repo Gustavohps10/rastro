@@ -46,6 +46,8 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
       name: `${auth.success.firstname} ${auth.success.lastname}`.trim(),
     }
     const results: SyncTimeEntryDTO[] = []
+    let batchRateLimitFailure: AppError | null = null
+
     for (const entry of input.entries) {
       if (!entry.id) {
         results.push({
@@ -63,6 +65,15 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
         })
         continue
       }
+      if (batchRateLimitFailure !== null) {
+        results.push({
+          ...entry,
+          syncRetryable: true,
+          validationError: batchRateLimitFailure,
+        })
+        continue
+      }
+
       const user =
         entry.user.id === 'local-user' || !entry.user.id
           ? authenticatedUser
@@ -83,14 +94,18 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
         input.connectionInstanceId,
         identity,
       ])
-      results.push(
-        await this.keyedMutex.runExclusive(key, () =>
-          this.processEntry(
-            { ...entry, user, creationState },
-            adapter.timeEntriesProvider,
-          ),
+      const processed = await this.keyedMutex.runExclusive(key, () =>
+        this.processEntry(
+          { ...entry, user, creationState },
+          adapter.timeEntriesProvider,
         ),
       )
+
+      if (processed.validationError?.statusCode === 429) {
+        batchRateLimitFailure = processed.validationError
+      }
+
+      results.push(processed)
     }
     return Either.success(results)
   }
@@ -270,7 +285,15 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
         entry.correlationId,
         payload,
       )
-      if (existing.isFailure())
+      if (existing.isFailure()) {
+        if (existing.failure.statusCode === 429) {
+          return {
+            ...entry,
+            syncRetryable: true,
+            validationError: existing.failure,
+          }
+        }
+
         return {
           ...entry,
           creationAttempted: false,
@@ -278,6 +301,7 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
           creationAmbiguous: existing.failure.statusCode === 422,
           validationError: existing.failure,
         }
+      }
       if (existing.success) return this.confirm(entry, existing.success)
     }
     return this.create(entry, payload, provider)
@@ -290,11 +314,18 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
   ): Promise<SyncTimeEntryDTO> {
     const result = await provider.create(payload)
     if (result.isFailure()) {
+      if (result.failure.statusCode === 429) {
+        return {
+          ...entry,
+          syncRetryable: true,
+          validationError: result.failure,
+        }
+      }
+
       if (
         result.failure.statusCode >= 400 &&
         result.failure.statusCode < 500 &&
-        result.failure.statusCode !== 408 &&
-        result.failure.statusCode !== 429
+        result.failure.statusCode !== 408
       )
         return { ...entry, validationError: result.failure }
       if (provider.timeEntryCreateIdempotency === 'native')

@@ -389,7 +389,9 @@ export class AddonLoader implements IAddonReloader {
     string,
     AddonObserverTimelineProvider
   >()
+  private static readonly OBSERVER_TIMELINE_REFRESH_TTL_MS = 10 * 60_000
   private readonly observerTimelineRefreshes = new Map<string, Promise<void>>()
+  private readonly observerTimelineLastRefreshedAt = new Map<string, number>()
   private readonly liveObserverTracks = new Map<
     string,
     { date: string; tracks: Map<string, AddonObserverTimelineTrackSummary> }
@@ -1139,6 +1141,7 @@ export class AddonLoader implements IAddonReloader {
           this.addonSettingsFormEvaluators.delete(addonId)
           this.addonObserverSnapshotProviders.delete(addonId)
           this.addonObserverTimelineProviders.delete(addonId)
+          this.clearObserverRefreshTimestamps(addonId)
         })
       },
       getSchema: (context) => {
@@ -2860,9 +2863,16 @@ export class AddonLoader implements IAddonReloader {
     date: string,
     localOnly = false,
     addonId?: string,
+    forceRefresh = false,
   ): Promise<Either<AppError, AddonObserverTimelineSnapshot>> {
-    if (!localOnly)
-      await this.refreshObserverTimeline(workspaceId, date, addonId)
+    if (!localOnly) {
+      await this.refreshObserverTimeline(
+        workspaceId,
+        date,
+        addonId,
+        forceRefresh,
+      )
+    }
 
     const persisted = await this.observerTimelineRepository.readDay(
       workspaceId,
@@ -2957,12 +2967,62 @@ export class AddonLoader implements IAddonReloader {
     })
   }
 
+  private observerRefreshCacheKey(
+    workspaceId: string,
+    date: string,
+    addonId: string,
+  ): string {
+    return JSON.stringify([workspaceId, date, addonId])
+  }
+
+  private clearObserverRefreshTimestamps(addonId: string): void {
+    const suffix = `${JSON.stringify(addonId)}]`
+
+    for (const key of this.observerTimelineLastRefreshedAt.keys()) {
+      if (key.endsWith(suffix)) {
+        this.observerTimelineLastRefreshedAt.delete(key)
+      }
+    }
+  }
+
+  private shouldSkipObserverRefresh(
+    workspaceId: string,
+    date: string,
+    addonId: string,
+  ): boolean {
+    const live = this.liveObserverTracks.get(workspaceId)
+    if (live?.date === date && live.tracks.has(addonId)) {
+      return false
+    }
+
+    const cacheKey = this.observerRefreshCacheKey(workspaceId, date, addonId)
+    const lastRefreshedAt = this.observerTimelineLastRefreshedAt.get(cacheKey)
+    if (lastRefreshedAt === undefined) {
+      return false
+    }
+
+    if (date !== this.toLocalDateKey(Date.now())) {
+      return true
+    }
+
+    return (
+      Date.now() - lastRefreshedAt <
+      AddonLoader.OBSERVER_TIMELINE_REFRESH_TTL_MS
+    )
+  }
+
   private refreshObserverTimeline(
     workspaceId: string,
     date: string,
     selectedAddonId?: string,
+    forceRefresh = false,
   ): Promise<void> {
-    const key = JSON.stringify([workspaceId, date, selectedAddonId])
+    const key = JSON.stringify([
+      workspaceId,
+      date,
+      selectedAddonId,
+      forceRefresh,
+    ])
     const pending = this.observerTimelineRefreshes.get(key)
     if (pending) return pending
 
@@ -2973,6 +3033,12 @@ export class AddonLoader implements IAddonReloader {
           if (selectedAddonId !== undefined && addonId !== selectedAddonId)
             return
           if (!this.hasActiveAddon(addonId)) return
+          if (
+            !forceRefresh &&
+            this.shouldSkipObserverRefresh(workspaceId, date, addonId)
+          ) {
+            return
+          }
 
           try {
             const result = await provider({
@@ -2982,6 +3048,11 @@ export class AddonLoader implements IAddonReloader {
             if (result.isFailure()) return
             if (this.addonObserverTimelineProviders.get(addonId) !== provider)
               return
+
+            this.observerTimelineLastRefreshedAt.set(
+              this.observerRefreshCacheKey(workspaceId, date, addonId),
+              Date.now(),
+            )
 
             const items = result.success.items
             const liveChanged = this.updateLiveObserverTrack(

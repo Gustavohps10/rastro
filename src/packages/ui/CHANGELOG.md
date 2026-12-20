@@ -1,5 +1,14 @@
 ﻿# @rastrokit/ui
 
+## 1.22.1
+
+### Patch Changes
+
+- 1c67c10: Harden sync diagnostics, workspace eviction guards, observer snapshots, multi-instance connection UI, and list/analytics UI performance.
+- Updated dependencies [1c67c10]
+  - @rastrokit/application@2.11.1
+  - @rastrokit/sdk@0.22.0
+
 ## 1.22.0
 
 ### Minor Changes

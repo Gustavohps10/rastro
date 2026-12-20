@@ -1,5 +1,11 @@
 # @rastrokit/domain
 
+## 2.1.2
+
+### Patch Changes
+
+- 1c67c10: Harden sync diagnostics, workspace eviction guards, observer snapshots, multi-instance connection UI, and list/analytics UI performance.
+
 ## 2.1.1
 
 ### Patch Changes

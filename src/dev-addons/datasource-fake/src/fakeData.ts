@@ -271,7 +271,48 @@ const USER_NAME = `${FAKE_MEMBER.firstname} ${FAKE_MEMBER.lastname}`
 
 const MAX_HOURS_PER_DAY = 10 // realista; um dia nunca pode ter mais de 24h
 
-/** Gera time entries realistas: 90 dias atrás até hoje, só dias úteis, 7h–18h.
+/** Collects unique calendar weekdays covering both the analytics default window and the rolling 90-day window. */
+function collectSeedWeekdays(today: Date): Date[] {
+  const daysByKey = new Map<string, Date>()
+
+  const addRange = (startDate: Date, endDate: Date): void => {
+    const cursor = new Date(
+      startDate.getFullYear(),
+      startDate.getMonth(),
+      startDate.getDate(),
+    )
+    const endMs = new Date(
+      endDate.getFullYear(),
+      endDate.getMonth(),
+      endDate.getDate(),
+    ).getTime()
+
+    while (cursor.getTime() <= endMs) {
+      const dayOfWeek = cursor.getDay()
+
+      if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+        const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`
+        if (!daysByKey.has(key)) daysByKey.set(key, new Date(cursor))
+      }
+
+      cursor.setDate(cursor.getDate() + 1)
+    }
+  }
+
+  addRange(new Date(2026, 7, 1), new Date(2026, 9, 31))
+
+  const rollingStart = new Date(today)
+  rollingStart.setDate(rollingStart.getDate() - 89)
+  const rollingEnd = new Date(today)
+  rollingEnd.setDate(rollingEnd.getDate() - 1)
+  addRange(rollingStart, rollingEnd)
+
+  return Array.from(daysByKey.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, date]) => date)
+}
+
+/** Gera time entries realistas cobrindo janela fixa e últimos 90 dias, só dias úteis, 7h–18h.
  * Garante: por dia, soma de timeSpent <= MAX_HOURS_PER_DAY (e sempre <= 24h). */
 function buildTimeEntries(): TimeEntryDTO[] {
   const entries: TimeEntryDTO[] = []
@@ -279,15 +320,10 @@ function buildTimeEntries(): TimeEntryDTO[] {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  const totalDays = 90
+  const dates = collectSeedWeekdays(today)
   let entryId = 1
 
-  for (let d = 0; d < totalDays - 1; d++) {
-    const date = new Date(today)
-    date.setDate(date.getDate() - (totalDays - 1 - d))
-    const dayOfWeek = date.getDay()
-    if (dayOfWeek === 0 || dayOfWeek === 6) continue
-
+  for (const date of dates) {
     const roll = rng()
     let hoursThatDay: number
     if (roll < 0.05) hoursThatDay = 0

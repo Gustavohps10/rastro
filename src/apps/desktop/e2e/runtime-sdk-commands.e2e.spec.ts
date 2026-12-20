@@ -125,6 +125,14 @@ test('addon SDK grava no workspace explícito e reutiliza operação após reloa
     (candidate) => candidate.name === 'WORKSPACE ISOLADO',
   )
   if (!isolatedWorkspace) throw new Error('SDK_ISOLATED_WORKSPACE_NOT_FOUND')
+
+  const switched = await page.evaluate(
+    (workspaceId) =>
+      window.api.localSync.request({ action: 'status', workspaceId }),
+    isolatedWorkspace.id,
+  )
+  expect(switched.ok).toBe(true)
+
   const isolated = await page.evaluate(
     (scope) =>
       window.api.localRuntime.request({

@@ -359,6 +359,9 @@ export class AddonsHandler implements HandlerBase<AddonsHandler> {
   private async ensureAddonActive(addonId?: string): Promise<void> {
     if (!addonId || !this.addonLoader || !this.addonsFacade) return
     if (this.addonLoader.hasActiveAddon(addonId)) return
+    const activatedFromPending =
+      await this.addonLoader.ensureAddonActivated(addonId)
+    if (activatedFromPending) return
     const installedResult = await this.addonsFacade.getInstalledById(addonId)
     if (installedResult.isSuccess() && installedResult.success.path) {
       await this.addonLoader.loadAndActivateFromDisk(

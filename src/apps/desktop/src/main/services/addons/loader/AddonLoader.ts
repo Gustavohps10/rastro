@@ -448,6 +448,8 @@ export class AddonLoader implements IAddonReloader {
   private readonly ownershipValidator: CoreAddonScopeOwnershipValidator
   private readonly failedAddons = new Map<string, AddonLoadFailureViewModel>()
   private loadFailuresRevision = 0
+  private readonly pendingBootAddons = new Map<string, string>()
+  private backgroundLoadPromise: Promise<void> | null = null
 
   constructor(
     private credentialsVault: ICredentialsVault & IConnectionCredentialsVault,
@@ -2464,6 +2466,143 @@ export class AddonLoader implements IAddonReloader {
           errMessage,
         )
       }
+    }
+  }
+
+  public getConfiguredActiveThemeAddonId(): string | null {
+    if (this.activeThemeId === null) return null
+    const prefix = this.activeThemeId.split(':')[0]
+    if (!prefix) return null
+    return prefix
+  }
+
+  public registerPendingBootAddons(
+    addons: Array<{ id: string; path: string }>,
+  ): void {
+    for (const addon of addons) {
+      if (!addon.id || !addon.path) continue
+      if (this.hasActiveAddon(addon.id)) continue
+      this.pendingBootAddons.set(addon.id, addon.path)
+    }
+  }
+
+  public async ensureAddonActivated(addonId: string): Promise<boolean> {
+    if (!addonId) return false
+    if (this.hasActiveAddon(addonId)) return true
+
+    const inFlight = this.loadingAddons.get(addonId)
+    if (inFlight !== undefined) {
+      return await inFlight
+    }
+
+    const pendingPath = this.pendingBootAddons.get(addonId)
+    if (pendingPath === undefined) return false
+
+    this.pendingBootAddons.delete(addonId)
+    return await this.loadAndActivateFromDisk(addonId, pendingPath)
+  }
+
+  public async loadInstalledAddonsInBackground(
+    addons: Array<{ id: string; path: string }>,
+    priorityAddonIds: readonly string[],
+    onAddonLoaded?: (addonId: string, loaded: boolean) => void,
+  ): Promise<void> {
+    if (this.backgroundLoadPromise !== null) {
+      return await this.backgroundLoadPromise
+    }
+
+    this.registerPendingBootAddons(addons)
+
+    const priorityOrder = new Map<string, number>()
+    for (let i = 0; i < priorityAddonIds.length; i += 1) {
+      const id = priorityAddonIds[i]
+      if (!priorityOrder.has(id)) priorityOrder.set(id, i)
+    }
+
+    const prioritized: Array<{ id: string; path: string }> = []
+    const deferred: Array<{ id: string; path: string }> = []
+
+    for (const addon of addons) {
+      if (!addon.id || !addon.path) continue
+
+      if (priorityOrder.has(addon.id)) {
+        prioritized.push(addon)
+        continue
+      }
+
+      deferred.push(addon)
+    }
+
+    prioritized.sort(
+      (a, b) => (priorityOrder.get(a.id) ?? 0) - (priorityOrder.get(b.id) ?? 0),
+    )
+
+    const ordered = [...prioritized, ...deferred]
+
+    const run = async (): Promise<void> => {
+      for (const addon of ordered) {
+        if (this.hasActiveAddon(addon.id)) {
+          this.pendingBootAddons.delete(addon.id)
+          continue
+        }
+
+        let loaded = false
+        try {
+          this.pendingBootAddons.delete(addon.id)
+          loaded = await this.loadAndActivateFromDisk(addon.id, addon.path)
+        } catch (err) {
+          let errMessage = String(err)
+          if (err instanceof Error) {
+            errMessage = err.message
+          }
+          console.error(
+            `❌ [AddonLoader] Falha ao inicializar addon instalado "${addon.id}":`,
+            errMessage,
+          )
+        }
+
+        if (loaded && this.activeThemeId !== null) {
+          const activeTheme = this.getActiveTheme()
+          const matchesAddon =
+            activeTheme !== null &&
+            (activeTheme.id === addon.id ||
+              activeTheme.id.startsWith(`${addon.id}:`) ||
+              this.activeThemeId === addon.id)
+
+          if (matchesAddon) {
+            this.broadcastActiveThemeChanged(activeTheme)
+          }
+        }
+
+        if (onAddonLoaded) {
+          onAddonLoaded(addon.id, loaded)
+        }
+
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve)
+        })
+      }
+    }
+
+    this.backgroundLoadPromise = run().finally(() => {
+      this.backgroundLoadPromise = null
+    })
+
+    return await this.backgroundLoadPromise
+  }
+
+  private broadcastActiveThemeChanged(activeTheme: AddonTheme | null): void {
+    try {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('addons:theme-changed', activeTheme)
+        }
+      }
+    } catch (err) {
+      console.error(
+        '❌ [AddonLoader] Erro ao enviar IPC de theme-changed:',
+        err,
+      )
     }
   }
 

@@ -32,6 +32,62 @@
       "types": "./dist/pages/index.d.ts",
       "import": "./dist/pages/index.js"
     },
+    "./pages/activities": {
+      "types": "./dist/pages/activities/index.d.ts",
+      "import": "./dist/pages/activities/index.js"
+    },
+    "./pages/addon-view": {
+      "types": "./dist/pages/addon-view/index.d.ts",
+      "import": "./dist/pages/addon-view/index.js"
+    },
+    "./pages/analytics": {
+      "types": "./dist/pages/analytics/index.d.ts",
+      "import": "./dist/pages/analytics/index.js"
+    },
+    "./pages/code-review": {
+      "types": "./dist/pages/code-review/index.d.ts",
+      "import": "./dist/pages/code-review/index.js"
+    },
+    "./pages/error": {
+      "types": "./dist/pages/error.d.ts",
+      "import": "./dist/pages/error.js"
+    },
+    "./pages/metrics": {
+      "types": "./dist/pages/metrics.d.ts",
+      "import": "./dist/pages/metrics.js"
+    },
+    "./pages/monitoring": {
+      "types": "./dist/pages/monitoring/index.d.ts",
+      "import": "./dist/pages/monitoring/index.js"
+    },
+    "./pages/not-found": {
+      "types": "./dist/pages/not-found.d.ts",
+      "import": "./dist/pages/not-found.js"
+    },
+    "./pages/notes": {
+      "types": "./dist/pages/notes.d.ts",
+      "import": "./dist/pages/notes.js"
+    },
+    "./pages/punch": {
+      "types": "./dist/pages/punch/index.d.ts",
+      "import": "./dist/pages/punch/index.js"
+    },
+    "./pages/time-entries": {
+      "types": "./dist/pages/time-entries/index.d.ts",
+      "import": "./dist/pages/time-entries/index.js"
+    },
+    "./pages/widgets": {
+      "types": "./dist/pages/widgets/index.d.ts",
+      "import": "./dist/pages/widgets/index.js"
+    },
+    "./pages/workspace-entry": {
+      "types": "./dist/pages/workspace-entry.d.ts",
+      "import": "./dist/pages/workspace-entry.js"
+    },
+    "./pages/workspace-settings": {
+      "types": "./dist/pages/workspace-settings.d.ts",
+      "import": "./dist/pages/workspace-settings.js"
+    },
     "./providers": {
       "types": "./dist/providers/index.d.ts",
       "import": "./dist/providers/index.js"

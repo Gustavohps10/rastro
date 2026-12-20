@@ -81,6 +81,19 @@ export default defineConfig({
       sourcemap: false,
       rollupOptions: {
         input: resolve(__dirname, 'src/renderer/index.html'),
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/@xyflow/')) return 'vendor-xyflow'
+            if (
+              id.includes('node_modules/recharts') ||
+              id.includes('node_modules/d3-')
+            )
+              return 'vendor-charts'
+            if (id.includes('node_modules/@tanstack/')) return 'vendor-tanstack'
+            if (id.includes('node_modules/@dnd-kit/')) return 'vendor-dnd'
+            return undefined
+          },
+        },
         onwarn(warning, warn) {
           if (warning.code === 'INVALID_ANNOTATION') return
 

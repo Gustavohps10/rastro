@@ -1038,4 +1038,49 @@ describe('DataSourceResolver reaproveita a instância do addon por conexão', ()
 
     expect(addon.created).toBe(2)
   })
+
+  it('aguarda ativação sob demanda quando o addon ainda está na fila pós-boot', async () => {
+    const created = Workspace.create({ name: 'Lazy Activation WS' })
+    expect(created.isSuccess()).toBe(true)
+    const workspace = created.success
+    workspace.createConnection(
+      'conn-lazy',
+      'redmine-addon',
+      testConnectionProfile(),
+    )
+    connectPrimary(
+      workspace,
+      'conn-lazy',
+      testIdentity('tenant', 'member-lazy'),
+      { apiUrl: 'http://127.0.0.1:1' },
+      'authorization-lazy',
+    )
+
+    const lazyAddon = new CountingAddonDataSource()
+    let activated = false
+
+    const resolver = new DataSourceResolver(
+      new FakeWorkspacesRepository(workspace),
+      new FakeCredentialsVault(),
+      {
+        addonsBasePath: '',
+        addonLoader: {
+          getDataSource: () => (activated ? lazyAddon : undefined),
+          ensureAddonActivated: async (addonId) => {
+            expect(addonId).toBe('redmine-addon')
+            activated = true
+            return true
+          },
+        },
+      },
+      new ElectronHttpClientFactory(
+        EMPTY_HTTP_CONFIG,
+        new NodeFetchTransport(),
+      ),
+    )
+
+    const result = await resolver.getDataSource(workspace.id, 'conn-lazy')
+    expect(result.isSuccess()).toBe(true)
+    expect(lazyAddon.created).toBe(1)
+  })
 })

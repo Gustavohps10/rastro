@@ -10,7 +10,6 @@ import {
   ThemeProvider,
   TooltipProvider,
 } from '@rastrokit/ui/providers'
-import { Toaster } from '@rastrokit/ui/sonner'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v6'
 import { useEffect, useState } from 'react'
@@ -34,8 +33,19 @@ export function AppDesktop() {
   useEffect(() => {
     ipcClient.system
       .getEnvironment()
-      .then(setEnvironment)
-      .catch(() => setEnvironment(defaultEnvironment))
+      .then((next) => {
+        setEnvironment((prev) => {
+          if (
+            prev.isDevelopment === next.isDevelopment &&
+            prev.platform === next.platform &&
+            prev.isTest === next.isTest
+          ) {
+            return prev
+          }
+          return next
+        })
+      })
+      .catch(() => {})
   }, [])
 
   return (
@@ -43,13 +53,12 @@ export function AppDesktop() {
       <AddonToastBridge />
       <EnvironmentProvider environment={environment}>
         <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-          <TooltipProvider>
+          <TooltipProvider delayDuration={200}>
             <SidebarProvider>
               <QueryClientProvider client={queryClient}>
                 <NuqsAdapter>
                   <AddonThemeBridge />
                   <RouterProvider router={router} />
-                  <Toaster richColors position="bottom-right" />
                 </NuqsAdapter>
               </QueryClientProvider>
             </SidebarProvider>

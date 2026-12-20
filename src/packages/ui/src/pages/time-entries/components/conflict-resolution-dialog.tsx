@@ -75,6 +75,14 @@ function formatPeriod(startDate?: string, endDate?: string | null): string {
 }
 
 export function GlobalConflictResolutionDialog() {
+  const isOpen = useConflictModalStore((s) => s.isOpen)
+
+  if (!isOpen) return null
+
+  return <GlobalConflictResolutionDialogContent />
+}
+
+function GlobalConflictResolutionDialogContent() {
   const { isOpen, activeConflictId, closeConflictModal } =
     useConflictModalStore()
   const { conflictedEntries } = useWorkspaceConflicts()

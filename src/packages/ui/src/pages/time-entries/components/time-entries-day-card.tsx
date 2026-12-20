@@ -111,6 +111,12 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
       if (!entry.id) continue
 
       const changes = safeTemp[entry.id]
+      if (changes === undefined && entry.timeStatus !== 'suggestion') {
+        if (getEntryLocalDayKey(entry) !== dayKey) continue
+        list.push(entry)
+        continue
+      }
+
       const merged: SuggestionRow = changes
         ? {
             ...entry,
@@ -119,7 +125,7 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
           }
         : {
             ...entry,
-            isSuggestion: entry.timeStatus === 'suggestion',
+            isSuggestion: true,
           }
 
       if (getEntryLocalDayKey(merged) !== dayKey) continue

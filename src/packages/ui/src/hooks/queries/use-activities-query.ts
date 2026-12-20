@@ -98,8 +98,29 @@ export function useActivitiesQuery(
     }
 
     const query = selector ? db.metadata.find({ selector }) : db.metadata.find()
+    let isFirstEmission = true
     const subscription = query.$.subscribe((docs) => {
       if (!docs) return
+
+      if (isFirstEmission) {
+        isFirstEmission = false
+        const cached =
+          queryClient.getQueryData<ActivitiesQueryPayload>(queryKey)
+        if (
+          cached !== undefined &&
+          docs.every((doc) => {
+            const connId = doc.connectionInstanceId
+            if (connId === undefined) return false
+            const cachedList = cached.activitiesByConnection[connId]
+            return (
+              cachedList !== undefined &&
+              cachedList.length === (doc.activities?.length ?? 0)
+            )
+          })
+        ) {
+          return
+        }
+      }
 
       const plainDocs = docs.map((doc) => doc.toMutableJSON())
       const payload = extractActivitiesPayload(plainDocs)

@@ -122,105 +122,106 @@ export function Analytics() {
 
   if (!vm.isHydrated) return <AnalyticsPageSkeleton />
 
-  const nodeConfig = (
-    <WorkflowNodeConfigDialog
-      queryExecution={vm.queryExecution}
-      onQueryExecutionChange={vm.setQueryExecution}
-      open={vm.isAddNodeModalOpen}
-      embedded={vm.inspectedNodeConfig !== undefined}
-      editingNodeId={vm.editingNodeId}
-      activeSpace={vm.activeSpace}
-      selectedAddNodeType={vm.selectedAddNodeType}
-      newNodeLabel={vm.newNodeLabel}
-      newNodeSelectedConnectionId={vm.newNodeSelectedConnectionId}
-      newNodeDatasetId={vm.newNodeDatasetId}
-      nodeSourceDatasets={vm.nodeSourceDatasets}
-      filterOptionsFailures={vm.filterOptionsFailures}
-      isLoadingNodeDatasets={vm.isLoadingNodeDatasets}
-      nodeSelectedColumns={vm.nodeSelectedColumns}
-      newNodeWidgetType={vm.newNodeWidgetType}
-      newNodeColSpan={vm.newNodeColSpan}
-      newNodeRowSpan={vm.newNodeRowSpan}
-      newNodeIcon={vm.newNodeIcon}
-      newNodeSectionId={vm.newNodeSectionId}
-      outputSourceNodeId={vm.outputSourceNodeId}
-      outputCategoryColumn={vm.outputCategoryColumn}
-      outputMetricColumn={vm.outputMetricColumn}
-      outputSecondaryMetricColumn={vm.outputSecondaryMetricColumn}
-      outputHierarchyColumns={vm.outputHierarchyColumns}
-      onSetOutputHierarchyColumns={vm.setOutputHierarchyColumns}
-      outputStackColumn={vm.outputStackColumn}
-      outputReferenceLineMode={vm.outputReferenceLineMode}
-      outputReferenceLineTarget={vm.outputReferenceLineTarget}
-      outputSubtitle={vm.outputSubtitle}
-      outputCategoryLabel={vm.outputCategoryLabel}
-      outputMetricLabel={vm.outputMetricLabel}
-      outputSecondaryMetricLabel={vm.outputSecondaryMetricLabel}
-      outputShowAllRows={vm.outputShowAllRows}
-      outputMaxRows={vm.outputMaxRows}
-      outputValueDisplayMode={vm.outputValueDisplayMode}
-      outputTooltipEnabled={vm.outputTooltipEnabled}
-      outputTooltipFields={vm.outputTooltipFields}
-      connectionDisplayOptions={vm.connectionDisplayOptions}
-      upstreamAvailableColumns={vm.upstreamAvailableColumns}
-      transformPreviewError={vm.previewError}
-      transformPreviewDetails={vm.previewDetails}
-      transformPreviewBeforePayload={vm.transformPreviewBeforePayload}
-      transformPreviewAfterPayload={vm.transformPreviewAfterPayload}
-      transformInputSources={vm.transformInputSources}
-      txUpstreamNodeId={vm.txUpstreamNodeId}
-      txTransformInputs={vm.txTransformInputs}
-      sqlQueryText={vm.sqlQueryText}
-      nodeFilterValues={vm.newNodeFilterValues}
-      nodeFilterBindings={vm.newNodeFilterBindings}
-      resolvedCrossSourceValues={vm.resolvedCrossSourceValues}
-      dynamicFilterOptions={vm.dynamicFilterOptions}
-      globalStartDate={vm.startDate}
-      globalEndDate={vm.endDate}
-      nodeCustomDateRange={vm.newNodeCustomDateRange}
-      onSetNodeCustomDateRange={vm.setNewNodeCustomDateRange}
-      onSetNodeFilterValue={vm.handleSetNodeFilterValue}
-      onSetNodeFilterBindings={vm.setNewNodeFilterBindings}
-      onOpenChange={(isOpen) => {
-        vm.setIsAddNodeModalOpen(isOpen)
+  const nodeConfig =
+    vm.isAddNodeModalOpen || vm.inspectedNodeConfig !== undefined ? (
+      <WorkflowNodeConfigDialog
+        queryExecution={vm.queryExecution}
+        onQueryExecutionChange={vm.setQueryExecution}
+        open={vm.isAddNodeModalOpen}
+        embedded={vm.inspectedNodeConfig !== undefined}
+        editingNodeId={vm.editingNodeId}
+        activeSpace={vm.activeSpace}
+        selectedAddNodeType={vm.selectedAddNodeType}
+        newNodeLabel={vm.newNodeLabel}
+        newNodeSelectedConnectionId={vm.newNodeSelectedConnectionId}
+        newNodeDatasetId={vm.newNodeDatasetId}
+        nodeSourceDatasets={vm.nodeSourceDatasets}
+        filterOptionsFailures={vm.filterOptionsFailures}
+        isLoadingNodeDatasets={vm.isLoadingNodeDatasets}
+        nodeSelectedColumns={vm.nodeSelectedColumns}
+        newNodeWidgetType={vm.newNodeWidgetType}
+        newNodeColSpan={vm.newNodeColSpan}
+        newNodeRowSpan={vm.newNodeRowSpan}
+        newNodeIcon={vm.newNodeIcon}
+        newNodeSectionId={vm.newNodeSectionId}
+        outputSourceNodeId={vm.outputSourceNodeId}
+        outputCategoryColumn={vm.outputCategoryColumn}
+        outputMetricColumn={vm.outputMetricColumn}
+        outputSecondaryMetricColumn={vm.outputSecondaryMetricColumn}
+        outputHierarchyColumns={vm.outputHierarchyColumns}
+        onSetOutputHierarchyColumns={vm.setOutputHierarchyColumns}
+        outputStackColumn={vm.outputStackColumn}
+        outputReferenceLineMode={vm.outputReferenceLineMode}
+        outputReferenceLineTarget={vm.outputReferenceLineTarget}
+        outputSubtitle={vm.outputSubtitle}
+        outputCategoryLabel={vm.outputCategoryLabel}
+        outputMetricLabel={vm.outputMetricLabel}
+        outputSecondaryMetricLabel={vm.outputSecondaryMetricLabel}
+        outputShowAllRows={vm.outputShowAllRows}
+        outputMaxRows={vm.outputMaxRows}
+        outputValueDisplayMode={vm.outputValueDisplayMode}
+        outputTooltipEnabled={vm.outputTooltipEnabled}
+        outputTooltipFields={vm.outputTooltipFields}
+        connectionDisplayOptions={vm.connectionDisplayOptions}
+        upstreamAvailableColumns={vm.upstreamAvailableColumns}
+        transformPreviewError={vm.previewError}
+        transformPreviewDetails={vm.previewDetails}
+        transformPreviewBeforePayload={vm.transformPreviewBeforePayload}
+        transformPreviewAfterPayload={vm.transformPreviewAfterPayload}
+        transformInputSources={vm.transformInputSources}
+        txUpstreamNodeId={vm.txUpstreamNodeId}
+        txTransformInputs={vm.txTransformInputs}
+        sqlQueryText={vm.sqlQueryText}
+        nodeFilterValues={vm.newNodeFilterValues}
+        nodeFilterBindings={vm.newNodeFilterBindings}
+        resolvedCrossSourceValues={vm.resolvedCrossSourceValues}
+        dynamicFilterOptions={vm.dynamicFilterOptions}
+        globalStartDate={vm.startDate}
+        globalEndDate={vm.endDate}
+        nodeCustomDateRange={vm.newNodeCustomDateRange}
+        onSetNodeCustomDateRange={vm.setNewNodeCustomDateRange}
+        onSetNodeFilterValue={vm.handleSetNodeFilterValue}
+        onSetNodeFilterBindings={vm.setNewNodeFilterBindings}
+        onOpenChange={(isOpen) => {
+          vm.setIsAddNodeModalOpen(isOpen)
 
-        if (!isOpen) vm.setEditingNodeId(null)
-      }}
-      onChangeNodeLabel={vm.setNewNodeLabel}
-      onSelectConnectionId={vm.setNewNodeSelectedConnectionId}
-      onSelectDatasetId={vm.handleSelectDatasetId}
-      onToggleSelectedColumn={vm.handleToggleNodeSelectedColumn}
-      onSelectAllColumns={vm.handleSelectAllNodeColumns}
-      onClearAllColumns={vm.handleClearAllNodeColumns}
-      onSelectWidgetType={vm.setNewNodeWidgetType}
-      onSelectColSpan={vm.setNewNodeColSpan}
-      onSelectRowSpan={vm.setNewNodeRowSpan}
-      onSelectIcon={vm.setNewNodeIcon}
-      onSelectSectionId={vm.setNewNodeSectionId}
-      onSetOutputSourceNodeId={vm.setOutputSourceNodeId}
-      onSetOutputCategoryColumn={vm.setOutputCategoryColumn}
-      onSetOutputMetricColumn={vm.setOutputMetricColumn}
-      onSetOutputSecondaryMetricColumn={vm.setOutputSecondaryMetricColumn}
-      onSetOutputStackColumn={vm.setOutputStackColumn}
-      onSetOutputReferenceLineMode={vm.setOutputReferenceLineMode}
-      onSetOutputReferenceLineTarget={vm.setOutputReferenceLineTarget}
-      onSetOutputSubtitle={vm.setOutputSubtitle}
-      onSetOutputCategoryLabel={vm.setOutputCategoryLabel}
-      onSetOutputMetricLabel={vm.setOutputMetricLabel}
-      onSetOutputSecondaryMetricLabel={vm.setOutputSecondaryMetricLabel}
-      onSetOutputShowAllRows={vm.setOutputShowAllRows}
-      onSetOutputMaxRows={vm.setOutputMaxRows}
-      onSetOutputValueDisplayMode={vm.setOutputValueDisplayMode}
-      onSetOutputTooltipEnabled={vm.setOutputTooltipEnabled}
-      onSetOutputTooltipFields={vm.setOutputTooltipFields}
-      onSetTxUpstreamNodeId={vm.setTxUpstreamNodeId}
-      onSetTxTransformInputs={vm.setTxTransformInputs}
-      onSetSqlQueryText={vm.setSqlQueryText}
-      onSaveEditedNode={vm.handleSaveEditedNode}
-      onAddWorkflowNode={vm.handleAddWorkflowNode}
-      resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
-    />
-  )
+          if (!isOpen) vm.setEditingNodeId(null)
+        }}
+        onChangeNodeLabel={vm.setNewNodeLabel}
+        onSelectConnectionId={vm.setNewNodeSelectedConnectionId}
+        onSelectDatasetId={vm.handleSelectDatasetId}
+        onToggleSelectedColumn={vm.handleToggleNodeSelectedColumn}
+        onSelectAllColumns={vm.handleSelectAllNodeColumns}
+        onClearAllColumns={vm.handleClearAllNodeColumns}
+        onSelectWidgetType={vm.setNewNodeWidgetType}
+        onSelectColSpan={vm.setNewNodeColSpan}
+        onSelectRowSpan={vm.setNewNodeRowSpan}
+        onSelectIcon={vm.setNewNodeIcon}
+        onSelectSectionId={vm.setNewNodeSectionId}
+        onSetOutputSourceNodeId={vm.setOutputSourceNodeId}
+        onSetOutputCategoryColumn={vm.setOutputCategoryColumn}
+        onSetOutputMetricColumn={vm.setOutputMetricColumn}
+        onSetOutputSecondaryMetricColumn={vm.setOutputSecondaryMetricColumn}
+        onSetOutputStackColumn={vm.setOutputStackColumn}
+        onSetOutputReferenceLineMode={vm.setOutputReferenceLineMode}
+        onSetOutputReferenceLineTarget={vm.setOutputReferenceLineTarget}
+        onSetOutputSubtitle={vm.setOutputSubtitle}
+        onSetOutputCategoryLabel={vm.setOutputCategoryLabel}
+        onSetOutputMetricLabel={vm.setOutputMetricLabel}
+        onSetOutputSecondaryMetricLabel={vm.setOutputSecondaryMetricLabel}
+        onSetOutputShowAllRows={vm.setOutputShowAllRows}
+        onSetOutputMaxRows={vm.setOutputMaxRows}
+        onSetOutputValueDisplayMode={vm.setOutputValueDisplayMode}
+        onSetOutputTooltipEnabled={vm.setOutputTooltipEnabled}
+        onSetOutputTooltipFields={vm.setOutputTooltipFields}
+        onSetTxUpstreamNodeId={vm.setTxUpstreamNodeId}
+        onSetTxTransformInputs={vm.setTxTransformInputs}
+        onSetSqlQueryText={vm.setSqlQueryText}
+        onSaveEditedNode={vm.handleSaveEditedNode}
+        onAddWorkflowNode={vm.handleAddWorkflowNode}
+        resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
+      />
+    ) : null
 
   function closeNodeEditor() {
     vm.setIsAddNodeModalOpen(false)
@@ -441,52 +442,58 @@ export function Analytics() {
         />
       )}
 
-      <NodeInspectionDialog
-        batch={vm.inspectedBatch}
-        canLoadNextBatch={vm.canLoadNextBatch}
-        isLoadingBatch={vm.inspectedSourceLoading}
-        sourceError={vm.inspectedSourceError}
-        onSelectPage={vm.handleSelectInspectionPage}
-        onChangePageSize={vm.handleChangeInspectionPageSize}
-        inspectedNodeConfig={vm.inspectedNodeConfig}
-        inspectedNodeLineageChain={vm.inspectedNodeLineageChain}
-        inspectedNodeResolvedData={vm.inspectedNodeResolvedData}
-        startDate={vm.startDate}
-        endDate={vm.endDate}
-        nodeModalSearch={vm.nodeModalSearch}
-        onSearchChange={vm.setNodeModalSearch}
-        onSelectNodeId={(nodeId) => {
-          if (nodeId === vm.inspectedNodeConfig?.id) return
-          closeNodeEditor()
-          vm.setInspectedNodeId(nodeId)
-        }}
-        onEditNode={vm.handleOpenEditNode}
-        onLeaveEditor={closeNodeEditor}
-        isEditing={
-          vm.editingNodeId !== null &&
-          vm.editingNodeId === vm.inspectedNodeConfig?.id
-        }
-        editor={nodeConfig}
-        chart={inspectedChart}
-        resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
-      />
+      {vm.inspectedNodeConfig !== undefined && (
+        <NodeInspectionDialog
+          batch={vm.inspectedBatch}
+          canLoadNextBatch={vm.canLoadNextBatch}
+          isLoadingBatch={vm.inspectedSourceLoading}
+          sourceError={vm.inspectedSourceError}
+          onSelectPage={vm.handleSelectInspectionPage}
+          onChangePageSize={vm.handleChangeInspectionPageSize}
+          inspectedNodeConfig={vm.inspectedNodeConfig}
+          inspectedNodeLineageChain={vm.inspectedNodeLineageChain}
+          inspectedNodeResolvedData={vm.inspectedNodeResolvedData}
+          startDate={vm.startDate}
+          endDate={vm.endDate}
+          nodeModalSearch={vm.nodeModalSearch}
+          onSearchChange={vm.setNodeModalSearch}
+          onSelectNodeId={(nodeId) => {
+            if (nodeId === vm.inspectedNodeConfig?.id) return
+            closeNodeEditor()
+            vm.setInspectedNodeId(nodeId)
+          }}
+          onEditNode={vm.handleOpenEditNode}
+          onLeaveEditor={closeNodeEditor}
+          isEditing={
+            vm.editingNodeId !== null &&
+            vm.editingNodeId === vm.inspectedNodeConfig?.id
+          }
+          editor={nodeConfig}
+          chart={inspectedChart}
+          resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
+        />
+      )}
 
-      <DrillDownDialog
-        drillDown={vm.drillDown}
-        onClose={() => vm.setDrillDown(null)}
-      />
+      {vm.drillDown !== null && (
+        <DrillDownDialog
+          drillDown={vm.drillDown}
+          onClose={() => vm.setDrillDown(null)}
+        />
+      )}
 
-      <CreateSpaceDialog
-        open={vm.isNewSpaceModalOpen}
-        newSpaceTitle={vm.newSpaceTitle}
-        newSpaceSubtitle={vm.newSpaceSubtitle}
-        newSpaceWidgets={vm.newSpaceWidgets}
-        onOpenChange={vm.setIsNewSpaceModalOpen}
-        onChangeTitle={vm.setNewSpaceTitle}
-        onChangeSubtitle={vm.setNewSpaceSubtitle}
-        onToggleWidget={vm.handleToggleNewSpaceWidget}
-        onCreateSpace={vm.handleCreateNewSpace}
-      />
+      {vm.isNewSpaceModalOpen && (
+        <CreateSpaceDialog
+          open={vm.isNewSpaceModalOpen}
+          newSpaceTitle={vm.newSpaceTitle}
+          newSpaceSubtitle={vm.newSpaceSubtitle}
+          newSpaceWidgets={vm.newSpaceWidgets}
+          onOpenChange={vm.setIsNewSpaceModalOpen}
+          onChangeTitle={vm.setNewSpaceTitle}
+          onChangeSubtitle={vm.setNewSpaceSubtitle}
+          onToggleWidget={vm.handleToggleNewSpaceWidget}
+          onCreateSpace={vm.handleCreateNewSpace}
+        />
+      )}
 
       <AlertDialog
         open={vm.pendingRemoveNode !== undefined}

@@ -157,7 +157,30 @@ export function useTimeEntriesQuery({
       sort: [{ startDate: 'desc' }],
     })
 
+    let isFirstEmission = true
     const subscription = rxQuery.$.subscribe((docs) => {
+      if (isFirstEmission) {
+        isFirstEmission = false
+        const cached =
+          queryClient.getQueryData<SyncTimeEntryRxDBDTO[]>(queryKey)
+        if (
+          cached !== undefined &&
+          cached.length === docs.length &&
+          docs.every((doc, idx) => {
+            const prev = cached[idx]
+            return (
+              prev !== undefined &&
+              doc.primary === prev.id &&
+              doc.updatedAt === prev.updatedAt &&
+              doc.syncStatus === prev.syncStatus &&
+              doc.timeStatus === prev.timeStatus
+            )
+          })
+        ) {
+          return
+        }
+      }
+
       const data = docs.map((doc) => doc.toMutableJSON())
       queryClient.setQueryData(queryKey, data)
     })

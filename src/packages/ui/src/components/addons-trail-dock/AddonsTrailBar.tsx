@@ -468,28 +468,32 @@ export function AddonsTrailBar({
         </div>
 
         {/* Sidebar 1: Local Database & Sync */}
-        <AddonsDiagnosticsDrawer
-          open={dbDrawerOpen}
-          onOpenChange={setDbDrawerOpen}
-        />
+        {dbDrawerOpen && (
+          <AddonsDiagnosticsDrawer
+            open={dbDrawerOpen}
+            onOpenChange={setDbDrawerOpen}
+          />
+        )}
 
         {/* Sidebar 2: Diagnóstico de Addons */}
-        <AddonFailuresDrawer
-          open={addonsDrawerOpen}
-          onOpenChange={setAddonsDrawerOpen}
-          focusedAddonId={focusedFailureAddonId}
-          failures={failures}
-          isServiceError={isFailureServiceError}
-          serviceErrorMessage={failureServiceErrorMessage}
-          reloadingAddonId={reloadingAddonId}
-          isReloadingAll={isReloadingAll}
-          onReloadAddon={handleReloadAddon}
-          onReloadAll={handleReloadAll}
-          onExploreAddons={() => {
-            setAddonsDrawerOpen(false)
-            openAddonsModal('browse')
-          }}
-        />
+        {addonsDrawerOpen && (
+          <AddonFailuresDrawer
+            open={addonsDrawerOpen}
+            onOpenChange={setAddonsDrawerOpen}
+            focusedAddonId={focusedFailureAddonId}
+            failures={failures}
+            isServiceError={isFailureServiceError}
+            serviceErrorMessage={failureServiceErrorMessage}
+            reloadingAddonId={reloadingAddonId}
+            isReloadingAll={isReloadingAll}
+            onReloadAddon={handleReloadAddon}
+            onReloadAll={handleReloadAll}
+            onExploreAddons={() => {
+              setAddonsDrawerOpen(false)
+              openAddonsModal('browse')
+            }}
+          />
+        )}
       </aside>
     </TooltipProvider>
   )

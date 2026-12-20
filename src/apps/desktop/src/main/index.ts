@@ -914,27 +914,50 @@ if (gotTheLock) {
       }
 
       if (process.env.NODE_ENV !== 'test') {
-        const refreshedLicense = await licensingFacade.refreshLicense()
-        if (refreshedLicense.isFailure())
-          console.warn(
-            '[Licensing] Renovação pendente:',
-            refreshedLicense.failure.messageKey,
-          )
+        void licensingFacade
+          .refreshLicense()
+          .then((refreshedLicense) => {
+            if (refreshedLicense.isFailure()) {
+              console.warn(
+                '[Licensing] Renovação pendente:',
+                refreshedLicense.failure.messageKey,
+              )
+              bootJournal.recordPhase(
+                'boot:license_refresh_done',
+                'warn',
+                `License refresh deferred: ${refreshedLicense.failure.messageKey}`,
+              )
+              return
+            }
+
+            bootJournal.recordPhase(
+              'boot:license_refresh_done',
+              'info',
+              'License refresh completed in background',
+            )
+          })
+          .catch((err: Error) => {
+            console.warn('[Licensing] Renovação pendente:', err.message)
+            bootJournal.recordPhase(
+              'boot:license_refresh_done',
+              'warn',
+              `License refresh failed: ${err.message}`,
+            )
+          })
       }
 
+      const addonsFacade =
+        serviceProvider.resolve<IAddonsFacade>('addonsFacade')
+      let pendingInstalledAddons: Array<{ id: string; path: string }> = []
       try {
-        const addonsFacade =
-          serviceProvider.resolve<IAddonsFacade>('addonsFacade')
         const installedResult = await addonsFacade.listInstalled()
         if (installedResult.isSuccess() && installedResult.success.length > 0) {
-          await addonLoader.loadInstalledAddons(installedResult.success)
-          console.log(
-            `🧩 [Rastro Core] ${installedResult.success.length} addon(s) instalado(s) carregado(s) no boot.`,
-          )
+          pendingInstalledAddons = installedResult.success
+          addonLoader.registerPendingBootAddons(pendingInstalledAddons)
         }
       } catch (err) {
         console.error(
-          '❌ [Rastro Core] Erro ao carregar addons instalados no boot:',
+          '❌ [Rastro Core] Erro ao listar addons instalados no boot:',
           err,
         )
       }
@@ -1085,13 +1108,11 @@ if (gotTheLock) {
       })
 
       if (is.dev) {
-        try {
-          await installExtension(REACT_DEVELOPER_TOOLS, {
-            loadExtensionOptions: { allowFileAccess: true },
-          })
-        } catch (err) {
+        void installExtension(REACT_DEVELOPER_TOOLS, {
+          loadExtensionOptions: { allowFileAccess: true },
+        }).catch((err) => {
           console.error('❌ Erro ao instalar a extensão React DevTools:', err)
-        }
+        })
       }
 
       const getTargetWorkspaceId = async (): Promise<string | undefined> => {
@@ -1117,47 +1138,113 @@ if (gotTheLock) {
         },
       )
       if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        await runtimeWindow.loadURL(
+        void runtimeWindow.loadURL(
           `${process.env['ELECTRON_RENDERER_URL']}#/runtime`,
         )
       }
       if (!is.dev || !process.env['ELECTRON_RENDERER_URL']) {
-        await runtimeWindow.loadFile(
-          join(__dirname, '../renderer/index.html'),
-          {
-            hash: '/runtime',
-          },
-        )
+        void runtimeWindow.loadFile(join(__dirname, '../renderer/index.html'), {
+          hash: '/runtime',
+        })
       }
-      const runtimeReady = await localRuntime.whenReady()
-      if (!runtimeReady) {
-        const failure = localRuntime.getDiagnosticState().lastStartupFailure
-        const stage =
-          failure?.kind === 'explicit'
-            ? 'boot:runtime_failed'
-            : 'boot:runtime_timeout'
-        const level = failure?.kind === 'explicit' ? 'error' : 'warn'
-        const message =
-          failure?.kind === 'explicit'
-            ? `Executor failed during startup: ${failure.messageKey}`
-            : 'Executor did not become ready before startup deadline'
-        console.error(`[LocalRuntime] ${message}`)
-        bootJournal.recordPhase(stage, level, message)
-      }
-      if (runtimeReady) {
+
+      void localRuntime.whenReady().then((runtimeReady) => {
+        if (!runtimeReady) {
+          const failure = localRuntime.getDiagnosticState().lastStartupFailure
+          const stage =
+            failure?.kind === 'explicit'
+              ? 'boot:runtime_failed'
+              : 'boot:runtime_timeout'
+          const level = failure?.kind === 'explicit' ? 'error' : 'warn'
+          const message =
+            failure?.kind === 'explicit'
+              ? `Executor failed during startup: ${failure.messageKey}`
+              : 'Executor did not become ready before startup deadline'
+          console.error(`[LocalRuntime] ${message}`)
+          bootJournal.recordPhase(stage, level, message)
+          return
+        }
+
         bootJournal.recordPhase(
           'boot:runtime_ready',
           'info',
           'Local runtime executor became ready',
         )
-      }
+      })
+
       createWindow()
-      if (
-        process.env.NODE_ENV !== 'test' ||
-        process.env.RASTRO_OPEN_WIDGET_IN_TEST === 'true'
-      ) {
-        const targetWsId = await getTargetWorkspaceId()
-        createSecondaryWindow(targetWsId)
+      bootJournal.recordPhase(
+        'boot:window_created',
+        'info',
+        'Main window created and URL loading started',
+      )
+
+      const startPostWindowStartup = () => {
+        bootJournal.recordPhase(
+          'boot:window_ready_to_show',
+          'info',
+          'Main window ready to show',
+        )
+
+        setImmediate(() => {
+          void (async () => {
+            if (pendingInstalledAddons.length > 0) {
+              bootJournal.recordPhase(
+                'boot:addons_background_start',
+                'info',
+                `Starting background activation for ${pendingInstalledAddons.length} addon(s)`,
+              )
+
+              const priorityAddonIds: string[] = []
+              const themeAddonId = addonLoader.getConfiguredActiveThemeAddonId()
+              if (themeAddonId) priorityAddonIds.push(themeAddonId)
+
+              const targetWsId = await getTargetWorkspaceId()
+              if (targetWsId) {
+                const wsResult = await workspacesRepository.getById(targetWsId)
+                if (wsResult.isSuccess() && wsResult.success) {
+                  for (const conn of wsResult.success.connections) {
+                    if (conn.status === 'connected' && conn.addonId) {
+                      priorityAddonIds.push(conn.addonId)
+                    }
+                  }
+                }
+              }
+
+              await addonLoader.loadInstalledAddonsInBackground(
+                pendingInstalledAddons,
+                priorityAddonIds,
+              )
+
+              for (const win of BrowserWindow.getAllWindows()) {
+                if (!win.isDestroyed()) {
+                  win.webContents.send('addons:installed-changed')
+                }
+              }
+
+              console.log(
+                `🧩 [Rastro Core] ${pendingInstalledAddons.length} addon(s) instalado(s) carregado(s) após abertura.`,
+              )
+              bootJournal.recordPhase(
+                'boot:addons_background_done',
+                'info',
+                `Background activation completed for ${pendingInstalledAddons.length} addon(s)`,
+              )
+            }
+
+            if (
+              process.env.NODE_ENV !== 'test' ||
+              process.env.RASTRO_OPEN_WIDGET_IN_TEST === 'true'
+            ) {
+              const targetWsId = await getTargetWorkspaceId()
+              createSecondaryWindow(targetWsId)
+            }
+          })()
+        })
+      }
+
+      if (mainWindow) {
+        mainWindow.once('ready-to-show', startPostWindowStartup)
       }
 
       app.on('activate', () => {

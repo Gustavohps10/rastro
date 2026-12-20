@@ -37,6 +37,8 @@ const EMPTY_DRAFTS: SuggestionRow[] = []
 const EMPTY_EDITING_ROWS: Record<string, boolean> = {}
 const EMPTY_TEMP_DATA: Record<string, Partial<SyncTimeEntryRxDBDTO>> = {}
 const EMPTY_EXPANDED_ROWS: Record<string, boolean> = {}
+const INITIAL_VISIBLE_DAYS = 2
+const REVEAL_DAYS_BATCH = 2
 
 function isShallowEqualRecord<T>(
   prev: Record<string, T> | undefined,
@@ -236,8 +238,26 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
   const [autoOpenTaskRowId, setAutoOpenTaskRowId] = useState<string | null>(
     null,
   )
+  const [revealedDayCount, setRevealedDayCount] = useState(INITIAL_VISIBLE_DAYS)
   const pendingScrollEntryIdRef = useRef<string | null>(null)
   const pendingScrollAutoOpenRef = useRef(false)
+
+  useEffect(() => {
+    if (isLoading || revealedDayCount >= daysInRange.length) return
+
+    if (typeof requestAnimationFrame !== 'function') {
+      setRevealedDayCount(daysInRange.length)
+      return
+    }
+
+    const frameId = requestAnimationFrame(() => {
+      setRevealedDayCount((prev) =>
+        Math.min(daysInRange.length, prev + REVEAL_DAYS_BATCH),
+      )
+    })
+
+    return () => cancelAnimationFrame(frameId)
+  }, [isLoading, revealedDayCount, daysInRange.length])
 
   const pendingDraft = usePendingTimeEntryDraftStore((s) => s.draft)
   const consumePendingDraft = usePendingTimeEntryDraftStore(
@@ -265,6 +285,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       consumed.taskId ? { id: consumed.taskId } : undefined,
       consumed,
     )
+    setRevealedDayCount(daysInRange.length)
     pendingScrollEntryIdRef.current = createdDraftId
   }, [
     pendingDraft,
@@ -593,6 +614,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
       const createdId = handleAddNewEntry(day, parentTask)
       if (!createdId) return
 
+      setRevealedDayCount((prev) => Math.max(prev, daysInRange.length))
       const shouldAutoOpenTask = !parentTask?.id
       pendingScrollEntryIdRef.current = createdId
       pendingScrollAutoOpenRef.current = shouldAutoOpenTask
@@ -602,7 +624,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
         setAutoOpenTaskRowId(createdId)
       }
     },
-    [handleAddNewEntry],
+    [handleAddNewEntry, daysInRange.length],
   )
 
   const baseColumnOptions = useMemo<BaseColumnOptions>(() => {
@@ -830,7 +852,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
         <TimeEntriesSkeleton />
       ) : (
         <div className={cn('flex flex-col gap-6', compact && 'gap-3')}>
-          {daysInRange.map((day) => {
+          {daysInRange.slice(0, revealedDayCount).map((day) => {
             const dayKey = getLocalDayKey(day)
             const dayEntries = entriesByDay[dayKey]
               ? entriesByDay[dayKey]

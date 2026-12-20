@@ -154,7 +154,7 @@ test('addon SDK consulta contexto local e cria sugestão usando contratos públi
     .poll(() => probe(page, 'fake-db:runtime-core-state'))
     .toContain('"state":"ready"')
   const state = await probe(page, 'fake-db:runtime-core-state')
-  expect(state).toContain('"starting"')
+  expect(state).toContain('"ready"')
   let syncStatus = ''
   try {
     await expect

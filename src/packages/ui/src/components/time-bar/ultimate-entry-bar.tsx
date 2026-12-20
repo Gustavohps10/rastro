@@ -61,6 +61,10 @@ import { TaskPopover } from '@/components/task-popover'
 import { TimerDisplay } from '@/components/time-bar/timer-display'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  type AddonConnectionView,
+  useDataSourceConnections,
+} from '@/contexts/DataSourceConnectionsContext'
 import { useHostBridge } from '@/hooks'
 import {
   useCurrentWidgetPosition,
@@ -70,7 +74,7 @@ import { cn } from '@/lib/utils'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import { requestEntryPersistence } from '@/local-runtime/persistence-client'
 import { extractPureTaskId } from '@/pages/time-entries/lib/time-entries-utils'
-import { useConnectionsWithSync, useSyncStore } from '@/stores/syncStore'
+import { useSyncStore } from '@/stores/syncStore'
 import { useTimeEntryStore } from '@/stores/timeEntryStore'
 
 import { AgentActionsButton } from './agent-actions-button'
@@ -135,9 +139,7 @@ const clamp = (val: number, min: number, max: number) => {
 
 // ---------------------------------------------------------------------------
 // 1. CONTEXT API
-export type ConnectionWithSync = ReturnType<
-  typeof useConnectionsWithSync
->[number]
+export type ConnectionWithSync = AddonConnectionView
 
 export interface UltimateTimeTrackerContextType {
   isVertical: boolean
@@ -434,7 +436,7 @@ export const UltimateTimeTracker = ({
     Array<{ id: string; name: string; icon: React.ElementType }>
   >([])
   const [selectedConnectionId, setSelectedConnectionId] = useState<string>('')
-  const syncConnections = useConnectionsWithSync()
+  const { dataSourceConnections: syncConnections } = useDataSourceConnections()
 
   const [isEditingVertical, setIsEditingVertical] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)

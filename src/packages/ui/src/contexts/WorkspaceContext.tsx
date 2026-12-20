@@ -1,7 +1,7 @@
 import { FileData } from '@rastrokit/application'
 import { WorkspaceViewModel } from '@rastrokit/shared/view-models'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, ReactNode, useContext, useEffect } from 'react'
+import { createContext, ReactNode, useContext, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -192,21 +192,35 @@ export const WorkspaceProvider: React.FC<WorkspaceProviderProps> = ({
     onError: () => toast.error('Falha ao remover workspace.'),
   })
 
+  const value = useMemo<WorkspaceContextType>(
+    () => ({
+      workspace,
+      workspaces,
+      isLoading,
+      isLoadingWorkspaces,
+      create,
+      updateIdentity,
+      remove,
+      isCreating,
+      isUpdatingIdentity,
+      isRemoving,
+    }),
+    [
+      workspace,
+      workspaces,
+      isLoading,
+      isLoadingWorkspaces,
+      create,
+      updateIdentity,
+      remove,
+      isCreating,
+      isUpdatingIdentity,
+      isRemoving,
+    ],
+  )
+
   return (
-    <WorkspaceContext.Provider
-      value={{
-        workspace,
-        workspaces,
-        isLoading,
-        isLoadingWorkspaces,
-        create,
-        updateIdentity,
-        remove,
-        isCreating,
-        isUpdatingIdentity,
-        isRemoving,
-      }}
-    >
+    <WorkspaceContext.Provider value={value}>
       {children}
     </WorkspaceContext.Provider>
   )

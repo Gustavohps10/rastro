@@ -2,6 +2,12 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
 export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      staleTime: 30_000,
+    },
+  },
   queryCache: new QueryCache({
     onSettled: (data) => {
       const response = data as ViewModel<unknown>

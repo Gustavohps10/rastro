@@ -30,6 +30,7 @@ import { selectPrimaryAuthorization } from '@/main/utils/selectPrimaryAuthorizat
 export interface IAddonDataSourceLoader {
   getDataSource(dataSourceId: string): IDataSource | undefined
   createOAuthAPI?(dataSourceId: string): IDataSourceOAuthAPI | undefined
+  ensureAddonActivated?(addonId: string): Promise<boolean>
 }
 
 export interface DataSourceResolverOptions {
@@ -251,6 +252,13 @@ export class DataSourceResolver implements IDataSourceResolver {
       )
 
     let oauth: IDataSourceOAuthAPI | undefined = undefined
+    if (
+      this.options.addonLoader?.getDataSource(connection.addonId) ===
+        undefined &&
+      this.options.addonLoader?.ensureAddonActivated
+    ) {
+      await this.options.addonLoader.ensureAddonActivated(connection.addonId)
+    }
     if (this.options.addonLoader?.createOAuthAPI) {
       oauth = this.options.addonLoader.createOAuthAPI(connection.addonId)
     }
@@ -349,6 +357,14 @@ export class DataSourceResolver implements IDataSourceResolver {
     const registeredDs = this.options.addonLoader?.getDataSource(pluginId)
     if (registeredDs) {
       return registeredDs
+    }
+
+    if (this.options.addonLoader?.ensureAddonActivated) {
+      await this.options.addonLoader.ensureAddonActivated(pluginId)
+      const activatedDs = this.options.addonLoader.getDataSource(pluginId)
+      if (activatedDs) {
+        return activatedDs
+      }
     }
 
     const addonPath = resolve(this.options.addonsBasePath, pluginId, 'index.js')

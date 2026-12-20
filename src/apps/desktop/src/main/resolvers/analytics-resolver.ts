@@ -27,6 +27,7 @@ const LOCAL_RXDB_AUTHORIZATION_KEY = 'local-rxdb-v1'
 
 export interface IAddonAnalyticsLoader {
   getAnalytics(addonId: string): IAnalyticsSource | undefined
+  ensureAddonActivated?(addonId: string): Promise<boolean>
 }
 
 interface CachedAnalytics {
@@ -100,7 +101,11 @@ export class AnalyticsResolver implements IAnalyticsResolver {
       if (authorization.isFailure()) continue
 
       const selected = authorization.success
-      const source = this.analyticsLoader.getAnalytics(connection.addonId)
+      let source = this.analyticsLoader.getAnalytics(connection.addonId)
+      if (source === undefined && this.analyticsLoader.ensureAddonActivated) {
+        await this.analyticsLoader.ensureAddonActivated(connection.addonId)
+        source = this.analyticsLoader.getAnalytics(connection.addonId)
+      }
       if (source === undefined) continue
       if (selected.credentialReferenceId === undefined) continue
 
@@ -234,7 +239,11 @@ export class AnalyticsResolver implements IAnalyticsResolver {
     const authorization = selectPrimaryAuthorization(connection)
     if (authorization.isFailure()) return authorization.forwardFailure()
     const selected = authorization.success
-    const source = this.analyticsLoader.getAnalytics(connection.addonId)
+    let source = this.analyticsLoader.getAnalytics(connection.addonId)
+    if (source === undefined && this.analyticsLoader.ensureAddonActivated) {
+      await this.analyticsLoader.ensureAddonActivated(connection.addonId)
+      source = this.analyticsLoader.getAnalytics(connection.addonId)
+    }
 
     if (source === undefined) {
       this.cache.delete(cacheKey)

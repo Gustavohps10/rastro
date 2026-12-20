@@ -742,6 +742,7 @@ export async function fetchPeriodSummaryData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<{
   totalHours: number
   overtimeHours: number
@@ -759,7 +760,8 @@ export async function fetchPeriodSummaryData(
     }
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchPeriodSummaryData — processing entries:',
@@ -814,6 +816,7 @@ export async function fetchTimelineData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<{
   timelineData: { date: string; day: string; dailyHours: number }[]
   overtimeData: {
@@ -834,7 +837,8 @@ export async function fetchTimelineData(
   if (!db?.timeEntries || (scope && isNoneScope(scope))) return empty
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchTimelineData — Found',
@@ -896,11 +900,13 @@ export async function fetchAvgHoursData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<{ day: string; averageHours: number }[]> {
   if (!db?.timeEntries || (scope && isNoneScope(scope))) return []
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchAvgHoursData — Found',
@@ -954,11 +960,13 @@ export async function fetchHeatmapData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<Record<string, Record<string, number>>> {
   if (!db?.timeEntries || (scope && isNoneScope(scope))) return {}
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchHeatmapData — Found',
@@ -1010,11 +1018,13 @@ export async function fetchActivityData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<{ activity: string; hours: number; fill: string }[]> {
   if (!db?.timeEntries || (scope && isNoneScope(scope))) return []
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchActivityData — Found',
@@ -1060,6 +1070,7 @@ export async function fetchQualityData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<{
   punctualityData: { name: string; value: number; fill: string }[]
   quality: { forgottenDays: number; noCommentPercent: number }
@@ -1071,7 +1082,8 @@ export async function fetchQualityData(
   if (!db?.timeEntries || (scope && isNoneScope(scope))) return empty
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchQualityData — Found',
@@ -1137,6 +1149,7 @@ export async function fetchEnhancedAnalyticsData(
   db: RxDatabase<AppCollections>,
   dateRange: { from: Date; to: Date },
   scope?: ConnectionScope,
+  prefetchedEntries?: SyncTimeEntryRxDBDTO[],
 ): Promise<{
   effort: EffortIntelligenceData
   focusAnalysis: FocusAnalysisDataPoint[]
@@ -1167,7 +1180,8 @@ export async function fetchEnhancedAnalyticsData(
   if (!db?.timeEntries || (scope && isNoneScope(scope))) return emptyResult
 
   const { from, to } = dateRange
-  const entries = await getEntriesForRange(db, from, to, scope)
+  const entries =
+    prefetchedEntries ?? (await getEntriesForRange(db, from, to, scope))
 
   console.log(
     '[MetricsLog] fetchEnhancedAnalyticsData — Found',
@@ -1431,106 +1445,74 @@ export function Metrics() {
     enabled: !!db && !!workspace?.id,
   })
 
-  const periodSummaryQuery = useQuery({
-    queryKey: ['metricsPeriodSummary', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchPeriodSummaryData(
-            db as RxDatabase<AppCollections>,
-            dateRange,
-            scope,
-          )
-        : Promise.resolve({
-            totalHours: 0,
-            overtimeHours: 0,
-            workedDays: 0,
-            possibleWorkDays: 0,
-            totalEntries: 0,
-          }),
+  const rangeMetricsQuery = useQuery({
+    queryKey: ['metricsRangeAll', ...queryKeyBase],
+    queryFn: async () => {
+      if (!db) return null
+      const entries = await getEntriesForRange(
+        db,
+        dateRange.from,
+        dateRange.to,
+        scope,
+      )
+      const [
+        periodSummary,
+        timeline,
+        avgHours,
+        heatmap,
+        activity,
+        quality,
+        enhancedAnalytics,
+      ] = await Promise.all([
+        fetchPeriodSummaryData(db, dateRange, scope, entries),
+        fetchTimelineData(db, dateRange, scope, entries),
+        fetchAvgHoursData(db, dateRange, scope, entries),
+        fetchHeatmapData(db, dateRange, scope, entries),
+        fetchActivityData(db, dateRange, scope, entries),
+        fetchQualityData(db, dateRange, scope, entries),
+        fetchEnhancedAnalyticsData(db, dateRange, scope, entries),
+      ])
+      return {
+        periodSummary,
+        timeline,
+        avgHours,
+        heatmap,
+        activity,
+        quality,
+        enhancedAnalytics,
+      }
+    },
     ...queryOptions,
   })
 
-  const timelineQuery = useQuery({
-    queryKey: ['metricsTimeline', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchTimelineData(db as RxDatabase<AppCollections>, dateRange, scope)
-        : Promise.resolve({
-            timelineData: [],
-            overtimeData: { daysWithOvertime: 0, chartData: [] },
-          }),
-    ...queryOptions,
-  })
-
-  const avgHoursQuery = useQuery({
-    queryKey: ['metricsAvgHours', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchAvgHoursData(db as RxDatabase<AppCollections>, dateRange, scope)
-        : Promise.resolve([]),
-    ...queryOptions,
-  })
-
-  const heatmapQuery = useQuery({
-    queryKey: ['metricsHeatmap', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchHeatmapData(db as RxDatabase<AppCollections>, dateRange, scope)
-        : Promise.resolve({}),
-    ...queryOptions,
-  })
-
-  const activityQuery = useQuery({
-    queryKey: ['metricsActivity', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchActivityData(db as RxDatabase<AppCollections>, dateRange, scope)
-        : Promise.resolve([]),
-    ...queryOptions,
-  })
-
-  const qualityQuery = useQuery({
-    queryKey: ['metricsQuality', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchQualityData(db as RxDatabase<AppCollections>, dateRange, scope)
-        : Promise.resolve({
-            punctualityData: [],
-            quality: { forgottenDays: 0, noCommentPercent: 0 },
-          }),
-    ...queryOptions,
-  })
-
-  const enhancedAnalyticsQuery = useQuery({
-    queryKey: ['metricsEnhancedAnalytics', ...queryKeyBase],
-    queryFn: () =>
-      db
-        ? fetchEnhancedAnalyticsData(
-            db as RxDatabase<AppCollections>,
-            dateRange,
-            scope,
-          )
-        : Promise.resolve({
-            effort: {
-              deepWorkHours: 0,
-              deepWorkPercent: 0,
-              contextSwitches: 0,
-              focusScore: 0,
-              consistencyData: [],
-            },
-            focusAnalysis: [],
-            sessionDistribution: [
-              { range: '0-15min', count: 0 },
-              { range: '15-30min', count: 0 },
-              { range: '30-60min', count: 0 },
-              { range: '1-2h', count: 0 },
-              { range: '2h+', count: 0 },
-            ],
-            taskPerformance: [],
-            insights: [],
-          }),
-    ...queryOptions,
-  })
+  const periodSummaryQuery = {
+    data: rangeMetricsQuery.data?.periodSummary,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
+  const timelineQuery = {
+    data: rangeMetricsQuery.data?.timeline,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
+  const avgHoursQuery = {
+    data: rangeMetricsQuery.data?.avgHours,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
+  const heatmapQuery = {
+    data: rangeMetricsQuery.data?.heatmap,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
+  const activityQuery = {
+    data: rangeMetricsQuery.data?.activity,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
+  const qualityQuery = {
+    data: rangeMetricsQuery.data?.quality,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
+  const enhancedAnalyticsQuery = {
+    data: rangeMetricsQuery.data?.enhancedAnalytics,
+    isLoading: rangeMetricsQuery.isLoading,
+  }
 
   // #endregion
 
@@ -2497,11 +2479,9 @@ export function Metrics() {
                               cursor={false}
                               content={({ active, payload }) => {
                                 if (active && payload && payload.length) {
-                                  const total =
-                                    qualityQuery.data.punctualityData.reduce(
-                                      (acc, curr) => acc + curr.value,
-                                      0,
-                                    )
+                                  const total = (
+                                    qualityQuery.data?.punctualityData ?? []
+                                  ).reduce((acc, curr) => acc + curr.value, 0)
                                   const data = payload[0]
                                   const percentage =
                                     total > 0

@@ -3,15 +3,13 @@
 import type { NavigateMainWindowPayload } from '@rastrokit/application'
 import type { WorkspaceViewModel } from '@rastrokit/shared/view-models'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { AppRail } from '@/components/app-rail'
 import { DraftWorkspacesPanel } from '@/components/draft-workspace-panel'
 import { Header } from '@/components/header'
-import { NewWorkspaceDialog } from '@/components/new-workspace-dialog'
-import { GlobalSettingsDialog } from '@/components/settings/global-settings-dialog'
 import { UpdateModal } from '@/components/settings/update-modal'
 import { TitleBar } from '@/components/title-bar'
 import { Toaster } from '@/components/ui/sonner'
@@ -19,12 +17,24 @@ import { workspaceKeys, WorkspaceProvider } from '@/contexts/WorkspaceContext'
 import { useHostBridge } from '@/hooks'
 import { useAutoUpdater } from '@/hooks/use-auto-updater'
 import { useTimerSettings } from '@/hooks/use-timer-settings'
+import { PerfProfiler, usePerfRouteTracker } from '@/lib/perf-telemetry'
 import { GlobalConflictResolutionDialog } from '@/pages/time-entries/components/conflict-resolution-dialog'
 import { DataSourceConnectionsProvider } from '@/providers'
 import { useAddonSettingsDialogStore } from '@/stores/addonSettingsDialogStore'
 import { usePendingTimeEntryDraftStore } from '@/stores/pendingTimeEntryDraftStore'
 import { useSettingsModalStore } from '@/stores/settingsModalStore'
 import { SyncProvider } from '@/stores/syncStore'
+
+const NewWorkspaceDialog = lazy(() =>
+  import('@/components/new-workspace-dialog').then((m) => ({
+    default: m.NewWorkspaceDialog,
+  })),
+)
+const GlobalSettingsDialog = lazy(() =>
+  import('@/components/settings/global-settings-dialog').then((m) => ({
+    default: m.GlobalSettingsDialog,
+  })),
+)
 
 export function AppLayout() {
   const [workspaceDialogIsOpen, setWorkspaceDialogIsOpen] = useState(false)
@@ -43,6 +53,7 @@ export function AppLayout() {
   )?.[1]
 
   useAutoUpdater()
+  usePerfRouteTracker(location.pathname)
 
   useEffect(() => {
     if (!bridge?.events?.on) return
@@ -157,43 +168,53 @@ export function AppLayout() {
   }
 
   return (
-    <WorkspaceProvider workspaceId={currentWorkspaceId}>
-      <DataSourceConnectionsProvider>
-        <SyncProvider>
-          <div className="bg-background text-foreground flex h-screen w-screen flex-col overflow-hidden select-none">
-            <TitleBar>{currentWorkspaceId && <Header />}</TitleBar>
+    <PerfProfiler id="AppLayout">
+      <WorkspaceProvider workspaceId={currentWorkspaceId}>
+        <DataSourceConnectionsProvider>
+          <SyncProvider>
+            <div className="bg-background text-foreground flex h-screen w-screen flex-col overflow-hidden select-none">
+              <TitleBar>{currentWorkspaceId && <Header />}</TitleBar>
 
-            <main className="mt-1.5 flex min-h-0 flex-1 overflow-hidden">
-              <NewWorkspaceDialog
-                isOpen={workspaceDialogIsOpen}
-                onClose={() => setWorkspaceDialogIsOpen(false)}
-                onWorkspaceCreated={openWorkspace}
-              />
-              <GlobalSettingsDialog
-                isOpen={isSettingsOpen}
-                setIsOpen={(open) => {
-                  if (!open) closeSettings()
-                }}
-              />
-              <UpdateModal />
-              {/* Sidebar */}
-              <AppRail
-                onNewWorkspaceClick={openWorkspaceDialog}
-                onSettingsClick={() => openSettings('about')}
-              />
+              <main className="mt-1.5 flex min-h-0 flex-1 overflow-hidden">
+                {workspaceDialogIsOpen && (
+                  <Suspense fallback={null}>
+                    <NewWorkspaceDialog
+                      isOpen={workspaceDialogIsOpen}
+                      onClose={() => setWorkspaceDialogIsOpen(false)}
+                      onWorkspaceCreated={openWorkspace}
+                    />
+                  </Suspense>
+                )}
+                {isSettingsOpen && (
+                  <Suspense fallback={null}>
+                    <GlobalSettingsDialog
+                      isOpen={isSettingsOpen}
+                      setIsOpen={(open) => {
+                        if (!open) closeSettings()
+                      }}
+                    />
+                  </Suspense>
+                )}
+                <UpdateModal />
+                {/* Sidebar */}
+                <AppRail
+                  onNewWorkspaceClick={openWorkspaceDialog}
+                  onSettingsClick={() => openSettings('about')}
+                />
 
-              {/* Painel de drafts */}
-              <DraftWorkspacesPanel onOpenWorkspace={resumeDraft} />
+                {/* Painel de drafts */}
+                <DraftWorkspacesPanel onOpenWorkspace={resumeDraft} />
 
-              <section className="flex flex-1 overflow-hidden rounded-tl-md border-t border-l">
-                <Outlet context={{ openWorkspaceDialog }} />
-              </section>
-            </main>
-            <Toaster />
-            <GlobalConflictResolutionDialog />
-          </div>
-        </SyncProvider>
-      </DataSourceConnectionsProvider>
-    </WorkspaceProvider>
+                <section className="flex flex-1 overflow-hidden rounded-tl-md border-t border-l">
+                  <Outlet context={{ openWorkspaceDialog }} />
+                </section>
+              </main>
+              <Toaster />
+              <GlobalConflictResolutionDialog />
+            </div>
+          </SyncProvider>
+        </DataSourceConnectionsProvider>
+      </WorkspaceProvider>
+    </PerfProfiler>
   )
 }

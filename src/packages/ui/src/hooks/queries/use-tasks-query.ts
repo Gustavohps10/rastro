@@ -57,7 +57,27 @@ export function useTasksQuery(
     }
 
     const query = db.tasks.find({ selector, sort: [{ updatedAt: 'desc' }] })
+    let isFirstEmission = true
     const subscription = query.$.subscribe((docs) => {
+      if (isFirstEmission) {
+        isFirstEmission = false
+        const cached = queryClient.getQueryData<SyncTaskRxDBDTO[]>(queryKey)
+        if (
+          cached !== undefined &&
+          cached.length === docs.length &&
+          docs.every((doc, idx) => {
+            const prev = cached[idx]
+            return (
+              prev !== undefined &&
+              doc.primary === prev.id &&
+              doc.updatedAt === prev.updatedAt
+            )
+          })
+        ) {
+          return
+        }
+      }
+
       const data = docs.map((doc) => doc.toMutableJSON())
       queryClient.setQueryData(queryKey, data)
     })

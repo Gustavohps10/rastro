@@ -107,12 +107,24 @@ export function useTimeEntriesData(options?: UseTimeEntriesDataOptions) {
   } = useActivitiesQuery()
   const { data: operationalTasks = [] } = useTasksQuery()
 
-  const { data: activities, activitiesByConnection } = useActivitiesQuery({
+  const hasScopedFilter = scope.kind !== 'all'
+  const {
+    data: scopedActivities,
+    activitiesByConnection: scopedActivitiesByConnection,
+  } = useActivitiesQuery({
     scope,
+    enabled: hasScopedFilter,
   })
-  const { data: tasks = [] } = useTasksQuery({
-    scope,
-  })
+  const activities = hasScopedFilter ? scopedActivities : operationalActivities
+  const activitiesByConnection = hasScopedFilter
+    ? scopedActivitiesByConnection
+    : operationalActivitiesByConnection
+
+  const tasks = useMemo(() => {
+    if (scope.kind !== 'subset') return operationalTasks
+    const allowed = new Set(scope.ids)
+    return operationalTasks.filter((t) => allowed.has(t.connectionInstanceId))
+  }, [operationalTasks, scope])
 
   const tasksByIdentity = useMemo(() => {
     const map: Record<string, SyncTaskRxDBDTO> = {}

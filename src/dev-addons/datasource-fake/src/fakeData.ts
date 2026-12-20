@@ -271,9 +271,10 @@ const USER_NAME = `${FAKE_MEMBER.firstname} ${FAKE_MEMBER.lastname}`
 
 const MAX_HOURS_PER_DAY = 10 // realista; um dia nunca pode ter mais de 24h
 
-/** Collects unique calendar weekdays covering both the analytics default window and the rolling 90-day window. */
+/** Collects unique calendar weekdays: rolling 90 days first (preserving deterministic seed), then analytics default window. */
 function collectSeedWeekdays(today: Date): Date[] {
-  const daysByKey = new Map<string, Date>()
+  const orderedDays: Date[] = []
+  const seenKeys = new Set<string>()
 
   const addRange = (startDate: Date, endDate: Date): void => {
     const cursor = new Date(
@@ -292,14 +293,15 @@ function collectSeedWeekdays(today: Date): Date[] {
 
       if (dayOfWeek !== 0 && dayOfWeek !== 6) {
         const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`
-        if (!daysByKey.has(key)) daysByKey.set(key, new Date(cursor))
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key)
+          orderedDays.push(new Date(cursor))
+        }
       }
 
       cursor.setDate(cursor.getDate() + 1)
     }
   }
-
-  addRange(new Date(2026, 7, 1), new Date(2026, 9, 31))
 
   const rollingStart = new Date(today)
   rollingStart.setDate(rollingStart.getDate() - 89)
@@ -307,9 +309,9 @@ function collectSeedWeekdays(today: Date): Date[] {
   rollingEnd.setDate(rollingEnd.getDate() - 1)
   addRange(rollingStart, rollingEnd)
 
-  return Array.from(daysByKey.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, date]) => date)
+  addRange(new Date(2026, 7, 1), new Date(2026, 9, 31))
+
+  return orderedDays
 }
 
 /** Gera time entries realistas cobrindo janela fixa e últimos 90 dias, só dias úteis, 7h–18h.

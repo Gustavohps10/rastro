@@ -1,5 +1,11 @@
 ﻿# @rastrokit/ui
 
+## 1.22.2
+
+### Patch Changes
+
+- 54fde8f: Optimize app startup, phased addon loading, route code-splitting, RxDB warm-cache subscriptions, and page/layout render performance across TimeEntries, Metrics, Analytics, and WorkspaceLayout.
+
 ## 1.22.1
 
 ### Patch Changes

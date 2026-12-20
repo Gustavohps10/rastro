@@ -1,5 +1,13 @@
 ﻿# @rastrokit/desktop
 
+## 0.22.4
+
+### Patch Changes
+
+- 54fde8f: Optimize app startup, phased addon loading, route code-splitting, RxDB warm-cache subscriptions, and page/layout render performance across TimeEntries, Metrics, Analytics, and WorkspaceLayout.
+- Updated dependencies [54fde8f]
+  - @rastrokit/ui@1.22.2
+
 ## 0.22.3
 
 ### Patch Changes

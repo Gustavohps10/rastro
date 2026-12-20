@@ -391,6 +391,10 @@ export class AddonLoader implements IAddonReloader {
   >()
   private static readonly OBSERVER_TIMELINE_REFRESH_TTL_MS = 10 * 60_000
   private readonly observerTimelineRefreshes = new Map<string, Promise<void>>()
+  private readonly observerSnapshotRequests = new Map<
+    string,
+    Promise<Either<AppError, readonly AddonObserverSectionSummary[]>>
+  >()
   private readonly observerTimelineLastRefreshedAt = new Map<string, number>()
   private readonly liveObserverTracks = new Map<
     string,
@@ -2786,49 +2790,69 @@ export class AddonLoader implements IAddonReloader {
   public async getObserverSnapshots(
     workspaceId: string,
   ): Promise<Either<AppError, readonly AddonObserverSectionSummary[]>> {
-    const sections: AddonObserverSectionSummary[] = []
+    const inFlight = this.observerSnapshotRequests.get(workspaceId)
+    if (inFlight) return inFlight
 
-    for (const [
-      addonId,
-      provider,
-    ] of this.addonObserverSnapshotProviders.entries()) {
-      if (!this.hasActiveAddon(addonId)) continue
-
-      const meta = this.addonMetadata.get(addonId)
-      const addonName = meta?.name ?? addonId
-      const addonIconUrl = meta?.iconUrl
-
-      try {
-        const result = await provider({
-          scope: { kind: 'workspace', workspaceId },
-        })
-        if (result.isFailure()) continue
-
-        const section: AddonObserverSectionSummary = {
+    const entries = Array.from(this.addonObserverSnapshotProviders.entries())
+    const request = Promise.all(
+      entries.map(
+        async ([
           addonId,
-          addonName,
-          ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
-          status: result.success.status,
-          statusLabel: result.success.statusLabel,
-          items: result.success.items,
-          ...(result.success.recentItems !== undefined
-            ? { recentItems: result.success.recentItems }
-            : {}),
+          provider,
+        ]): Promise<AddonObserverSectionSummary | null> => {
+          if (!this.hasActiveAddon(addonId)) return null
+
+          const meta = this.addonMetadata.get(addonId)
+          const addonName = meta?.name ?? addonId
+          const addonIconUrl = meta?.iconUrl
+
+          try {
+            const result = await provider({
+              scope: { kind: 'workspace', workspaceId },
+            })
+            if (result.isFailure()) return null
+
+            return {
+              addonId,
+              addonName,
+              ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
+              status: result.success.status,
+              statusLabel: result.success.statusLabel,
+              items: result.success.items,
+              ...(result.success.recentItems !== undefined
+                ? { recentItems: result.success.recentItems }
+                : {}),
+            }
+          } catch {
+            return {
+              addonId,
+              addonName,
+              ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
+              status: 'error',
+              statusLabel: 'Erro ao consultar',
+              items: [],
+            }
+          }
+        },
+      ),
+    )
+      .then((results) => {
+        const sections: AddonObserverSectionSummary[] = []
+
+        for (const section of results) {
+          if (section !== null) sections.push(section)
         }
-        sections.push(section)
-      } catch {
-        sections.push({
-          addonId,
-          addonName,
-          ...(addonIconUrl !== undefined ? { addonIconUrl } : {}),
-          status: 'error',
-          statusLabel: 'Erro ao consultar',
-          items: [],
-        })
-      }
-    }
 
-    return Either.success(sections)
+        return Either.success<readonly AddonObserverSectionSummary[], AppError>(
+          sections,
+        )
+      })
+      .finally(() => {
+        this.observerSnapshotRequests.delete(workspaceId)
+      })
+
+    this.observerSnapshotRequests.set(workspaceId, request)
+    return request
   }
 
   private toLocalDateKey(ms: number): string {

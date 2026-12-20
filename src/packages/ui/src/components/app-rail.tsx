@@ -1,7 +1,6 @@
 'use client'
 
 import { cva } from 'class-variance-authority'
-import { motion } from 'framer-motion'
 import { HomeIcon, LayoutGridIcon, PlusIcon, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -36,30 +35,14 @@ interface IndicatorProps {
 function RailIndicators({ isActive, isHovered }: IndicatorProps) {
   return (
     <>
-      {/* Barra de Seleção Principal: Desliza apenas entre itens ativos */}
+      {/* Barra de Seleção Principal */}
       {isActive && (
-        <motion.span
-          layoutId="active-indicator"
-          className="bg-primary absolute top-0 -left-3.5 z-20 h-10 w-1 rounded-r-md"
-          transition={{
-            type: 'spring',
-            stiffness: 350,
-            damping: 28,
-          }}
-        />
+        <span className="bg-primary absolute top-0 -left-3.5 z-20 h-10 w-1 rounded-r-md" />
       )}
 
-      {/* Indicador de Hover: Desliza acompanhando o mouse apenas em itens inativos */}
+      {/* Indicador de Hover */}
       {!isActive && isHovered && (
-        <motion.span
-          layoutId="hover-indicator"
-          className="bg-muted-foreground/40 absolute top-3 -left-3.5 z-10 h-4 w-1 rounded-r-md"
-          transition={{
-            type: 'spring',
-            stiffness: 400,
-            damping: 30,
-          }}
-        />
+        <span className="bg-muted-foreground/40 absolute top-3 -left-3.5 z-10 h-4 w-1 rounded-r-md" />
       )}
     </>
   )

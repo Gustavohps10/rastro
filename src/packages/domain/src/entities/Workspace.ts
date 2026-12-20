@@ -41,6 +41,11 @@ export interface ConnectionAuthorizationRecord {
   readonly updatedAt: string
 }
 
+export type ConnectionConfigValue =
+  string | number | boolean | readonly (string | number)[]
+
+export type ConnectionConfig = Record<string, ConnectionConfigValue>
+
 type InternalConnection = {
   id: string
   addonId: string
@@ -51,7 +56,7 @@ type InternalConnection = {
   authorizations: ConnectionAuthorizationRecord[]
   authorizationId?: string
   identity?: ConnectionIdentity
-  config?: Record<string, string | number | boolean>
+  config?: ConnectionConfig
 }
 
 export type DataSourceConnection = Readonly<{
@@ -64,7 +69,7 @@ export type DataSourceConnection = Readonly<{
   authorizations: readonly ConnectionAuthorizationRecord[]
   authorizationId?: string
   identity?: ConnectionIdentity
-  config?: Record<string, string | number | boolean>
+  config?: ConnectionConfig
 }>
 
 export type WorkspaceStatus = 'draft' | 'configured'
@@ -428,7 +433,7 @@ export class Workspace extends Entity {
       authorizationId: string
       credentialReferenceId?: string
     },
-    config?: Record<string, string | number | boolean>,
+    config?: ConnectionConfig,
   ): Either<AppError, void> {
     const connection = this._connections.find((c) => c.id === id)
     if (connection === undefined) {

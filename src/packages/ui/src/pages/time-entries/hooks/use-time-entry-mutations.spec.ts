@@ -366,4 +366,36 @@ describe('useTimeEntryMutations - Canonical Suggestion Acceptance and Overlap Is
     expect(mockDb.timeEntries.findOne).toHaveBeenCalledWith('sug-123')
     expect(mockDb.timeEntries.findOne).not.toHaveBeenCalledWith('sug-456')
   })
+
+  it('blocks handleAcceptSuggestion when duration is zero or negative', async () => {
+    mockDb.timeEntries.findOne.mockReturnValueOnce({
+      exec: vi.fn().mockResolvedValue({
+        id: 'sug-zero',
+        taskId: '101',
+        timeSpent: 0,
+        startDate: '2026-12-18T12:00:00.000Z',
+        endDate: '2026-12-18T12:00:00.000Z',
+        timeStatus: 'suggestion',
+      }),
+    })
+
+    const zeroSuggestionRow: SuggestionRow = {
+      ...suggestionRow,
+      id: 'sug-zero',
+      timeSpentSeconds: 0,
+    }
+
+    const { result } = renderHook(
+      () => useTimeEntryMutations(mockDb, { 'conn-discord': 'user-1' }),
+      { wrapper },
+    )
+
+    let accepted = true
+    await act(async () => {
+      accepted = await result.current.handleAcceptSuggestion(zeroSuggestionRow)
+    })
+
+    expect(accepted).toBe(false)
+    expect(mockBridge.localRuntime.request).not.toHaveBeenCalled()
+  })
 })

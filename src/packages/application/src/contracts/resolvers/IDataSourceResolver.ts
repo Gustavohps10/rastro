@@ -1,3 +1,4 @@
+import type { ConnectionConfigValue } from '@rastrokit/domain'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
 import { AuthenticatedMember, IDataSourceAdapter } from './IDataSourceAdapter'
@@ -102,7 +103,7 @@ export interface IDataSourceOAuthAPI {
 
 export interface AddonConnectionContext {
   httpClient: IHttpClient
-  config?: Record<string, string | number | boolean>
+  config?: Record<string, ConnectionConfigValue>
   credentials?: Record<string, string | number | boolean>
   oauth?: IDataSourceOAuthAPI
   scope: {
@@ -125,7 +126,7 @@ export type DataSourceOverrideContext = Omit<
 export interface ResolvedConnection {
   id: string
   dataSourceId: string
-  config?: Record<string, string | number | boolean>
+  config?: Record<string, ConnectionConfigValue>
 }
 
 export interface IDataSourceResolver {

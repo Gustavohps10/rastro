@@ -872,6 +872,7 @@ export function WorkspaceAddonConnectionsManager({
             {connectionTargetId && profileForDialog && (
               <NewAddonConnectionForm
                 pluginId={addonId}
+                workspaceId={activeWorkspaceId ?? undefined}
                 connectionInstanceId={connectionTargetId}
                 connectionProfileId={profileForDialog.connectionProfileId}
                 initialConfiguration={targetConnection?.config}

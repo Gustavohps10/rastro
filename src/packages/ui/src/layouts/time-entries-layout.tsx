@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { CalendarDays, CalendarRange, List } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 
@@ -60,15 +59,7 @@ export function TimeEntriesLayout() {
                     <Icon size={16} />
                     {n.label}
                     {isActive && (
-                      <motion.span
-                        layoutId="activeTimeEntriesTab"
-                        className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full"
-                        transition={{
-                          type: 'spring',
-                          stiffness: 300,
-                          damping: 30,
-                        }}
-                      />
+                      <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
                     )}
                   </div>
                 )}

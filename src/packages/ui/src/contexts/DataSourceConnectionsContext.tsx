@@ -1,5 +1,6 @@
 'use client'
 
+import type { ConnectionConfigValue } from '@rastrokit/application'
 import type {
   AddonManifestViewModel,
   ConnectionResultViewModel,
@@ -62,7 +63,7 @@ export interface DataSourceConnectionsContextType {
     pluginId: string
     connectionProfileId: string
     credentials: Record<string, string | number | boolean>
-    configuration: Record<string, string | number | boolean>
+    configuration: Record<string, ConnectionConfigValue>
   }) => Promise<ViewModel<ConnectionResultViewModel> | undefined>
 
   disconnect: (
@@ -217,7 +218,7 @@ export function DataSourceConnectionsProvider({
       connectionInstanceId: ConnectionInstanceId
       connectionProfileId: string
       credentials: Record<string, string | number | boolean>
-      configuration: Record<string, string | number | boolean>
+      configuration: Record<string, ConnectionConfigValue>
     }) => {
       if (!workspaceId) return
 

@@ -342,4 +342,72 @@ describe('Portable local-runtime business rules', () => {
       'Updated comment without accepting',
     )
   })
+
+  it('keeps local_only syncStatus when deleting a record without remote connection or unpushed suggestion', () => {
+    const localOnlyRecord: LocalTimeEntrySnapshot = {
+      ...record(),
+      connectionInstanceId: '',
+      dataSourceId: '',
+      syncStatus: 'local_only',
+      remoteId: null,
+      remoteUpdatedAt: null,
+    }
+
+    const deletedLocal = planLocalRuntimeCommand(
+      {
+        action: 'delete',
+        commandId: 'delete-local-op',
+        workspaceId: 'workspace',
+        entryId: localOnlyRecord.id,
+      },
+      localOnlyRecord,
+      '2026-10-08T12:05:00.000Z',
+      false,
+    )
+    expect(deletedLocal.isSuccess()).toBe(true)
+    expect(deletedLocal.success._deleted).toBe(true)
+    expect(deletedLocal.success.syncStatus).toBe('local_only')
+
+    const suggestionRecord: LocalTimeEntrySnapshot = {
+      ...record(),
+      timeStatus: 'suggestion',
+      source: 'addon',
+      syncStatus: 'local_only',
+      remoteId: null,
+      remoteUpdatedAt: null,
+    }
+
+    const dismissedSuggestion = planLocalRuntimeCommand(
+      {
+        action: 'dismissSuggestion',
+        commandId: 'dismiss-suggestion-op',
+        workspaceId: 'workspace',
+        entryId: suggestionRecord.id,
+      },
+      suggestionRecord,
+      '2026-10-08T12:06:00.000Z',
+      false,
+    )
+    expect(dismissedSuggestion.isSuccess()).toBe(true)
+    expect(dismissedSuggestion.success._deleted).toBe(true)
+    expect(dismissedSuggestion.success.syncStatus).toBe('local_only')
+  })
+
+  it('marks remote delete as pending_push when the entry has an active remote connection and lifecycle', () => {
+    const remoteSynced = record()
+    const deletedRemote = planLocalRuntimeCommand(
+      {
+        action: 'delete',
+        commandId: 'delete-remote-op',
+        workspaceId: 'workspace',
+        entryId: remoteSynced.id,
+      },
+      remoteSynced,
+      '2026-10-08T12:07:00.000Z',
+      false,
+    )
+    expect(deletedRemote.isSuccess()).toBe(true)
+    expect(deletedRemote.success._deleted).toBe(true)
+    expect(deletedRemote.success.syncStatus).toBe('pending_push')
+  })
 })

@@ -1,4 +1,9 @@
-import type { ConnectionIdentity } from '@rastrokit/domain'
+import type {
+  ConnectionConfigValue,
+  ConnectionIdentity,
+} from '@rastrokit/domain'
+
+export type { ConnectionConfigValue }
 
 export interface ConnectionAuthorizationDTO {
   readonly authorizationId: string
@@ -26,7 +31,7 @@ export interface WorkspaceConnectionDTO {
   authorizations: readonly ConnectionAuthorizationDTO[]
   identity?: ConnectionIdentity
   member?: WorkspaceConnectionMemberDTO
-  config?: Record<string, string | number | boolean>
+  config?: Record<string, ConnectionConfigValue>
   lastAuthenticatedAt?: string
 }
 
@@ -53,7 +58,7 @@ export function toWorkspaceConnectionDTO(c: {
   status: 'connected' | 'disabled' | 'disconnected' | 'archived'
   authorizations?: readonly ConnectionAuthorizationDTO[]
   identity?: ConnectionIdentity
-  config?: Record<string, string | number | boolean>
+  config?: Record<string, ConnectionConfigValue>
 }): WorkspaceConnectionDTO {
   const authorizations = c.authorizations !== undefined ? c.authorizations : []
   let resolvedIdentity = c.identity

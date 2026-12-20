@@ -1743,6 +1743,7 @@ function DataSourceInstancesManager({ addonId }: { addonId: string }) {
               return (
                 <NewAddonConnectionForm
                   pluginId={addonId}
+                  workspaceId={workspaceId}
                   connectionInstanceId={connectionTargetId}
                   connectionProfileId={
                     connectionTargetProfile.connectionProfileId

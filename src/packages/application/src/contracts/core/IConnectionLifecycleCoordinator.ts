@@ -11,7 +11,7 @@ import type {
 } from './CoreContext'
 import type {
   AuthenticationResult,
-  ConnectionConfigPayload,
+  ConnectionConfigurationPayload,
 } from './IAddonConnectionAuthenticator'
 
 export type ConnectionLifecycleAuthentication = {
@@ -30,7 +30,7 @@ export type ConnectionLifecycleConnectInput = ConnectionLifecycleScope & {
   method: 'authorized'
   authorizationRole: string
   authProfileId: string
-  configuration: ConnectionConfigPayload
+  configuration: ConnectionConfigurationPayload
   correlation?: {
     readonly connectionGeneration: number
     readonly authorizationGeneration: number

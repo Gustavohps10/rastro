@@ -122,6 +122,15 @@ function extractDisplayableConfigs(
         label: formatConfigKeyLabel(key),
         value: String(rawValue),
       })
+      continue
+    }
+
+    if (Array.isArray(rawValue) && rawValue.length > 0) {
+      items.push({
+        key,
+        label: formatConfigKeyLabel(key),
+        value: rawValue.map(String).join(', '),
+      })
     }
   }
 

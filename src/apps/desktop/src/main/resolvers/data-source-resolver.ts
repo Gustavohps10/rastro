@@ -11,7 +11,10 @@ import {
   IWorkspacesRepository,
   ResolvedConnection,
 } from '@rastrokit/application'
-import { type ConnectionIdentity } from '@rastrokit/domain'
+import {
+  type ConnectionConfigValue,
+  type ConnectionIdentity,
+} from '@rastrokit/domain'
 import { AppError, Either, type IDataSource } from '@rastrokit/sdk'
 import { isNonEmptyString } from '@rastrokit/shared/helpers'
 import { existsSync } from 'fs'
@@ -120,7 +123,7 @@ export class DataSourceResolver implements IDataSourceResolver {
 
     const connectionHttpClient = this.httpClientFactory.createClient({})
 
-    let config: Record<string, string | number | boolean> = {}
+    let config: Record<string, ConnectionConfigValue> = {}
     if (connection?.config) {
       config = connection.config
     }

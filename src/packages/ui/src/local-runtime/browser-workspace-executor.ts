@@ -20,7 +20,12 @@ import {
   toPublicRecord,
 } from '@rastrokit/application/local-runtime'
 import { AppError, Either } from '@rastrokit/shared/helpers'
-import type { MangoQuery } from 'rxdb'
+import {
+  type MangoQuery,
+  type MangoQuerySelector,
+  normalizeMangoQuery,
+  prepareQuery,
+} from 'rxdb'
 import type { StoreApi } from 'zustand'
 
 import { mapTaskViewModelToRxDB } from '@/lib/tasks-enrichment'
@@ -343,40 +348,41 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
             overlap: detected.success,
           })
         }
-        const documents = await db.timeEntries.find().exec()
-        const records = documents.map((document) =>
-          document.toMutableJSON(true),
-        )
         if (input.action === 'timerState') {
-          const active = records.filter(
-            (record) =>
-              record.timeStatus === 'running' || record.timeStatus === 'paused',
+          const timerDocuments = await db.timeEntries
+            .find({
+              selector: {
+                timeStatus: { $in: ['running', 'paused'] },
+              },
+            })
+            .exec()
+          const active = timerDocuments.map((document) =>
+            document.toMutableJSON(true),
           )
           if (active.length > 1)
             return Either.failure(AppError.Http(409, 'MULTIPLE_ACTIVE_TIMERS'))
           for (const record of active) return Either.success(resultFor(record))
           return Either.success(emptyResult())
         }
-        const selectedRecords = records.filter((record) => {
-          const filter = input.filter
-          if (
-            filter.connectionInstanceId !== undefined &&
-            record.connectionInstanceId !== filter.connectionInstanceId
-          )
-            return false
-          if (filter.taskId !== undefined && record.task.id !== filter.taskId)
-            return false
-          if (filter.source !== undefined && record.source !== filter.source)
-            return false
-          if (
-            filter.startDate !== undefined &&
-            record.startDate < filter.startDate
-          )
-            return false
-          if (filter.endDate !== undefined && record.startDate > filter.endDate)
-            return false
-          return true
-        })
+
+        const selector: MangoQuerySelector<SyncTimeEntryRxDBDTO> = {}
+        const filter = input.filter
+        if (filter.connectionInstanceId !== undefined)
+          selector.connectionInstanceId = filter.connectionInstanceId
+        if (filter.taskId !== undefined) selector['task.id'] = filter.taskId
+        if (filter.source !== undefined) selector.source = filter.source
+
+        const startDateRange: { $gte?: string; $lte?: string } = {}
+        if (filter.startDate !== undefined)
+          startDateRange.$gte = filter.startDate
+        if (filter.endDate !== undefined) startDateRange.$lte = filter.endDate
+        if (Object.keys(startDateRange).length > 0)
+          selector.startDate = startDateRange
+
+        const documents = await db.timeEntries.find({ selector }).exec()
+        const selectedRecords = documents.map((document) =>
+          document.toMutableJSON(true),
+        )
         const entries = selectedRecords.map((record) => toPublicRecord(record))
         const pendingWrites = selectedRecords.some(
           (record) =>
@@ -439,7 +445,55 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
         return result.forwardFailure()
       }
     }
+
+    await this.repairOrphanedDeletedTombstones()
     return Either.success()
+  }
+
+  private async repairOrphanedDeletedTombstones(): Promise<void> {
+    const db = this.store.getState().db
+    if (!db) return
+
+    const mangoQuery = normalizeMangoQuery(db.timeEntries.schema.jsonSchema, {
+      selector: {
+        syncStatus: 'pending_push',
+      },
+      sort: [{ id: 'asc' }],
+    })
+    const queryResult = await db.timeEntries.storageInstance.query(
+      prepareQuery(db.timeEntries.schema.jsonSchema, mangoQuery),
+    )
+
+    for (const rawDoc of queryResult.documents) {
+      if (!rawDoc._deleted) continue
+
+      const isUnlinkedLocal = rawDoc.connectionInstanceId.trim().length === 0
+      const isUnpushedSuggestion =
+        rawDoc.timeStatus === 'suggestion' &&
+        !rawDoc.remoteId &&
+        !rawDoc.creationState &&
+        !rawDoc.confirmationState
+      if (!isUnlinkedLocal && !isUnpushedSuggestion) continue
+
+      const document = db.timeEntries._docCache.getCachedRxDocument(rawDoc)
+      await document.incrementalModify((draft) => {
+        if (!draft._deleted || draft.syncStatus !== 'pending_push') return draft
+
+        const draftUnlinkedLocal =
+          draft.connectionInstanceId.trim().length === 0
+        const draftUnpushedSuggestion =
+          draft.timeStatus === 'suggestion' &&
+          !draft.remoteId &&
+          !draft.creationState &&
+          !draft.confirmationState
+        if (!draftUnlinkedLocal && !draftUnpushedSuggestion) return draft
+
+        return {
+          ...draft,
+          syncStatus: 'local_only',
+        }
+      })
+    }
   }
 
   async close(): Promise<Either<AppError, void>> {

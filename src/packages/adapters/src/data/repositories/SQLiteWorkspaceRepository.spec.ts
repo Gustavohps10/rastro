@@ -502,4 +502,56 @@ describe('SQLiteWorkspacesRepository (Pure CRUD per Rule 37)', () => {
     expect(lastWorkspace).toBeDefined()
     expect(lastWorkspace?.name).toBe('Workspace 55')
   })
+
+  it('persists and restores array values in connection config (multiselect fields)', async () => {
+    const repository = await createRepository()
+    const workspace = createWorkspace('Multiselect Config Workspace')
+
+    const createConnResult = workspace.createConnection('conn-ms', 'addon-ms', {
+      connectionProfileId: 'primary',
+      cardinality: 'multi',
+      default: true,
+      capabilities: ['dataSource'],
+    })
+    expect(createConnResult.isSuccess()).toBe(true)
+
+    const authResult = workspace.connectAuthorization('conn-ms', {
+      authorizationRole: 'primary',
+      authProfileId: 'primary',
+      authorizationId: 'auth-ms-1',
+      credentialReferenceId: 'cred-ms-1',
+      identity: {
+        kind: 'human',
+        providerId: 'addon-ms',
+        tenantId: 'https://example.local',
+        providerSubjectId: '1',
+        displayName: 'User One',
+      },
+    })
+    expect(authResult.isSuccess()).toBe(true)
+
+    const createResult = await repository.create(workspace)
+    expect(createResult.isSuccess()).toBe(true)
+
+    await repository
+      .db('connections')
+      .where('id', 'conn-ms')
+      .update({
+        config: JSON.stringify({
+          apiUrl: 'https://example.local',
+          participationCustomFieldIds: ['5', '7'],
+          syncParticipatedIssues: true,
+        }),
+      })
+
+    const found = await repository.getById(workspace.id)
+    expect(found.isSuccess()).toBe(true)
+    if (found.isFailure()) return
+
+    expect(found.success?.connections[0]?.config).toEqual({
+      apiUrl: 'https://example.local',
+      participationCustomFieldIds: ['5', '7'],
+      syncParticipatedIssues: true,
+    })
+  })
 })

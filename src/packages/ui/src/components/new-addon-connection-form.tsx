@@ -4,7 +4,9 @@ import type {
   AddonSettingsField,
   AddonSettingsSchema,
   AddonSettingsTab,
-} from '@rastrokit/sdk'
+  AddonVaultScope,
+  ConnectionConfigValue,
+} from '@rastrokit/application'
 import type { WorkspaceConnectionIdentityViewModel } from '@rastrokit/shared/view-models'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, Lock, PlugZap, ShieldCheck } from 'lucide-react'
@@ -23,11 +25,12 @@ export interface AddonConnectionFormData {
   connectionInstanceId: string
   connectionProfileId: string
   credentials: Record<string, FieldPrimitiveValue>
-  configuration: Record<string, FieldPrimitiveValue>
+  configuration: Record<string, ConnectionConfigValue>
 }
 
 export interface NewAddonConnectionFormProps {
   pluginId: string
+  workspaceId?: string
   connectionInstanceId: string
   connectionProfileId: string
   onSubmit: (data: AddonConnectionFormData) => void
@@ -49,6 +52,33 @@ function toPrimitiveValue(value: unknown): FieldPrimitiveValue | undefined {
   }
 
   return undefined
+}
+
+function toPrimitiveList(value: unknown): (string | number)[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+
+  const items: (string | number)[] = []
+
+  for (const item of value) {
+    if (typeof item === 'string' || typeof item === 'number') {
+      items.push(item)
+    }
+  }
+
+  return items
+}
+
+function toConfigurationValue(
+  value: unknown,
+): ConnectionConfigValue | undefined {
+  const primitive = toPrimitiveValue(value)
+  if (primitive !== undefined) {
+    return primitive
+  }
+
+  return toPrimitiveList(value)
 }
 
 function formatLastAuthenticated(isoDate?: string): string | undefined {
@@ -108,9 +138,9 @@ function tabFields(tab: AddonSettingsTab): AddonSettingsField[] {
   return fields.filter((field) => field.type !== 'mapping')
 }
 
-function extractDefaultPrimitiveValue(
+function extractDefaultConfigurationValue(
   field: AddonSettingsField,
-): FieldPrimitiveValue | undefined {
+): ConnectionConfigValue | undefined {
   if (!('defaultValue' in field)) {
     return undefined
   }
@@ -120,29 +150,34 @@ function extractDefaultPrimitiveValue(
     return undefined
   }
 
+  const configVal = toConfigurationValue(defVal)
+  if (configVal !== undefined) {
+    return configVal
+  }
+
   if (typeof defVal === 'object' && defVal !== null) {
     return JSON.stringify(defVal)
   }
 
-  return defVal
+  return undefined
 }
 
 function resolveInitialFormValues(
   fields: AddonSettingsField[],
   initialConfig?: Record<string, unknown>,
-): Record<string, FieldPrimitiveValue> {
-  const defaults: Record<string, FieldPrimitiveValue> = {}
+): Record<string, ConnectionConfigValue> {
+  const defaults: Record<string, ConnectionConfigValue> = {}
 
   for (const field of fields) {
     if (initialConfig !== undefined && initialConfig[field.id] !== undefined) {
-      const configVal = toPrimitiveValue(initialConfig[field.id])
+      const configVal = toConfigurationValue(initialConfig[field.id])
       if (configVal !== undefined) {
         defaults[field.id] = configVal
         continue
       }
     }
 
-    const def = extractDefaultPrimitiveValue(field)
+    const def = extractDefaultConfigurationValue(field)
     if (def !== undefined) {
       defaults[field.id] = def
     }
@@ -201,6 +236,7 @@ export function NewAddonConnectionForm(props: NewAddonConnectionFormProps) {
 
 function ConnectionFields({
   pluginId,
+  workspaceId,
   connectionInstanceId,
   connectionProfileId,
   onSubmit,
@@ -225,16 +261,21 @@ function ConnectionFields({
   )
 
   const fields = visibleTabs.flatMap(tabFields)
-  const methods = useForm<Record<string, FieldPrimitiveValue>>({
+  const methods = useForm<Record<string, ConnectionConfigValue>>({
     defaultValues: resolveInitialFormValues(fields, initialConfiguration),
   })
+
+  const watchedValues = methods.watch()
+  const connectionScope: AddonVaultScope | undefined = workspaceId
+    ? { kind: 'connection', workspaceId, connectionInstanceId }
+    : undefined
 
   const requiresAuthSelection =
     authTabs.length > 1 && activeAuthTab === undefined
 
   function fieldValue(
     field: AddonSettingsField,
-  ): FieldPrimitiveValue | undefined {
+  ): ConnectionConfigValue | undefined {
     const value = methods.watch(field.id)
     if (value !== undefined) return value
 
@@ -242,20 +283,20 @@ function ConnectionFields({
       initialConfiguration !== undefined &&
       initialConfiguration[field.id] !== undefined
     ) {
-      const configVal = toPrimitiveValue(initialConfiguration[field.id])
+      const configVal = toConfigurationValue(initialConfiguration[field.id])
       if (configVal !== undefined) {
         return configVal
       }
     }
 
-    return extractDefaultPrimitiveValue(field)
+    return extractDefaultConfigurationValue(field)
   }
 
-  function submit(values: Record<string, FieldPrimitiveValue>) {
+  function submit(values: Record<string, ConnectionConfigValue>) {
     if (requiresAuthSelection) return
 
     const credentials: Record<string, FieldPrimitiveValue> = {}
-    const configuration: Record<string, FieldPrimitiveValue> = {}
+    const configuration: Record<string, ConnectionConfigValue> = {}
 
     if (activeAuthTab?.authType) {
       configuration.authType = activeAuthTab.authType
@@ -268,21 +309,24 @@ function ConnectionFields({
           initialConfiguration !== undefined &&
           initialConfiguration[field.id] !== undefined
         ) {
-          const configVal = toPrimitiveValue(initialConfiguration[field.id])
+          const configVal = toConfigurationValue(initialConfiguration[field.id])
           if (configVal !== undefined) {
             value = configVal
           }
         }
 
         if (value === undefined) {
-          const defVal = extractDefaultPrimitiveValue(field)
+          const defVal = extractDefaultConfigurationValue(field)
           if (defVal === undefined) continue
           value = defVal
         }
       }
 
       if (field.scope === 'credential') {
-        credentials[field.id] = value
+        const primitiveCredential = toPrimitiveValue(value)
+        if (primitiveCredential !== undefined) {
+          credentials[field.id] = primitiveCredential
+        }
         continue
       }
 
@@ -321,6 +365,9 @@ function ConnectionFields({
         <AddonFieldRenderer
           field={field}
           addonId={pluginId}
+          workspaceId={workspaceId}
+          scope={connectionScope}
+          draftValues={watchedValues}
           value={fieldValue(field)}
           errors={fieldErrors?.[field.id]}
           disabled={isLocked}
@@ -330,10 +377,20 @@ function ConnectionFields({
               return
             }
 
-            const nextValue: FieldPrimitiveValue =
-              typeof value === 'object' ? JSON.stringify(value) : value
+            if (field.scope === 'credential') {
+              const primitiveVal = toPrimitiveValue(value)
+              if (primitiveVal === undefined) return
+              methods.setValue(fieldId, primitiveVal, {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+              return
+            }
 
-            methods.setValue(fieldId, nextValue, {
+            const configVal = toConfigurationValue(value)
+            if (configVal === undefined) return
+
+            methods.setValue(fieldId, configVal, {
               shouldValidate: true,
               shouldDirty: true,
             })

@@ -14,6 +14,7 @@ import {
   MarkWorkspaceAsConfiguredInput,
   UpdateWorkspaceIdentityInput,
 } from '@rastrokit/application'
+import type { ConnectionConfigValue } from '@rastrokit/domain'
 import {
   type AppError,
   createResponseViewModel,
@@ -54,7 +55,7 @@ export interface ConnectDataSourceRequest {
     authorizationRole?: string
     authProfileId: string
     credentials: Readonly<Record<string, string | number | boolean>>
-    configuration: Readonly<Record<string, string | number | boolean>>
+    configuration: Readonly<Record<string, ConnectionConfigValue>>
   }
 }
 
@@ -70,7 +71,7 @@ export interface IConnectionOAuthAuthorizer {
     connectionInstanceId: string
     addonId: string
     authorizationRole: string
-    configuration: Readonly<Record<string, string | number | boolean>>
+    configuration: Readonly<Record<string, ConnectionConfigValue>>
   }): Promise<Either<AppError, ConnectionResultViewModel>>
 }
 

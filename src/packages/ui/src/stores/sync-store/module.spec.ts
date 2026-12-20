@@ -8,6 +8,7 @@ describe('sync-store module configuration', () => {
 
     expect(byName.get('metadata')?.interval).toBe(60 * 60 * 12)
     expect(byName.get('tasks')?.interval).toBe(60 * 45)
+    expect(byName.get('tasks')?.batch).toBe(100)
     expect(byName.get('timeEntries')?.interval).toBe(60 * 20)
   })
 })

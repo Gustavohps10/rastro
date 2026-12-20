@@ -1,4 +1,8 @@
-import { ConnectionIdentity, Workspace } from '@rastrokit/domain'
+import {
+  type ConnectionConfigValue,
+  ConnectionIdentity,
+  Workspace,
+} from '@rastrokit/domain'
 import {
   AppError,
   Either,
@@ -24,6 +28,7 @@ import type {
   AddonConnectionAuthenticator,
   AuthenticationResult,
   ConnectionConfigPayload,
+  ConnectionConfigurationPayload,
 } from '@/contracts/core/IAddonConnectionAuthenticator'
 import {
   CredentialReference,
@@ -500,7 +505,7 @@ export class ConnectionLifecycleCoordinator implements IConnectionLifecycleCoord
     const credentialsResult = parseConnectionCredentialPayload(readResult.token)
     if (credentialsResult.isFailure()) return credentialsResult.forwardFailure()
 
-    let configuration: Readonly<Record<string, string | number | boolean>> = {}
+    let configuration: Readonly<Record<string, ConnectionConfigValue>> = {}
     if (connection.config !== undefined) configuration = connection.config
     return input.operation(credentialsResult.success, configuration)
   }
@@ -662,7 +667,7 @@ export class ConnectionLifecycleCoordinator implements IConnectionLifecycleCoord
     authProfileId: string
     identity: ConnectionIdentity
     previousReferenceId: string
-    connectionConfig?: Readonly<Record<string, string | number | boolean>>
+    connectionConfig?: Readonly<Record<string, ConnectionConfigValue>>
     expectedConnectionGeneration: number
     expectedAuthGeneration: number
     reference: CredentialReference
@@ -1299,7 +1304,7 @@ export class ConnectionLifecycleCoordinator implements IConnectionLifecycleCoord
     authorizationRole: string,
     authProfileId: string,
     credentialReferenceId: string | undefined,
-    configuration: Readonly<Record<string, string | number | boolean>>,
+    configuration: ConnectionConfigurationPayload,
   ): Either<AppError, void> {
     return workspace.connectAuthorization(
       connectionId,

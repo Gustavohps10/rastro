@@ -4,6 +4,7 @@ import { WorkspaceViewModel } from '@rastrokit/shared/view-models'
 import {
   useMutation,
   useQueryClient,
+  useSuspenseQueries,
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import {
@@ -65,28 +66,18 @@ type TaskWithTimeEntries = SyncTaskRxDBDTO & {
   timeEntries: SyncTimeEntryRxDBDTO[]
 }
 
-const getRandomInt = (min: number, max: number) => {
-  return Math.floor(Math.random() * (max - min + 1)) + min
-}
+const SKELETON_CARD_COUNTS = [2, 3, 2, 1]
 
 function KanbanSkeleton() {
-  const skeletonData = useMemo(() => {
-    const numCols = getRandomInt(3, 5)
-    return Array.from({ length: numCols }).map((_, i) => ({
-      id: i,
-      numCards: getRandomInt(1, 4),
-    }))
-  }, [])
-
   return (
     <div className="grid h-full w-full auto-cols-[300px] grid-flow-col gap-4 p-4">
-      {skeletonData.map((col) => (
-        <Card key={col.id} className="flex flex-col rounded-md border-0">
+      {SKELETON_CARD_COUNTS.map((numCards, colIndex) => (
+        <Card key={colIndex} className="flex flex-col rounded-md border-0">
           <CardHeader>
             <Skeleton className="h-6 w-3/4 rounded-md" />
           </CardHeader>
           <CardContent className="space-y-3">
-            {Array.from({ length: col.numCards }).map((_, j) => (
+            {Array.from({ length: numCards }).map((_, j) => (
               <Skeleton key={j} className="h-20 w-full rounded-md" />
             ))}
           </CardContent>
@@ -357,38 +348,83 @@ function KanbanBoard({
     setSelectedTaskId(task.id)
   }, [])
 
-  const { data: kanbanColumns } = useSuspenseQuery({
-    queryKey: ['kanbanColumns'],
-    queryFn: async () => {
-      const col = db.collections?.kanbanColumns ?? db.kanbanColumns
-      if (!col || db.closed) return []
-      const docs = await col
-        .find({
-          selector: { _deleted: { $ne: true }, isActive: { $eq: true } },
-          sort: [{ order: 'asc' }],
-        })
-        .exec()
-      return docs.map((d) => d.toJSON() as KanbanColumnRxDBDTO)
-    },
-  })
-
-  const { data: kanbanRelations } = useSuspenseQuery({
-    queryKey: ['kanbanRelations'],
-    queryFn: async () => {
-      const col = db.collections?.kanbanTaskColumns ?? db.kanbanTaskColumns
-      if (!col || db.closed) return []
-      const docs = await col
-        .find({
-          selector: { _deleted: { $ne: true }, inWorkspace: { $eq: true } },
-        })
-        .exec()
-      return docs.map((d) => d.toJSON() as TaskKanbanColumnRxDBDTO)
-    },
-  })
-
   const { scope } = useWorkspaceConnectionsFilter()
   const dbName = db?.name ? db.name : 'no-db'
   const isNone = isNoneScope(scope)
+
+  const [columnsQuery, relationsQuery, metadataQuery] = useSuspenseQueries({
+    queries: [
+      {
+        queryKey: ['kanbanColumns'],
+        queryFn: async () => {
+          const col = db.collections?.kanbanColumns ?? db.kanbanColumns
+          if (!col || db.closed) return []
+          const docs = await col
+            .find({
+              selector: { _deleted: { $ne: true }, isActive: { $eq: true } },
+              sort: [{ order: 'asc' }],
+            })
+            .exec()
+          return docs.map((d) => d.toJSON() as KanbanColumnRxDBDTO)
+        },
+      },
+      {
+        queryKey: ['kanbanRelations'],
+        queryFn: async () => {
+          const col = db.collections?.kanbanTaskColumns ?? db.kanbanTaskColumns
+          if (!col || db.closed) return []
+          const docs = await col
+            .find({
+              selector: { _deleted: { $ne: true }, inWorkspace: { $eq: true } },
+            })
+            .exec()
+          return docs.map((d) => d.toJSON() as TaskKanbanColumnRxDBDTO)
+        },
+      },
+      {
+        queryKey: ['metadata', dbName, connectionScopeKey(scope)],
+        queryFn: async () => {
+          if (isNone) return null
+          const metadataCol = db.collections?.metadata ?? db.metadata
+          if (!metadataCol || db.closed) return null
+
+          let selector: MangoQuerySelector<SyncMetadataRxDBDTO> | undefined
+
+          if (scope.kind === 'subset') {
+            selector = { connectionInstanceId: { $in: scope.ids } }
+          }
+
+          const docs = selector
+            ? await metadataCol.find({ selector }).exec()
+            : await metadataCol.find().exec()
+
+          if (!docs || docs.length === 0) return null
+
+          const plainDocs = docs.map((d) => d.toJSON() as SyncMetadataRxDBDTO)
+          const mergedStatuses: SyncMetadataItem[] = []
+          const seenStatusIds = new Set<string>()
+
+          for (const d of plainDocs) {
+            for (const s of d.taskStatuses ?? []) {
+              if (!seenStatusIds.has(s.id)) {
+                seenStatusIds.add(s.id)
+                mergedStatuses.push(s)
+              }
+            }
+          }
+
+          return {
+            ...plainDocs[0],
+            taskStatuses: mergedStatuses,
+          } as SyncMetadataRxDBDTO
+        },
+      },
+    ],
+  })
+
+  const kanbanColumns = columnsQuery.data
+  const kanbanRelations = relationsQuery.data
+  const metadata = metadataQuery.data
 
   const relationTaskIds = useMemo(
     () => Array.from(new Set(kanbanRelations.map((rel) => rel.taskId))),
@@ -539,45 +575,6 @@ function KanbanBoard({
 
   const tasks = kanbanTasksBundle.tasks
   const autoTaskIdsByColumn = kanbanTasksBundle.autoTaskIdsByColumn
-
-  const { data: metadata } = useSuspenseQuery({
-    queryKey: ['metadata', dbName, connectionScopeKey(scope)],
-    queryFn: async () => {
-      if (isNone) return null
-      const metadataCol = db.collections?.metadata ?? db.metadata
-      if (!metadataCol || db.closed) return null
-
-      let selector: MangoQuerySelector<SyncMetadataRxDBDTO> | undefined
-
-      if (scope.kind === 'subset') {
-        selector = { connectionInstanceId: { $in: scope.ids } }
-      }
-
-      const docs = selector
-        ? await metadataCol.find({ selector }).exec()
-        : await metadataCol.find().exec()
-
-      if (!docs || docs.length === 0) return null
-
-      const plainDocs = docs.map((d) => d.toJSON() as SyncMetadataRxDBDTO)
-      const mergedStatuses: SyncMetadataItem[] = []
-      const seenStatusIds = new Set<string>()
-
-      for (const d of plainDocs) {
-        for (const s of d.taskStatuses ?? []) {
-          if (!seenStatusIds.has(s.id)) {
-            seenStatusIds.add(s.id)
-            mergedStatuses.push(s)
-          }
-        }
-      }
-
-      return {
-        ...plainDocs[0],
-        taskStatuses: mergedStatuses,
-      } as SyncMetadataRxDBDTO
-    },
-  })
 
   const [columnForDeletion, setColumnForDeletion] = useState<TColumn | null>(
     null,
@@ -826,40 +823,44 @@ function KanbanBoard({
   return (
     <div className="flex h-full min-w-0 flex-col">
       {/* Modal único em Portal para configurar coluna manual ou automática */}
-      <KanbanColumnRuleDialog
-        column={selectedRuleColumn}
-        open={selectedRuleColumn !== null}
-        onOpenChange={(open) => {
-          if (!open) setRuleDialogColumnId(null)
-        }}
-        onSave={handleSaveColumnRule}
-      />
+      {selectedRuleColumn !== null && (
+        <KanbanColumnRuleDialog
+          column={selectedRuleColumn}
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) setRuleDialogColumnId(null)
+          }}
+          onSave={handleSaveColumnRule}
+        />
+      )}
 
       {/* Modal único em Portal para buscar/adicionar tarefa na coluna */}
-      <TaskLookup
-        open={addTaskColumnId !== null}
-        onOpenChange={(open) => {
-          if (!open) setAddTaskColumnId(null)
-        }}
-        onSelect={(task) => {
-          void handleSelectTaskForColumn(task)
-        }}
-      />
+      {addTaskColumnId !== null && (
+        <TaskLookup
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) setAddTaskColumnId(null)
+          }}
+          onSelect={(task) => {
+            void handleSelectTaskForColumn(task)
+          }}
+        />
+      )}
 
       {/* Modal único em Portal para detalhes completos e journals da tarefa */}
-      <TaskDetailDialog
-        task={selectedTask}
-        timeEntries={selectedTask?.timeEntries ?? []}
-        providerLogoUrl={
-          selectedTask
-            ? providerLogoByDataSourceId.get(selectedTask.dataSourceId)
-            : undefined
-        }
-        open={selectedTask !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTaskId(null)
-        }}
-      />
+      {selectedTask !== null && (
+        <TaskDetailDialog
+          task={selectedTask}
+          timeEntries={selectedTask.timeEntries}
+          providerLogoUrl={providerLogoByDataSourceId.get(
+            selectedTask.dataSourceId,
+          )}
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) setSelectedTaskId(null)
+          }}
+        />
+      )}
 
       <DottedCanvas
         data-testid="kanban-canvas"

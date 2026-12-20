@@ -106,4 +106,59 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }
+export interface LazyTooltipProps {
+  children: React.ReactElement<React.HTMLAttributes<HTMLElement>>
+  content: React.ReactNode
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side']
+  contentClassName?: string
+  open?: boolean
+}
+
+function LazyTooltip({
+  children,
+  content,
+  side = 'top',
+  contentClassName,
+  open,
+}: LazyTooltipProps) {
+  const [activated, setActivated] = React.useState(open === true)
+  const [hovered, setHovered] = React.useState(false)
+
+  if (!activated && open !== true) {
+    const existingPointerEnter = children.props.onPointerEnter
+    const existingFocus = children.props.onFocus
+    return React.cloneElement(children, {
+      onPointerEnter: (event: React.PointerEvent<HTMLElement>) => {
+        existingPointerEnter?.(event)
+        setActivated(true)
+        setHovered(true)
+      },
+      onFocus: (event: React.FocusEvent<HTMLElement>) => {
+        existingFocus?.(event)
+        setActivated(true)
+        setHovered(true)
+      },
+    })
+  }
+
+  let effectiveOpen = open
+  if (effectiveOpen === undefined && hovered) {
+    effectiveOpen = true
+  }
+
+  return (
+    <Tooltip
+      open={effectiveOpen}
+      onOpenChange={(nextOpen) => {
+        setHovered(nextOpen)
+      }}
+    >
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} className={contentClassName}>
+        {content}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export { LazyTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }

@@ -15,6 +15,7 @@ import type {
   LocalPersistenceResponse,
   LocalRuntimeRequest,
   LocalRuntimeResponse,
+  LocalRuntimeSyncStatus,
   LocalSyncRequest,
   LocalSyncResponse,
 } from '@rastrokit/application'
@@ -53,6 +54,20 @@ function unavailable(messageKey: string): {
   return { ok: false, error: { messageKey, statusCode: 503 } }
 }
 
+export interface WorkspaceSyncStatusEvent {
+  workspaceId: string
+  statuses: LocalRuntimeSyncStatus[]
+}
+
+interface SyncStatusBroadcastPayload {
+  channel: string
+  data: {
+    requestId?: string
+    workspaceId?: string
+    statuses?: LocalRuntimeSyncStatus[]
+  }
+}
+
 /** Routes calls to one executor; a reload invalidates its pending replies. */
 export class LocalRuntimeDispatcher
   implements ILocalRuntimeAPI, ICoreCacheTransport, IConnectionPendingWorkGuard
@@ -65,6 +80,9 @@ export class LocalRuntimeDispatcher
   private readonly stateListeners = new Set<(state: CoreRuntimeState) => void>()
   private readonly diagnosticListeners = new Set<
     (event: DiagnosticEvent) => void
+  >()
+  private readonly syncStatusListeners = new Set<
+    (event: WorkspaceSyncStatusEvent) => void
   >()
   private readonly pending = new Map<
     string,
@@ -157,19 +175,35 @@ export class LocalRuntimeDispatcher
     )
     ipcMain.on(
       'events:broadcast',
-      (
-        event,
-        payload: {
-          channel: string
-          data: { requestId: string; workspaceId: string }
-        },
-      ) => {
+      (event, payload: SyncStatusBroadcastPayload) => {
+        if (!payload || !payload.data) return
+
         if (
-          !payload ||
-          payload.channel !== 'local-runtime:reader-closed' ||
-          !payload.data
-        )
+          payload.channel === 'local-runtime:sync-status' &&
+          event.sender === this.window.webContents &&
+          typeof payload.data.workspaceId === 'string' &&
+          Array.isArray(payload.data.statuses)
+        ) {
+          const update: WorkspaceSyncStatusEvent = {
+            workspaceId: payload.data.workspaceId,
+            statuses: payload.data.statuses,
+          }
+
+          for (const listener of this.syncStatusListeners) {
+            try {
+              listener(update)
+            } catch (error) {
+              console.error(
+                '[LocalRuntime] Sync status observer failed:',
+                error,
+              )
+            }
+          }
           return
+        }
+
+        if (payload.channel !== 'local-runtime:reader-closed') return
+        if (typeof payload.data.requestId !== 'string') return
         const release = this.readerReleases.get(payload.data.requestId)
         if (
           !release ||
@@ -370,6 +404,13 @@ export class LocalRuntimeDispatcher
   onDiagnosticEvent(listener: (event: DiagnosticEvent) => void): () => void {
     this.diagnosticListeners.add(listener)
     return () => this.diagnosticListeners.delete(listener)
+  }
+
+  onSyncStatus(
+    listener: (event: WorkspaceSyncStatusEvent) => void,
+  ): () => void {
+    this.syncStatusListeners.add(listener)
+    return () => this.syncStatusListeners.delete(listener)
   }
 
   private setRuntimeState(state: CoreRuntimeState): void {

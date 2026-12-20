@@ -549,4 +549,100 @@ describe('Durable local command receipts with a real RxDB collection', () => {
     expect(accepted.failure.messageKey).toBe('TIME_ENTRY_OVERLAP_DETECTED')
     expect(accepted.failure.statusCode).toBe(409)
   })
+
+  it('repairs orphaned deleted local tombstones stuck in pending_push during recover()', async () => {
+    const orphanDeleted: LocalTimeEntrySnapshot = {
+      ...entry(crypto.randomUUID()),
+      connectionInstanceId: '',
+      dataSourceId: '',
+      _deleted: true,
+      syncStatus: 'pending_push',
+      remoteId: null,
+    }
+    const connectedPendingDelete: LocalTimeEntrySnapshot = {
+      ...entry(crypto.randomUUID()),
+      connectionInstanceId: 'connection-1',
+      _deleted: true,
+      syncStatus: 'pending_push',
+      remoteId: 'remote-99',
+    }
+    await database.timeEntries.bulkInsert([
+      orphanDeleted,
+      connectedPendingDelete,
+    ])
+
+    const recovered = await executor.recover()
+    expect(recovered.isSuccess()).toBe(true)
+
+    const docs = await database.timeEntries.storageInstance.findDocumentsById(
+      [orphanDeleted.id, connectedPendingDelete.id],
+      true,
+    )
+    const repaired = docs.find((item) => item.id === orphanDeleted.id)
+    const untouchedRemote = docs.find(
+      (item) => item.id === connectedPendingDelete.id,
+    )
+    expect(repaired?.syncStatus).toBe('local_only')
+    expect(untouchedRemote?.syncStatus).toBe('pending_push')
+  })
+
+  it('uses targeted selector queries instead of unqualified find() for timerState and filtered list queries', async () => {
+    const runningTimer: LocalTimeEntrySnapshot = {
+      ...entry(crypto.randomUUID()),
+      timeStatus: 'running',
+      source: 'timer',
+      endDate: null,
+      startDate: '2026-10-08T10:00:00.000Z',
+    }
+    const finishedEntry: LocalTimeEntrySnapshot = {
+      ...entry(crypto.randomUUID()),
+      connectionInstanceId: 'conn-A',
+      task: { id: 'task-42' },
+      source: 'manual',
+      startDate: '2026-10-08T11:00:00.000Z',
+    }
+    await database.timeEntries.bulkInsert([runningTimer, finishedEntry])
+
+    const findSpy = vi.spyOn(database.timeEntries, 'find')
+
+    const timerRes = await executor.query({
+      action: 'timerState',
+      workspaceId,
+    })
+    expect(timerRes.isSuccess()).toBe(true)
+    expect(timerRes.success?.timer?.status).toBe('running')
+
+    const listRes = await executor.query({
+      action: 'list',
+      workspaceId,
+      filter: {
+        connectionInstanceId: 'conn-A',
+        taskId: 'task-42',
+        source: 'manual',
+        startDate: '2026-10-08T00:00:00.000Z',
+        endDate: '2026-10-08T23:59:59.999Z',
+      },
+    })
+    expect(listRes.isSuccess()).toBe(true)
+    expect(listRes.success?.entries.map((item) => item.id)).toEqual([
+      finishedEntry.id,
+    ])
+
+    expect(findSpy).toHaveBeenCalledTimes(2)
+    for (const call of findSpy.mock.calls) {
+      expect(call[0]?.selector).toBeDefined()
+    }
+
+    const partialDateRes = await executor.query({
+      action: 'list',
+      workspaceId,
+      filter: {
+        startDate: '2026-10-08T10:30:00.000Z',
+      },
+    })
+    expect(partialDateRes.isSuccess()).toBe(true)
+    expect(partialDateRes.success?.entries.map((item) => item.id)).toEqual([
+      finishedEntry.id,
+    ])
+  })
 })

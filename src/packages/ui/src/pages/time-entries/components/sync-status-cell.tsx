@@ -27,6 +27,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
+  LazyTooltip,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -112,24 +113,25 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
           <span>{compact ? 'VIVO' : 'AO VIVO'}</span>
         </Badge>
         {hasTaskAndConn && isMissingActivity && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="flex cursor-help items-center text-amber-500 transition-colors">
-                <CloudAlert
-                  className={cn(compact ? 'h-3 w-3' : 'h-3.5 w-3.5')}
-                />
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="text-xs">
-              <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                Atividade Não Selecionada
-              </p>
-              <p className="text-muted-foreground text-[10px]">
-                Selecione uma atividade para que o entrada de tempo possa ser
-                enviado ao servidor ao finalizar.
-              </p>
-            </TooltipContent>
-          </Tooltip>
+          <LazyTooltip
+            side="top"
+            contentClassName="text-xs"
+            content={
+              <>
+                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  Atividade Não Selecionada
+                </p>
+                <p className="text-muted-foreground text-[10px]">
+                  Selecione uma atividade para que o entrada de tempo possa ser
+                  enviado ao servidor ao finalizar.
+                </p>
+              </>
+            }
+          >
+            <span className="flex cursor-help items-center text-amber-500 transition-colors">
+              <CloudAlert className={cn(compact ? 'h-3 w-3' : 'h-3.5 w-3.5')} />
+            </span>
+          </LazyTooltip>
         )}
       </div>
     )
@@ -276,22 +278,25 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
   if (hasTaskAndConn && isMissingActivity) {
     return (
       <div className="flex justify-center">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="flex cursor-help items-center gap-1 text-amber-500 transition-colors">
-              <CloudAlert className="h-3.5 w-3.5" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">
-            <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-              Atividade Pendente
-            </p>
-            <p className="text-muted-foreground text-[10px]">
-              Selecione uma atividade para sincronizar esta entrada de tempo com
-              o servidor remoto.
-            </p>
-          </TooltipContent>
-        </Tooltip>
+        <LazyTooltip
+          side="top"
+          contentClassName="text-xs"
+          content={
+            <>
+              <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                Atividade Pendente
+              </p>
+              <p className="text-muted-foreground text-[10px]">
+                Selecione uma atividade para sincronizar esta entrada de tempo
+                com o servidor remoto.
+              </p>
+            </>
+          }
+        >
+          <span className="flex cursor-help items-center gap-1 text-amber-500 transition-colors">
+            <CloudAlert className="h-3.5 w-3.5" />
+          </span>
+        </LazyTooltip>
       </div>
     )
   }
@@ -305,22 +310,25 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
   if (isLocalOnly) {
     return (
       <div className="flex justify-center">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="text-muted-foreground/50 hover:text-muted-foreground flex cursor-help items-center gap-1 transition-colors">
-              <CloudOff className="h-3.5 w-3.5" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">
-            <p className="text-[11px] font-semibold">
-              Entrada de Tempo Apenas Local
-            </p>
-            <p className="text-muted-foreground text-[10px]">
-              Este registro não possui tarefa remota vinculada e não será
-              enviado ao servidor.
-            </p>
-          </TooltipContent>
-        </Tooltip>
+        <LazyTooltip
+          side="top"
+          contentClassName="text-xs"
+          content={
+            <>
+              <p className="text-[11px] font-semibold">
+                Entrada de Tempo Apenas Local
+              </p>
+              <p className="text-muted-foreground text-[10px]">
+                Este registro não possui tarefa remota vinculada e não será
+                enviado ao servidor.
+              </p>
+            </>
+          }
+        >
+          <span className="text-muted-foreground/50 hover:text-muted-foreground flex cursor-help items-center gap-1 transition-colors">
+            <CloudOff className="h-3.5 w-3.5" />
+          </span>
+        </LazyTooltip>
       </div>
     )
   }
@@ -393,136 +401,136 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
   return (
     <div className="flex items-center justify-center gap-0">
       {/* Indicador Pull (↓) */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            onMouseEnter={() => {
-              if (hasPulled) setHoveredArrow('pull')
-            }}
-            onMouseLeave={() => setHoveredArrow(null)}
+      <LazyTooltip
+        side="top"
+        contentClassName="text-xs"
+        content={
+          <>
+            <p className="text-[11px] font-semibold">{pullTooltipTitle}</p>
+            <p className="text-muted-foreground font-mono text-[10px]">
+              {pullTooltipDetail}
+            </p>
+          </>
+        }
+      >
+        <span
+          onMouseEnter={() => {
+            if (hasPulled) setHoveredArrow('pull')
+          }}
+          onMouseLeave={() => setHoveredArrow(null)}
+          className={cn(
+            'inline-flex cursor-help items-center justify-center transition-colors',
+            hasPulled
+              ? 'text-emerald-500/90 hover:text-emerald-500'
+              : 'text-muted-foreground/30',
+          )}
+        >
+          <LottieJumpArrow
+            direction="down"
+            animating={hasPulled && hoveredArrow === 'pull'}
+            style={{ width: 8 }}
             className={cn(
-              'inline-flex cursor-help items-center justify-center transition-colors',
               hasPulled
                 ? 'text-emerald-500/90 hover:text-emerald-500'
                 : 'text-muted-foreground/30',
             )}
-          >
-            <LottieJumpArrow
-              direction="down"
-              animating={hasPulled && hoveredArrow === 'pull'}
-              style={{ width: 8 }}
-              className={cn(
-                hasPulled
-                  ? 'text-emerald-500/90 hover:text-emerald-500'
-                  : 'text-muted-foreground/30',
-              )}
-            />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="text-xs">
-          <p className="text-[11px] font-semibold">{pullTooltipTitle}</p>
-          <p className="text-muted-foreground font-mono text-[10px]">
-            {pullTooltipDetail}
-          </p>
-        </TooltipContent>
-      </Tooltip>
+          />
+        </span>
+      </LazyTooltip>
 
       {/* Indicador Push (↑) */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            data-testid={pushTestId}
-            onMouseEnter={() => {
-              if (hasPushed || isPendingPush || isCreating) {
-                setHoveredArrow('push')
+      <LazyTooltip
+        side="top"
+        contentClassName="max-w-xs text-xs"
+        content={
+          <>
+            <p
+              className={cn(
+                'text-[11px] font-semibold',
+                isSyncError && 'text-destructive',
+              )}
+            >
+              {pushInfo.title}
+            </p>
+            <p
+              className={cn(
+                'mt-0.5 text-[10px] break-words',
+                isSyncError
+                  ? 'text-destructive font-medium'
+                  : 'text-muted-foreground font-mono',
+              )}
+            >
+              {pushInfo.detail}
+            </p>
+          </>
+        }
+      >
+        <span
+          data-testid={pushTestId}
+          onMouseEnter={() => {
+            if (hasPushed || isPendingPush || isCreating) {
+              setHoveredArrow('push')
+            }
+          }}
+          onMouseLeave={() => setHoveredArrow(null)}
+          className={cn(
+            'inline-flex cursor-help items-center justify-center transition-colors',
+            pushInfo.color,
+          )}
+        >
+          {isSyncError ? (
+            <XCircle className={cn(compact ? 'h-3 w-3' : 'h-3.5 w-3.5')} />
+          ) : (
+            <LottieJumpArrow
+              direction="up"
+              animating={
+                isCreating ||
+                isPendingPush ||
+                (hasPushed && hoveredArrow === 'push')
               }
-            }}
-            onMouseLeave={() => setHoveredArrow(null)}
-            className={cn(
-              'inline-flex cursor-help items-center justify-center transition-colors',
-              pushInfo.color,
-            )}
-          >
-            {isSyncError ? (
-              <XCircle className={cn(compact ? 'h-3 w-3' : 'h-3.5 w-3.5')} />
-            ) : (
-              <LottieJumpArrow
-                direction="up"
-                animating={
-                  isCreating ||
-                  isPendingPush ||
-                  (hasPushed && hoveredArrow === 'push')
-                }
-                style={{ width: 8 }}
-                className={pushInfo.color}
-              />
-            )}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-xs text-xs">
-          <p
-            className={cn(
-              'text-[11px] font-semibold',
-              isSyncError && 'text-destructive',
-            )}
-          >
-            {pushInfo.title}
-          </p>
-          <p
-            className={cn(
-              'mt-0.5 text-[10px] break-words',
-              isSyncError
-                ? 'text-destructive font-medium'
-                : 'text-muted-foreground font-mono',
-            )}
-          >
-            {pushInfo.detail}
-          </p>
-        </TooltipContent>
-      </Tooltip>
+              style={{ width: 8 }}
+              className={pushInfo.color}
+            />
+          )}
+        </span>
+      </LazyTooltip>
 
       {isSyncError && onRetrySync && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={isRetrying}
-              data-testid="sync-status-retry-button"
-              aria-label="Reenviar entrada de tempo"
-              className={cn(
-                'text-muted-foreground hover:text-foreground',
-                compact ? 'h-4 w-4' : 'h-5 w-5',
-              )}
-              onClick={async (event) => {
-                event.stopPropagation()
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={isRetrying}
+          title="Tentar sincronizar novamente"
+          data-testid="sync-status-retry-button"
+          aria-label="Reenviar entrada de tempo"
+          className={cn(
+            'text-muted-foreground hover:text-foreground',
+            compact ? 'h-4 w-4' : 'h-5 w-5',
+          )}
+          onClick={async (event) => {
+            event.stopPropagation()
 
-                if (isRetrying) return
-                setIsRetrying(true)
+            if (isRetrying) return
+            setIsRetrying(true)
 
-                try {
-                  await onRetrySync(original.id)
-                } finally {
-                  setIsRetrying(false)
-                }
-              }}
-              onDoubleClick={(event) => {
-                event.stopPropagation()
-              }}
-            >
-              <RefreshCcw
-                className={cn(
-                  compact ? 'h-2.5 w-2.5' : 'h-3 w-3',
-                  isRetrying && 'animate-spin',
-                )}
-              />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs">
-            Tentar sincronizar novamente
-          </TooltipContent>
-        </Tooltip>
+            try {
+              await onRetrySync(original.id)
+            } finally {
+              setIsRetrying(false)
+            }
+          }}
+          onDoubleClick={(event) => {
+            event.stopPropagation()
+          }}
+        >
+          <RefreshCcw
+            className={cn(
+              compact ? 'h-2.5 w-2.5' : 'h-3 w-3',
+              isRetrying && 'animate-spin',
+            )}
+          />
+        </Button>
       )}
     </div>
   )

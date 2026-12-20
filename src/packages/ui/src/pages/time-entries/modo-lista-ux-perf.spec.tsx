@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import React, { Profiler, useCallback, useMemo, useState } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -12,6 +13,7 @@ import {
   WorkspaceContext,
   type WorkspaceContextType,
 } from '@/contexts/WorkspaceContext'
+import { TimeEntriesLayout } from '@/layouts/time-entries-layout'
 import type { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
 import { TimeEntriesColumnsProvider } from '@/pages/time-entries/components/time-entries-columns-context'
 import { TimeEntriesDayCard } from '@/pages/time-entries/components/time-entries-day-card'
@@ -1030,5 +1032,138 @@ describe('Modo Lista UX & React Profiler Performance', () => {
 
     expect(row).toHaveAttribute('data-editing', 'true')
     expect(screen.getByRole('option', { name: 'Code Review' })).toBeVisible()
+  })
+
+  it('does not mount synchronous Radix TooltipTrigger instances for every cell across 60 rows', () => {
+    const entries = Array.from({ length: 60 }, (_, index) =>
+      makeEntry(`row-${index}`, `${70000 + index}`, `Trabalho ${index}`),
+    )
+    const columnOptions: CreateColumnsOptions = {
+      activities: [
+        {
+          id: 'dev',
+          name: 'Desenvolvimento',
+          icon: 'Code2',
+          colors: {
+            badge: '#123456',
+            background: 'transparent',
+            text: '#123456',
+          },
+        },
+      ],
+      editingRows: {},
+      getRowData: () => undefined,
+      setEditingRows: vi.fn(),
+      setTempData: vi.fn(),
+      setRowBeingEdited: vi.fn(),
+      setTaskLookupOpen: vi.fn(),
+      onSaveRow: vi.fn(),
+      onCancelEdit: vi.fn(),
+      onDeleteRow: vi.fn(),
+      onDuplicateRow: vi.fn(),
+      onAcceptSuggestion: vi.fn(),
+      onDismissSuggestion: vi.fn(),
+      isGrouped: true,
+    }
+    const columns = createTimeEntriesColumns(columnOptions)
+    const day = new Date('2026-12-15T12:00:00.000Z')
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceContext.Provider value={mockWorkspace}>
+          <DataSourceConnectionsContext.Provider value={mockConnections}>
+            <TimeEntryProvider>
+              <TooltipProvider>
+                <TimeEntriesColumnsProvider value={columnOptions}>
+                  <TimeEntriesDayCard
+                    day={day}
+                    entries={entries}
+                    editingRowIds={{}}
+                    tempData={{}}
+                    columns={columns}
+                    expandedRows={{}}
+                    onExpandedChange={vi.fn()}
+                    isGrouped={true}
+                    focusedRowId={null}
+                  />
+                </TimeEntriesColumnsProvider>
+              </TooltipProvider>
+            </TimeEntryProvider>
+          </DataSourceConnectionsContext.Provider>
+        </WorkspaceContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    const mountedTriggers = container.querySelectorAll(
+      '[data-slot="tooltip-trigger"]',
+    )
+    expect(mountedTriggers.length).toBe(0)
+
+    const originalResizeObserver = global.ResizeObserver
+    global.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    try {
+      const [firstTaskButton] = screen.getAllByTestId(
+        'time-entry-task-badge-btn',
+      )
+      if (!firstTaskButton) throw new Error('Expected task button')
+      act(() => {
+        fireEvent.pointerEnter(firstTaskButton)
+      })
+      expect(
+        container.querySelectorAll('[data-slot="tooltip-trigger"]').length,
+      ).toBe(1)
+      expect(
+        screen.getAllByText('Clique para alterar tarefa').length,
+      ).toBeGreaterThanOrEqual(1)
+    } finally {
+      global.ResizeObserver = originalResizeObserver
+    }
+  })
+
+  it('switches TimeEntriesLayout tabs without triggering layout projection getBoundingClientRect calls', () => {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+
+    render(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/time-entries']}>
+        <Routes>
+          <Route
+            path="/workspaces/:workspaceId/time-entries"
+            element={<TimeEntriesLayout />}
+          >
+            <Route index element={<div data-testid="view-lista" />} />
+            <Route
+              path="calendar"
+              element={<div data-testid="view-calendar" />}
+            />
+            <Route
+              path="timesheet"
+              element={<div data-testid="view-timesheet" />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    rectSpy.mockClear()
+
+    act(() => {
+      fireEvent.click(screen.getByRole('link', { name: /Calendário/i }))
+    })
+    expect(screen.getByTestId('view-calendar')).toBeInTheDocument()
+
+    act(() => {
+      fireEvent.click(screen.getByRole('link', { name: /Semanal/i }))
+    })
+    expect(screen.getByTestId('view-timesheet')).toBeInTheDocument()
+
+    expect(rectSpy).not.toHaveBeenCalled()
+    rectSpy.mockRestore()
   })
 })

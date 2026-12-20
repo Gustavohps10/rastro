@@ -743,6 +743,17 @@ export function useTimeEntryMutations(
           return false
         }
 
+        const inMemoryEdits = tempDataRef.current[row.id]
+        const resolvedTimeSpent =
+          inMemoryEdits !== undefined && inMemoryEdits.timeSpent !== undefined
+            ? inMemoryEdits.timeSpent
+            : doc.timeSpent
+
+        if (resolvedTimeSpent <= 0) {
+          toast.error('A duração da entrada de tempo deve ser maior que 0')
+          return false
+        }
+
         const workspaceScope = getDatabaseScope(db)
         if (workspaceScope.isFailure()) {
           toast.error('Workspace scope indisponível')
@@ -822,7 +833,6 @@ export function useTimeEntryMutations(
         setPendingOverlapResolution(null)
         toast.success('Sugestão confirmada com sucesso!')
 
-        const inMemoryEdits = tempDataRef.current[row.id]
         if (inMemoryEdits) {
           const changesToPersist: Partial<SyncTimeEntryRxDBDTO> = {
             ...inMemoryEdits,

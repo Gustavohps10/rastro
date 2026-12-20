@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink, type To } from 'react-router-dom'
 
@@ -37,15 +36,7 @@ export function WorkspaceSubnav({
                   <Icon size={16} />
                   {n.label}
                   {isActive && (
-                    <motion.span
-                      layoutId={label}
-                      className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full"
-                      transition={{
-                        type: 'spring',
-                        stiffness: 300,
-                        damping: 30,
-                      }}
-                    />
+                    <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
                   )}
                 </div>
               )}

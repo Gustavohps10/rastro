@@ -434,4 +434,169 @@ describe('SmartGridView', () => {
     expect(cards[3]?.style.getPropertyValue('--lg-col-start')).toBe('7')
     expect(cards[3]?.style.getPropertyValue('--lg-row-start')).toBe('1')
   })
+
+  it('renders a single static placeholder without pulsing bars for offscreen widgets and staggers simultaneous viewport hydration across frames', () => {
+    const callbacks: Array<(entries: { isIntersecting: boolean }[]) => void> =
+      []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          onIntersection: (entries: { isIntersecting: boolean }[]) => void,
+        ) {
+          callbacks.push(onIntersection)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+
+    const rafQueue: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+
+    const template = createSpace().widgets[0]
+    if (template === undefined) throw new Error('Expected widget template')
+
+    const space: AnalyticsSpaceConfig = {
+      ...createSpace(),
+      widgets: Array.from({ length: 8 }, (_, index) => ({
+        ...template,
+        id: `w-${index}`,
+        title: `Chart ${index}`,
+        widgetType: 'bar_vertical',
+        chartVisualType: 'bar_vertical',
+        colSpan: 6,
+        rowSpan: 4,
+      })),
+    }
+
+    const { container } = render(
+      <SmartGridView
+        onUnauthorized={vi.fn()}
+        widgetInputErrors={{}}
+        warehousePlan={[]}
+        sourceRevisions={{}}
+        activeSpace={space}
+        upstreamStatusByNodeId={{}}
+        onRetrySourceNode={vi.fn()}
+        resolveRowsForWorkflowNode={() => ({ columns: [], rows: [] })}
+        onGenericDrillDown={vi.fn()}
+        onSetLayerMode={vi.fn()}
+        onUpdateWidgetLayout={vi.fn()}
+        onReorderWidgets={vi.fn()}
+        overloadTolerancePct={10}
+        onSetOverloadTolerancePct={vi.fn()}
+        idleTolerancePct={15}
+        onSetIdleTolerancePct={vi.fn()}
+        estimationTolerancePct={15}
+        onSetEstimationTolerancePct={vi.fn()}
+      />,
+    )
+
+    // Offscreen widgets should mount at most 1 static placeholder node each, never 10 pulsing skeleton bars per widget
+    expect(
+      container.querySelectorAll('[data-slot="skeleton"].animate-pulse'),
+    ).toHaveLength(0)
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(8)
+    expect(screen.queryAllByText('MockWidget')).toHaveLength(0)
+
+    // Trigger all 8 IntersectionObservers simultaneously as on initial viewport load
+    act(() => {
+      for (const cb of callbacks) {
+        cb([{ isIntersecting: true }])
+      }
+    })
+
+    // First batch hydrates immediately (<= 2), preventing synchronous commit spikes
+    expect(screen.queryAllByText('MockWidget').length).toBeLessThanOrEqual(2)
+
+    // Flush scheduled animation frames until all 8 widgets finish hydrating
+    let safety = 0
+    while (rafQueue.length > 0 && safety < 20) {
+      safety += 1
+      const pending = rafQueue.splice(0, rafQueue.length)
+      act(() => {
+        for (const frame of pending) frame(performance.now())
+      })
+    }
+
+    expect(screen.getAllByText('MockWidget')).toHaveLength(8)
+  })
+
+  it('cancels queued animation-frame reveals on unmount and bypasses placeholder for input errors', () => {
+    const callbacks: Array<(entries: { isIntersecting: boolean }[]) => void> =
+      []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          onIntersection: (entries: { isIntersecting: boolean }[]) => void,
+        ) {
+          callbacks.push(onIntersection)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+
+    const rafQueue: FrameRequestCallback[] = []
+    const cancelSpy = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', cancelSpy)
+
+    const template = createSpace().widgets[0]
+    if (template === undefined) throw new Error('Expected widget template')
+
+    const space: AnalyticsSpaceConfig = {
+      ...createSpace(),
+      widgets: Array.from({ length: 5 }, (_, index) => ({
+        ...template,
+        id: `w-err-${index}`,
+        title: `Card ${index}`,
+        colSpan: 6,
+        rowSpan: 4,
+      })),
+    }
+
+    const { unmount } = render(
+      <SmartGridView
+        onUnauthorized={vi.fn()}
+        widgetInputErrors={{ 'w-err-0': 'Fonte desconectada.' }}
+        warehousePlan={[]}
+        sourceRevisions={{}}
+        activeSpace={space}
+        upstreamStatusByNodeId={{}}
+        onRetrySourceNode={vi.fn()}
+        resolveRowsForWorkflowNode={() => ({ columns: [], rows: [] })}
+        onGenericDrillDown={vi.fn()}
+        onSetLayerMode={vi.fn()}
+        onUpdateWidgetLayout={vi.fn()}
+        onReorderWidgets={vi.fn()}
+        overloadTolerancePct={10}
+        onSetOverloadTolerancePct={vi.fn()}
+        idleTolerancePct={15}
+        onSetIdleTolerancePct={vi.fn()}
+        estimationTolerancePct={15}
+        onSetEstimationTolerancePct={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Fonte desconectada.')
+
+    act(() => {
+      for (const cb of callbacks) {
+        cb([{ isIntersecting: true }])
+      }
+    })
+
+    unmount()
+    expect(cancelSpy).toHaveBeenCalled()
+  })
 })

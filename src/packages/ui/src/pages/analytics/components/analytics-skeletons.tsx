@@ -13,6 +13,23 @@ const BAR_HEIGHTS = [
   'h-[71%]',
 ]
 
+export function AnalyticsViewportPlaceholder({
+  widget,
+}: {
+  widget: SpaceWidgetConfig
+}) {
+  let minHeightClass = 'min-h-24'
+  if (widget.rowSpan === 0.5) minHeightClass = 'min-h-8'
+
+  return (
+    <div
+      data-slot="skeleton"
+      aria-hidden="true"
+      className={`bg-muted/40 flex flex-1 rounded-md ${minHeightClass}`}
+    />
+  )
+}
+
 export function AnalyticsWidgetSkeleton({
   widget,
 }: {

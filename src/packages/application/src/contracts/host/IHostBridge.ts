@@ -1,4 +1,7 @@
-import type { ConnectionProfileDescriptor } from '@rastrokit/domain'
+import type {
+  ConnectionConfigValue,
+  ConnectionProfileDescriptor,
+} from '@rastrokit/domain'
 import type { AddonCapability } from '@rastrokit/shared/helpers'
 import { IHeaders, IJobResult, IRequest } from '@rastrokit/shared/transport'
 
@@ -198,7 +201,7 @@ export interface IWorkspacesAPI {
         authorizationRole?: string
         authProfileId: string
         credentials: Readonly<Record<string, string | number | boolean>>
-        configuration: Readonly<Record<string, string | number | boolean>>
+        configuration: Readonly<Record<string, ConnectionConfigValue>>
       }
     }>,
   ): Promise<ViewModel<ConnectionResultViewModel>>

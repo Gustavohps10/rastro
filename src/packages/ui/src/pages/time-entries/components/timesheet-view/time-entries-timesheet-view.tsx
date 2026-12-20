@@ -50,12 +50,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { LazyTooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { useHostBridge } from '@/hooks'
 import {
   resolveEntityMapping,
@@ -154,61 +149,64 @@ function TimesheetTaskChip({
     row.entries.find((e) => e.taskData?.dataSourceId)?.taskData?.dataSourceId
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div
+    <LazyTooltip
+      side="right"
+      contentClassName="max-w-[320px]"
+      content={
+        <>
+          {cleanId && (
+            <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
+          )}
+          {row.taskTitle && (
+            <p className="text-muted-foreground mt-0.5 text-xs">
+              {row.taskTitle}
+            </p>
+          )}
+        </>
+      }
+    >
+      <div
+        className={cn(
+          'border-border/60 bg-secondary/70 hover:bg-secondary inline-flex max-w-[300px] cursor-help items-center gap-1.5 truncate rounded-md border px-2 py-1 text-[11px] font-medium shadow-2xs transition-colors',
+          compact && 'max-w-[195px] px-1.5 py-0.5 text-[10px]',
+        )}
+      >
+        <DataSourceLogo
+          connectionInstanceId={resolvedConnectionInstanceId}
+          dataSourceId={resolvedDataSourceId}
           className={cn(
-            'border-border/60 bg-secondary/70 hover:bg-secondary inline-flex max-w-[300px] cursor-help items-center gap-1.5 truncate rounded-md border px-2 py-1 text-[11px] font-medium shadow-2xs transition-colors',
-            compact && 'max-w-[195px] px-1.5 py-0.5 text-[10px]',
+            'h-3.5 w-3.5 shrink-0 rounded-xs',
+            compact && 'h-3 w-3',
           )}
-        >
-          <DataSourceLogo
-            connectionInstanceId={resolvedConnectionInstanceId}
-            dataSourceId={resolvedDataSourceId}
-            className={cn(
-              'h-3.5 w-3.5 shrink-0 rounded-xs',
-              compact && 'h-3 w-3',
-            )}
+        />
+        {TrackerIconComponent && (
+          <TrackerIconComponent
+            size={compact ? 10 : 12}
+            className="shrink-0"
+            style={{ color: resolvedTracker.badgeColor }}
           />
-          {TrackerIconComponent && (
-            <TrackerIconComponent
-              size={compact ? 10 : 12}
-              className="shrink-0"
-              style={{ color: resolvedTracker.badgeColor }}
-            />
-          )}
-          {cleanId ? (
-            <>
-              <span className="shrink-0 font-mono font-bold">{`#${cleanId}`}</span>
-              {hasTaskTitle && (
-                <>
-                  <span className="text-muted-foreground/50 shrink-0 font-mono">
-                    -
-                  </span>
-                  <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
-                    {row.taskTitle}
-                  </span>
-                </>
-              )}
-            </>
-          ) : (
-            <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
-              {row.taskTitle || 'Sem tarefa vinculada'}
-            </span>
-          )}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="right" className="max-w-[320px]">
-        {cleanId && (
-          <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
         )}
-        {row.taskTitle && (
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            {row.taskTitle}
-          </p>
+        {cleanId ? (
+          <>
+            <span className="shrink-0 font-mono font-bold">{`#${cleanId}`}</span>
+            {hasTaskTitle && (
+              <>
+                <span className="text-muted-foreground/50 shrink-0 font-mono">
+                  -
+                </span>
+                <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
+                  {row.taskTitle}
+                </span>
+              </>
+            )}
+          </>
+        ) : (
+          <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
+            {row.taskTitle || 'Sem tarefa vinculada'}
+          </span>
         )}
-      </TooltipContent>
-    </Tooltip>
+      </div>
+    </LazyTooltip>
   )
 }
 
@@ -984,52 +982,52 @@ export function TimeEntriesTimesheetView({
                               </div>
 
                               {hours > 0 ? (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <div
-                                      className={cn(
-                                        'bg-muted/70 group-hover:bg-primary/20 text-foreground group-hover:text-primary border-border/40 group-hover:border-primary/40 inline-flex items-center justify-center rounded border px-2.5 py-1 font-bold shadow-xs transition-colors',
-                                        compact && 'px-1.5 py-0.5 text-[11px]',
-                                      )}
-                                    >
-                                      {formatHours(hours)}
-                                    </div>
-                                  </TooltipTrigger>
-                                  <TooltipContent
-                                    side="top"
-                                    className="max-w-xs space-y-1.5 p-2.5 text-xs"
+                                <LazyTooltip
+                                  side="top"
+                                  contentClassName="max-w-xs space-y-1.5 p-2.5 text-xs"
+                                  content={
+                                    <>
+                                      <div className="text-foreground flex items-center justify-between border-b pb-1 font-bold">
+                                        <span>
+                                          {format(day, 'EEEE, dd/MM', {
+                                            locale: ptBR,
+                                          })}
+                                        </span>
+                                        <span className="text-primary font-mono">
+                                          {formatHours(hours)}
+                                        </span>
+                                      </div>
+                                      <div className="space-y-1">
+                                        {entriesForDay.map((e) => (
+                                          <div
+                                            key={e.id}
+                                            className="text-muted-foreground flex items-start gap-1 text-[11px]"
+                                          >
+                                            <span className="text-primary shrink-0 font-mono">
+                                              {formatHours(e.timeSpent || 0)}:
+                                            </span>
+                                            <span className="truncate">
+                                              {e.comments ||
+                                                'Entrada de Tempo de horas'}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                      <div className="text-primary border-t pt-1 text-center text-[10px] font-semibold">
+                                        Clique para editar esta tarefa
+                                      </div>
+                                    </>
+                                  }
+                                >
+                                  <div
+                                    className={cn(
+                                      'bg-muted/70 group-hover:bg-primary/20 text-foreground group-hover:text-primary border-border/40 group-hover:border-primary/40 inline-flex items-center justify-center rounded border px-2.5 py-1 font-bold shadow-xs transition-colors',
+                                      compact && 'px-1.5 py-0.5 text-[11px]',
+                                    )}
                                   >
-                                    <div className="text-foreground flex items-center justify-between border-b pb-1 font-bold">
-                                      <span>
-                                        {format(day, 'EEEE, dd/MM', {
-                                          locale: ptBR,
-                                        })}
-                                      </span>
-                                      <span className="text-primary font-mono">
-                                        {formatHours(hours)}
-                                      </span>
-                                    </div>
-                                    <div className="space-y-1">
-                                      {entriesForDay.map((e) => (
-                                        <div
-                                          key={e.id}
-                                          className="text-muted-foreground flex items-start gap-1 text-[11px]"
-                                        >
-                                          <span className="text-primary shrink-0 font-mono">
-                                            {formatHours(e.timeSpent || 0)}:
-                                          </span>
-                                          <span className="truncate">
-                                            {e.comments ||
-                                              'Entrada de Tempo de horas'}
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                    <div className="text-primary border-t pt-1 text-center text-[10px] font-semibold">
-                                      Clique para editar esta tarefa
-                                    </div>
-                                  </TooltipContent>
-                                </Tooltip>
+                                    {formatHours(hours)}
+                                  </div>
+                                </LazyTooltip>
                               ) : (
                                 <span className="text-muted-foreground/30 group-hover:text-foreground/60 font-medium transition-colors">
                                   -

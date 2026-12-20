@@ -28,11 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { LazyTooltip } from '@/components/ui/tooltip'
 import { resolveEntityMapping } from '@/hooks/use-field-mappings'
 import { cn } from '@/lib/utils'
 import { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
@@ -272,30 +268,33 @@ function SuggestionSquareBadge({ source }: { source?: AddonSourceInfo }) {
   const iconUrl = source?.imageUrl
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div
-          className="border-border/70 bg-background/80 text-foreground hover:bg-muted/70 flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-md border shadow-2xs transition-all"
-          data-testid="suggestion-source-badge"
-        >
-          {iconUrl ? (
-            <img
-              src={iconUrl}
-              alt={displayName}
-              className="h-3.5 w-3.5 rounded-xs object-cover"
-            />
-          ) : (
-            <Sparkles className="text-primary h-3 w-3" />
-          )}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="right" className="text-xs">
-        <p className="font-semibold">{displayName}</p>
-        <p className="text-muted-foreground font-mono text-[11px]">
-          Sugestão gerada por {sourceHandle}
-        </p>
-      </TooltipContent>
-    </Tooltip>
+    <LazyTooltip
+      side="right"
+      contentClassName="text-xs"
+      content={
+        <>
+          <p className="font-semibold">{displayName}</p>
+          <p className="text-muted-foreground font-mono text-[11px]">
+            Sugestão gerada por {sourceHandle}
+          </p>
+        </>
+      }
+    >
+      <div
+        className="border-border/70 bg-background/80 text-foreground hover:bg-muted/70 flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-md border shadow-2xs transition-all"
+        data-testid="suggestion-source-badge"
+      >
+        {iconUrl ? (
+          <img
+            src={iconUrl}
+            alt={displayName}
+            className="h-3.5 w-3.5 rounded-xs object-cover"
+          />
+        ) : (
+          <Sparkles className="text-primary h-3 w-3" />
+        )}
+      </div>
+    </LazyTooltip>
   )
 }
 
@@ -818,14 +817,20 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
               type="button"
               variant="outline"
               size="sm"
+              title={
+                hasSelectedTask
+                  ? taskTitle
+                    ? `#${cleanId} - ${taskTitle} (Clique para alterar)`
+                    : `#${cleanId} (Clique para alterar)`
+                  : 'Clique para selecionar uma tarefa'
+              }
               className={cn(
                 'bg-background flex items-center justify-between gap-1 px-2 font-medium shadow-2xs transition-all',
                 compact ? 'h-6 text-[10px]' : 'h-7 text-xs',
                 hasSelectedTask
-                  ? 'border-primary/40 hover:border-primary w-full max-w-[190px] font-sans'
+                  ? 'border-primary/40 hover:border-primary w-full max-w-[340px] font-sans'
                   : 'border-primary/50 bg-primary/5 hover:bg-primary/10 text-primary w-auto max-w-[105px] shrink-0 border-dashed font-sans',
               )}
-              title="Clique para abrir detalhes e selecionar tarefa"
             >
               <div className="flex min-w-0 items-center gap-1 truncate">
                 {hasSelectedTask ? (
@@ -875,96 +880,21 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 
     return (
       <div className="flex w-full justify-start pl-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="border-border/60 bg-secondary/70 hover:bg-secondary inline-flex max-w-[180px] cursor-help items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-2xs transition-colors">
-              <DataSourceLogo
-                connectionInstanceId={resolvedConnectionInstanceId}
-                dataSourceId={resolvedDataSourceId}
-                className="h-3.5 w-3.5 shrink-0 rounded-xs"
-              />
-              {TrackerIconComponent && (
-                <TrackerIconComponent
-                  size={12}
-                  className="shrink-0"
-                  style={{ color: resolvedTracker.badgeColor }}
-                />
-              )}
-              <span className="shrink-0 font-mono font-bold">{`#${cleanId}`}</span>
+        <LazyTooltip
+          side="right"
+          contentClassName="max-w-[320px]"
+          content={
+            <>
+              <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
               {taskTitle && (
-                <>
-                  <span className="text-muted-foreground/50 shrink-0 font-mono">
-                    -
-                  </span>
-                  <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
-                    {taskTitle}
-                  </span>
-                </>
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  {taskTitle}
+                </p>
               )}
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="max-w-[320px]">
-            <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
-            {taskTitle && (
-              <p className="text-muted-foreground mt-0.5 text-xs">
-                {taskTitle}
-              </p>
-            )}
-          </TooltipContent>
-        </Tooltip>
-      </div>
-    )
-  }
-
-  // Se a linha (sublinha ou isolada) não tem tarefa definida, exibe botão unificado "Selecionar" que já abre o popover em 1 clique
-  if (!cleanId) {
-    return (
-      <div className="flex w-full justify-start pl-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-testid="time-entry-task-select-btn"
-              onClick={(event) => {
-                event.stopPropagation()
-                onFocusRow?.(original.id)
-                setIsTaskPopoverOpen(true)
-                setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
-              }}
-              className="hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-dashed px-2 font-sans text-[11px] font-medium transition-all"
-            >
-              <Plus className="h-3 w-3" />
-              <span>Selecionar</span>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            <p className="text-xs">Clique para selecionar uma tarefa</p>
-          </TooltipContent>
-        </Tooltip>
-      </div>
-    )
-  }
-
-  // Em modo agrupado, sublinhas que já possuem tarefa definida pelo grupo não exibem o ticket repetido
-  if (row.depth > 0) {
-    return null
-  }
-
-  return (
-    <div className="flex w-full justify-start pl-1">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            data-testid="time-entry-task-badge-btn"
-            onClick={(event) => {
-              event.stopPropagation()
-              onFocusRow?.(original.id)
-              setIsTaskPopoverOpen(true)
-              setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
-            }}
-            className="group/task border-border/60 bg-secondary/70 text-foreground hover:border-primary/50 hover:bg-primary/10 hover:ring-primary/20 focus-visible:ring-ring/50 inline-flex max-w-[180px] cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 focus-visible:ring-2 active:scale-[0.98]"
-          >
+            </>
+          }
+        >
+          <div className="border-border/60 bg-secondary/70 hover:bg-secondary inline-flex max-w-[340px] cursor-help items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-2xs transition-colors">
             <DataSourceLogo
               connectionInstanceId={resolvedConnectionInstanceId}
               dataSourceId={resolvedDataSourceId}
@@ -977,29 +907,106 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
                 style={{ color: resolvedTracker.badgeColor }}
               />
             )}
-            <span className="group-hover/task:text-primary shrink-0 font-mono font-bold transition-colors">{`#${cleanId}`}</span>
+            <span className="shrink-0 font-mono font-bold">{`#${cleanId}`}</span>
             {taskTitle && (
               <>
                 <span className="text-muted-foreground/50 shrink-0 font-mono">
                   -
                 </span>
-                <span className="text-muted-foreground group-hover/task:text-foreground/85 truncate font-sans text-[11px] font-normal transition-colors">
+                <span className="text-muted-foreground truncate font-sans text-[11px] font-normal">
                   {taskTitle}
                 </span>
               </>
             )}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right" className="max-w-[320px]">
-          <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
-          {taskTitle && (
-            <p className="text-muted-foreground mt-0.5 text-xs">{taskTitle}</p>
+          </div>
+        </LazyTooltip>
+      </div>
+    )
+  }
+
+  // Se a linha (sublinha ou isolada) não tem tarefa definida, exibe botão unificado "Selecionar" que já abre o popover em 1 clique
+  if (!cleanId) {
+    return (
+      <div className="flex w-full justify-start pl-1">
+        <button
+          type="button"
+          data-testid="time-entry-task-select-btn"
+          title="Clique para selecionar uma tarefa"
+          onClick={(event) => {
+            event.stopPropagation()
+            onFocusRow?.(original.id)
+            setIsTaskPopoverOpen(true)
+            setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
+          }}
+          className="hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-dashed px-2 font-sans text-[11px] font-medium transition-all"
+        >
+          <Plus className="h-3 w-3" />
+          <span>Selecionar</span>
+        </button>
+      </div>
+    )
+  }
+
+  // Em modo agrupado, sublinhas que já possuem tarefa definida pelo grupo não exibem o ticket repetido
+  if (row.depth > 0) {
+    return null
+  }
+
+  return (
+    <div className="flex w-full justify-start pl-1">
+      <LazyTooltip
+        side="right"
+        contentClassName="max-w-[320px]"
+        content={
+          <>
+            <p className="font-mono text-xs font-bold">{`#${cleanId}`}</p>
+            {taskTitle && (
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {taskTitle}
+              </p>
+            )}
+            <p className="text-primary/80 mt-1 text-[10px] font-medium">
+              Clique para alterar tarefa
+            </p>
+          </>
+        }
+      >
+        <button
+          type="button"
+          data-testid="time-entry-task-badge-btn"
+          onClick={(event) => {
+            event.stopPropagation()
+            onFocusRow?.(original.id)
+            setIsTaskPopoverOpen(true)
+            setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
+          }}
+          className="group/task border-border/60 bg-secondary/70 text-foreground hover:border-primary/50 hover:bg-primary/10 hover:ring-primary/20 focus-visible:ring-ring/50 inline-flex max-w-[340px] cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 focus-visible:ring-2 active:scale-[0.98]"
+        >
+          <DataSourceLogo
+            connectionInstanceId={resolvedConnectionInstanceId}
+            dataSourceId={resolvedDataSourceId}
+            className="h-3.5 w-3.5 shrink-0 rounded-xs"
+          />
+          {TrackerIconComponent && (
+            <TrackerIconComponent
+              size={12}
+              className="shrink-0"
+              style={{ color: resolvedTracker.badgeColor }}
+            />
           )}
-          <p className="text-primary/80 mt-1 text-[10px] font-medium">
-            Clique para alterar tarefa
-          </p>
-        </TooltipContent>
-      </Tooltip>
+          <span className="group-hover/task:text-primary shrink-0 font-mono font-bold transition-colors">{`#${cleanId}`}</span>
+          {taskTitle && (
+            <>
+              <span className="text-muted-foreground/50 shrink-0 font-mono">
+                -
+              </span>
+              <span className="text-muted-foreground group-hover/task:text-foreground/85 truncate font-sans text-[11px] font-normal transition-colors">
+                {taskTitle}
+              </span>
+            </>
+          )}
+        </button>
+      </LazyTooltip>
     </div>
   )
 }
@@ -1415,46 +1422,40 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 
     return (
       <div className="flex w-full justify-start pl-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-testid="time-entry-activity-select-btn"
-              disabled={!hasSelectedTask || rowActivities.length === 0}
-              onClick={(event) => {
-                event.stopPropagation()
-                if (!hasSelectedTask || rowActivities.length === 0) return
-                onFocusRow?.(original.id)
-                setIsSelectOpen(true)
-                setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
-              }}
-              className={cn(
-                'hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 max-w-full cursor-pointer items-center gap-1 truncate rounded border border-dashed font-sans transition-all',
-                (!hasSelectedTask || rowActivities.length === 0) &&
-                  'hover:border-muted-foreground/40 hover:text-muted-foreground cursor-not-allowed opacity-50 hover:bg-transparent',
-                compact ? 'px-1.5 text-[10px]' : 'px-2 text-[11px] font-medium',
-              )}
-            >
-              <Plus className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                {!hasSelectedTask
-                  ? compact
-                    ? 'Sem tarefa'
-                    : 'Selecione uma tarefa'
-                  : compact
-                    ? 'Selecionar'
-                    : 'Selecione a atividade'}
-              </span>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            <p className="text-xs">
-              {!hasSelectedTask
-                ? 'Selecione uma tarefa primeiro'
-                : 'Clique para definir uma atividade'}
-            </p>
-          </TooltipContent>
-        </Tooltip>
+        <button
+          type="button"
+          data-testid="time-entry-activity-select-btn"
+          disabled={!hasSelectedTask || rowActivities.length === 0}
+          title={
+            !hasSelectedTask
+              ? 'Selecione uma tarefa primeiro'
+              : 'Clique para definir uma atividade'
+          }
+          onClick={(event) => {
+            event.stopPropagation()
+            if (!hasSelectedTask || rowActivities.length === 0) return
+            onFocusRow?.(original.id)
+            setIsSelectOpen(true)
+            setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
+          }}
+          className={cn(
+            'hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 max-w-full cursor-pointer items-center gap-1 truncate rounded border border-dashed font-sans transition-all',
+            (!hasSelectedTask || rowActivities.length === 0) &&
+              'hover:border-muted-foreground/40 hover:text-muted-foreground cursor-not-allowed opacity-50 hover:bg-transparent',
+            compact ? 'px-1.5 text-[10px]' : 'px-2 text-[11px] font-medium',
+          )}
+        >
+          <Plus className="h-3 w-3 shrink-0" />
+          <span className="truncate">
+            {!hasSelectedTask
+              ? compact
+                ? 'Sem tarefa'
+                : 'Selecione uma tarefa'
+              : compact
+                ? 'Selecionar'
+                : 'Selecione a atividade'}
+          </span>
+        </button>
       </div>
     )
   }
@@ -1491,51 +1492,39 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 
   if (!isNeutral) {
     return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            data-testid="time-entry-activity-badge-btn"
-            onClick={handleOpenActivityFromBadge}
-            className="hover:ring-primary/25 focus-visible:ring-ring/50 inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 hover:brightness-105 focus-visible:ring-2 active:scale-[0.98] dark:hover:brightness-115"
-            style={{
-              backgroundColor,
-              color: textColor,
-              borderColor: badgeColor,
-            }}
-          >
-            {SingleIconComponent && (
-              <SingleIconComponent size={12} className="shrink-0" />
-            )}
-            <span className="truncate">{activityName}</span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          <p className="text-xs">Clique para alterar atividade</p>
-        </TooltipContent>
-      </Tooltip>
+      <button
+        type="button"
+        data-testid="time-entry-activity-badge-btn"
+        title="Clique para alterar atividade"
+        onClick={handleOpenActivityFromBadge}
+        className="hover:ring-primary/25 focus-visible:ring-ring/50 inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 hover:brightness-105 focus-visible:ring-2 active:scale-[0.98] dark:hover:brightness-115"
+        style={{
+          backgroundColor,
+          color: textColor,
+          borderColor: badgeColor,
+        }}
+      >
+        {SingleIconComponent && (
+          <SingleIconComponent size={12} className="shrink-0" />
+        )}
+        <span className="truncate">{activityName}</span>
+      </button>
     )
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          data-testid="time-entry-activity-badge-btn"
-          onClick={handleOpenActivityFromBadge}
-          className="border-border/60 bg-secondary text-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary hover:ring-primary/20 focus-visible:ring-ring/50 inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 focus-visible:ring-2 active:scale-[0.98]"
-        >
-          {SingleIconComponent && (
-            <SingleIconComponent size={12} className="shrink-0" />
-          )}
-          <span className="truncate">{activityName}</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="right">
-        <p className="text-xs">Clique para alterar atividade</p>
-      </TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      data-testid="time-entry-activity-badge-btn"
+      title="Clique para alterar atividade"
+      onClick={handleOpenActivityFromBadge}
+      className="border-border/60 bg-secondary text-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary hover:ring-primary/20 focus-visible:ring-ring/50 inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-md border px-2 py-0.5 text-left text-[11px] font-medium shadow-2xs transition-all duration-150 outline-none hover:ring-2 focus-visible:ring-2 active:scale-[0.98]"
+    >
+      {SingleIconComponent && (
+        <SingleIconComponent size={12} className="shrink-0" />
+      )}
+      <span className="truncate">{activityName}</span>
+    </button>
   )
 }
 
@@ -1586,22 +1575,30 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   }
 
   const commentText = original.comments || ''
+  if (!commentText) {
+    return (
+      <span
+        className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
+        title="Sem comentários"
+      >
+        —
+      </span>
+    )
+  }
+
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
-          title={commentText || 'Sem comentários'}
-        >
-          {commentText || '—'}
-        </span>
-      </TooltipTrigger>
-      {commentText && (
-        <TooltipContent side="top" className="max-w-xs text-xs">
-          <p className="font-medium">{commentText}</p>
-        </TooltipContent>
-      )}
-    </Tooltip>
+    <LazyTooltip
+      side="top"
+      contentClassName="max-w-xs text-xs"
+      content={<p className="font-medium">{commentText}</p>}
+    >
+      <span
+        className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
+        title={commentText}
+      >
+        {commentText}
+      </span>
+    </LazyTooltip>
   )
 }
 
@@ -1841,9 +1838,9 @@ export function createTimeEntriesColumns(
           Ticket
         </div>
       ),
-      size: compact ? 135 : 190,
-      minSize: compact ? 115 : 150,
-      maxSize: compact ? 180 : 250,
+      size: compact ? 190 : 280,
+      minSize: compact ? 140 : 200,
+      maxSize: compact ? 250 : 380,
       cell: TaskCell,
     },
 
@@ -1874,8 +1871,9 @@ export function createTimeEntriesColumns(
     {
       id: 'comments',
       accessorKey: 'comments',
-      size: compact ? 160 : 260,
-      minSize: compact ? 110 : 160,
+      size: compact ? 130 : 195,
+      minSize: compact ? 105 : 145,
+      maxSize: compact ? 165 : 225,
       header: () => (
         <div className="text-[10px] font-bold uppercase opacity-70">
           Comentários

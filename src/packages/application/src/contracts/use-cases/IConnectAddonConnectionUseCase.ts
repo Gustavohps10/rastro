@@ -3,6 +3,7 @@ import type { AppError, Either } from '@rastrokit/shared/helpers'
 
 import type {
   ConnectionConfigPayload,
+  ConnectionConfigurationPayload,
   OAuthTokenExchangeParameters,
 } from '../core/IAddonConnectionAuthenticator'
 
@@ -18,14 +19,14 @@ export type AddonConnectionAuthenticationInput =
       authorizationRole: string
       authProfileId: string
       credentials: ConnectionConfigPayload
-      configuration: ConnectionConfigPayload
+      configuration: ConnectionConfigurationPayload
     }
   | {
       method: 'oauth'
       authorizationRole: string
       authProfileId: string
       response: OAuthTokenExchangeParameters
-      configuration?: ConnectionConfigPayload
+      configuration?: ConnectionConfigurationPayload
       correlation?: OAuthAttemptCorrelation
     }
 

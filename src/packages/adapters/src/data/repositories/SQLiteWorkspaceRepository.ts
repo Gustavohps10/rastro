@@ -4,7 +4,11 @@ import {
   PaginationOptionsDTO,
   WorkspaceFilterDTO,
 } from '@rastrokit/application'
-import { ConnectionIdentity, Workspace } from '@rastrokit/domain'
+import {
+  ConnectionConfigValue,
+  ConnectionIdentity,
+  Workspace,
+} from '@rastrokit/domain'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { Knex } from 'knex'
 import { z } from 'zod'
@@ -119,12 +123,17 @@ const ConnectionIdentitySchema = z.discriminatedUnion('kind', [
 
 const ConnectionConfigSchema = z.record(
   z.string(),
-  z.union([z.string(), z.number(), z.boolean()]),
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.array(z.union([z.string(), z.number()])),
+  ]),
 )
 
 function parseConnectionConfig(
   raw: string | null,
-): Either<AppError, Record<string, string | number | boolean> | undefined> {
+): Either<AppError, Record<string, ConnectionConfigValue> | undefined> {
   if (raw === null || raw.trim().length === 0) {
     return Either.success(undefined)
   }

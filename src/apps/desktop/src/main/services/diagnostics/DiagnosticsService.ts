@@ -5,18 +5,23 @@ import type {
   DiagnosticCheckResult,
   DiagnosticEvent,
   DiagnosticOperationalWorkspaceStatus,
+  DiagnosticReplicationAvailability,
   DiagnosticSnapshot,
   DiagnosticStorageAvailability,
   DiagnosticStorageItem,
   IAnalyticsDiagnosticAdapter,
   IMetadataDiagnosticAdapter,
+  LocalRuntimeSyncStatus,
   SanitizedDiagnosticReport,
 } from '@rastrokit/application'
 import { AppError, Either, type FieldErrors } from '@rastrokit/shared/helpers'
 import type { AnalyticsStorageErrorEvent } from '@rastrokit/shared/transport'
 import { BrowserWindow, shell } from 'electron'
 
-import type { LocalRuntimeDispatcher } from '../local-runtime/LocalRuntimeDispatcher'
+import type {
+  LocalRuntimeDispatcher,
+  WorkspaceSyncStatusEvent,
+} from '../local-runtime/LocalRuntimeDispatcher'
 import type { BootJournal } from './BootJournal'
 import type { DiagnosticEventsBuffer } from './DiagnosticEventsBuffer'
 
@@ -54,7 +59,16 @@ export class DiagnosticsService {
     string,
     AnalyticsRuntimeErrorRecord
   >()
+  private readonly liveReplicationByWorkspace = new Map<
+    string,
+    {
+      generation: string
+      replication: DiagnosticReplicationAvailability
+      errorSignature: string
+    }
+  >()
   private readonly unsubscribeDiagnosticEvents: () => void
+  private readonly unsubscribeSyncStatus: () => void
 
   constructor(
     private readonly dispatcher: LocalRuntimeDispatcher,
@@ -72,10 +86,35 @@ export class DiagnosticsService {
         void this.publishUpdatedSnapshot()
       },
     )
+    this.unsubscribeSyncStatus = this.dispatcher.onSyncStatus((event) => {
+      this.recordLiveSyncStatus(event)
+    })
   }
 
   dispose(): void {
     this.unsubscribeDiagnosticEvents()
+    this.unsubscribeSyncStatus()
+  }
+
+  private recordLiveSyncStatus(event: WorkspaceSyncStatusEvent): void {
+    const generation = this.dispatcher.getDiagnosticState().generation
+    const errorSignature = buildReplicationErrorSignature(event.statuses)
+    const previous = this.liveReplicationByWorkspace.get(event.workspaceId)
+    const replication: DiagnosticReplicationAvailability = {
+      status: 'available',
+      items: event.statuses,
+      collectedAt: new Date().toISOString(),
+    }
+
+    this.liveReplicationByWorkspace.set(event.workspaceId, {
+      generation,
+      replication,
+      errorSignature,
+    })
+
+    if (previous !== undefined && previous.errorSignature !== errorSignature) {
+      void this.publishUpdatedSnapshot()
+    }
   }
 
   async recordAnalyticsStorageError(
@@ -284,6 +323,18 @@ export class DiagnosticsService {
         }
         return ws
       })
+    }
+
+    const canOverlayLiveReplication =
+      this.lastChecksGeneration === undefined ||
+      this.lastChecksGeneration === dispatcherState.generation
+
+    if (canOverlayLiveReplication) {
+      workspaces = this.mergeLiveReplicationWorkspaces(
+        workspaces,
+        dispatcherState.generation,
+        dispatcherState.state,
+      )
     }
 
     const analyticsChecks = await this.collectLiveAnalyticsChecks(emittedAt)
@@ -593,6 +644,23 @@ export class DiagnosticsService {
 
     if (probeResponse.ok) {
       this.lastWorkspaces = probeResponse.value.workspaces
+      for (const ws of probeResponse.value.workspaces) {
+        if (ws.replication?.status !== 'available') continue
+
+        const existing = this.liveReplicationByWorkspace.get(ws.workspaceId)
+        if (
+          existing !== undefined &&
+          existing.generation === probeResponse.value.observedGeneration &&
+          existing.replication.collectedAt > ws.replication.collectedAt
+        )
+          continue
+
+        this.liveReplicationByWorkspace.set(ws.workspaceId, {
+          generation: probeResponse.value.observedGeneration,
+          replication: ws.replication,
+          errorSignature: buildReplicationErrorSignature(ws.replication.items),
+        })
+      }
       this.lastBrowserStorageMeasurement = {
         measurement: probeResponse.value.storageEstimate,
         observedGeneration: probeResponse.value.observedGeneration,
@@ -809,4 +877,60 @@ export class DiagnosticsService {
       })
     return result
   }
+
+  private mergeLiveReplicationWorkspaces(
+    baseWorkspaces: DiagnosticOperationalWorkspaceStatus[],
+    generation: string,
+    dispatcherState: DiagnosticSnapshot['dispatcher']['state'],
+  ): DiagnosticOperationalWorkspaceStatus[] {
+    const merged: DiagnosticOperationalWorkspaceStatus[] = []
+    const seen = new Set<string>()
+
+    for (const ws of baseWorkspaces) {
+      seen.add(ws.workspaceId)
+      const live = this.liveReplicationByWorkspace.get(ws.workspaceId)
+      if (
+        live !== undefined &&
+        live.generation === generation &&
+        (ws.replication === undefined ||
+          ws.replication.collectedAt <= live.replication.collectedAt)
+      ) {
+        merged.push({
+          ...ws,
+          replication: live.replication,
+        })
+        continue
+      }
+
+      merged.push(ws)
+    }
+
+    if (dispatcherState === 'ready') {
+      for (const [workspaceId, live] of this.liveReplicationByWorkspace) {
+        if (seen.has(workspaceId) || live.generation !== generation) continue
+
+        merged.push({
+          workspaceId,
+          status: 'ready',
+          hasDb: true,
+          replication: live.replication,
+        })
+      }
+    }
+
+    return merged
+  }
+}
+
+function buildReplicationErrorSignature(
+  items: LocalRuntimeSyncStatus[],
+): string {
+  const parts: string[] = []
+  for (const item of items) {
+    if (item.error !== null && item.error.length > 0) {
+      parts.push(`${item.key}:${item.error}`)
+    }
+  }
+
+  return parts.sort().join('|')
 }

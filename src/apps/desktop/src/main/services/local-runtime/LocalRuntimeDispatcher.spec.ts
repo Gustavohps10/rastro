@@ -5,6 +5,7 @@ import type {
   LocalPersistenceResponse,
   LocalRuntimeRequest,
   LocalRuntimeResponse,
+  LocalRuntimeSyncStatus,
   LocalSyncRequest,
   LocalSyncResponse,
 } from '@rastrokit/application'
@@ -41,17 +42,21 @@ type Handler = (
   input?: TestInput,
 ) => TestResponse | Promise<TestResponse>
 interface TestPacket {
-  requestId: string
-  generation: string
-  response:
+  requestId?: string
+  generation?: string
+  response?:
     | CoreCacheResponse
     | LocalPersistenceResponse
     | LocalRuntimeResponse
     | LocalSyncResponse
     | RuntimeDiagnosticProbeResult
     | RuntimeDiagnosticProbeResponse
-  channel: string
-  data: { requestId: string; workspaceId: string }
+  channel?: string
+  data?: {
+    requestId?: string
+    workspaceId: string
+    statuses?: LocalRuntimeSyncStatus[]
+  }
 }
 type Listener = (event: TestEvent, packet: TestPacket) => void
 interface SentPacket {
@@ -1002,5 +1007,48 @@ describe('LocalRuntimeDispatcher diagnostic lifecycle (Block A)', () => {
 
     expect(events).toHaveLength(3)
     expect((events[2] as { stage: string })?.stage).toBe('ready')
+  })
+
+  it('forwards valid executor local-runtime:sync-status broadcasts and ignores foreign senders', () => {
+    const dispatcher = new LocalRuntimeDispatcher(new BrowserWindow())
+    const received: unknown[] = []
+    dispatcher.onSyncStatus((event) => {
+      received.push(event)
+    })
+
+    emit('events:broadcast', world.main.webContents, {
+      channel: 'local-runtime:sync-status',
+      data: {
+        workspaceId: 'ws-spoofed',
+        statuses: [],
+      },
+    })
+    expect(received).toHaveLength(0)
+
+    emit('events:broadcast', world.runtime.webContents, {
+      channel: 'local-runtime:sync-status',
+      data: {
+        workspaceId: 'ws-1',
+        statuses: [
+          {
+            key: 'tasks_conn-1',
+            isActive: true,
+            isPulling: false,
+            isPushing: false,
+            isReconciling: false,
+            lastPulledAt: '2026-12-19T07:15:00.000Z',
+            lastPushedAt: null,
+            lastReconciledAt: null,
+            lastReplication: '2026-12-19T07:15:00.000Z',
+            lastPushResult: null,
+            lastPullResult: 'success',
+            error: null,
+          },
+        ],
+      },
+    })
+
+    expect(received).toHaveLength(1)
+    expect(received[0]).toMatchObject({ workspaceId: 'ws-1' })
   })
 })

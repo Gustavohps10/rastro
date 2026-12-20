@@ -862,4 +862,432 @@ describe('Browser workspace owner lifecycle', () => {
 
     await registry.close()
   })
+
+  it('re-opens evicted workspace cleanly in LocalRuntime after opening another workspace or syncing another workspace', async () => {
+    const ws1 = crypto.randomUUID()
+    const ws2 = crypto.randomUUID()
+    const workspaces = new Map<string, WorkspaceViewModel>([
+      [
+        ws1,
+        {
+          id: ws1,
+          name: 'Workspace 1',
+          status: 'configured',
+          connections: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+      [
+        ws2,
+        {
+          id: ws2,
+          name: 'Workspace 2',
+          status: 'configured',
+          connections: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    ])
+
+    const bridge: BrowserRuntimeBridge = {
+      workspaces: {
+        getById: async ({ body }) => {
+          const found = workspaces.get(body.workspaceId)
+          if (found !== undefined) {
+            return { isSuccess: true, statusCode: 200, data: found }
+          }
+          return {
+            isSuccess: false,
+            statusCode: 404,
+            error: 'WORKSPACE_NOT_FOUND',
+          }
+        },
+        listAll: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: Array.from(workspaces.values()),
+          totalItems: workspaces.size,
+          totalPages: 1,
+          currentPage: 1,
+        }),
+      },
+      events: { emit: vi.fn() },
+      tasks: {
+        listTasks: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: [],
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: 1,
+        }),
+        pull: async () => ({ isSuccess: true, statusCode: 200, data: [] }),
+      },
+      metadata: {
+        pull: async () => ({
+          isSuccess: false,
+          statusCode: 503,
+          error: 'UNUSED',
+        }),
+      },
+      timeEntries: {
+        listTimeEntries: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: [],
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: 1,
+        }),
+        pull: async () => ({
+          isSuccess: false,
+          statusCode: 503,
+          error: 'UNUSED',
+        }),
+        push: async () => ({ isSuccess: true, statusCode: 200, data: [] }),
+      },
+    }
+
+    const host = createBrowserLocalRuntime(
+      bridge,
+      { isDevelopment: false, useMemoryStorage: true },
+      { committed: vi.fn() },
+    )
+    const started = await host.start()
+    expect(started.isSuccess()).toBe(true)
+
+    try {
+      const firstList = await host.runtime.request({
+        action: 'list',
+        workspaceId: ws1,
+        filter: {},
+      })
+      expect(firstList.ok).toBe(true)
+
+      const secondList = await host.runtime.request({
+        action: 'list',
+        workspaceId: ws2,
+        filter: {},
+      })
+      expect(secondList.ok).toBe(true)
+
+      const reopenedViaRequest = await host.runtime.request({
+        action: 'list',
+        workspaceId: ws1,
+        filter: {},
+      })
+      expect(reopenedViaRequest.ok).toBe(true)
+
+      const syncOpenedWs2 = await host.requestSync({
+        action: 'status',
+        workspaceId: ws2,
+      })
+      expect(syncOpenedWs2.ok).toBe(true)
+
+      const reopenedAfterSyncEviction = await host.runtime.request({
+        action: 'list',
+        workspaceId: ws1,
+        filter: {},
+      })
+      expect(reopenedAfterSyncEviction.ok).toBe(true)
+    } finally {
+      await host.close()
+    }
+  })
+
+  it('evicts other open workspace before reset initialization and blocks opening another workspace during maintenance', async () => {
+    const ws1 = crypto.randomUUID()
+    const ws2 = crypto.randomUUID()
+    const workspaces = new Map<string, WorkspaceViewModel>([
+      [
+        ws1,
+        {
+          id: ws1,
+          name: 'Workspace 1',
+          status: 'configured',
+          connections: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+      [
+        ws2,
+        {
+          id: ws2,
+          name: 'Workspace 2',
+          status: 'configured',
+          connections: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    ])
+
+    let openDuringResetResult: Either<AppError, unknown> | null = null
+    let holdDropRelease: (() => void) | null = null
+    const dropStarted = new Promise<void>((resolve) => {
+      holdDropRelease = resolve
+    })
+    let allowResetFinish: (() => void) | null = null
+    const resetBarrier = new Promise<void>((resolve) => {
+      allowResetFinish = resolve
+    })
+
+    const bridge: BrowserRuntimeBridge = {
+      workspaces: {
+        getById: async ({ body }) => {
+          const found = workspaces.get(body.workspaceId)
+          if (found !== undefined) {
+            return { isSuccess: true, statusCode: 200, data: found }
+          }
+          return {
+            isSuccess: false,
+            statusCode: 404,
+            error: 'WORKSPACE_NOT_FOUND',
+          }
+        },
+        listAll: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: Array.from(workspaces.values()),
+          totalItems: workspaces.size,
+          totalPages: 1,
+          currentPage: 1,
+        }),
+      },
+      events: { emit: vi.fn() },
+      tasks: {
+        listTasks: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: [],
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: 1,
+        }),
+        pull: async () => ({ isSuccess: true, statusCode: 200, data: [] }),
+      },
+      metadata: {
+        pull: async () => ({
+          isSuccess: false,
+          statusCode: 503,
+          error: 'UNUSED',
+        }),
+      },
+      timeEntries: {
+        listTimeEntries: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: [],
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: 1,
+        }),
+        pull: async () => ({
+          isSuccess: false,
+          statusCode: 503,
+          error: 'UNUSED',
+        }),
+        push: async () => ({ isSuccess: true, statusCode: 200, data: [] }),
+      },
+    }
+
+    const registry = new BrowserWorkspaceRegistry(bridge, {
+      isDevelopment: false,
+      useMemoryStorage: true,
+    })
+
+    try {
+      expect((await registry.start()).isSuccess()).toBe(true)
+
+      // Open ws1 first
+      expect((await registry.open(ws1)).isSuccess()).toBe(true)
+      expect(
+        (await registry.diagnose()).workspaces.map((w) => w.workspaceId),
+      ).toEqual([ws1])
+
+      // Reset ws2 while ws1 is still open: ws1 MUST be evicted before ws2 initializes
+      const resetWs2 = await registry.requestSync(
+        { action: 'reset', workspaceId: ws2 },
+        async (_wsId, dispose) => dispose(),
+      )
+      expect(resetWs2.ok).toBe(true)
+      const diagAfterReset = await registry.diagnose()
+      expect(diagAfterReset.workspaces.map((w) => w.workspaceId)).toEqual([ws2])
+
+      // While ws2 is locked in maintenance reset, opening ws1 must fail with 503 instead of co-existing
+      const ws2ResetPromise = registry.requestSync(
+        { action: 'reset', workspaceId: ws2 },
+        async (_wsId, dispose) => {
+          holdDropRelease?.()
+          await resetBarrier
+          return dispose()
+        },
+      )
+      await dropStarted
+      openDuringResetResult = await registry.open(ws1)
+      allowResetFinish?.()
+      const finishedReset = await ws2ResetPromise
+      expect(finishedReset.ok).toBe(true)
+      expect(openDuringResetResult.isFailure()).toBe(true)
+      if (openDuringResetResult.isFailure()) {
+        expect(openDuringResetResult.failure.statusCode).toBe(503)
+      }
+      expect(
+        (await registry.diagnose()).workspaces.map((w) => w.workspaceId),
+      ).toEqual([ws2])
+    } finally {
+      await registry.close()
+    }
+  })
+
+  it('protects an actively replicating workspace from eviction by background localRuntime requests while still allowing explicit sync switches', async () => {
+    const ws1 = crypto.randomUUID()
+    const ws2 = crypto.randomUUID()
+    const workspaces = new Map<string, WorkspaceViewModel>([
+      [
+        ws1,
+        {
+          id: ws1,
+          name: 'Active Sync WS',
+          status: 'configured',
+          connections: [
+            {
+              id: 'conn-1',
+              addonId: 'datasource-fake',
+              connectionProfileId: 'default',
+              cardinality: 'single',
+              status: 'connected',
+              configuration: {},
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+      [
+        ws2,
+        {
+          id: ws2,
+          name: 'Background WS',
+          status: 'configured',
+          connections: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ],
+    ])
+
+    let releasePull!: () => void
+    const pullBlocked = new Promise<void>((resolve) => {
+      releasePull = resolve
+    })
+    let pullStarted!: () => void
+    const pullEntered = new Promise<void>((resolve) => {
+      pullStarted = resolve
+    })
+
+    const bridge: BrowserRuntimeBridge = {
+      workspaces: {
+        getById: async ({ body }) => {
+          const found = workspaces.get(body.workspaceId)
+          if (found !== undefined) {
+            return { isSuccess: true, statusCode: 200, data: found }
+          }
+          return {
+            isSuccess: false,
+            statusCode: 404,
+            error: 'WORKSPACE_NOT_FOUND',
+          }
+        },
+        listAll: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: Array.from(workspaces.values()),
+          totalItems: workspaces.size,
+          totalPages: 1,
+          currentPage: 1,
+        }),
+      },
+      events: { emit: vi.fn() },
+      tasks: {
+        listTasks: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: [],
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: 1,
+        }),
+        pull: async () => {
+          pullStarted()
+          await pullBlocked
+          return { isSuccess: true, statusCode: 200, data: [] }
+        },
+      },
+      metadata: {
+        pull: async () => ({
+          isSuccess: false,
+          statusCode: 503,
+          error: 'UNUSED',
+        }),
+      },
+      timeEntries: {
+        listTimeEntries: async () => ({
+          isSuccess: true,
+          statusCode: 200,
+          data: [],
+          totalItems: 0,
+          totalPages: 0,
+          currentPage: 1,
+        }),
+        pull: async () => ({
+          isSuccess: false,
+          statusCode: 503,
+          error: 'UNUSED',
+        }),
+        push: async () => ({ isSuccess: true, statusCode: 200, data: [] }),
+      },
+    }
+
+    const host = createBrowserLocalRuntime(
+      bridge,
+      { isDevelopment: false, useMemoryStorage: true },
+      { committed: vi.fn() },
+    )
+    expect((await host.start()).isSuccess()).toBe(true)
+
+    try {
+      const opened = await host.requestSync({
+        action: 'status',
+        workspaceId: ws1,
+      })
+      expect(opened.ok).toBe(true)
+      await pullEntered
+
+      const backgroundRead = await host.runtime.request({
+        action: 'list',
+        workspaceId: ws2,
+        filter: {},
+      })
+      expect(backgroundRead.ok).toBe(false)
+      if (!backgroundRead.ok) {
+        expect(backgroundRead.error.statusCode).toBe(503)
+        expect(backgroundRead.error.messageKey).toBe('WORKSPACE_SYNC_BUSY')
+      }
+
+      const explicitSwitch = await host.requestSync({
+        action: 'status',
+        workspaceId: ws2,
+      })
+      expect(explicitSwitch.ok).toBe(true)
+    } finally {
+      releasePull()
+      await host.close()
+    }
+  })
 })

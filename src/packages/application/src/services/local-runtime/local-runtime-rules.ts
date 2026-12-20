@@ -89,10 +89,14 @@ export function planLocalRuntimeCommand(
         before.timeStatus !== 'suggestion'
       )
         return Either.failure(AppError.ValidationError('NOT_A_SUGGESTION'))
+
+      let syncStatus: LocalTimeEntrySnapshot['syncStatus'] = 'local_only'
+      if (requiresRemoteDelete(before)) syncStatus = 'pending_push'
+
       return Either.success({
         ...before,
         _deleted: true,
-        syncStatus: 'pending_push',
+        syncStatus,
         updatedAt: now,
       })
     }
@@ -428,4 +432,10 @@ export function timeEntryPauseSeconds(
   }
   if (pausedAt !== null) duration += Math.max(0, now - pausedAt)
   return Math.floor(duration / 1000)
+}
+
+function requiresRemoteDelete(before: LocalTimeEntrySnapshot): boolean {
+  if (before.connectionInstanceId.trim().length === 0) return false
+  if (before.syncStatus !== 'local_only') return true
+  return Boolean(before.remoteId)
 }

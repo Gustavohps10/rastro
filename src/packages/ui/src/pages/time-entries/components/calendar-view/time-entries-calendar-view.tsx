@@ -34,12 +34,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { LazyTooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { useHostBridge } from '@/hooks'
 import {
   resolveEntityMapping,
@@ -613,62 +608,66 @@ export function TimeEntriesCalendarView({
                         entry.taskData?.dataSourceId
 
                       return (
-                        <Tooltip key={entry.id}>
-                          <TooltipTrigger asChild>
-                            <div
-                              className={cn(
-                                'bg-muted/60 hover:bg-muted border-border/40 flex items-center gap-1.5 truncate rounded border px-1.5 py-0.5 text-xs transition-colors',
-                                compact && 'gap-1 px-1 py-0.5 text-[10px]',
-                              )}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDayClick(day)
-                              }}
-                            >
-                              <DataSourceLogo
-                                connectionInstanceId={resolvedConnectionId}
-                                dataSourceId={resolvedDataSourceId}
-                                className={cn(
-                                  'h-3.5 w-3.5 shrink-0 rounded-xs',
-                                  compact && 'h-3 w-3',
+                        <LazyTooltip
+                          key={entry.id}
+                          side="top"
+                          contentClassName="max-w-xs space-y-1 p-2 text-xs"
+                          content={
+                            <>
+                              <p className="font-bold">{displayLabel}</p>
+                              {entry.comments &&
+                                entry.comments !== rawTitle && (
+                                  <p className="text-muted-foreground text-[11px]">
+                                    {entry.comments}
+                                  </p>
                                 )}
-                              />
-                              {TrackerIconComponent && (
-                                <TrackerIconComponent
-                                  size={compact ? 10 : 12}
-                                  className="shrink-0"
-                                  style={{ color: resolvedTracker.badgeColor }}
-                                />
-                              )}
-                              <span className="text-foreground/90 min-w-0 flex-1 truncate font-medium">
-                                {displayLabel}
-                              </span>
-                              <span
-                                className={cn(
-                                  'text-muted-foreground shrink-0 font-mono text-[10px] font-semibold',
-                                  compact && 'text-[9px]',
+                              <div className="text-primary flex items-center gap-2 font-mono text-[10px]">
+                                <span>{formatHours(entry.timeSpent || 0)}</span>
+                                {activity && (
+                                  <span>&bull; {activity.name}</span>
                                 )}
-                              >
-                                {formatHours(entry.timeSpent || 0)}
-                              </span>
-                            </div>
-                          </TooltipTrigger>
-                          <TooltipContent
-                            side="top"
-                            className="max-w-xs space-y-1 p-2 text-xs"
-                          >
-                            <p className="font-bold">{displayLabel}</p>
-                            {entry.comments && entry.comments !== rawTitle && (
-                              <p className="text-muted-foreground text-[11px]">
-                                {entry.comments}
-                              </p>
+                              </div>
+                            </>
+                          }
+                        >
+                          <div
+                            className={cn(
+                              'bg-muted/60 hover:bg-muted border-border/40 flex items-center gap-1.5 truncate rounded border px-1.5 py-0.5 text-xs transition-colors',
+                              compact && 'gap-1 px-1 py-0.5 text-[10px]',
                             )}
-                            <div className="text-primary flex items-center gap-2 font-mono text-[10px]">
-                              <span>{formatHours(entry.timeSpent || 0)}</span>
-                              {activity && <span>&bull; {activity.name}</span>}
-                            </div>
-                          </TooltipContent>
-                        </Tooltip>
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDayClick(day)
+                            }}
+                          >
+                            <DataSourceLogo
+                              connectionInstanceId={resolvedConnectionId}
+                              dataSourceId={resolvedDataSourceId}
+                              className={cn(
+                                'h-3.5 w-3.5 shrink-0 rounded-xs',
+                                compact && 'h-3 w-3',
+                              )}
+                            />
+                            {TrackerIconComponent && (
+                              <TrackerIconComponent
+                                size={compact ? 10 : 12}
+                                className="shrink-0"
+                                style={{ color: resolvedTracker.badgeColor }}
+                              />
+                            )}
+                            <span className="text-foreground/90 min-w-0 flex-1 truncate font-medium">
+                              {displayLabel}
+                            </span>
+                            <span
+                              className={cn(
+                                'text-muted-foreground shrink-0 font-mono text-[10px] font-semibold',
+                                compact && 'text-[9px]',
+                              )}
+                            >
+                              {formatHours(entry.timeSpent || 0)}
+                            </span>
+                          </div>
+                        </LazyTooltip>
                       )
                     })}
 

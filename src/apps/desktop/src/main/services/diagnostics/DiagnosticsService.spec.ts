@@ -6,6 +6,7 @@ import type {
   DiagnosticStorageItem,
   IAnalyticsDiagnosticAdapter,
   IMetadataDiagnosticAdapter,
+  LocalRuntimeSyncStatus,
 } from '@rastrokit/application'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { shell } from 'electron'
@@ -51,6 +52,7 @@ describe('DiagnosticsService', () => {
         },
       })),
       onDiagnosticEvent: vi.fn(() => vi.fn()),
+      onSyncStatus: vi.fn(() => vi.fn()),
       probeExecutor: vi.fn(async () => ({
         ok: true,
         value: {
@@ -791,6 +793,153 @@ describe('DiagnosticsService', () => {
     const afterReset = await service.getSnapshot()
     expect(
       afterReset.success?.storages.find((s) => s.id === 'analytics-ws-2'),
+    ).toBeUndefined()
+  })
+
+  it('refreshes workspace replication status in getSnapshot() when live sync-status updates arrive after runChecks()', async () => {
+    let syncStatusHandler:
+      | ((payload: {
+          workspaceId: string
+          statuses: LocalRuntimeSyncStatus[]
+        }) => void)
+      | undefined
+
+    mockDispatcher.onSyncStatus = vi.fn((listener) => {
+      syncStatusHandler = listener
+      return vi.fn()
+    })
+    mockDispatcher.probeExecutor = vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        observedGeneration: 'gen-123',
+        workspaces: [
+          {
+            workspaceId: 'ws-1',
+            status: 'ready' as const,
+            hasDb: true,
+            replication: {
+              status: 'available' as const,
+              collectedAt: '2026-12-19T05:21:55.986Z',
+              items: [
+                {
+                  key: 'tasks_conn-1',
+                  isActive: true,
+                  isPulling: false,
+                  isPushing: false,
+                  isReconciling: false,
+                  lastPulledAt: null,
+                  lastPushedAt: null,
+                  lastReconciledAt: null,
+                  lastReplication: '2026-12-19T05:21:55.000Z',
+                  lastPushResult: null,
+                  lastPullResult: null,
+                  error: 'DATASOURCE_LOAD_FAILED',
+                },
+              ],
+            },
+          },
+        ],
+        storageEstimate: {
+          status: 'available' as const,
+          bytes: 2048,
+          precision: 'estimated' as const,
+          coverage: 'origin' as const,
+          unit: 'bytes' as const,
+          collectedAt: new Date().toISOString(),
+        },
+        operationalReadChecks: [],
+      },
+    }))
+
+    const service = new DiagnosticsService(
+      mockDispatcher,
+      mockMetadataAdapter,
+      mockAnalyticsAdapter,
+      eventsBuffer,
+      bootJournal,
+      userDataPath,
+      sessionId,
+      '1.0.0',
+    )
+
+    await service.runChecks()
+    expect(syncStatusHandler).toBeDefined()
+
+    syncStatusHandler?.({
+      workspaceId: 'ws-1',
+      statuses: [
+        {
+          key: 'tasks_conn-1',
+          isActive: true,
+          isPulling: false,
+          isPushing: false,
+          isReconciling: false,
+          lastPulledAt: '2026-12-19T07:14:23.000Z',
+          lastPushedAt: null,
+          lastReconciledAt: null,
+          lastReplication: '2026-12-19T07:14:23.000Z',
+          lastPushResult: null,
+          lastPullResult: 'success',
+          error: null,
+        },
+      ],
+    })
+
+    const freshSnapshot = await service.getSnapshot()
+    expect(freshSnapshot.isSuccess()).toBe(true)
+    const ws = freshSnapshot.success?.workspaces.find(
+      (item) => item.workspaceId === 'ws-1',
+    )
+    expect(ws?.replication?.status).toBe('available')
+    if (ws?.replication?.status === 'available') {
+      expect(ws.replication.items[0]?.error).toBeNull()
+      expect(ws.replication.items[0]?.lastPulledAt).toBe(
+        '2026-12-19T07:14:23.000Z',
+      )
+    }
+  })
+
+  it('does not leak live sync-status updates across dispatcher generation changes', async () => {
+    let currentGen = 'gen-alpha'
+    let currentState: 'ready' | 'restarting' = 'ready'
+    let syncStatusHandler:
+      ((payload: { workspaceId: string; statuses: [] }) => void) | undefined
+
+    mockDispatcher.getState = vi.fn(() => currentState)
+    mockDispatcher.getDiagnosticState = vi.fn(() => ({
+      state: currentState,
+      generation: currentGen,
+      startupStage: currentState,
+      pendingRequestsByChannel: {},
+    }))
+    mockDispatcher.onSyncStatus = vi.fn((listener) => {
+      syncStatusHandler = listener as typeof syncStatusHandler
+      return vi.fn()
+    })
+
+    const service = new DiagnosticsService(
+      mockDispatcher,
+      mockMetadataAdapter,
+      mockAnalyticsAdapter,
+      eventsBuffer,
+      bootJournal,
+      userDataPath,
+      sessionId,
+      '1.0.0',
+    )
+
+    syncStatusHandler?.({ workspaceId: 'ws-live', statuses: [] })
+    const alphaSnapshot = await service.getSnapshot()
+    expect(
+      alphaSnapshot.success?.workspaces.find((w) => w.workspaceId === 'ws-live')
+        ?.status,
+    ).toBe('ready')
+
+    currentGen = 'gen-beta'
+    currentState = 'restarting'
+    const betaSnapshot = await service.getSnapshot()
+    expect(
+      betaSnapshot.success?.workspaces.find((w) => w.workspaceId === 'ws-live'),
     ).toBeUndefined()
   })
 })

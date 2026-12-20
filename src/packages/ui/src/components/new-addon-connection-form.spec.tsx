@@ -754,4 +754,67 @@ describe('Unit - NewAddonConnectionForm e AddonFieldRenderer (SDK Schema Dinâmi
       })
     })
   })
+
+  it('preserves multiselect configuration arrays on initial load and submit', async () => {
+    mockGetConnectionSchema.mockResolvedValueOnce({
+      isSuccess: true,
+      statusCode: 200,
+      data: [
+        {
+          id: 'server_tab',
+          label: 'Servidor',
+          fields: [
+            {
+              id: 'apiKey',
+              label: 'Chave de API',
+              type: 'password',
+              scope: 'credential',
+            },
+            {
+              id: 'participationCustomFieldIds',
+              label: 'Campos Customizados',
+              type: 'multiselect',
+              source: {
+                kind: 'static',
+                options: [
+                  { label: 'Revisor', value: '5' },
+                  { label: 'QA', value: '7' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    })
+
+    const submit = vi.fn()
+    renderWithClient(
+      <NewAddonConnectionForm
+        pluginId="test-plugin"
+        workspaceId="ws-1"
+        connectionProfileId="profile-1"
+        connectionInstanceId="instance-1"
+        initialConfiguration={{
+          participationCustomFieldIds: ['5'],
+        }}
+        onSubmit={submit}
+      />,
+    )
+
+    expect(await screen.findByText('Revisor')).toBeInTheDocument()
+
+    const apiKeyInput = screen.getByTestId('addon-field-input-apiKey')
+    fireEvent.change(apiKeyInput, { target: { value: 'secret-token' } })
+    fireEvent.click(screen.getByTestId('datasource-instance-connect-btn'))
+
+    await waitFor(() => {
+      expect(submit).toHaveBeenCalledWith({
+        pluginId: 'test-plugin',
+        connectionProfileId: 'profile-1',
+        connectionInstanceId: 'instance-1',
+        credentials: { apiKey: 'secret-token' },
+        configuration: { participationCustomFieldIds: ['5'] },
+      })
+    })
+  })
 })

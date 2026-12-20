@@ -1,3 +1,4 @@
+import type { ConnectionConfigValue } from '@rastrokit/domain'
 import type {
   AddonCapability,
   AppError,
@@ -16,7 +17,7 @@ export interface CoreConnectionScope {
 /** Addon-only callback; credential access is never exposed through IHostBridge or renderer APIs. */
 export type ConnectionCredentialOperation = (
   credentials: ConnectionCredentialPayload,
-  configuration: Readonly<Record<string, string | number | boolean>>,
+  configuration: Readonly<Record<string, ConnectionConfigValue>>,
 ) => Promise<Either<AppError, void>>
 export interface CoreTaskReference extends CoreConnectionScope {
   taskId: string
@@ -55,14 +56,14 @@ export interface CoreConnectionAuthorizationResponse {
   code: string
   state: string
   /** Explicit connection configuration committed atomically with the OAuth authorization. */
-  configuration?: Readonly<Record<string, string | number | boolean>>
+  configuration?: Readonly<Record<string, ConnectionConfigValue>>
 }
 export interface CoreConnectionAuthenticationInput {
   kind: 'credentials'
   authorizationRole?: string
   authProfileId: string
   credentials: Readonly<Record<string, string | number | boolean>>
-  configuration: Readonly<Record<string, string | number | boolean>>
+  configuration: Readonly<Record<string, ConnectionConfigValue>>
 }
 /** Local cache snapshot. Dates are ISO 8601 strings. */
 export interface CoreTask extends CoreTaskReference {

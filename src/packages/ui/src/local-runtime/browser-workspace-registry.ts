@@ -83,11 +83,22 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
     { reason: string; at: string }
   >()
   private openingQueue: Promise<void> = Promise.resolve()
+  private forgetEvictedWorkspace: ForgetWorkspace = async (
+    workspaceId,
+    dispose,
+  ) => {
+    if (!workspaceId) return dispose()
+    return dispose()
+  }
 
   constructor(
     private readonly bridge: BrowserRuntimeBridge,
     private readonly options: BrowserRuntimeOptions,
   ) {}
+
+  public setWorkspaceEvictor(forget: ForgetWorkspace): void {
+    this.forgetEvictedWorkspace = forget
+  }
 
   private touchAccess(workspaceId: string): void {
     const index = this.accessOrder.indexOf(workspaceId)
@@ -105,18 +116,42 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
     }
   }
 
+  private hasActiveReplication(workspaceId: string): boolean {
+    const executor = this.workspaces.get(workspaceId)
+    if (executor === undefined) {
+      return false
+    }
+
+    const statuses = executor.store.getState().statuses
+    return Object.values(statuses).some(
+      (status) =>
+        status.isActive ||
+        status.isPulling ||
+        status.isPushing ||
+        status.isReconciling,
+    )
+  }
+
   private async evictLeastRecentlyUsedWorkspace(
     excludeWorkspaceId: string,
+    evictActiveSync: boolean,
   ): Promise<void> {
     const idleCandidate = this.accessOrder.find(
       (id) =>
         id !== excludeWorkspaceId &&
         !this.maintenance.has(id) &&
-        !this.remoteOperations.has(id),
+        !this.remoteOperations.has(id) &&
+        !this.hasActiveReplication(id),
     )
 
     if (idleCandidate !== undefined) {
-      await this.releaseWorkspace(idleCandidate)
+      await this.forgetEvictedWorkspace(idleCandidate, () =>
+        this.releaseWorkspace(idleCandidate),
+      )
+      return
+    }
+
+    if (!evictActiveSync) {
       return
     }
 
@@ -128,15 +163,30 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
       return
     }
 
-    await this.releaseWorkspace(activeCandidate)
+    await this.forgetEvictedWorkspace(activeCandidate, () =>
+      this.releaseWorkspace(activeCandidate),
+    )
   }
 
   private prepareAndInitialize(
     workspaceId: string,
+    evictActiveSync: boolean,
   ): Promise<Either<AppError, BrowserWorkspaceExecutor>> {
     const run = this.openingQueue.then(async () => {
       if (this.workspaces.size >= 1) {
-        await this.evictLeastRecentlyUsedWorkspace(workspaceId)
+        await this.evictLeastRecentlyUsedWorkspace(workspaceId, evictActiveSync)
+      }
+
+      if (this.workspaces.size >= 1) {
+        const hasReplicating = Array.from(this.workspaces.keys()).some(
+          (id) => id !== workspaceId && this.hasActiveReplication(id),
+        )
+
+        if (hasReplicating && !evictActiveSync) {
+          return Either.failure(AppError.Http(503, 'WORKSPACE_SYNC_BUSY'))
+        }
+
+        return Either.failure(AppError.Http(503, 'WORKSPACE_MAINTENANCE'))
       }
 
       const result = await this.initialize(workspaceId)
@@ -168,6 +218,7 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
 
   open(
     workspaceId: string,
+    options?: { evictActiveSync?: boolean },
   ): Promise<Either<AppError, BrowserWorkspaceExecutor>> {
     if (typeof workspaceId !== 'string' || workspaceId.trim().length === 0)
       return Promise.resolve(
@@ -188,7 +239,8 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
     }
     const pending = this.openings.get(workspaceId)
     if (pending !== undefined) return pending
-    const opening = this.prepareAndInitialize(workspaceId)
+    const evictActiveSync = options?.evictActiveSync === true
+    const opening = this.prepareAndInitialize(workspaceId, evictActiveSync)
     this.openings.set(workspaceId, opening)
     void opening.then(
       () => this.openings.delete(workspaceId),
@@ -495,7 +547,9 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
         error: { messageKey: 'COMMAND_IDENTITY_REQUIRED', statusCode: 422 },
       }
     try {
-      const opened = await this.open(input.workspaceId)
+      const opened = await this.open(input.workspaceId, {
+        evictActiveSync: true,
+      })
       if (opened.isFailure())
         return {
           ok: false,
@@ -574,7 +628,9 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
         this.maintenance.delete(input.workspaceId)
       }
     }
-    const opened = await this.open(input.workspaceId)
+    const opened = await this.open(input.workspaceId, {
+      evictActiveSync: true,
+    })
     if (opened.isFailure()) return syncFailure(opened.failure)
     if (this.stopping)
       return syncFailure(AppError.Http(503, 'RUNTIME_STOPPING'))
@@ -777,7 +833,7 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
       if (input.action === 'drop') return { ok: true }
       if (this.stopping)
         return syncFailure(AppError.Http(503, 'RUNTIME_STOPPING'))
-      const opened = await this.initialize(input.workspaceId)
+      const opened = await this.prepareAndInitialize(input.workspaceId, true)
       if (opened.isFailure()) return syncFailure(opened.failure)
       this.touchAccess(input.workspaceId)
       return {
@@ -1118,6 +1174,9 @@ export function createBrowserLocalRuntime(
       )
     },
   })
+  registry.setWorkspaceEvictor((workspaceId, dispose) =>
+    runtime.forgetWorkspace(workspaceId, dispose),
+  )
   return {
     runtime,
     queryCore: (input: CoreCacheQuery) => registry.queryCore(input),

@@ -1,4 +1,7 @@
-import type { ConnectionIdentity } from '@rastrokit/domain'
+import type {
+  ConnectionConfigValue,
+  ConnectionIdentity,
+} from '@rastrokit/domain'
 import type {
   AppError,
   Either,
@@ -9,6 +12,10 @@ import type { CoreConnectionScope } from './CoreContext'
 
 export type ConnectionConfigPayload = Readonly<
   Record<string, string | number | boolean>
+>
+
+export type ConnectionConfigurationPayload = Readonly<
+  Record<string, ConnectionConfigValue>
 >
 
 export interface AuthenticationResult {
@@ -67,7 +74,7 @@ export type AddonConnectionAuthenticator =
       readonly revokeToken?: never
       authenticate(
         credentials: ConnectionConfigPayload,
-        configuration: ConnectionConfigPayload,
+        configuration: ConnectionConfigurationPayload,
       ): Promise<Either<AppError, AuthenticationResult>>
     }
   | {
@@ -77,7 +84,7 @@ export type AddonConnectionAuthenticator =
       readonly supportsRevocation: true
       authenticate(
         scope: CoreConnectionScope,
-        configuration: ConnectionConfigPayload,
+        configuration: ConnectionConfigurationPayload,
       ): Promise<Either<AppError, AuthenticationResult>>
       revokeSession(scope: CoreConnectionScope): Promise<Either<AppError, void>>
     }

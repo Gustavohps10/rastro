@@ -63,7 +63,7 @@ import {
   type WidgetColSpan,
   type WidgetRowSpan,
 } from '../lib/analytics-types'
-import { AnalyticsWidgetSkeleton } from './analytics-skeletons'
+import { AnalyticsViewportPlaceholder } from './analytics-skeletons'
 import { GenericWidgetRenderer } from './generic-widget-renderer'
 
 const COL_SPAN_CLASSES: Record<WidgetColSpan, string> = {
@@ -267,6 +267,100 @@ interface SortableGridCardProps {
   onSetIdleTolerancePct: (val: number) => void
   estimationTolerancePct: number
   onSetEstimationTolerancePct: (val: number) => void
+  scheduleReveal: (reveal: () => void) => () => void
+}
+
+const MAX_IMMEDIATE_REVEALS = 2
+const REVEAL_BATCH_SIZE = 2
+
+function useViewportRevealScheduler(): (reveal: () => void) => () => void {
+  const queueRef = useRef<Set<() => void>>(new Set())
+  const immediateCountRef = useRef(0)
+  const frameIdRef = useRef<number | null>(null)
+  const timeoutIdRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearPendingSchedule = useCallback(() => {
+    if (
+      frameIdRef.current !== null &&
+      typeof cancelAnimationFrame === 'function'
+    ) {
+      cancelAnimationFrame(frameIdRef.current)
+    }
+    frameIdRef.current = null
+
+    if (timeoutIdRef.current !== null) {
+      clearTimeout(timeoutIdRef.current)
+      timeoutIdRef.current = null
+    }
+  }, [])
+
+  const scheduleNextFlush = useCallback((flush: () => void) => {
+    if (typeof requestAnimationFrame === 'function') {
+      frameIdRef.current = requestAnimationFrame(flush)
+      return
+    }
+    timeoutIdRef.current = setTimeout(flush, 0)
+  }, [])
+
+  const flushQueue = useCallback(() => {
+    frameIdRef.current = null
+    timeoutIdRef.current = null
+
+    const queue = queueRef.current
+    if (queue.size === 0) {
+      immediateCountRef.current = 0
+      return
+    }
+
+    const batch: Array<() => void> = []
+    for (const reveal of queue) {
+      batch.push(reveal)
+      if (batch.length >= REVEAL_BATCH_SIZE) break
+    }
+    for (const reveal of batch) {
+      queue.delete(reveal)
+      reveal()
+    }
+
+    if (queue.size > 0) {
+      scheduleNextFlush(flushQueue)
+      return
+    }
+
+    immediateCountRef.current = 0
+  }, [scheduleNextFlush])
+
+  useEffect(() => {
+    return () => {
+      clearPendingSchedule()
+      queueRef.current.clear()
+      immediateCountRef.current = 0
+    }
+  }, [clearPendingSchedule])
+
+  return useCallback(
+    (reveal: () => void) => {
+      if (immediateCountRef.current < MAX_IMMEDIATE_REVEALS) {
+        immediateCountRef.current += 1
+        reveal()
+        if (frameIdRef.current === null && timeoutIdRef.current === null) {
+          scheduleNextFlush(flushQueue)
+        }
+        return () => {}
+      }
+
+      const queue = queueRef.current
+      queue.add(reveal)
+      if (frameIdRef.current === null && timeoutIdRef.current === null) {
+        scheduleNextFlush(flushQueue)
+      }
+
+      return () => {
+        queue.delete(reveal)
+      }
+    },
+    [flushQueue, scheduleNextFlush],
+  )
 }
 
 const SortableGridCard = memo(function SortableGridCard({
@@ -291,6 +385,7 @@ const SortableGridCard = memo(function SortableGridCard({
   onSetIdleTolerancePct,
   estimationTolerancePct,
   onSetEstimationTolerancePct,
+  scheduleReveal,
 }: SortableGridCardProps) {
   const handleRetrySource = useCallback(
     () => onRetrySourceNode(widget.sourceNodeId),
@@ -310,11 +405,12 @@ const SortableGridCard = memo(function SortableGridCard({
     if (card === null || hasApproachedViewport || inputError !== undefined)
       return
 
+    let cancelReveal: (() => void) | null = null
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return
         observer.disconnect()
-        setHasApproachedViewport(true)
+        cancelReveal = scheduleReveal(() => setHasApproachedViewport(true))
       },
       {
         root: card.closest('[data-slot="workspace-scroll"]'),
@@ -323,8 +419,11 @@ const SortableGridCard = memo(function SortableGridCard({
     )
     observer.observe(card)
 
-    return () => observer.disconnect()
-  }, [hasApproachedViewport, inputError])
+    return () => {
+      observer.disconnect()
+      if (cancelReveal !== null) cancelReveal()
+    }
+  }, [hasApproachedViewport, inputError, scheduleReveal])
 
   useEffect(() => {
     if (!isEditMode) return
@@ -640,7 +739,7 @@ const SortableGridCard = memo(function SortableGridCard({
           </p>
         )}
         {inputError === undefined && !hasApproachedViewport && (
-          <AnalyticsWidgetSkeleton widget={widget} />
+          <AnalyticsViewportPlaceholder widget={widget} />
         )}
         {inputError === undefined && hasApproachedViewport && (
           <GenericWidgetRenderer
@@ -712,6 +811,7 @@ export function SmartGridView({
   }, [activeSpace.sections])
 
   const [isAnyDragging, setIsAnyDragging] = useState(false)
+  const scheduleReveal = useViewportRevealScheduler()
 
   useEffect(() => {
     return monitorForElements({
@@ -798,6 +898,7 @@ export function SmartGridView({
             onSetIdleTolerancePct={onSetIdleTolerancePct}
             estimationTolerancePct={estimationTolerancePct}
             onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+            scheduleReveal={scheduleReveal}
           />
         ))}
       </div>

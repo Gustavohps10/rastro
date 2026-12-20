@@ -76,6 +76,7 @@ import { Row } from '@/components/time-entries-table/columns'
 export interface SuggestionRow extends Row {
   isSuggestion?: boolean
   isDraft?: boolean
+  subRows?: SuggestionRow[]
 }
 
 export const decimalToHMS = (decimalHours: number): string => {
@@ -321,7 +322,13 @@ export function sortSubRows(items: SuggestionRow[]): SuggestionRow[] {
     if (aNoTask && !bNoTask) return -1
     if (!aNoTask && bNoTask) return 1
 
-    // 5. Date descending
+    // 5. Pending suggestions above confirmed entries
+    const aSuggestion = Boolean(a.isSuggestion)
+    const bSuggestion = Boolean(b.isSuggestion)
+    if (aSuggestion && !bSuggestion) return -1
+    if (!aSuggestion && bSuggestion) return 1
+
+    // 6. Date descending
     return (timestamps.get(b) || 0) - (timestamps.get(a) || 0)
   })
 }
@@ -404,6 +411,7 @@ export function groupByIssue(data: SuggestionRow[]): SuggestionRow[] {
   const runningFlags = new Map<SuggestionRow, boolean>()
   const pausedFlags = new Map<SuggestionRow, boolean>()
   const unassignedFlags = new Map<SuggestionRow, boolean>()
+  const suggestionFlags = new Map<SuggestionRow, boolean>()
 
   for (const row of result) {
     timestamps.set(row, getItemTimestamp(row))
@@ -418,6 +426,11 @@ export function groupByIssue(data: SuggestionRow[]): SuggestionRow[] {
         Boolean(row.subRows?.some((s) => s.timeStatus === 'paused')),
     )
     unassignedFlags.set(row, hasNoTask(row))
+    suggestionFlags.set(
+      row,
+      Boolean(row.isSuggestion) ||
+        Boolean(row.subRows?.some((s) => Boolean(s.isSuggestion))),
+    )
   }
 
   // Sort top-level groups and standalone items:
@@ -441,6 +454,11 @@ export function groupByIssue(data: SuggestionRow[]): SuggestionRow[] {
     const bNoTask = unassignedFlags.get(b)
     if (aNoTask && !bNoTask) return -1
     if (!aNoTask && bNoTask) return 1
+
+    const aSuggestion = suggestionFlags.get(a)
+    const bSuggestion = suggestionFlags.get(b)
+    if (aSuggestion && !bSuggestion) return -1
+    if (!aSuggestion && bSuggestion) return 1
 
     return (timestamps.get(b) || 0) - (timestamps.get(a) || 0)
   })

@@ -37,6 +37,7 @@ import {
   validateCoreScope,
 } from '@rastrokit/application'
 import {
+  type ConnectionConfigValue,
   type ConnectionIdentity,
   type ConnectionProfileDescriptor,
   type DataSourceConnection,
@@ -511,7 +512,7 @@ export class AddonCoreCapabilities implements ICoreAddonCapabilities {
       return Either.failure(AppError.ValidationError('AUTHENTICATOR_NOT_FOUND'))
     }
 
-    let configuration: Readonly<Record<string, string | number | boolean>> = {}
+    let configuration: Readonly<Record<string, ConnectionConfigValue>> = {}
     if (connection.config !== undefined) configuration = connection.config
     if (response.configuration !== undefined)
       configuration = response.configuration

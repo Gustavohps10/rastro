@@ -27,38 +27,41 @@ O Rastro é o **cockpit de produtividade e time tracking local-first** para dese
 - [x] Timer de alta precisão executado no Main Process com suporte a Journal e Boot Recovery.
 - [x] Widget flutuante com suporte a click-through e atalhos globais.
 - [x] SDK canônico de plugins (`@rastrokit/sdk`) baseado em DTOs puros e tratamento funcional de erros (`Either<AppError, T>`).
-- [x] Plugin de referência oficial: `redmine-plugin` v0.7.0.
+- [x] Plugin de referência oficial: `redmine-plugin` (atualmente `v0.14.6`, `@rastrokit/sdk` `^0.22.0`).
 - [x] Suíte determinística com 58 testes E2E do Electron e cobertura unitária completa.
 
 ---
 
-### 🚀 Fase 2: Distribuição, Auto-Update & Estabilidade de Addons (Próximo Marco)
+### ✅ Fase 2: Distribuição, Auto-Update & Estabilidade de Addons (Entregue)
 
-- [ ] **Homologação Completa do Auto-Update:**
-  - Validação do fluxo de atualização transparente com tags monorepo (`@rastrokit/desktop@x.y.z`) via GitHub Releases.
-  - Notificação não intrusiva na interface para reinicialização suave.
-- [ ] **Gestão Visual de Incompatibilidade de Addons:**
-  - Exibição de alertas amigáveis na UI quando um addon instalado requerer versão superior do SDK (`requiredApiVersion`).
-  - Atualização de addons instalados a partir do catálogo oficial (`addons-manifest`) com 1 clique.
-- [ ] **Empacotamento e Distribuição:**
-  - Build oficial para Windows (`.exe` NSIS / Portable).
+- [x] **Gestão Visual de Incompatibilidade de Addons:**
+  - Validação de compatibilidade na UI via `requiredApiVersion` (`datasource-list.tsx`) e instalação/atualização a partir do catálogo oficial (`addons-manifest`) com 1 clique.
+- [x] **Homologação Completa do Auto-Update:**
+  - Fluxo Setup (`electron-updater` via GitHub Releases com tags `@rastrokit/desktop@x.y.z`) e fluxo Portable (`updater.exe` em C com espera real de processos, progresso por bytes e reinício) validados e considerados OK.
+- [x] **Empacotamento e Distribuição (Windows x64):**
+  - Builds oficiais Windows (`.exe` NSIS Setup e Portable `.zip`, `window_overlay.node`, Timerbar e `updater.exe`) validados.
   - *(Fora de escopo por enquanto)* Suporte a Linux (`.AppImage` / `.deb`) e macOS (`.dmg`) — sem previsão de liberação; foco exclusivo em Windows x64.
 
 ---
 
 ### 🧩 Fase 3: Expansão do Ecossistema de Plugins
 
-- [ ] **Novos Provedores de Tarefas (DataSources):**
-  - Conector nativo para **Jira Cloud / Server**.
+- [x] **Provedores de Tarefas (DataSources) entregues no catálogo (`addons-manifest`):**
+  - Conector oficial para **Jira Cloud** (`rastrokit-jira` `v0.3.9`).
+  - Conector oficial para **GitLab** (`rastrokit-gitlab` `v0.1.6`).
+- [ ] **Novos Provedores de Tarefas pendentes:**
   - Conector para **GitHub Issues & Pull Requests**.
-  - Conector para **GitLab & Linear**.
-- [ ] **Pilar de Calendários:**
-  - Integração com **Google Calendar** e **Outlook 365** para converter reuniões do dia em apontamentos com 1 clique.
-- [ ] **Pilar de Ponto Formal (Punch):**
-  - Integração com plataformas de registro de ponto (Pontomais, Ahgora, Tangerino).
-- [ ] **Watchers de Contexto (Automações):**
-  - Git Branch Watcher: Associação automática de tempo trabalhado à branch ativa do repositório local.
-  - Discord Presence: Atualização automática de status de presença durante tarefas ativas.
+  - Conector para **Linear**.
+- [x] **Pilar de Calendários (Google):**
+  - Integração com **Google Calendar / Meet** (`rastrokit-meet` + broker Google OAuth PKCE na `rastro-api`).
+- [ ] **Pilar de Calendários (Outlook):**
+  - Integração com **Outlook 365**.
+- [x] **Pilar de Ponto Formal (Ahgora):**
+  - Integração oficial com **Ahgora** (`rastrokit-ahgora` `v0.1.7`).
+- [ ] **Pilar de Ponto Formal (Outros provedores):**
+  - Integração com **Pontomais** e **Tangerino**.
+- [x] **Watchers, Observers, IA & Temas entregues no catálogo:**
+  - **Git Watcher** (`rastrokit-git-watcher`), **Window Watcher** (`rastrokit-window-watcher` `v0.3.7`), **Discord Presence** (`rastrokit-discord` `v0.8.8`), **Auto Suggest** (`rastrokit-auto-suggest` `v0.1.3`), **MCP** (`rastrokit-mcp`), **Rastro Link** (`rastrokit-link`), **Antigravity / Codex / Claude** e temas (`rastrokit-dracula`).
 
 ---
 

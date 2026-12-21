@@ -1,6 +1,3 @@
-import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-
 import {
   AppSettings,
   DiagnosticSnapshot,
@@ -33,6 +30,7 @@ import { PunchHandler } from '@/main/handlers/PunchHandler'
 import { WorkspacesHandler } from '@/main/handlers/WorkspacesHandler'
 import type { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 import { registerLocalCommandRoutes } from '@/main/services/local-commands/local-command-routes'
+import { detectDesktopEnvironment } from '@/main/services/updates/UpdaterService'
 import { getSettings, saveSettings } from '@/main/settings'
 
 import sdkPkg from '../../../sdk/package.json'
@@ -187,38 +185,17 @@ export function openIpcRoutes(
   )
 
   // --- SYSTEM ---
-  IpcHandler.register('UPDATER_CHECK', (e) => updaterHandler.checkForUpdates(e))
-  IpcHandler.register('UPDATER_DOWNLOAD', (e) =>
-    updaterHandler.downloadUpdate(e),
-  )
-  IpcHandler.register('UPDATER_INSTALL', (e) =>
-    updaterHandler.quitAndInstall(e),
-  )
+  IpcHandler.register('UPDATER_CHECK', () => updaterHandler.checkForUpdates())
+  IpcHandler.register('UPDATER_DOWNLOAD', () => updaterHandler.downloadUpdate())
+  IpcHandler.register('UPDATER_INSTALL', () => updaterHandler.quitAndInstall())
 
   IpcHandler.register('SYSTEM_VERSION', () => Promise.resolve(app.getVersion()))
   IpcHandler.register('SYSTEM_SDK_VERSION', () =>
     Promise.resolve(sdkPkg.version),
   )
-  IpcHandler.register('SYSTEM_GET_ENVIRONMENT', () => {
-    let isPortable = false
-    let installPath = process.cwd()
-    if (app.isPackaged) {
-      installPath = dirname(process.execPath)
-      isPortable =
-        !existsSync(join(installPath, 'Uninstall rastro.exe')) &&
-        process.platform === 'win32'
-    }
-
-    return Promise.resolve({
-      isDevelopment: !app.isPackaged,
-      platform: process.platform,
-      isPortable,
-      installPath,
-      isTest: Boolean(
-        process.env.PLAYWRIGHT_TEST === '1' || process.env.NODE_ENV === 'test',
-      ),
-    })
-  })
+  IpcHandler.register('SYSTEM_GET_ENVIRONMENT', () =>
+    Promise.resolve(detectDesktopEnvironment()),
+  )
 
   // --- TOKEN STORAGE ---
   IpcHandler.register('SAVE_TOKEN', (e, req) => tokenHandler.saveToken(e, req))

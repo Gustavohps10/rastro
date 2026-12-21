@@ -22,7 +22,8 @@
     "test:win": "yarn build && electron-builder --win --dir -c.publish.provider=github && node -e \"const fs=require('fs'); const p='.output/win-unpacked/resources/app-update.yml'; if(!fs.existsSync(p)) fs.copyFileSync('dev-app-update.yml', p);\"",
     "build:mac": "yarn build && electron-builder --mac",
     "build:linux": "yarn build && electron-builder --linux",
-    "native:rebuild": "node-gyp rebuild && node -e \"require('fs').cpSync('build/Release/window_overlay.node', 'native-prebuilds/window_overlay.node'); require('fs').cpSync('build/Release/updater.exe', 'native-prebuilds/updater.exe')\""
+    "native:rebuild": "node-gyp rebuild && node -e \"require('fs').cpSync('build/Release/window_overlay.node', 'native-prebuilds/window_overlay.node'); require('fs').cpSync('build/Release/updater.exe', 'native-prebuilds/updater.exe')\"",
+    "updater:rebuild": "node -e \"require('fs').mkdirSync('build', { recursive: true })\" && llvm-rc /fo build/updater.res src/main/native/updater.rc && clang -target x86_64-w64-windows-gnu -std=c17 -O2 -Wall -Wextra -Werror -municode -mwindows src/main/native/updater.c build/updater.res -o native-prebuilds/updater.exe -lcomctl32 -luser32 -lgdi32 -lshell32"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.0-r.1",

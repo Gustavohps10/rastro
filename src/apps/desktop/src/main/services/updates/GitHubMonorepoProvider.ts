@@ -54,7 +54,10 @@ export class GitHubMonorepoProvider extends Provider<UpdateInfo> {
     this.owner = opts.owner || 'Gustavohps10'
     this.repo = opts.repo || 'rastro'
     this.packageName = opts.packageName || '@rastrokit/desktop'
-    this.baseUrl = new URL('https://github.com')
+    const envBaseUrl = process.env.RASTRO_UPDATE_BASE_URL?.trim()
+    let baseUrlString = 'https://github.com'
+    if (envBaseUrl) baseUrlString = envBaseUrl
+    this.baseUrl = new URL(baseUrlString)
     this.basePath = `/${this.owner}/${this.repo}/releases`
   }
 

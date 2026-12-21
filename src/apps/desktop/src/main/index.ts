@@ -104,7 +104,7 @@ import { SystemIdleMonitor } from '@/main/services/system/SystemIdleMonitor'
 import { TaskLookupService } from '@/main/services/tasks/TaskLookupService'
 import { UpdaterService } from '@/main/services/updates/UpdaterService'
 import { getSettings } from '@/main/settings'
-import { createTray } from '@/main/tray'
+import { createTray, destroyTray } from '@/main/tray'
 
 import sdkPackage from '../../../sdk/package.json'
 import { AnalyticsResolver } from './resolvers/analytics-resolver'
@@ -835,7 +835,12 @@ if (gotTheLock) {
       }
 
       const updaterService = new UpdaterService()
-      if (process.env.NODE_ENV !== 'test') updaterService.init()
+      if (
+        process.env.NODE_ENV !== 'test' ||
+        process.env.RASTRO_ENABLE_UPDATER_IN_TEST === '1'
+      ) {
+        updaterService.init()
+      }
 
       const localDataSourceResolver = new DataSourceResolver(
         workspacesRepository,
@@ -1283,8 +1288,22 @@ if (gotTheLock) {
           }
         }
         if (tray) {
-          tray.destroy()
+          destroyTray()
           tray = null
+        }
+
+        if (!runtimeWindow.isDestroyed()) {
+          runtimeWindow.destroy()
+        }
+
+        if (secondaryWindow && !secondaryWindow.isDestroyed()) {
+          secondaryWindow.destroy()
+          secondaryWindow = null
+        }
+
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.destroy()
+          mainWindow = null
         }
       })
     })

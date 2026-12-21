@@ -1,6 +1,5 @@
 import {
   Activity,
-  BarChart3,
   Check,
   ChevronsUpDown,
   CircleAlert,
@@ -9,7 +8,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Workflow,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { DateRange } from 'react-day-picker'
@@ -98,7 +96,7 @@ export interface AnalyticsTopBarProps {
   onDateRangeChange: (nextRange: DateRange | undefined) => void
   onPollingIntervalChange: (minutes: number) => void
   onSyncAllSources: () => void
-  onSetLayerMode: (mode: CanvasLayerMode) => void
+  onSetLayerMode?: (mode: CanvasLayerMode) => void
   isEditMode?: boolean
   onToggleEditMode?: (enabled: boolean) => void
   showCardDetails?: boolean
@@ -122,7 +120,6 @@ export function AnalyticsTopBar({
   onDateRangeChange,
   onPollingIntervalChange,
   onSyncAllSources,
-  onSetLayerMode,
   isEditMode = false,
   onToggleEditMode,
   showCardDetails = false,
@@ -132,14 +129,6 @@ export function AnalyticsTopBar({
   const [spaceMenuOpen, setSpaceMenuOpen] = useState<boolean>(false)
   const [isCustomPollingSelected, setIsCustomPollingSelected] =
     useState<boolean>(false)
-
-  let frontVariant: 'default' | 'ghost' = 'ghost'
-
-  if (layerMode === 'front') frontVariant = 'default'
-
-  let backVariant: 'default' | 'ghost' = 'ghost'
-
-  if (layerMode === 'background') backVariant = 'default'
 
   const isPresetPolling = PRESET_POLLING_MINUTES.includes(
     pollingIntervalMinutes,
@@ -423,30 +412,6 @@ export function AnalyticsTopBar({
               {statusDetails}
             </PopoverContent>
           </Popover>
-
-          <div className="bg-muted flex shrink-0 items-center rounded-lg p-0.5">
-            <Button
-              size="sm"
-              variant={frontVariant}
-              className="h-7 gap-1.5 text-xs"
-              onClick={() => onSetLayerMode('front')}
-            >
-              <BarChart3 className="size-3.5" />
-              View
-            </Button>
-            <Button
-              size="sm"
-              variant={backVariant}
-              className="h-7 gap-1.5 text-xs"
-              onClick={() => onSetLayerMode('background')}
-            >
-              <Workflow className="size-3.5" />
-              <span>Background</span>
-              <span className="text-muted-foreground hidden xl:inline">
-                ({activeSpace.workflowNodes.length})
-              </span>
-            </Button>
-          </div>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { AudioLines, Fingerprint, Hourglass } from 'lucide-react'
+import { Eye, Fingerprint, Hourglass } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
@@ -22,9 +22,9 @@ export const timerBarPages = {
   },
   observers: {
     id: 'observers',
-    label: 'Timeline',
+    label: 'Observar',
     route: 'watch',
-    icon: AudioLines,
+    icon: Eye,
     testId: 'timerbar-observers-button',
   },
 }

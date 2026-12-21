@@ -154,7 +154,7 @@ test('widget opens workspace pages and keeps equal shortcut spacing', async ({
 
   for (const { label, route } of [
     { label: 'Ponto', route: 'punch' },
-    { label: 'Timeline', route: 'watch' },
+    { label: 'Observar', route: 'watch' },
     { label: 'Entrada de Tempo', route: 'time-entries' },
   ]) {
     await widget.getByRole('button', { name: label, exact: true }).click()

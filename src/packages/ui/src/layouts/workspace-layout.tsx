@@ -1,6 +1,6 @@
 import {
-  AudioLines,
   ChartColumnBig,
+  Eye,
   Fingerprint,
   Hourglass,
   LayoutDashboard,
@@ -57,11 +57,7 @@ export function WorkspaceLayout() {
       ]
     }
     if (location.pathname.includes('/watch')) {
-      return [
-        ...base,
-        { label: 'Pessoal' },
-        { label: 'Timeline', icon: AudioLines },
-      ]
+      return [...base, { label: 'Pessoal' }, { label: 'Observar', icon: Eye }]
     }
     if (location.pathname.includes('activities')) {
       return [

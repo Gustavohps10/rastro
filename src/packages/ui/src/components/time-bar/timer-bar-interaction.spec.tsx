@@ -1123,7 +1123,7 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
 
       renderWithProviders(<TimerWidget />)
 
-      for (const name of ['Entrada de Tempo', 'Ponto', 'Timeline']) {
+      for (const name of ['Entrada de Tempo', 'Ponto', 'Observar']) {
         const button = screen.getByRole('button', { name })
         expect(button.classList.contains('size-6')).toBe(true)
         expect(button.querySelector('svg')?.classList.contains('size-4')).toBe(
@@ -1141,10 +1141,10 @@ describe('Timer Bar Interactions & Orientation (100% Component Coverage)', () =>
       renderWithProviders(<UltimateTimeTracker />)
 
       expect(screen.queryByTestId('timerbar-expander')).toBeNull()
-      expect(screen.getByRole('button', { name: 'Timeline' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Observar' })).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Configurações' }))
       expect(
-        screen.getByRole('button', { name: 'Exibir Timeline na barra' }),
+        screen.getByRole('button', { name: 'Exibir Observar na barra' }),
       ).toBeTruthy()
 
       for (const name of ['Avatar do workspace', 'Entrada de Tempo', 'Ponto']) {

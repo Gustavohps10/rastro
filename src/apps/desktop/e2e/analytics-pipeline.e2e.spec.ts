@@ -63,7 +63,7 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
   await expect(
     page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()
-  await page.getByRole('button', { name: /^Background/ }).click()
+  await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
   const addSource = page.getByRole('button', {
     name: 'Adicionar Fonte (Extract)',
     exact: true,
@@ -286,7 +286,7 @@ test('analytics publishes a declared remote aggregate without selecting raw colu
   if (workspace === undefined) return
   await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
-  await page.getByRole('button', { name: /^Background/ }).click()
+  await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
   await page
     .getByRole('button', { name: 'Adicionar Fonte (Extract)', exact: true })
     .click()
@@ -448,7 +448,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     await expect(
       page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
-    await page.getByRole('button', { name: /^Background/ }).click()
+    await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
     await page
       .getByRole('button', { name: 'Adicionar Fonte (Extract)', exact: true })
       .click()
@@ -629,7 +629,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     ).toBeVisible()
     await expect(pollingCombobox).toContainText('Atualização: Manual')
 
-    await page.getByRole('button', { name: /^Background/ }).click()
+    await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
     await expect(tarefasNode).toBeVisible()
     await expect(tarefasNode.getByText('2 reg.', { exact: true })).toBeVisible()
 
@@ -685,7 +685,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     await expect(
       page.getByRole('heading', { name: 'Minhas Métricas' }),
     ).toBeVisible()
-    await page.getByRole('button', { name: /^Background/ }).click()
+    await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
     await expect(tarefasNode.getByText('2 reg.', { exact: true })).toBeVisible()
     await page.locator('.react-flow__controls-fitview').click()
     await tarefasNode.dispatchEvent('click')
@@ -796,7 +796,7 @@ test('deduplicates identical source scopes across multiple workflow nodes', asyn
   await expect(
     page.getByRole('heading', { name: 'Minhas Métricas' }),
   ).toBeVisible()
-  await page.getByRole('button', { name: /^Background/ }).click()
+  await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
 
   const addSourceNode = async (label: string) => {
     await page

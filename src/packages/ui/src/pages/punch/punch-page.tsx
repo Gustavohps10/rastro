@@ -18,7 +18,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { SafeAddonLogo } from '@/components/addons-manager/addons-manager-view'
@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { WorkspaceSubnav } from '@/components/workspace-subnav'
 import { useHostBridge } from '@/hooks'
 import { cn } from '@/lib/utils'
 import type { PunchDayRxDBDTO } from '@/local-db/schemas/punch-days-schema'
@@ -184,6 +185,7 @@ function renderSourceLeadingIcon(option: PunchSourceOption) {
 
 export function Punch() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
+  const location = useLocation()
   const hostBridge = useHostBridge()
 
   const todayKey = toLocalDateKey(new Date())
@@ -597,99 +599,69 @@ export function Punch() {
     activeDay.marks.length > 0 && activeDay.marks.length % 2 === 1
 
   return (
-    <div className="flex h-full flex-col gap-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Select
-            value={activeSource.sourceKey}
-            onValueChange={handleSelectSource}
-          >
-            <SelectTrigger className="h-8 min-w-[180px] gap-2 ps-2 pe-2.5 text-xs font-medium">
-              <div className="flex min-w-0 items-center gap-2">
-                {renderSourceLeadingIcon(activeSource)}
-                <span className="truncate">{activeSource.label}</span>
-              </div>
-              <span className="sr-only">
-                <SelectValue />
-              </span>
-            </SelectTrigger>
-            <SelectContent className="overscroll-contain">
-              {sourceOptions.map((option) => (
-                <SelectItem
-                  key={option.sourceKey}
-                  value={option.sourceKey}
-                  className="text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    {renderSourceLeadingIcon(option)}
-                    <span>{option.label}</span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <div className="flex h-full min-w-0 flex-col">
+      <WorkspaceSubnav
+        label="Guias do ponto"
+        tabs={[
+          {
+            to: {
+              pathname: `/workspaces/${workspaceId}/punch`,
+              search: location.search,
+            },
+            label: 'Espelho de Ponto',
+            icon: Fingerprint,
+            end: true,
+          },
+        ]}
+      />
 
-          {monthBalance !== null &&
-            (monthBalance.currentBalanceSeconds !== undefined ||
-              (monthBalance.summaryItems !== undefined &&
-                monthBalance.summaryItems.length > 0)) && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className="border-border/80 bg-card/60 hover:bg-muted/60 flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 transition-colors"
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Select
+              value={activeSource.sourceKey}
+              onValueChange={handleSelectSource}
+            >
+              <SelectTrigger className="h-8 min-w-[180px] gap-2 ps-2 pe-2.5 text-xs font-medium">
+                <div className="flex min-w-0 items-center gap-2">
+                  {renderSourceLeadingIcon(activeSource)}
+                  <span className="truncate">{activeSource.label}</span>
+                </div>
+                <span className="sr-only">
+                  <SelectValue />
+                </span>
+              </SelectTrigger>
+              <SelectContent className="overscroll-contain">
+                {sourceOptions.map((option) => (
+                  <SelectItem
+                    key={option.sourceKey}
+                    value={option.sourceKey}
+                    className="text-xs"
                   >
-                    <Scale className="text-muted-foreground size-3.5" />
-                    <span className="text-muted-foreground">Banco:</span>
-                    <strong className="text-foreground flex items-center gap-1.5 font-mono tabular-nums">
-                      {monthBalance.currentBalanceSeconds !== undefined &&
-                        Math.abs(monthBalance.currentBalanceSeconds) >= 60 && (
-                          <span
-                            className={cn(
-                              'size-1.5 shrink-0 rounded-full',
-                              monthBalance.currentBalanceSeconds > 0 &&
-                                'bg-emerald-500/80',
-                              monthBalance.currentBalanceSeconds < 0 &&
-                                'bg-rose-500/80',
-                            )}
-                          />
-                        )}
-                      {monthBalance.currentBalanceSeconds !== undefined
-                        ? formatSignedDurationCompact(
-                            monthBalance.currentBalanceSeconds,
-                          )
-                        : 'Resumo'}
-                    </strong>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="flex w-80 flex-col gap-3 p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2 border-b pb-2">
-                    <span className="text-xs font-semibold">
-                      Banco de horas e ciclo
-                    </span>
-                    {monthBalance.periodStart !== undefined &&
-                      monthBalance.periodEnd !== undefined && (
-                        <Badge
-                          variant="outline"
-                          className="font-mono text-[10px] tabular-nums"
-                        >
-                          {formatShortDateBr(monthBalance.periodStart)} –{' '}
-                          {formatShortDateBr(monthBalance.periodEnd)}
-                        </Badge>
-                      )}
-                  </div>
+                    <div className="flex items-center gap-2">
+                      {renderSourceLeadingIcon(option)}
+                      <span>{option.label}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    {monthBalance.currentBalanceSeconds !== undefined && (
-                      <div className="bg-muted/25 flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
-                        <span className="text-muted-foreground text-[11px]">
-                          Saldo acumulado
-                        </span>
-                        <strong className="text-foreground flex items-center gap-1.5 font-mono text-sm tabular-nums">
-                          {Math.abs(monthBalance.currentBalanceSeconds) >=
+            {monthBalance !== null &&
+              (monthBalance.currentBalanceSeconds !== undefined ||
+                (monthBalance.summaryItems !== undefined &&
+                  monthBalance.summaryItems.length > 0)) && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="border-border/80 bg-card/60 hover:bg-muted/60 flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 transition-colors"
+                    >
+                      <Scale className="text-muted-foreground size-3.5" />
+                      <span className="text-muted-foreground">Banco:</span>
+                      <strong className="text-foreground flex items-center gap-1.5 font-mono tabular-nums">
+                        {monthBalance.currentBalanceSeconds !== undefined &&
+                          Math.abs(monthBalance.currentBalanceSeconds) >=
                             60 && (
                             <span
                               className={cn(
@@ -701,622 +673,674 @@ export function Punch() {
                               )}
                             />
                           )}
-                          {formatSignedDurationCompact(
-                            monthBalance.currentBalanceSeconds,
-                          )}
-                        </strong>
-                      </div>
-                    )}
-
-                    {monthBalance.periodBalanceSeconds !== undefined && (
-                      <div className="bg-muted/25 flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
-                        <span className="text-muted-foreground text-[11px]">
-                          Saldo do ciclo
-                        </span>
-                        <strong className="text-foreground flex items-center gap-1.5 font-mono text-sm tabular-nums">
-                          {Math.abs(monthBalance.periodBalanceSeconds) >=
-                            60 && (
-                            <span
-                              className={cn(
-                                'size-1.5 shrink-0 rounded-full',
-                                monthBalance.periodBalanceSeconds > 0 &&
-                                  'bg-emerald-500/80',
-                                monthBalance.periodBalanceSeconds < 0 &&
-                                  'bg-rose-500/80',
-                              )}
-                            />
-                          )}
-                          {formatSignedDurationCompact(
-                            monthBalance.periodBalanceSeconds,
-                          )}
-                        </strong>
-                      </div>
-                    )}
-                  </div>
-
-                  {monthBalance.summaryItems !== undefined &&
-                    monthBalance.summaryItems.length > 0 && (
-                      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto overscroll-contain pe-1">
-                        <span className="text-muted-foreground mb-0.5 text-[10px] font-medium tracking-wider uppercase">
-                          Totais do período
-                        </span>
-                        {monthBalance.summaryItems.map((item) => (
-                          <div
-                            key={`${item.label}-${item.value}`}
-                            className="flex items-center justify-between gap-2 py-0.5 text-xs"
-                          >
-                            <span className="text-muted-foreground truncate">
-                              {item.label}
-                            </span>
-                            <span className="shrink-0 font-mono font-medium tabular-nums">
-                              {item.value}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                </PopoverContent>
-              </Popover>
-            )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label
-            htmlFor="punch-show-time-entries"
-            className="border-border/80 bg-card/60 hover:bg-muted/60 flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs transition-colors select-none"
-          >
-            <Switch
-              id="punch-show-time-entries"
-              checked={showTimeEntries}
-              onCheckedChange={handleToggleTimeEntries}
-            />
-            <span className="text-foreground font-medium">
-              Entradas de tempo
-            </span>
-          </label>
-
-          {activeSource.kind === 'provider' && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8 rounded-md"
-              onClick={handleManualSync}
-              disabled={isSyncing}
-              title="Sincronizar espelho"
-              aria-label="Sincronizar espelho"
-            >
-              <RefreshCw
-                className={cn('size-3.5', isSyncing && 'animate-spin')}
-              />
-            </Button>
-          )}
-
-          {portalUrl !== undefined && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8 rounded-md"
-              title="Abrir portal"
-              aria-label="Abrir portal"
-              asChild
-            >
-              <a href={portalUrl} target="_blank" rel="noreferrer">
-                <ExternalLink className="size-3.5" />
-              </a>
-            </Button>
-          )}
-
-          {(isManualMode || canRemoteOneClickPunch) && (
-            <Button
-              size="sm"
-              className="h-8 ps-2.5 pe-3"
-              onClick={handleQuickPunchNow}
-              disabled={isWriting || isSyncing}
-            >
-              <Fingerprint className="me-1.5 size-3.5" />
-              Bater Ponto
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold">
-                {MONTH_LABELS[viewMonthIndex]} {viewYear}
-              </span>
-              {(isLoadingMonth || isSyncing) && (
-                <RefreshCw className="text-muted-foreground size-3.5 animate-spin" />
-              )}
-            </div>
-
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-md"
-                onClick={handlePrevMonth}
-                aria-label="Mês anterior"
-              >
-                <ChevronLeft className="size-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-md px-2.5 text-xs"
-                onClick={handleJumpToday}
-              >
-                Hoje
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-7 rounded-md"
-                onClick={handleNextMonth}
-                aria-label="Próximo mês"
-              >
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1.5 text-center">
-            {WEEKDAY_LABELS.map((label) => (
-              <div
-                key={label}
-                className="text-muted-foreground py-1 text-[11px] font-medium"
-              >
-                {label}
-              </div>
-            ))}
-
-            {calendarCells.map((cell) => {
-              const dayData = daysByKey.get(cell.dateKey)
-              const markCount = dayData !== undefined ? dayData.marks.length : 0
-              const isSelected = cell.dateKey === selectedDateKey
-              const isToday = cell.dateKey === todayKey
-              const isOdd = markCount > 0 && markCount % 2 === 1
-              const isStarDay =
-                dayData?.dayStatus === 'holiday' ||
-                dayData?.dayStatus === 'leave'
-
-              const visibleDotCount = Math.min(markCount, MAX_VISIBLE_DOTS)
-              const hasOverflowDots = markCount > MAX_VISIBLE_DOTS
-
-              const dayWorked =
-                dayData !== undefined
-                  ? (dayData.reportedWorkedSeconds ?? dayData.workedSeconds)
-                  : 0
-              const dayLogged = loggedSecondsByDate.get(cell.dateKey) ?? 0
-              const dayCoverage = showTimeEntries
-                ? computeLoggedCoverage(dayWorked, dayLogged)
-                : null
-              const tooltipParts: string[] = []
-              if (dayData?.dayLabel !== undefined) {
-                tooltipParts.push(dayData.dayLabel)
-              }
-              if (markCount > 0 || dayLogged > 0) {
-                tooltipParts.push(
-                  `${markCount} ${markCount === 1 ? 'batida' : 'batidas'} · Expediente ${formatDurationCompact(dayWorked)} · Apontado ${formatDurationCompact(dayLogged)}`,
-                )
-              }
-              const tooltipText =
-                tooltipParts.length > 0 ? tooltipParts.join(' · ') : undefined
-
-              return (
-                <button
-                  key={cell.dateKey}
-                  type="button"
-                  title={tooltipText}
-                  onClick={() => setSelectedDateKey(cell.dateKey)}
-                  className={cn(
-                    'hover:bg-muted/50 relative flex min-h-[96px] flex-col justify-between rounded-md border p-2.5 text-start text-xs transition-colors',
-                    !cell.inCurrentMonth && 'opacity-35',
-                    isSelected && 'border-primary bg-primary/10',
-                    !isSelected && 'border-border/40 bg-muted/10',
-                    isToday && !isSelected && 'border-border/80 bg-muted/35',
-                  )}
-                >
-                  <div className="flex w-full items-center justify-between gap-1">
-                    <span
-                      className={cn(
-                        'font-mono text-sm tabular-nums',
-                        isToday && 'text-primary font-semibold',
-                      )}
-                    >
-                      {cell.dayNumber}
-                    </span>
-
-                    {isStarDay && (
-                      <Star className="size-3.5 shrink-0 fill-amber-400/25 text-amber-400" />
-                    )}
-
-                    {!isStarDay && dayWorked > 0 && (
-                      <span className="text-muted-foreground font-mono text-xs leading-none font-medium tabular-nums">
-                        {formatDurationCompact(dayWorked)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex w-full flex-col gap-1.5">
-                    {dayCoverage !== null && (
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between gap-1 text-[11px] leading-none">
-                          <span className="text-muted-foreground truncate font-mono tabular-nums">
-                            {formatDurationCompact(dayLogged)}
-                          </span>
-                          <span className="text-foreground shrink-0 font-mono font-medium tabular-nums">
-                            {dayCoverage.percentage}%
-                          </span>
-                        </div>
-                        <div className="bg-muted/60 h-1 w-full overflow-hidden rounded-sm">
-                          <div
-                            className={cn(
-                              'h-full rounded-sm transition-all',
-                              dayCoverage.status === 'complete' &&
-                                'bg-emerald-500/80',
-                              dayCoverage.status === 'partial' &&
-                                'bg-amber-500/80',
-                              dayCoverage.status === 'over' && 'bg-primary',
-                              dayCoverage.status === 'empty' &&
-                                'bg-muted-foreground/30',
-                            )}
-                            style={{
-                              width: `${dayCoverage.clampedBarPercent}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex min-h-[14px] w-full items-center justify-between gap-1">
-                      {markCount > 0 && (
-                        <div className="flex items-center gap-1">
-                          {createIndexList(visibleDotCount).map((dotIdx) => {
-                            const isLastOpenDot =
-                              isOdd && isToday && dotIdx === visibleDotCount - 1
-
-                            return (
-                              <span
-                                key={dotIdx}
-                                className={cn(
-                                  'size-1.5 rounded-full transition-colors',
-                                  isOdd ? 'bg-rose-500' : 'bg-emerald-500',
-                                  isLastOpenDot && 'animate-pulse',
-                                )}
-                              />
+                        {monthBalance.currentBalanceSeconds !== undefined
+                          ? formatSignedDurationCompact(
+                              monthBalance.currentBalanceSeconds,
                             )
-                          })}
-                          {hasOverflowDots && (
-                            <span
-                              className={cn(
-                                'font-mono text-[10px] leading-none font-semibold',
-                                isOdd ? 'text-rose-500' : 'text-emerald-500',
-                              )}
-                            >
-                              +
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {markCount === 0 &&
-                        isStarDay &&
-                        dayData?.dayLabel !== undefined && (
-                          <span className="text-muted-foreground truncate text-xs leading-tight">
-                            {dayData.dayLabel}
-                          </span>
+                          : 'Resumo'}
+                      </strong>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    className="flex w-80 flex-col gap-3 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b pb-2">
+                      <span className="text-xs font-semibold">
+                        Banco de horas e ciclo
+                      </span>
+                      {monthBalance.periodStart !== undefined &&
+                        monthBalance.periodEnd !== undefined && (
+                          <Badge
+                            variant="outline"
+                            className="font-mono text-[10px] tabular-nums"
+                          >
+                            {formatShortDateBr(monthBalance.periodStart)} –{' '}
+                            {formatShortDateBr(monthBalance.periodEnd)}
+                          </Badge>
                         )}
                     </div>
-                  </div>
-                </button>
-              )
-            })}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {monthBalance.currentBalanceSeconds !== undefined && (
+                        <div className="bg-muted/25 flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
+                          <span className="text-muted-foreground text-[11px]">
+                            Saldo acumulado
+                          </span>
+                          <strong className="text-foreground flex items-center gap-1.5 font-mono text-sm tabular-nums">
+                            {Math.abs(monthBalance.currentBalanceSeconds) >=
+                              60 && (
+                              <span
+                                className={cn(
+                                  'size-1.5 shrink-0 rounded-full',
+                                  monthBalance.currentBalanceSeconds > 0 &&
+                                    'bg-emerald-500/80',
+                                  monthBalance.currentBalanceSeconds < 0 &&
+                                    'bg-rose-500/80',
+                                )}
+                              />
+                            )}
+                            {formatSignedDurationCompact(
+                              monthBalance.currentBalanceSeconds,
+                            )}
+                          </strong>
+                        </div>
+                      )}
+
+                      {monthBalance.periodBalanceSeconds !== undefined && (
+                        <div className="bg-muted/25 flex flex-col gap-0.5 rounded-md border px-2.5 py-2">
+                          <span className="text-muted-foreground text-[11px]">
+                            Saldo do ciclo
+                          </span>
+                          <strong className="text-foreground flex items-center gap-1.5 font-mono text-sm tabular-nums">
+                            {Math.abs(monthBalance.periodBalanceSeconds) >=
+                              60 && (
+                              <span
+                                className={cn(
+                                  'size-1.5 shrink-0 rounded-full',
+                                  monthBalance.periodBalanceSeconds > 0 &&
+                                    'bg-emerald-500/80',
+                                  monthBalance.periodBalanceSeconds < 0 &&
+                                    'bg-rose-500/80',
+                                )}
+                              />
+                            )}
+                            {formatSignedDurationCompact(
+                              monthBalance.periodBalanceSeconds,
+                            )}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
+
+                    {monthBalance.summaryItems !== undefined &&
+                      monthBalance.summaryItems.length > 0 && (
+                        <div className="flex max-h-56 flex-col gap-1 overflow-y-auto overscroll-contain pe-1">
+                          <span className="text-muted-foreground mb-0.5 text-[10px] font-medium tracking-wider uppercase">
+                            Totais do período
+                          </span>
+                          {monthBalance.summaryItems.map((item) => (
+                            <div
+                              key={`${item.label}-${item.value}`}
+                              className="flex items-center justify-between gap-2 py-0.5 text-xs"
+                            >
+                              <span className="text-muted-foreground truncate">
+                                {item.label}
+                              </span>
+                              <span className="shrink-0 font-mono font-medium tabular-nums">
+                                {item.value}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                  </PopoverContent>
+                </Popover>
+              )}
           </div>
 
-          <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-3 border-t pt-2.5 text-[11px]">
-            <div className="flex flex-wrap items-center gap-3">
-              {monthTotals.workedSeconds > 0 && (
-                <span className="font-mono tabular-nums">
-                  Mês:{' '}
-                  <strong className="text-foreground font-medium">
-                    {formatDurationCompact(monthTotals.workedSeconds)}
-                  </strong>
-                  {monthTotals.workedDaysCount > 0 && (
-                    <span className="text-muted-foreground">
-                      {' '}
-                      · {monthTotals.workedDaysCount}{' '}
-                      {monthTotals.workedDaysCount === 1 ? 'dia' : 'dias'}
-                    </span>
-                  )}
-                </span>
-              )}
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="punch-show-time-entries"
+              className="border-border/80 bg-card/60 hover:bg-muted/60 flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs transition-colors select-none"
+            >
+              <Switch
+                id="punch-show-time-entries"
+                checked={showTimeEntries}
+                onCheckedChange={handleToggleTimeEntries}
+              />
+              <span className="text-foreground font-medium">
+                Entradas de tempo
+              </span>
+            </label>
 
-              {showTimeEntries && monthLoggedCoverage !== null && (
-                <span className="font-mono tabular-nums">
-                  Apontado:{' '}
-                  <strong className="text-foreground font-medium">
-                    {formatDurationCompact(monthLoggedSeconds)}
-                  </strong>{' '}
-                  ({monthLoggedCoverage.percentage}%)
-                </span>
-              )}
-            </div>
+            {activeSource.kind === 'provider' && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8 rounded-md"
+                onClick={handleManualSync}
+                disabled={isSyncing}
+                title="Sincronizar espelho"
+                aria-label="Sincronizar espelho"
+              >
+                <RefreshCw
+                  className={cn('size-3.5', isSyncing && 'animate-spin')}
+                />
+              </Button>
+            )}
 
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Batidas pares
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-rose-500" />
-                Batida ímpar (em aberto)
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Star className="size-3 fill-amber-400/25 text-amber-400" />
-                Feriado / Abono
-              </span>
-            </div>
+            {portalUrl !== undefined && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8 rounded-md"
+                title="Abrir portal"
+                aria-label="Abrir portal"
+                asChild
+              >
+                <a href={portalUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink className="size-3.5" />
+                </a>
+              </Button>
+            )}
+
+            {(isManualMode || canRemoteOneClickPunch) && (
+              <Button
+                size="sm"
+                className="h-8 ps-2.5 pe-3"
+                onClick={handleQuickPunchNow}
+                disabled={isWriting || isSyncing}
+              >
+                <Fingerprint className="me-1.5 size-3.5" />
+                Bater Ponto
+              </Button>
+            )}
           </div>
         </div>
 
-        <div className="bg-card flex min-w-0 flex-col gap-4 rounded-lg border p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <Clock className="text-muted-foreground size-4 shrink-0" />
-              <h2 className="truncate text-sm font-medium">
-                Batidas de {selectedDateKey}
-              </h2>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">
+                  {MONTH_LABELS[viewMonthIndex]} {viewYear}
+                </span>
+                {(isLoadingMonth || isSyncing) && (
+                  <RefreshCw className="text-muted-foreground size-3.5 animate-spin" />
+                )}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-md"
+                  onClick={handlePrevMonth}
+                  aria-label="Mês anterior"
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-md px-2.5 text-xs"
+                  onClick={handleJumpToday}
+                >
+                  Hoje
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-7 rounded-md"
+                  onClick={handleNextMonth}
+                  aria-label="Próximo mês"
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {(activeDay.dayStatus === 'holiday' ||
-                activeDay.dayStatus === 'leave') && (
-                <Badge
-                  variant="outline"
-                  className="gap-1 border-amber-400/35 bg-amber-400/10 text-amber-400"
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {WEEKDAY_LABELS.map((label) => (
+                <div
+                  key={label}
+                  className="text-muted-foreground py-1 text-[11px] font-medium"
                 >
-                  <Star className="size-3 fill-amber-400/25" />
-                  {activeDay.dayLabel ??
-                    (activeDay.dayStatus === 'holiday' ? 'Feriado' : 'Abono')}
-                </Badge>
-              )}
+                  {label}
+                </div>
+              ))}
 
-              {activeDayIsOdd && (
-                <Badge
-                  variant="outline"
-                  className="border-rose-500/35 bg-rose-500/10 text-rose-500"
-                >
-                  {selectedDateKey === todayKey ? 'Em aberto' : 'Incompleto'}
-                </Badge>
-              )}
+              {calendarCells.map((cell) => {
+                const dayData = daysByKey.get(cell.dateKey)
+                const markCount =
+                  dayData !== undefined ? dayData.marks.length : 0
+                const isSelected = cell.dateKey === selectedDateKey
+                const isToday = cell.dateKey === todayKey
+                const isOdd = markCount > 0 && markCount % 2 === 1
+                const isStarDay =
+                  dayData?.dayStatus === 'holiday' ||
+                  dayData?.dayStatus === 'leave'
+
+                const visibleDotCount = Math.min(markCount, MAX_VISIBLE_DOTS)
+                const hasOverflowDots = markCount > MAX_VISIBLE_DOTS
+
+                const dayWorked =
+                  dayData !== undefined
+                    ? (dayData.reportedWorkedSeconds ?? dayData.workedSeconds)
+                    : 0
+                const dayLogged = loggedSecondsByDate.get(cell.dateKey) ?? 0
+                const dayCoverage = showTimeEntries
+                  ? computeLoggedCoverage(dayWorked, dayLogged)
+                  : null
+                const tooltipParts: string[] = []
+                if (dayData?.dayLabel !== undefined) {
+                  tooltipParts.push(dayData.dayLabel)
+                }
+                if (markCount > 0 || dayLogged > 0) {
+                  tooltipParts.push(
+                    `${markCount} ${markCount === 1 ? 'batida' : 'batidas'} · Expediente ${formatDurationCompact(dayWorked)} · Apontado ${formatDurationCompact(dayLogged)}`,
+                  )
+                }
+                const tooltipText =
+                  tooltipParts.length > 0 ? tooltipParts.join(' · ') : undefined
+
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    title={tooltipText}
+                    onClick={() => setSelectedDateKey(cell.dateKey)}
+                    className={cn(
+                      'hover:bg-muted/50 relative flex min-h-[96px] flex-col justify-between rounded-md border p-2.5 text-start text-xs transition-colors',
+                      !cell.inCurrentMonth && 'opacity-35',
+                      isSelected && 'border-primary bg-primary/10',
+                      !isSelected && 'border-border/40 bg-muted/10',
+                      isToday && !isSelected && 'border-border/80 bg-muted/35',
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span
+                        className={cn(
+                          'font-mono text-sm tabular-nums',
+                          isToday && 'text-primary font-semibold',
+                        )}
+                      >
+                        {cell.dayNumber}
+                      </span>
+
+                      {isStarDay && (
+                        <Star className="size-3.5 shrink-0 fill-amber-400/25 text-amber-400" />
+                      )}
+
+                      {!isStarDay && dayWorked > 0 && (
+                        <span className="text-muted-foreground font-mono text-xs leading-none font-medium tabular-nums">
+                          {formatDurationCompact(dayWorked)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex w-full flex-col gap-1.5">
+                      {dayCoverage !== null && (
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center justify-between gap-1 text-[11px] leading-none">
+                            <span className="text-muted-foreground truncate font-mono tabular-nums">
+                              {formatDurationCompact(dayLogged)}
+                            </span>
+                            <span className="text-foreground shrink-0 font-mono font-medium tabular-nums">
+                              {dayCoverage.percentage}%
+                            </span>
+                          </div>
+                          <div className="bg-muted/60 h-1 w-full overflow-hidden rounded-sm">
+                            <div
+                              className={cn(
+                                'h-full rounded-sm transition-all',
+                                dayCoverage.status === 'complete' &&
+                                  'bg-emerald-500/80',
+                                dayCoverage.status === 'partial' &&
+                                  'bg-amber-500/80',
+                                dayCoverage.status === 'over' && 'bg-primary',
+                                dayCoverage.status === 'empty' &&
+                                  'bg-muted-foreground/30',
+                              )}
+                              style={{
+                                width: `${dayCoverage.clampedBarPercent}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex min-h-[14px] w-full items-center justify-between gap-1">
+                        {markCount > 0 && (
+                          <div className="flex items-center gap-1">
+                            {createIndexList(visibleDotCount).map((dotIdx) => {
+                              const isLastOpenDot =
+                                isOdd &&
+                                isToday &&
+                                dotIdx === visibleDotCount - 1
+
+                              return (
+                                <span
+                                  key={dotIdx}
+                                  className={cn(
+                                    'size-1.5 rounded-full transition-colors',
+                                    isOdd ? 'bg-rose-500' : 'bg-emerald-500',
+                                    isLastOpenDot && 'animate-pulse',
+                                  )}
+                                />
+                              )
+                            })}
+                            {hasOverflowDots && (
+                              <span
+                                className={cn(
+                                  'font-mono text-[10px] leading-none font-semibold',
+                                  isOdd ? 'text-rose-500' : 'text-emerald-500',
+                                )}
+                              >
+                                +
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {markCount === 0 &&
+                          isStarDay &&
+                          dayData?.dayLabel !== undefined && (
+                            <span className="text-muted-foreground truncate text-xs leading-tight">
+                              {dayData.dayLabel}
+                            </span>
+                          )}
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-3 border-t pt-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-3">
+                {monthTotals.workedSeconds > 0 && (
+                  <span className="font-mono tabular-nums">
+                    Mês:{' '}
+                    <strong className="text-foreground font-medium">
+                      {formatDurationCompact(monthTotals.workedSeconds)}
+                    </strong>
+                    {monthTotals.workedDaysCount > 0 && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {monthTotals.workedDaysCount}{' '}
+                        {monthTotals.workedDaysCount === 1 ? 'dia' : 'dias'}
+                      </span>
+                    )}
+                  </span>
+                )}
+
+                {showTimeEntries && monthLoggedCoverage !== null && (
+                  <span className="font-mono tabular-nums">
+                    Apontado:{' '}
+                    <strong className="text-foreground font-medium">
+                      {formatDurationCompact(monthLoggedSeconds)}
+                    </strong>{' '}
+                    ({monthLoggedCoverage.percentage}%)
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Batidas pares
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-rose-500" />
+                  Batida ímpar (em aberto)
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Star className="size-3 fill-amber-400/25 text-amber-400" />
+                  Feriado / Abono
+                </span>
+              </div>
             </div>
           </div>
 
-          {(effectiveWorkedSeconds > 0 ||
-            activeDay.breakSeconds > 0 ||
-            (!activeDayIsNonWorkDay &&
-              activeDay.expectedWorkSeconds !== undefined &&
-              activeDay.expectedWorkSeconds > 0) ||
-            activeDayBalanceSeconds !== undefined) && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
-                <span className="text-muted-foreground text-[11px]">
-                  Trabalhado
-                </span>
-                <strong className="text-foreground font-mono text-sm font-semibold tabular-nums">
-                  {formatDurationCompact(effectiveWorkedSeconds)}
-                </strong>
+          <div className="bg-card flex min-w-0 flex-col gap-4 rounded-lg border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Clock className="text-muted-foreground size-4 shrink-0" />
+                <h2 className="truncate text-sm font-medium">
+                  Batidas de {selectedDateKey}
+                </h2>
               </div>
 
-              {!activeDayIsNonWorkDay &&
+              <div className="flex shrink-0 items-center gap-1.5">
+                {(activeDay.dayStatus === 'holiday' ||
+                  activeDay.dayStatus === 'leave') && (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-amber-400/35 bg-amber-400/10 text-amber-400"
+                  >
+                    <Star className="size-3 fill-amber-400/25" />
+                    {activeDay.dayLabel ??
+                      (activeDay.dayStatus === 'holiday' ? 'Feriado' : 'Abono')}
+                  </Badge>
+                )}
+
+                {activeDayIsOdd && (
+                  <Badge
+                    variant="outline"
+                    className="border-rose-500/35 bg-rose-500/10 text-rose-500"
+                  >
+                    {selectedDateKey === todayKey ? 'Em aberto' : 'Incompleto'}
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            {(effectiveWorkedSeconds > 0 ||
+              activeDay.breakSeconds > 0 ||
+              (!activeDayIsNonWorkDay &&
                 activeDay.expectedWorkSeconds !== undefined &&
-                activeDay.expectedWorkSeconds > 0 && (
+                activeDay.expectedWorkSeconds > 0) ||
+              activeDayBalanceSeconds !== undefined) && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
+                  <span className="text-muted-foreground text-[11px]">
+                    Trabalhado
+                  </span>
+                  <strong className="text-foreground font-mono text-sm font-semibold tabular-nums">
+                    {formatDurationCompact(effectiveWorkedSeconds)}
+                  </strong>
+                </div>
+
+                {!activeDayIsNonWorkDay &&
+                  activeDay.expectedWorkSeconds !== undefined &&
+                  activeDay.expectedWorkSeconds > 0 && (
+                    <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
+                      <span className="text-muted-foreground text-[11px]">
+                        Previsto
+                      </span>
+                      <strong className="text-foreground font-mono text-sm font-semibold tabular-nums">
+                        {formatDurationCompact(activeDay.expectedWorkSeconds)}
+                      </strong>
+                    </div>
+                  )}
+
+                {activeDay.breakSeconds > 0 && (
                   <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
-                    <span className="text-muted-foreground text-[11px]">
-                      Previsto
+                    <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                      <Coffee className="size-3" />
+                      Intervalo
                     </span>
                     <strong className="text-foreground font-mono text-sm font-semibold tabular-nums">
-                      {formatDurationCompact(activeDay.expectedWorkSeconds)}
+                      {formatDurationCompact(activeDay.breakSeconds)}
                     </strong>
                   </div>
                 )}
 
-              {activeDay.breakSeconds > 0 && (
-                <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
-                  <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-                    <Coffee className="size-3" />
-                    Intervalo
-                  </span>
-                  <strong className="text-foreground font-mono text-sm font-semibold tabular-nums">
-                    {formatDurationCompact(activeDay.breakSeconds)}
-                  </strong>
-                </div>
-              )}
-
-              {activeDayBalanceSeconds !== undefined && (
-                <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
-                  <span className="text-muted-foreground text-[11px]">
-                    Saldo
-                  </span>
-                  <strong className="text-foreground flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums">
-                    {Math.abs(activeDayBalanceSeconds) >= 60 && (
-                      <span
-                        className={cn(
-                          'size-1.5 shrink-0 rounded-full',
-                          activeDayBalanceSeconds > 0 && 'bg-emerald-500/80',
-                          activeDayBalanceSeconds < 0 && 'bg-rose-500/80',
-                        )}
-                      />
-                    )}
-                    {formatSignedDurationCompact(activeDayBalanceSeconds)}
-                  </strong>
-                </div>
-              )}
-            </div>
-          )}
-
-          {showTimeEntries && activeDayCoverage !== null && (
-            <div className="border-border/60 bg-muted/20 flex flex-col gap-2 rounded-md border px-3 py-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">
-                  Entrada de Tempo do dia
-                  {activeDayEntryCount > 0 && (
-                    <span className="ms-1">
-                      ({activeDayEntryCount}{' '}
-                      {activeDayEntryCount === 1 ? 'entrada' : 'entradas'})
+                {activeDayBalanceSeconds !== undefined && (
+                  <div className="border-border/60 bg-muted/20 flex flex-col gap-0.5 rounded-md border px-3 py-2">
+                    <span className="text-muted-foreground text-[11px]">
+                      Saldo
                     </span>
-                  )}
-                </span>
-                <strong className="text-foreground font-mono tabular-nums">
-                  {activeDayCoverage.percentage}%
-                </strong>
-              </div>
-
-              <div className="bg-muted/60 h-1.5 w-full overflow-hidden rounded-sm">
-                <div
-                  className={cn(
-                    'h-full rounded-sm transition-all',
-                    activeDayCoverage.status === 'complete' &&
-                      'bg-emerald-500/80',
-                    activeDayCoverage.status === 'partial' && 'bg-amber-500/80',
-                    activeDayCoverage.status === 'over' && 'bg-primary',
-                    activeDayCoverage.status === 'empty' &&
-                      'bg-muted-foreground/30',
-                  )}
-                  style={{ width: `${activeDayCoverage.clampedBarPercent}%` }}
-                />
-              </div>
-
-              <div className="text-muted-foreground flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
-                <span>
-                  {formatDurationCompact(loggedSeconds)} /{' '}
-                  {formatDurationCompact(effectiveWorkedSeconds)}
-                </span>
-                <span>{reconciliation.label}</span>
-              </div>
-            </div>
-          )}
-
-          {activeDay.marks.length === 0 &&
-            (activeDay.predictedMarks === undefined ||
-              activeDay.predictedMarks.length === 0) && (
-              <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center rounded-md border border-dashed py-8 text-center text-xs">
-                {activeDay.dayLabel !== undefined
-                  ? activeDay.dayLabel
-                  : 'Nenhuma batida registrada neste dia.'}
+                    <strong className="text-foreground flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums">
+                      {Math.abs(activeDayBalanceSeconds) >= 60 && (
+                        <span
+                          className={cn(
+                            'size-1.5 shrink-0 rounded-full',
+                            activeDayBalanceSeconds > 0 && 'bg-emerald-500/80',
+                            activeDayBalanceSeconds < 0 && 'bg-rose-500/80',
+                          )}
+                        />
+                      )}
+                      {formatSignedDurationCompact(activeDayBalanceSeconds)}
+                    </strong>
+                  </div>
+                )}
               </div>
             )}
 
-          {(activeDay.marks.length > 0 ||
-            (activeDay.predictedMarks !== undefined &&
-              activeDay.predictedMarks.length > 0)) && (
-            <div className="flex flex-col gap-2">
-              {activeDay.marks.map((mark, index) => (
-                <div
-                  key={mark.id}
-                  className="bg-muted/30 flex items-center justify-between rounded-md border px-3 py-2"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={cn(
-                        'size-1.5 shrink-0 rounded-full',
-                        activeDayIsOdd ? 'bg-rose-500' : 'bg-emerald-500',
-                      )}
-                    />
-                    <span className="font-mono text-sm font-semibold tabular-nums">
-                      {formatMarkTime(mark.timestamp)}
-                    </span>
-                    <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
-                      #{index + 1}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {mark.syncStatus === 'pending' && (
-                      <Badge
-                        variant="outline"
-                        className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-500"
-                      >
-                        Pendente
-                      </Badge>
+            {showTimeEntries && activeDayCoverage !== null && (
+              <div className="border-border/60 bg-muted/20 flex flex-col gap-2 rounded-md border px-3 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    Entrada de Tempo do dia
+                    {activeDayEntryCount > 0 && (
+                      <span className="ms-1">
+                        ({activeDayEntryCount}{' '}
+                        {activeDayEntryCount === 1 ? 'entrada' : 'entradas'})
+                      </span>
                     )}
+                  </span>
+                  <strong className="text-foreground font-mono tabular-nums">
+                    {activeDayCoverage.percentage}%
+                  </strong>
+                </div>
 
-                    <Badge variant="secondary" className="text-[10px]">
-                      {mark.source === 'manual'
-                        ? 'Manual'
-                        : (mark.providerId ?? 'Provedor')}
-                    </Badge>
-
-                    {mark.source === 'manual' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground hover:text-destructive size-6"
-                        onClick={() => handleDeleteManualMark(mark.id)}
-                        disabled={isWriting}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
+                <div className="bg-muted/60 h-1.5 w-full overflow-hidden rounded-sm">
+                  <div
+                    className={cn(
+                      'h-full rounded-sm transition-all',
+                      activeDayCoverage.status === 'complete' &&
+                        'bg-emerald-500/80',
+                      activeDayCoverage.status === 'partial' &&
+                        'bg-amber-500/80',
+                      activeDayCoverage.status === 'over' && 'bg-primary',
+                      activeDayCoverage.status === 'empty' &&
+                        'bg-muted-foreground/30',
                     )}
-                  </div>
+                    style={{ width: `${activeDayCoverage.clampedBarPercent}%` }}
+                  />
                 </div>
-              ))}
 
-              {activeDay.predictedMarks?.map((predictedTs) => (
-                <div
-                  key={`predicted-${predictedTs}`}
-                  className="bg-muted/15 flex items-center justify-between rounded-md border border-dashed px-3 py-2 opacity-70"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="border-muted-foreground/60 size-1.5 shrink-0 rounded-full border" />
-                    <span className="text-muted-foreground font-mono text-sm font-medium tabular-nums">
-                      {formatMarkTime(predictedTs)}
-                    </span>
-                  </div>
-
-                  <Badge variant="outline" className="text-[10px]">
-                    Previsão
-                  </Badge>
+                <div className="text-muted-foreground flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+                  <span>
+                    {formatDurationCompact(loggedSeconds)} /{' '}
+                    {formatDurationCompact(effectiveWorkedSeconds)}
+                  </span>
+                  <span>{reconciliation.label}</span>
                 </div>
-              ))}
-            </div>
-          )}
-
-          {isManualMode && (
-            <form
-              className="mt-auto flex flex-col gap-2 border-t pt-3"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void handleAddManualMark()
-              }}
-            >
-              <span className="text-muted-foreground text-xs font-medium">
-                Adicionar batida manual
-              </span>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="time"
-                  value={manualTimeHm}
-                  onChange={(event) => setManualTimeHm(event.target.value)}
-                  className="h-8 flex-1 font-mono text-xs tabular-nums"
-                />
-
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="secondary"
-                  className="h-8 gap-1.5 ps-2.5 pe-3 text-xs"
-                  disabled={isWriting}
-                >
-                  <Plus className="size-3.5" />
-                  Adicionar
-                </Button>
               </div>
-            </form>
-          )}
+            )}
+
+            {activeDay.marks.length === 0 &&
+              (activeDay.predictedMarks === undefined ||
+                activeDay.predictedMarks.length === 0) && (
+                <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center rounded-md border border-dashed py-8 text-center text-xs">
+                  {activeDay.dayLabel !== undefined
+                    ? activeDay.dayLabel
+                    : 'Nenhuma batida registrada neste dia.'}
+                </div>
+              )}
+
+            {(activeDay.marks.length > 0 ||
+              (activeDay.predictedMarks !== undefined &&
+                activeDay.predictedMarks.length > 0)) && (
+              <div className="flex flex-col gap-2">
+                {activeDay.marks.map((mark, index) => (
+                  <div
+                    key={mark.id}
+                    className="bg-muted/30 flex items-center justify-between rounded-md border px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full',
+                          activeDayIsOdd ? 'bg-rose-500' : 'bg-emerald-500',
+                        )}
+                      />
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatMarkTime(mark.timestamp)}
+                      </span>
+                      <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
+                        #{index + 1}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {mark.syncStatus === 'pending' && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-500"
+                        >
+                          Pendente
+                        </Badge>
+                      )}
+
+                      <Badge variant="secondary" className="text-[10px]">
+                        {mark.source === 'manual'
+                          ? 'Manual'
+                          : (mark.providerId ?? 'Provedor')}
+                      </Badge>
+
+                      {mark.source === 'manual' && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground hover:text-destructive size-6"
+                          onClick={() => handleDeleteManualMark(mark.id)}
+                          disabled={isWriting}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                {activeDay.predictedMarks?.map((predictedTs) => (
+                  <div
+                    key={`predicted-${predictedTs}`}
+                    className="bg-muted/15 flex items-center justify-between rounded-md border border-dashed px-3 py-2 opacity-70"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="border-muted-foreground/60 size-1.5 shrink-0 rounded-full border" />
+                      <span className="text-muted-foreground font-mono text-sm font-medium tabular-nums">
+                        {formatMarkTime(predictedTs)}
+                      </span>
+                    </div>
+
+                    <Badge variant="outline" className="text-[10px]">
+                      Previsão
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {isManualMode && (
+              <form
+                className="mt-auto flex flex-col gap-2 border-t pt-3"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void handleAddManualMark()
+                }}
+              >
+                <span className="text-muted-foreground text-xs font-medium">
+                  Adicionar batida manual
+                </span>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="time"
+                    value={manualTimeHm}
+                    onChange={(event) => setManualTimeHm(event.target.value)}
+                    className="h-8 flex-1 font-mono text-xs tabular-nums"
+                  />
+
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 gap-1.5 ps-2.5 pe-3 text-xs"
+                    disabled={isWriting}
+                  >
+                    <Plus className="size-3.5" />
+                    Adicionar
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>

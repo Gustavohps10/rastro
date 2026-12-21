@@ -1,9 +1,9 @@
 import type { SidebarMenuItem as AddonSidebarMenuItem } from '@rastrokit/sdk'
 import {
-  AudioLines,
   ChartColumnBig,
   ChevronRight,
   Code2,
+  Eye,
   Fingerprint,
   FolderGit2,
   GitMerge,
@@ -73,9 +73,9 @@ const personalItems: NavItem[] = [
     icon: Hourglass,
   },
   {
-    title: 'Linha do Tempo',
+    title: 'Observar',
     path: 'watch',
-    icon: AudioLines,
+    icon: Eye,
   },
   {
     title: 'Tarefas',
@@ -94,11 +94,11 @@ const personalItems: NavItem[] = [
     path: 'analytics',
     icon: ChartColumnBig,
   },
-  {
-    title: 'Revisão de Código',
-    path: 'code-review',
-    icon: GitPullRequest,
-  },
+  // {
+  //   title: 'Revisão de Código',
+  //   path: 'code-review',
+  //   icon: GitPullRequest,
+  // },
 ]
 
 interface SidebarNavItemProps {

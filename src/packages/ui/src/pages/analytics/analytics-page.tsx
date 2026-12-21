@@ -1,3 +1,4 @@
+import { LayoutGrid, Workflow } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
 import {
@@ -20,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { WorkspaceSubnav } from '@/components/workspace-subnav'
 
 import { AnalyticsError } from './components/analytics-error'
 import { AnalyticsPageSkeleton } from './components/analytics-skeletons'
@@ -268,309 +270,332 @@ export function Analytics() {
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
-      <AnalyticsTopBar
-        spaces={vm.spaces}
-        activeSpace={vm.activeSpace}
-        layerMode={vm.layerMode}
-        dateRange={vm.dateRange}
-        isFetchingLive={vm.isFetchingLive}
-        pollingIntervalMinutes={vm.pollingIntervalMinutes}
-        syncStatusSummary={vm.syncStatusSummary}
-        hasErrors={
-          vm.settingsError !== undefined || vm.sourceFailures.length > 0
-        }
-        hasCoverageWarning={vm.hasUnverifiedCoverage}
-        statusDetails={
-          <>
-            {vm.settingsError !== undefined && (
-              <div className="border-destructive/40 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-                <div>
-                  <AnalyticsError
-                    message={vm.settingsError}
-                    details={vm.settingsErrorDetails}
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    As alterações deste espaço ainda não foram salvas.
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={vm.retrySaveWorkspaceState}
-                >
-                  Tentar salvar novamente
-                </Button>
-              </div>
-            )}
+    <div className="flex h-full min-w-0 flex-col">
+      <WorkspaceSubnav
+        label="Guias de análises"
+        tabs={[
+          {
+            label: 'Painel',
+            icon: LayoutGrid,
+            isActive: vm.layerMode === 'front',
+            onClick: () => vm.setLayerMode('front'),
+          },
+          {
+            label: 'Fluxo',
+            icon: Workflow,
+            isActive: vm.layerMode === 'background',
+            onClick: () => vm.setLayerMode('background'),
+          },
+        ]}
+      />
 
-            {vm.sourceFailures.map((failure) => {
-              const hasCached =
-                vm.upstreamStatusByNodeId[failure.nodeId]?.hasPublication ===
-                true
-
-              return (
-                <div
-                  key={failure.nodeId}
-                  className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-                >
-                  <div className="space-y-1">
+      <div className="flex flex-col gap-4 pt-3 pb-8">
+        <AnalyticsTopBar
+          spaces={vm.spaces}
+          activeSpace={vm.activeSpace}
+          layerMode={vm.layerMode}
+          dateRange={vm.dateRange}
+          isFetchingLive={vm.isFetchingLive}
+          pollingIntervalMinutes={vm.pollingIntervalMinutes}
+          syncStatusSummary={vm.syncStatusSummary}
+          hasErrors={
+            vm.settingsError !== undefined || vm.sourceFailures.length > 0
+          }
+          hasCoverageWarning={vm.hasUnverifiedCoverage}
+          statusDetails={
+            <>
+              {vm.settingsError !== undefined && (
+                <div className="border-destructive/40 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                  <div>
                     <AnalyticsError
-                      message={`${failure.label}: ${failure.message}`}
-                      details={failure.details}
+                      message={vm.settingsError}
+                      details={vm.settingsErrorDetails}
                     />
-                    {hasCached && (
-                      <p className="text-muted-foreground text-xs">
-                        Exibindo última versão disponível em cache enquanto a
-                        atualização falhou.
-                      </p>
-                    )}
+                    <p className="text-muted-foreground text-xs">
+                      As alterações deste espaço ainda não foram salvas.
+                    </p>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => void vm.retrySourceNode(failure.nodeId)}
+                    onClick={vm.retrySaveWorkspaceState}
                   >
-                    Tentar novamente
+                    Tentar salvar novamente
                   </Button>
                 </div>
-              )
-            })}
+              )}
 
-            {vm.recentReconciliations.map((item) => (
-              <p key={item.nodeId} className="text-muted-foreground text-xs">
-                {item.label} · {item.start} a {item.end} reconciliado em{' '}
-                <time dateTime={item.at}>
-                  {new Date(item.at).toLocaleString('pt-BR')}
-                </time>
-              </p>
-            ))}
-            {vm.overdueReconciliations.map((item) => (
-              <p key={item.nodeId} className="text-muted-foreground text-xs">
-                Reconciliação vencida · {item.label} · última em{' '}
-                <time dateTime={item.lastReconcileAt}>
-                  {new Date(item.lastReconcileAt).toLocaleString('pt-BR')}
-                </time>
-              </p>
-            ))}
-            {vm.executionDiagnostics.map((item) => {
-              const parts: string[] = []
-              if (item.requests !== undefined)
-                parts.push(`${item.requests} req`)
-              if (item.pages !== undefined) parts.push(`${item.pages} pág`)
-              if (item.durationMs !== undefined)
-                parts.push(`${item.durationMs} ms`)
-              if (item.retries !== undefined && item.retries > 0)
-                parts.push(`${item.retries} retries`)
-              if (item.bytes !== undefined)
-                parts.push(`${(item.bytes / 1024).toFixed(1)} KB`)
+              {vm.sourceFailures.map((failure) => {
+                const hasCached =
+                  vm.upstreamStatusByNodeId[failure.nodeId]?.hasPublication ===
+                  true
 
-              return (
+                return (
+                  <div
+                    key={failure.nodeId}
+                    className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                  >
+                    <div className="space-y-1">
+                      <AnalyticsError
+                        message={`${failure.label}: ${failure.message}`}
+                        details={failure.details}
+                      />
+                      {hasCached && (
+                        <p className="text-muted-foreground text-xs">
+                          Exibindo última versão disponível em cache enquanto a
+                          atualização falhou.
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void vm.retrySourceNode(failure.nodeId)}
+                    >
+                      Tentar novamente
+                    </Button>
+                  </div>
+                )
+              })}
+
+              {vm.recentReconciliations.map((item) => (
                 <p key={item.nodeId} className="text-muted-foreground text-xs">
-                  {item.label} · {parts.join(' · ')}
+                  {item.label} · {item.start} a {item.end} reconciliado em{' '}
+                  <time dateTime={item.at}>
+                    {new Date(item.at).toLocaleString('pt-BR')}
+                  </time>
                 </p>
-              )
-            })}
-            {vm.hasUnverifiedCoverage && (
-              <p className="text-sm">
-                A cobertura desta consulta ainda não foi confirmada pela fonte.
-                Os totais podem estar incompletos.
-                {vm.syncStatusSummary.coverageReasons.length > 0 && (
-                  <span className="text-muted-foreground block text-xs break-words">
-                    {vm.syncStatusSummary.coverageReasons.join(', ')}
+              ))}
+              {vm.overdueReconciliations.map((item) => (
+                <p key={item.nodeId} className="text-muted-foreground text-xs">
+                  Reconciliação vencida · {item.label} · última em{' '}
+                  <time dateTime={item.lastReconcileAt}>
+                    {new Date(item.lastReconcileAt).toLocaleString('pt-BR')}
+                  </time>
+                </p>
+              ))}
+              {vm.executionDiagnostics.map((item) => {
+                const parts: string[] = []
+                if (item.requests !== undefined)
+                  parts.push(`${item.requests} req`)
+                if (item.pages !== undefined) parts.push(`${item.pages} pág`)
+                if (item.durationMs !== undefined)
+                  parts.push(`${item.durationMs} ms`)
+                if (item.retries !== undefined && item.retries > 0)
+                  parts.push(`${item.retries} retries`)
+                if (item.bytes !== undefined)
+                  parts.push(`${(item.bytes / 1024).toFixed(1)} KB`)
+
+                return (
+                  <p
+                    key={item.nodeId}
+                    className="text-muted-foreground text-xs"
+                  >
+                    {item.label} · {parts.join(' · ')}
+                  </p>
+                )
+              })}
+              {vm.hasUnverifiedCoverage && (
+                <p className="text-sm">
+                  A cobertura desta consulta ainda não foi confirmada pela
+                  fonte. Os totais podem estar incompletos.
+                  {vm.syncStatusSummary.coverageReasons.length > 0 && (
+                    <span className="text-muted-foreground block text-xs break-words">
+                      {vm.syncStatusSummary.coverageReasons.join(', ')}
+                    </span>
+                  )}
+                </p>
+              )}
+            </>
+          }
+          onSelectSpace={vm.handleSelectSpace}
+          onOpenNewSpaceModal={() => vm.setIsNewSpaceModalOpen(true)}
+          onDateRangeChange={vm.handleDateRangeChange}
+          onPollingIntervalChange={vm.setPollingIntervalMinutes}
+          onSyncAllSources={vm.handleSyncAllSources}
+          onSetLayerMode={vm.setLayerMode}
+          isEditMode={isEditMode}
+          onToggleEditMode={setIsEditMode}
+          showCardDetails={showCardDetails}
+          onToggleShowCardDetails={setShowCardDetails}
+          onRequestResetDefaultSpace={() => setIsResetDefaultOpen(true)}
+        />
+
+        {vm.layerMode === 'front' && (
+          <SmartGridView
+            onUnauthorized={vm.clearConnectionPublications}
+            warehousePlan={vm.warehousePlan}
+            widgetInputErrors={vm.widgetInputErrors}
+            sourceRevisions={vm.publications}
+            activeSpace={vm.activeSpace}
+            upstreamStatusByNodeId={vm.upstreamStatusByNodeId}
+            onRetrySourceNode={handleRetrySourceNode}
+            resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
+            onGenericDrillDown={vm.handleGenericChartDrillDown}
+            onSetLayerMode={vm.setLayerMode}
+            onUpdateWidgetLayout={vm.updateWidgetLayout}
+            onReorderWidgets={vm.reorderWidgets}
+            onAddSection={vm.addSection}
+            onUpdateSection={vm.updateSection}
+            onDeleteSection={vm.deleteSection}
+            onMoveSection={vm.moveSection}
+            overloadTolerancePct={vm.overloadTolerancePct}
+            onSetOverloadTolerancePct={vm.setOverloadTolerancePct}
+            idleTolerancePct={vm.idleTolerancePct}
+            onSetIdleTolerancePct={vm.setIdleTolerancePct}
+            estimationTolerancePct={vm.estimationTolerancePct}
+            onSetEstimationTolerancePct={vm.setEstimationTolerancePct}
+            isEditMode={isEditMode}
+            showCardDetails={showCardDetails}
+          />
+        )}
+
+        {vm.layerMode === 'background' && (
+          <WorkflowBackgroundView
+            activeSpace={vm.activeSpace}
+            pipelineNodes={vm.pipelineNodes}
+            pipelineEdges={vm.pipelineEdges}
+            selectedNodeId={vm.selectedPipelineNodeId}
+            onPipelineNodesChange={vm.onPipelineNodesChange}
+            onPipelineEdgesChange={vm.onPipelineEdgesChange}
+            onPersistNodePosition={vm.handlePersistNodePosition}
+            onOpenAddNode={vm.handleOpenAddNode}
+            onRequestRemoveNode={vm.handleRequestRemoveNode}
+            onSetLayerMode={vm.setLayerMode}
+            onInspectNode={vm.setInspectedNodeId}
+          />
+        )}
+
+        {vm.inspectedNodeConfig !== undefined && (
+          <NodeInspectionDialog
+            batch={vm.inspectedBatch}
+            canLoadNextBatch={vm.canLoadNextBatch}
+            isLoadingBatch={vm.inspectedSourceLoading}
+            sourceError={vm.inspectedSourceError}
+            onSelectPage={vm.handleSelectInspectionPage}
+            onChangePageSize={vm.handleChangeInspectionPageSize}
+            inspectedNodeConfig={vm.inspectedNodeConfig}
+            inspectedNodeLineageChain={vm.inspectedNodeLineageChain}
+            inspectedNodeResolvedData={vm.inspectedNodeResolvedData}
+            startDate={vm.startDate}
+            endDate={vm.endDate}
+            nodeModalSearch={vm.nodeModalSearch}
+            onSearchChange={vm.setNodeModalSearch}
+            onSelectNodeId={(nodeId) => {
+              if (nodeId === vm.inspectedNodeConfig?.id) return
+              closeNodeEditor()
+              vm.setInspectedNodeId(nodeId)
+            }}
+            onEditNode={vm.handleOpenEditNode}
+            onLeaveEditor={closeNodeEditor}
+            isEditing={
+              vm.editingNodeId !== null &&
+              vm.editingNodeId === vm.inspectedNodeConfig?.id
+            }
+            editor={nodeConfig}
+            chart={inspectedChart}
+            resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
+          />
+        )}
+
+        {vm.drillDown !== null && (
+          <DrillDownDialog
+            drillDown={vm.drillDown}
+            onClose={() => vm.setDrillDown(null)}
+          />
+        )}
+
+        {vm.isNewSpaceModalOpen && (
+          <CreateSpaceDialog
+            open={vm.isNewSpaceModalOpen}
+            newSpaceTitle={vm.newSpaceTitle}
+            newSpaceSubtitle={vm.newSpaceSubtitle}
+            newSpaceWidgets={vm.newSpaceWidgets}
+            onOpenChange={vm.setIsNewSpaceModalOpen}
+            onChangeTitle={vm.setNewSpaceTitle}
+            onChangeSubtitle={vm.setNewSpaceSubtitle}
+            onToggleWidget={vm.handleToggleNewSpaceWidget}
+            onCreateSpace={vm.handleCreateNewSpace}
+          />
+        )}
+
+        <AlertDialog
+          open={vm.pendingRemoveNode !== undefined}
+          onOpenChange={(open) => {
+            if (!open) vm.handleCancelRemoveNode()
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Remover node &ldquo;{vm.pendingRemoveNode?.label}&rdquo;?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {vm.pendingRemoveDependents.length > 0 && (
+                  <span>
+                    Este node alimenta {vm.pendingRemoveDependents.length}{' '}
+                    dependente(s) (
+                    {vm.pendingRemoveDependents
+                      .map((dep) => dep.label)
+                      .join(', ')}
+                    ). Ao removê-lo, eles serão desconectados e entrarão em modo
+                    de alerta até receberem uma nova fonte.
                   </span>
                 )}
-              </p>
-            )}
-          </>
-        }
-        onSelectSpace={vm.handleSelectSpace}
-        onOpenNewSpaceModal={() => vm.setIsNewSpaceModalOpen(true)}
-        onDateRangeChange={vm.handleDateRangeChange}
-        onPollingIntervalChange={vm.setPollingIntervalMinutes}
-        onSyncAllSources={vm.handleSyncAllSources}
-        onSetLayerMode={vm.setLayerMode}
-        isEditMode={isEditMode}
-        onToggleEditMode={setIsEditMode}
-        showCardDetails={showCardDetails}
-        onToggleShowCardDetails={setShowCardDetails}
-        onRequestResetDefaultSpace={() => setIsResetDefaultOpen(true)}
-      />
+                {vm.pendingRemoveDependents.length === 0 && (
+                  <span>
+                    O node será removido permanentemente do workflow de &ldquo;
+                    {vm.activeSpace.title}&rdquo;.
+                  </span>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={vm.handleCancelRemoveNode}>
+                Cancelar
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className={buttonVariants({ variant: 'destructive' })}
+                onClick={vm.handleConfirmRemoveNode}
+              >
+                Remover node
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
-      {vm.layerMode === 'front' && (
-        <SmartGridView
-          onUnauthorized={vm.clearConnectionPublications}
-          warehousePlan={vm.warehousePlan}
-          widgetInputErrors={vm.widgetInputErrors}
-          sourceRevisions={vm.publications}
-          activeSpace={vm.activeSpace}
-          upstreamStatusByNodeId={vm.upstreamStatusByNodeId}
-          onRetrySourceNode={handleRetrySourceNode}
-          resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
-          onGenericDrillDown={vm.handleGenericChartDrillDown}
-          onSetLayerMode={vm.setLayerMode}
-          onUpdateWidgetLayout={vm.updateWidgetLayout}
-          onReorderWidgets={vm.reorderWidgets}
-          onAddSection={vm.addSection}
-          onUpdateSection={vm.updateSection}
-          onDeleteSection={vm.deleteSection}
-          onMoveSection={vm.moveSection}
-          overloadTolerancePct={vm.overloadTolerancePct}
-          onSetOverloadTolerancePct={vm.setOverloadTolerancePct}
-          idleTolerancePct={vm.idleTolerancePct}
-          onSetIdleTolerancePct={vm.setIdleTolerancePct}
-          estimationTolerancePct={vm.estimationTolerancePct}
-          onSetEstimationTolerancePct={vm.setEstimationTolerancePct}
-          isEditMode={isEditMode}
-          showCardDetails={showCardDetails}
-        />
-      )}
+        <AlertDialog
+          open={isResetDefaultOpen}
+          onOpenChange={setIsResetDefaultOpen}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Restaurar modelo padrão &ldquo;Minhas Métricas&rdquo;?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Isso restaurará todas as seções, tamanhos, ícones, ordem dos
+                cards e consultas originais do painel padrão &ldquo;Minhas
+                Métricas&rdquo;. Alterações manuais feitas neste espaço serão
+                substituídas.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  vm.resetDefaultPersonalSpace()
+                  setIsResetDefaultOpen(false)
+                }}
+              >
+                Restaurar padrão
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
-      {vm.layerMode === 'background' && (
-        <WorkflowBackgroundView
-          activeSpace={vm.activeSpace}
-          pipelineNodes={vm.pipelineNodes}
-          pipelineEdges={vm.pipelineEdges}
-          selectedNodeId={vm.selectedPipelineNodeId}
-          onPipelineNodesChange={vm.onPipelineNodesChange}
-          onPipelineEdgesChange={vm.onPipelineEdgesChange}
-          onPersistNodePosition={vm.handlePersistNodePosition}
-          onOpenAddNode={vm.handleOpenAddNode}
-          onRequestRemoveNode={vm.handleRequestRemoveNode}
-          onSetLayerMode={vm.setLayerMode}
-          onInspectNode={vm.setInspectedNodeId}
-        />
-      )}
-
-      {vm.inspectedNodeConfig !== undefined && (
-        <NodeInspectionDialog
-          batch={vm.inspectedBatch}
-          canLoadNextBatch={vm.canLoadNextBatch}
-          isLoadingBatch={vm.inspectedSourceLoading}
-          sourceError={vm.inspectedSourceError}
-          onSelectPage={vm.handleSelectInspectionPage}
-          onChangePageSize={vm.handleChangeInspectionPageSize}
-          inspectedNodeConfig={vm.inspectedNodeConfig}
-          inspectedNodeLineageChain={vm.inspectedNodeLineageChain}
-          inspectedNodeResolvedData={vm.inspectedNodeResolvedData}
-          startDate={vm.startDate}
-          endDate={vm.endDate}
-          nodeModalSearch={vm.nodeModalSearch}
-          onSearchChange={vm.setNodeModalSearch}
-          onSelectNodeId={(nodeId) => {
-            if (nodeId === vm.inspectedNodeConfig?.id) return
-            closeNodeEditor()
-            vm.setInspectedNodeId(nodeId)
-          }}
-          onEditNode={vm.handleOpenEditNode}
-          onLeaveEditor={closeNodeEditor}
-          isEditing={
-            vm.editingNodeId !== null &&
-            vm.editingNodeId === vm.inspectedNodeConfig?.id
-          }
-          editor={nodeConfig}
-          chart={inspectedChart}
-          resolveRowsForWorkflowNode={vm.resolveRowsForWorkflowNode}
-        />
-      )}
-
-      {vm.drillDown !== null && (
-        <DrillDownDialog
-          drillDown={vm.drillDown}
-          onClose={() => vm.setDrillDown(null)}
-        />
-      )}
-
-      {vm.isNewSpaceModalOpen && (
-        <CreateSpaceDialog
-          open={vm.isNewSpaceModalOpen}
-          newSpaceTitle={vm.newSpaceTitle}
-          newSpaceSubtitle={vm.newSpaceSubtitle}
-          newSpaceWidgets={vm.newSpaceWidgets}
-          onOpenChange={vm.setIsNewSpaceModalOpen}
-          onChangeTitle={vm.setNewSpaceTitle}
-          onChangeSubtitle={vm.setNewSpaceSubtitle}
-          onToggleWidget={vm.handleToggleNewSpaceWidget}
-          onCreateSpace={vm.handleCreateNewSpace}
-        />
-      )}
-
-      <AlertDialog
-        open={vm.pendingRemoveNode !== undefined}
-        onOpenChange={(open) => {
-          if (!open) vm.handleCancelRemoveNode()
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Remover node &ldquo;{vm.pendingRemoveNode?.label}&rdquo;?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {vm.pendingRemoveDependents.length > 0 && (
-                <span>
-                  Este node alimenta {vm.pendingRemoveDependents.length}{' '}
-                  dependente(s) (
-                  {vm.pendingRemoveDependents
-                    .map((dep) => dep.label)
-                    .join(', ')}
-                  ). Ao removê-lo, eles serão desconectados e entrarão em modo
-                  de alerta até receberem uma nova fonte.
-                </span>
-              )}
-              {vm.pendingRemoveDependents.length === 0 && (
-                <span>
-                  O node será removido permanentemente do workflow de &ldquo;
-                  {vm.activeSpace.title}&rdquo;.
-                </span>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={vm.handleCancelRemoveNode}>
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className={buttonVariants({ variant: 'destructive' })}
-              onClick={vm.handleConfirmRemoveNode}
-            >
-              Remover node
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={isResetDefaultOpen}
-        onOpenChange={setIsResetDefaultOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Restaurar modelo padrão &ldquo;Minhas Métricas&rdquo;?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Isso restaurará todas as seções, tamanhos, ícones, ordem dos cards
-              e consultas originais do painel padrão &ldquo;Minhas
-              Métricas&rdquo;. Alterações manuais feitas neste espaço serão
-              substituídas.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                vm.resetDefaultPersonalSpace()
-                setIsResetDefaultOpen(false)
-              }}
-            >
-              Restaurar padrão
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {vm.inspectedNodeConfig === undefined && nodeConfig}
+        {vm.inspectedNodeConfig === undefined && nodeConfig}
+      </div>
     </div>
   )
 }

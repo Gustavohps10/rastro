@@ -20,6 +20,7 @@ import {
 } from 'dnd-timeline'
 import {
   AlertTriangle,
+  AudioLines,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -30,9 +31,10 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
+import { WorkspaceSubnav } from '@/components/workspace-subnav'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { useHostBridge } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -107,6 +109,7 @@ function buildDayRange(date: Date, preset: ZoomPresetKey): Range {
 
 export function Monitoring() {
   const navigate = useNavigate()
+  const location = useLocation()
   const hostBridge = useHostBridge()
   const { workspace } = useWorkspace()
   const workspaceId = workspace?.id
@@ -491,162 +494,179 @@ export function Monitoring() {
   }, [])
 
   return (
-    <div className="flex h-full flex-col gap-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="bg-muted/30 flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-            <Clock className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="text-muted-foreground">Apontado:</span>
-            <strong className="font-mono text-emerald-700 dark:text-emerald-300">
-              {formatDuration(totalTrackedSeconds)}
-            </strong>
-          </div>
+    <div className="flex h-full min-w-0 flex-col">
+      <WorkspaceSubnav
+        label="Guias do observar"
+        tabs={[
+          {
+            to: {
+              pathname: `/workspaces/${workspaceId}/watch`,
+              search: location.search,
+            },
+            label: 'Linha do Tempo',
+            icon: AudioLines,
+            end: true,
+          },
+        ]}
+      />
 
-          <div className="bg-muted/30 flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-            <Eye className="size-3.5 text-sky-600 dark:text-sky-400" />
-            <span className="text-muted-foreground">Observado:</span>
-            <strong className="font-mono text-sky-700 dark:text-sky-300">
-              {formatDuration(totalObservedSeconds)}
-            </strong>
-          </div>
-
-          {totalGapSeconds > 0 && (
-            <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5">
-              <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-400" />
-              <span className="text-muted-foreground">Gaps:</span>
-              <strong className="font-mono text-amber-700 dark:text-amber-300">
-                {formatDuration(totalGapSeconds)}
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="bg-muted/30 flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+              <Clock className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-muted-foreground">Apontado:</span>
+              <strong className="font-mono text-emerald-700 dark:text-emerald-300">
+                {formatDuration(totalTrackedSeconds)}
               </strong>
             </div>
-          )}
 
-          <div className="bg-muted/30 flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-            <Coffee className="size-3.5 text-amber-600 dark:text-amber-400" />
-            <span className="text-muted-foreground">AFK:</span>
-            <strong className="font-mono text-amber-700 dark:text-amber-300">
-              {formatDuration(totalIdleSeconds)}
-            </strong>
-          </div>
-        </div>
+            <div className="bg-muted/30 flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+              <Eye className="size-3.5 text-sky-600 dark:text-sky-400" />
+              <span className="text-muted-foreground">Observado:</span>
+              <strong className="font-mono text-sky-700 dark:text-sky-300">
+                {formatDuration(totalObservedSeconds)}
+              </strong>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="bg-muted/30 flex items-center gap-0.5 rounded-md border p-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 rounded-md"
-              onClick={() => setSelectedDate((d) => subDays(d, 1))}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <span className="px-2 text-xs font-medium capitalize">
-              {format(selectedDate, "EEE, dd 'de' MMM", { locale: ptBR })}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 rounded-md"
-              onClick={() => setSelectedDate((d) => addDays(d, 1))}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
+            {totalGapSeconds > 0 && (
+              <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5">
+                <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-400" />
+                <span className="text-muted-foreground">Gaps:</span>
+                <strong className="font-mono text-amber-700 dark:text-amber-300">
+                  {formatDuration(totalGapSeconds)}
+                </strong>
+              </div>
+            )}
+
+            <div className="bg-muted/30 flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+              <Coffee className="size-3.5 text-amber-600 dark:text-amber-400" />
+              <span className="text-muted-foreground">AFK:</span>
+              <strong className="font-mono text-amber-700 dark:text-amber-300">
+                {formatDuration(totalIdleSeconds)}
+              </strong>
+            </div>
           </div>
 
-          {!isToday && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="bg-muted/30 flex items-center gap-0.5 rounded-md border p-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 rounded-md"
+                onClick={() => setSelectedDate((d) => subDays(d, 1))}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="px-2 text-xs font-medium capitalize">
+                {format(selectedDate, "EEE, dd 'de' MMM", { locale: ptBR })}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 rounded-md"
+                onClick={() => setSelectedDate((d) => addDays(d, 1))}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+
+            {!isToday && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-md text-xs"
+                onClick={() => setSelectedDate(new Date())}
+              >
+                Hoje
+              </Button>
+            )}
+
+            <div className="bg-muted/30 flex items-center gap-0.5 rounded-md border p-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 rounded-md"
+                title="Aproximar (Zoom In)"
+                onClick={() => handleZoomStep(0.75)}
+              >
+                <ZoomIn className="size-3.5" />
+              </Button>
+
+              {ZOOM_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  variant={zoomPreset === preset ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 rounded-md px-2 font-mono text-[11px]"
+                  onClick={() => setZoomPreset(preset)}
+                >
+                  {preset}
+                </Button>
+              ))}
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 rounded-md"
+                title="Afastar (Zoom Out)"
+                onClick={() => handleZoomStep(1.35)}
+              >
+                <ZoomOut className="size-3.5" />
+              </Button>
+            </div>
+
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-8 rounded-md text-xs"
-              onClick={() => setSelectedDate(new Date())}
-            >
-              Hoje
-            </Button>
-          )}
-
-          <div className="bg-muted/30 flex items-center gap-0.5 rounded-md border p-0.5">
-            <Button
-              type="button"
-              variant="ghost"
               size="icon"
-              className="size-7 rounded-md"
-              title="Aproximar (Zoom In)"
-              onClick={() => handleZoomStep(0.75)}
+              className="size-8 rounded-md"
+              disabled={isLoading}
+              title="Atualizar linha do tempo"
+              onClick={() => void fetchTimeline()}
             >
-              <ZoomIn className="size-3.5" />
-            </Button>
-
-            {ZOOM_PRESETS.map((preset) => (
-              <Button
-                key={preset}
-                type="button"
-                variant={zoomPreset === preset ? 'secondary' : 'ghost'}
-                size="sm"
-                className="h-7 rounded-md px-2 font-mono text-[11px]"
-                onClick={() => setZoomPreset(preset)}
-              >
-                {preset}
-              </Button>
-            ))}
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 rounded-md"
-              title="Afastar (Zoom Out)"
-              onClick={() => handleZoomStep(1.35)}
-            >
-              <ZoomOut className="size-3.5" />
+              <RefreshCw
+                className={cn('size-3.5', isLoading && 'animate-spin')}
+              />
             </Button>
           </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-8 rounded-md"
-            disabled={isLoading}
-            title="Atualizar linha do tempo"
-            onClick={() => void fetchTimeline()}
-          >
-            <RefreshCw
-              className={cn('size-3.5', isLoading && 'animate-spin')}
-            />
-          </Button>
         </div>
-      </div>
 
-      <TimelineContext
-        range={range}
-        onRangeChanged={handleRangeChanged}
-        onResizeEnd={handleNoOpResizeEnd}
-        sidebarWidth={SIDEBAR_WIDTH_PX}
-        usePanStrategy={useWheelStrategy}
-      >
-        <MonitoringTimelineBoard
-          trackedItems={trackedRowItems}
-          idleItems={idleItems}
-          addonGroups={addonGroups}
-          trackedCount={trackedEntries.length}
-          gapCount={gapItems.length}
-          totalIdleSeconds={totalIdleSeconds}
-          selectedItemId={selectedItemId}
-          onSelectItem={handleSelectItem}
-          onOpenAddonSettings={handleOpenAddonSettings}
-          nowMs={nowMs}
-          showNowIndicator={isToday}
+        <TimelineContext
+          range={range}
+          onRangeChanged={handleRangeChanged}
+          onResizeEnd={handleNoOpResizeEnd}
+          sidebarWidth={SIDEBAR_WIDTH_PX}
+          usePanStrategy={useWheelStrategy}
+        >
+          <MonitoringTimelineBoard
+            trackedItems={trackedRowItems}
+            idleItems={idleItems}
+            addonGroups={addonGroups}
+            trackedCount={trackedEntries.length}
+            gapCount={gapItems.length}
+            totalIdleSeconds={totalIdleSeconds}
+            selectedItemId={selectedItemId}
+            onSelectItem={handleSelectItem}
+            onOpenAddonSettings={handleOpenAddonSettings}
+            nowMs={nowMs}
+            showNowIndicator={isToday}
+          />
+        </TimelineContext>
+
+        <MonitoringDetailModal
+          selected={selected}
+          onClose={handleClearSelection}
+          onOpenTimeEntries={handleOpenTimeEntries}
+          onCreateTimeEntry={handleCreateTimeEntry}
         />
-      </TimelineContext>
-
-      <MonitoringDetailModal
-        selected={selected}
-        onClose={handleClearSelection}
-        onOpenTimeEntries={handleOpenTimeEntries}
-        onCreateTimeEntry={handleCreateTimeEntry}
-      />
+      </div>
     </div>
   )
 }

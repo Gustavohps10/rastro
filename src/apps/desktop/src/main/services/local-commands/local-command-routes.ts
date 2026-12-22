@@ -55,19 +55,23 @@ export function registerLocalCommandRoutes(): void {
       event,
       input: LocalCommandRequest,
     ): Promise<ViewModel<LocalCommandResult>> => {
-      if (!isAuthorizedFrame(event))
+      if (!isAuthorizedFrame(event)) {
         return {
           isSuccess: false,
           statusCode: 403,
           error: 'Comandos locais não são permitidos nesta janela.',
         }
+      }
+
       const request = requestSchema.safeParse(input)
-      if (!request.success)
+      if (!request.success) {
         return {
           isSuccess: false,
           statusCode: 400,
           error: 'Comando inválido ou entrada acima do limite.',
         }
+      }
+
       const sender = event.sender
       let running = runs.get(sender)
 
@@ -75,12 +79,14 @@ export function registerLocalCommandRoutes(): void {
         running = new Map()
         runs.set(sender, running)
       }
-      if (running.has(request.data.runId))
+
+      if (running.has(request.data.runId)) {
         return {
           isSuccess: false,
           statusCode: 409,
           error: 'Este comando já está em execução.',
         }
+      }
 
       const controller = new AbortController()
       const stop = () => controller.abort()
@@ -95,6 +101,18 @@ export function registerLocalCommandRoutes(): void {
             const progress: LocalCommandProgress = {
               runId: request.data.runId,
               stage,
+            }
+            sender.send(LOCAL_COMMAND_PROGRESS_CHANNEL, progress)
+          },
+          (stream, lines) => {
+            if (sender.isDestroyed() || controller.signal.aborted) return
+            if (lines.length === 0) return
+
+            const progress: LocalCommandProgress = {
+              runId: request.data.runId,
+              stage: 'log',
+              stream,
+              lines,
             }
             sender.send(LOCAL_COMMAND_PROGRESS_CHANNEL, progress)
           },

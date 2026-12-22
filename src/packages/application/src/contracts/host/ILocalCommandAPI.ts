@@ -21,7 +21,9 @@ export interface LocalCommandResult {
 
 export interface LocalCommandProgress {
   runId: string
-  stage: 'started' | 'output'
+  stage: 'started' | 'output' | 'log'
+  stream?: 'stdout' | 'stderr'
+  lines?: readonly string[]
 }
 
 export const LOCAL_COMMAND_PROGRESS_CHANNEL = 'local-commands:progress'

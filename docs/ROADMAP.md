@@ -74,3 +74,12 @@ O Rastro é o **cockpit de produtividade e time tracking local-first** para dese
   - Autenticação via SAML, Azure AD e Google Workspace.
 - [ ] **Provisionamento Centralizado de Plugins:**
   - Permite aos administradores pré-configurar conexões corporativas para todos os membros da equipe.
+
+---
+
+## 📣 Divulgação & Testes com Usuários (Trilha Separada)
+
+> Trilha independente das entregas técnicas para validar adoção real e preparar o lançamento comercial sem bloquear o desenvolvimento do produto.
+
+- [ ] **Testes com outros usuários (Pilotos):** distribuir o app para usuários externos validarem instalação, onboarding, uso diário com conectores oficiais e retenção sem intervenção de dev.
+- [ ] **Divulgação & Go-to-Market:** publicação de materiais de lançamento, páginas comparativas e captação de times piloto.

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 
 import {
   buildDayCloseCommand,
+  parseAutoAgentResponse,
   parseDayCloseCommandLine,
   parseDayCloseSuggestions,
 } from './day-close-command'
@@ -74,4 +75,48 @@ it('uses PATH names and supplies custom arguments and prompt separately', () => 
   })
   expect(parseDayCloseCommandLine('my-agent "unclosed')).toBeNull()
   expect(parseDayCloseCommandLine('powershell')).toBeNull()
+
+  const structuredExtension = JSON.stringify({
+    event: 'result',
+    result: {
+      status: 'SUCCESS',
+      structured_output: {
+        kind: 'time_suggestions',
+        markdown: 'Sessão estendida.',
+        suggestions: [
+          {
+            blockId: '',
+            blockIds: null,
+            taskKey: 't1',
+            activityId: '9',
+            description: 'Ajuste contínuo',
+            reason: 'Continuação no mesmo módulo',
+            operation: 'extend',
+            targetEntryId: 'entry-99',
+            localStart: '08:30',
+            localEnd: '11:30',
+          },
+        ],
+        questions: [],
+      },
+    },
+  })
+
+  expect(parseAutoAgentResponse('agy', structuredExtension)).toEqual({
+    kind: 'time_suggestions',
+    markdown: 'Sessão estendida.',
+    suggestions: [
+      {
+        blockId: 'entry:entry-99',
+        taskKey: 't1',
+        activityId: '9',
+        description: 'Ajuste contínuo',
+        reason: 'Continuação no mesmo módulo',
+        operation: 'extend',
+        targetEntryId: 'entry-99',
+        localStart: '08:30',
+        localEnd: '11:30',
+      },
+    ],
+  })
 })

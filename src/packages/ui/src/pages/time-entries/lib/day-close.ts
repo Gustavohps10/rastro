@@ -1,14 +1,15 @@
 import type {
   AddonObserverTimelineSnapshot,
+  CorePunchDay,
   TimeEntryRecordDTO,
 } from '@rastrokit/application'
 
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
-import type { DayCloseProposal } from './day-close-command'
+import type { DayCloseOperation, DayCloseProposal } from './day-close-command'
 
 export const DEFAULT_DAY_CLOSE_PROMPT =
-  'Prepare sugestões de entradas de tempo em português. Associe os blocos às tarefas com evidência suficiente, omita vínculos ambíguos e explique cada associação em uma frase curta.'
+  'Prepare o fechamento completo de apontamentos em português para {{date}}. Antes de tudo, confira "dayBalance": se "alreadyMeetsPunchGoal": true (os apontamentos já confirmados em "existingEntries" já atingem a meta do ponto, com diferença <= 5 min), NÃO abra perguntas nem proponha "create"/"extend" — devolva "suggestions": [] e informe em "markdown" que o dia já está fechado. Caso falte tempo real para fechar o dia, primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se houver tarefas suspeitas (de terceiros sem ação explícita ou já concluídas sem evidência ativa), agrupe-as em 1 pergunta objetiva em "questions" oferecendo descartar (só consulta rápida), agrupar em tarefa recorrente de apoio/suporte do histórico ("recentStyleExamples") ou confirmar atuação real. IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere os apontamentos finais somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, feche apenas o tempo faltante ("remainingToPunchGoalSeconds") com horários contínuos ("localStart"/"localEnd") sem sobrescrever horários sintéticos de entradas já sincronizadas e sem ultrapassar "punchGoalSeconds", usando "operation":"extend" apenas quando houver continuação real; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de fechar. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional.'
 export const DAY_CLOSE_PROMPT_LIMIT = 6000
 
 export function readDayClosePrompt(workspaceId: string): string {
@@ -39,13 +40,513 @@ export function saveDayClosePrompt(
   }
 }
 
-interface DayCloseBlock {
+export interface DayCloseBlock {
   id: string
   title: string
   source: string
   start: string
   end: string
   seconds: number
+}
+
+export interface PunchMarkSummary {
+  readonly time: string
+  readonly kind: string
+  readonly source: 'manual' | 'provider'
+}
+
+export interface PunchDaySummary {
+  readonly date: string
+  readonly dayStatus?: string
+  readonly marksCount: number
+  readonly marks: readonly PunchMarkSummary[]
+  readonly expectedWorkSeconds?: number
+  readonly workedSeconds: number
+}
+
+export interface PunchContextSummary {
+  readonly targetDay: PunchDaySummary | null
+  readonly recentHabitDays: readonly PunchDaySummary[]
+  readonly status: 'ok' | 'none' | 'missing' | 'incoherent'
+  readonly incoherenceReason: string | null
+}
+
+const CONSOLIDATION_GAP_MS = 180_000
+const RELAXED_CONSOLIDATION_GAP_MS = 300_000
+const BUCKET_COMPRESSION_GAP_MS = 600_000
+const MICRO_INTERRUPTION_MAX_SECONDS = 120
+const MAX_CONTEXT_BLOCKS = 200
+const MAX_CONTEXT_EVENTS = 250
+const DUPLICATE_PUNCH_THRESHOLD_MINUTES = 5
+
+function extractIssueToken(text: string): string | null {
+  const hashMatch = /#(\d+)/.exec(text)
+  if (hashMatch && hashMatch[1]) {
+    return `ref:#${hashMatch[1]}`
+  }
+
+  const keyMatch = /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(text)
+  if (keyMatch && keyMatch[1]) {
+    return `ref:${keyMatch[1].toUpperCase()}`
+  }
+
+  return null
+}
+
+function normalizeWindowTitleForGrouping(title: string): string {
+  const strippedApp = title
+    .replace(
+      /\s+[-—]\s+(Google Chrome|Mozilla Firefox|Microsoft Edge|Visual Studio Code|Cursor|Antigravity|Slack|Discord|Claude)$/i,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+  return strippedApp.slice(0, 80)
+}
+
+function extractConsolidationKey(title: string, source: string): string {
+  const issueToken = extractIssueToken(title)
+  if (issueToken !== null) {
+    return issueToken
+  }
+
+  const normalizedTitle = normalizeWindowTitleForGrouping(title)
+  return `txt:${source.toLowerCase()}:${normalizedTitle}`
+}
+
+function mergeTwoBlocks(
+  first: DayCloseBlock,
+  second: DayCloseBlock,
+): DayCloseBlock {
+  const end = second.end > first.end ? second.end : first.end
+  let title = first.title
+  if (
+    extractIssueToken(first.title) === null &&
+    extractIssueToken(second.title) !== null
+  ) {
+    title = second.title
+  }
+
+  return {
+    id: first.id,
+    title,
+    source: first.source,
+    start: first.start,
+    end,
+    seconds: first.seconds + second.seconds,
+  }
+}
+
+function mergeAdjacentEntries(
+  rawBlocks: readonly DayCloseBlock[],
+  gapMsLimit: number,
+  maxBridgeSeconds: number,
+): DayCloseBlock[] {
+  if (rawBlocks.length === 0) return []
+
+  const sorted = [...rawBlocks].sort((first, second) =>
+    first.start.localeCompare(second.start),
+  )
+
+  const mergedAdjacent: Array<{
+    readonly block: DayCloseBlock
+    readonly key: string
+  }> = []
+
+  for (const current of sorted) {
+    const key = extractConsolidationKey(current.title, current.source)
+    const previous = mergedAdjacent[mergedAdjacent.length - 1]
+
+    if (previous && previous.key === key) {
+      const gapMs = Date.parse(current.start) - Date.parse(previous.block.end)
+
+      if (gapMs <= gapMsLimit) {
+        mergedAdjacent[mergedAdjacent.length - 1] = {
+          block: mergeTwoBlocks(previous.block, current),
+          key,
+        }
+        continue
+      }
+    }
+
+    mergedAdjacent.push({ block: current, key })
+  }
+
+  const bridged: Array<{
+    readonly block: DayCloseBlock
+    readonly key: string
+  }> = []
+
+  for (let index = 0; index < mergedAdjacent.length; index += 1) {
+    const entry = mergedAdjacent[index]
+    const prevEntry = bridged[bridged.length - 1]
+
+    let bridgedBack = false
+    let middleSeconds = 0
+
+    for (
+      let lookback = bridged.length - 1;
+      lookback >= 1 && bridged.length - lookback <= 4;
+      lookback -= 1
+    ) {
+      const middleCandidate = bridged[lookback]
+      if (!middleCandidate) break
+      if (extractIssueToken(middleCandidate.block.title) !== null) break
+
+      middleSeconds += middleCandidate.block.seconds
+      if (middleSeconds > maxBridgeSeconds) break
+
+      const anchorCandidate = bridged[lookback - 1]
+      if (!anchorCandidate || anchorCandidate.key !== entry.key) continue
+
+      const totalGapMs =
+        Date.parse(entry.block.start) - Date.parse(anchorCandidate.block.end)
+
+      if (totalGapMs > gapMsLimit) break
+
+      bridged.splice(lookback)
+      const combinedBlock = mergeTwoBlocks(anchorCandidate.block, entry.block)
+      bridged[bridged.length - 1] = {
+        block: {
+          ...combinedBlock,
+          seconds: combinedBlock.seconds + middleSeconds,
+        },
+        key: entry.key,
+      }
+      bridgedBack = true
+      break
+    }
+
+    if (bridgedBack) continue
+
+    if (prevEntry && prevEntry.key === entry.key) {
+      const directGapMs =
+        Date.parse(entry.block.start) - Date.parse(prevEntry.block.end)
+
+      if (directGapMs <= gapMsLimit) {
+        bridged[bridged.length - 1] = {
+          block: mergeTwoBlocks(prevEntry.block, entry.block),
+          key: entry.key,
+        }
+        continue
+      }
+    }
+
+    bridged.push(entry)
+  }
+
+  return bridged.map((entry) => entry.block)
+}
+
+export function consolidateTimelineBlocks(
+  rawBlocks: readonly DayCloseBlock[],
+): DayCloseBlock[] {
+  const merged = mergeAdjacentEntries(
+    rawBlocks,
+    CONSOLIDATION_GAP_MS,
+    MICRO_INTERRUPTION_MAX_SECONDS,
+  )
+
+  return merged.map((block, idx) => ({
+    ...block,
+    id: `b${idx + 1}`,
+  }))
+}
+
+function compressBlocksPreservingDay(
+  blocks: readonly DayCloseBlock[],
+  maxBlocks: number,
+): DayCloseBlock[] {
+  if (blocks.length <= maxBlocks) {
+    return [...blocks]
+  }
+
+  const withoutMicroNoise = blocks.filter(
+    (block) => block.seconds >= 30 || extractIssueToken(block.title) !== null,
+  )
+
+  const relaxed = mergeAdjacentEntries(
+    withoutMicroNoise,
+    RELAXED_CONSOLIDATION_GAP_MS,
+    MICRO_INTERRUPTION_MAX_SECONDS,
+  )
+
+  if (relaxed.length <= maxBlocks) {
+    return relaxed.map((block, idx) => ({
+      ...block,
+      id: `b${idx + 1}`,
+    }))
+  }
+
+  const sourceBuckets: DayCloseBlock[] = []
+
+  for (const current of relaxed) {
+    const previous = sourceBuckets[sourceBuckets.length - 1]
+
+    if (previous) {
+      const gapMs = Date.parse(current.start) - Date.parse(previous.end)
+      const prevIssue = extractIssueToken(previous.title)
+      const currIssue = extractIssueToken(current.title)
+      const compatibleIssue =
+        prevIssue === currIssue || prevIssue === null || currIssue === null
+
+      if (
+        gapMs <= BUCKET_COMPRESSION_GAP_MS &&
+        previous.source === current.source &&
+        compatibleIssue
+      ) {
+        sourceBuckets[sourceBuckets.length - 1] = mergeTwoBlocks(
+          previous,
+          current,
+        )
+        continue
+      }
+    }
+
+    sourceBuckets.push(current)
+  }
+
+  const evenStep = Math.ceil(sourceBuckets.length / maxBlocks)
+  let compact = sourceBuckets
+
+  if (sourceBuckets.length > maxBlocks && evenStep > 1) {
+    const sampled: DayCloseBlock[] = []
+
+    for (let index = 0; index < sourceBuckets.length; index += 1) {
+      const item = sourceBuckets[index]
+      const hasIssue = extractIssueToken(item.title) !== null
+      const isSignificant = item.seconds >= 120
+
+      if (hasIssue || isSignificant || index % evenStep === 0) {
+        sampled.push(item)
+      }
+    }
+
+    compact = sampled
+  }
+
+  return compact.slice(0, maxBlocks).map((block, idx) => ({
+    ...block,
+    id: `b${idx + 1}`,
+  }))
+}
+
+export function sanitizeSuggestedComment(rawText: string): string {
+  const trimmed = rawText.trim()
+  if (trimmed.length === 0) return ''
+
+  return trimmed
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[A-Za-z]:\\[^\s,;)]+/g, '')
+    .replace(/\/(?:Users|home|var|etc|tmp)\/[^\s,;)]+/g, '')
+    .replace(/(#\d+)-[A-Za-z0-9_.-]+/g, '$1')
+    .replace(
+      /\b(?:dbo|public|pg_catalog|sys|tempdb|information_schema)\.[A-Za-z0-9_]+\b/gi,
+      '',
+    )
+    .replace(
+      /\b(?:na\s+tabela|em\s+tabela|tabela|table|banco(?:\s+de\s+dados)?|database)\s+[A-Za-z0-9_.-]+\b/gi,
+      '',
+    )
+    .replace(
+      /\b[A-Za-z][A-Za-z0-9_-]*\.(?:backend|frontend|api|service|worker|internal|local|db|database|erp|solution)\b/gi,
+      '',
+    )
+    .replace(
+      /\b[A-Za-z0-9_-]+\.(?:sql|xml|json|cs|ts|tsx|js|jsx|yml|yaml|env|config|db)\b/gi,
+      '',
+    )
+    .replace(/\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/gi, '')
+    .replace(/\bcommits?\b\s*(?=[).,;:\s]|$)/gi, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.,;:])/g, '$1')
+    .trim()
+}
+
+function formatLocalMarkHHMM(timestampIso: string): string {
+  const date = new Date(timestampIso)
+  if (!Number.isFinite(date.getTime())) return '00:00'
+
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  return `${hours}:${minutes}`
+}
+
+function toPunchDaySummary(day: CorePunchDay): PunchDaySummary {
+  const marks = [...day.marks]
+    .sort((first, second) => first.timestamp.localeCompare(second.timestamp))
+    .map((mark) => ({
+      time: formatLocalMarkHHMM(mark.timestamp),
+      kind: mark.kind,
+      source: mark.source,
+    }))
+
+  return {
+    date: day.date,
+    ...(day.dayStatus ? { dayStatus: day.dayStatus } : {}),
+    marksCount: marks.length,
+    marks,
+    ...(day.expectedWorkSeconds !== undefined
+      ? { expectedWorkSeconds: day.expectedWorkSeconds }
+      : {}),
+    workedSeconds: day.workedSeconds,
+  }
+}
+
+function parseLocalHHmmMinutes(hhmm: string): number | null {
+  const parts = /^(\d{2}):(\d{2})$/.exec(hhmm)
+  if (!parts || !parts[1] || !parts[2]) return null
+
+  const hours = Number(parts[1])
+  const minutes = Number(parts[2])
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null
+
+  return hours * 60 + minutes
+}
+
+function hasCloseDuplicateMark(marks: readonly PunchMarkSummary[]): boolean {
+  for (let index = 1; index < marks.length; index += 1) {
+    const prev = marks[index - 1]
+    const curr = marks[index]
+    if (!prev || !curr) continue
+
+    const prevMin = parseLocalHHmmMinutes(prev.time)
+    const currMin = parseLocalHHmmMinutes(curr.time)
+    if (prevMin === null || currMin === null) continue
+
+    let delta = currMin - prevMin
+    if (delta < 0) {
+      delta += 24 * 60
+    }
+
+    if (delta <= DUPLICATE_PUNCH_THRESHOLD_MINUTES) {
+      return true
+    }
+  }
+
+  return false
+}
+
+export function buildPunchContextSummary(
+  targetDate: string,
+  punchDays: readonly CorePunchDay[],
+): PunchContextSummary {
+  const sorted = [...punchDays].sort((first, second) =>
+    second.date.localeCompare(first.date),
+  )
+
+  let targetDay: PunchDaySummary | null = null
+  const recentHabitDays: PunchDaySummary[] = []
+
+  for (const day of sorted) {
+    if (day.date === targetDate) {
+      targetDay = toPunchDaySummary(day)
+      continue
+    }
+
+    if (day.marks.length > 0 && recentHabitDays.length < 10) {
+      recentHabitDays.push(toPunchDaySummary(day))
+    }
+  }
+
+  if (targetDay === null && recentHabitDays.length === 0) {
+    return {
+      targetDay: null,
+      recentHabitDays: [],
+      status: 'none',
+      incoherenceReason: null,
+    }
+  }
+
+  if (targetDay === null || targetDay.marksCount === 0) {
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'missing',
+      incoherenceReason: 'Nenhuma batida de ponto registrada para esta data.',
+    }
+  }
+
+  if (hasCloseDuplicateMark(targetDay.marks)) {
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'incoherent',
+      incoherenceReason:
+        'Há batidas registradas com poucos minutos de diferença (possível marcação duplicada).',
+    }
+  }
+
+  if (targetDay.marksCount % 2 === 1) {
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'incoherent',
+      incoherenceReason: 'Quantidade ímpar de batidas registradas no dia.',
+    }
+  }
+
+  if (targetDay.dayStatus === 'incomplete') {
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'incoherent',
+      incoherenceReason: 'Dia marcado como incompleto no controle de ponto.',
+    }
+  }
+
+  if (recentHabitDays.length > 0) {
+    const countFrequency = new Map<number, number>()
+
+    for (const habitDay of recentHabitDays) {
+      const currentCount = countFrequency.get(habitDay.marksCount)
+      let nextCount = 1
+
+      if (currentCount !== undefined) {
+        nextCount = currentCount + 1
+      }
+
+      countFrequency.set(habitDay.marksCount, nextCount)
+    }
+
+    let typicalMarksCount = 0
+    let highestFrequency = 0
+
+    for (const [marksCount, freq] of countFrequency.entries()) {
+      if (freq > highestFrequency) {
+        highestFrequency = freq
+        typicalMarksCount = marksCount
+      }
+    }
+
+    if (typicalMarksCount > 0 && targetDay.marksCount < typicalMarksCount) {
+      return {
+        targetDay,
+        recentHabitDays,
+        status: 'incoherent',
+        incoherenceReason: `Dia possui ${targetDay.marksCount} batida(s), abaixo do hábito recente (${typicalMarksCount} batidas/dia).`,
+      }
+    }
+
+    if (typicalMarksCount > 0 && targetDay.marksCount > typicalMarksCount) {
+      return {
+        targetDay,
+        recentHabitDays,
+        status: 'incoherent',
+        incoherenceReason: `Dia possui ${targetDay.marksCount} batida(s), acima do hábito recente (${typicalMarksCount} batidas/dia — possível marcação a mais).`,
+      }
+    }
+  }
+
+  return {
+    targetDay,
+    recentHabitDays,
+    status: 'ok',
+    incoherenceReason: null,
+  }
 }
 
 export interface DayCloseActivityOption {
@@ -59,6 +560,16 @@ export interface DayCloseDraft {
   activityId?: string
   description: string
   reason: string
+  operation?: DayCloseOperation
+  targetEntryId?: string
+  originalStart?: string
+  originalEnd?: string
+  originalSeconds?: number
+  suggestionSource?: string
+}
+
+export function isConfirmedTimeEntry(entry: TimeEntryRecordDTO): boolean {
+  return entry.status !== 'suggestion'
 }
 
 export function blockOverlapsEntries(
@@ -85,8 +596,9 @@ export function buildDayCloseContext(
   tasksById: Readonly<Record<string, SyncTaskRxDBDTO>>,
   dayStart: Date,
   dayEnd: Date,
+  recentEntries: readonly TimeEntryRecordDTO[] = [],
 ) {
-  const blocks: DayCloseBlock[] = []
+  const rawBlocks: DayCloseBlock[] = []
   const events: Array<{
     title: string
     eventType?: string
@@ -98,6 +610,8 @@ export function buildDayCloseContext(
     key: string | null
   }> = []
   let covered = 0
+
+  const confirmedEntries = entries.filter(isConfirmedTimeEntry)
 
   for (const track of snapshot.tracks) {
     for (const item of track.items) {
@@ -133,21 +647,28 @@ export function buildDayCloseContext(
       )
       if (idle) continue
       const block = {
-        id: `b${blocks.length + 1}`,
+        id: `b${rawBlocks.length + 1}`,
         title: item.title.slice(0, 250),
         source: track.addonName,
         start: new Date(start).toISOString(),
         end: new Date(end).toISOString(),
         seconds,
       }
-      if (blockOverlapsEntries(block, entries)) {
+
+      if (blockOverlapsEntries(block, confirmedEntries)) {
         covered += 1
         continue
       }
 
-      blocks.push(block)
+      rawBlocks.push(block)
     }
   }
+
+  const consolidatedBlocks = consolidateTimelineBlocks(rawBlocks)
+  const blocks = compressBlocksPreservingDay(
+    consolidatedBlocks,
+    MAX_CONTEXT_BLOCKS,
+  )
 
   const observedRefs = new Set<string>()
   for (const text of [
@@ -159,15 +680,25 @@ export function buildDayCloseContext(
   }
 
   const recentTasks = new Set<string>()
+
   for (const entry of entries) {
-    if (entry.taskId && entry.connectionInstanceId)
+    if (entry.taskId && entry.connectionInstanceId) {
       recentTasks.add(`${entry.connectionInstanceId}::${entry.taskId}`)
+    }
+  }
+
+  for (const entry of recentEntries) {
+    if (entry.taskId && entry.connectionInstanceId) {
+      recentTasks.add(`${entry.connectionInstanceId}::${entry.taskId}`)
+    }
   }
 
   const uniqueTasks = new Map<string, SyncTaskRxDBDTO>()
+
   for (const task of Object.values(tasksById)) {
-    if (!task._deleted && task.sourceId && task.connectionInstanceId)
+    if (!task._deleted && task.sourceId && task.connectionInstanceId) {
       uniqueTasks.set(task.id, task)
+    }
   }
 
   const score = (task: SyncTaskRxDBDTO) => {
@@ -181,15 +712,15 @@ export function buildDayCloseContext(
         score(second) - score(first) ||
         second.updatedAt.localeCompare(first.updatedAt),
     )
-    .slice(0, 80)
+    .slice(0, 100)
 
   const tasks = new Map(
     candidates.map((task, index) => [`t${index + 1}`, task]),
   )
   return {
     covered,
-    blocks: blocks.slice(0, 150),
-    events: events.slice(0, 150),
+    blocks,
+    events: events.slice(0, MAX_CONTEXT_EVENTS),
     tasks,
   }
 }
@@ -246,34 +777,217 @@ export function buildDayClosePrompt(
   ].join('\n\n')
 }
 
+function resolveConsolidatedBlock(
+  proposal: DayCloseProposal,
+  blocks: ReadonlyMap<string, DayCloseBlock>,
+): DayCloseBlock | null {
+  const requestedIds: readonly string[] =
+    proposal.blockIds && proposal.blockIds.length > 0
+      ? proposal.blockIds
+      : [proposal.blockId]
+
+  const matchedBlocks: DayCloseBlock[] = []
+  const seen = new Set<string>()
+
+  for (const id of requestedIds) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const found = blocks.get(id)
+    if (found) matchedBlocks.push(found)
+  }
+
+  if (matchedBlocks.length === 0) return null
+  if (matchedBlocks.length === 1) return matchedBlocks[0]
+
+  const sorted = [...matchedBlocks].sort((first, second) =>
+    first.start.localeCompare(second.start),
+  )
+  const [firstBlock] = sorted
+  let latestEnd = firstBlock.end
+  let totalSeconds = 0
+
+  for (const item of sorted) {
+    totalSeconds += item.seconds
+    if (item.end > latestEnd) {
+      latestEnd = item.end
+    }
+  }
+
+  return {
+    id: sorted.map((item) => item.id).join('+'),
+    title: firstBlock.title,
+    source: firstBlock.source,
+    start: firstBlock.start,
+    end: latestEnd,
+    seconds: totalSeconds,
+  }
+}
+
+function resolveLocalWindowForProposal(
+  proposal: DayCloseProposal,
+  targetDate: string | undefined,
+  anchorBlock: DayCloseBlock | null,
+): {
+  readonly start: string
+  readonly end: string
+  readonly seconds: number
+} | null {
+  if (!proposal.localStart || !proposal.localEnd) return null
+
+  let resolvedDate = targetDate
+  if (!resolvedDate && anchorBlock) {
+    const parsedAnchor = new Date(anchorBlock.start)
+    if (Number.isFinite(parsedAnchor.getTime())) {
+      const y = parsedAnchor.getFullYear()
+      const m = String(parsedAnchor.getMonth() + 1).padStart(2, '0')
+      const d = String(parsedAnchor.getDate()).padStart(2, '0')
+      resolvedDate = `${y}-${m}-${d}`
+    }
+  }
+
+  if (!resolvedDate) return null
+
+  const startDate = new Date(`${resolvedDate}T${proposal.localStart}:00`)
+  const endDate = new Date(`${resolvedDate}T${proposal.localEnd}:00`)
+  if (
+    !Number.isFinite(startDate.getTime()) ||
+    !Number.isFinite(endDate.getTime())
+  ) {
+    return null
+  }
+
+  const seconds = Math.round((endDate.getTime() - startDate.getTime()) / 1000)
+  if (seconds <= 0) return null
+
+  return {
+    start: startDate.toISOString(),
+    end: endDate.toISOString(),
+    seconds,
+  }
+}
+
+export interface ResolveDayCloseOptions {
+  readonly date?: string
+  readonly existingEntriesById?: ReadonlyMap<string, TimeEntryRecordDTO>
+  readonly pendingSuggestionsById?: ReadonlyMap<string, TimeEntryRecordDTO>
+}
+
 export function resolveDayCloseDrafts(
   proposals: readonly DayCloseProposal[],
   context: ReturnType<typeof buildDayCloseContext>,
   activitiesByConnection?: Readonly<
     Record<string, readonly DayCloseActivityOption[]>
   >,
+  options?: ResolveDayCloseOptions,
 ) {
   const blocks = new Map(context.blocks.map((block) => [block.id, block]))
   const drafts: DayCloseDraft[] = []
+  const claimedTargetEntries = new Set<string>()
   let unknownBlocks = 0
   let unknownTasks = 0
   let overlaps = 0
 
   for (const proposal of proposals) {
-    const block = blocks.get(proposal.blockId)
     const task = context.tasks.get(proposal.taskKey)
-    if (!block) {
-      unknownBlocks += 1
-      continue
-    }
     if (!task) {
       unknownTasks += 1
       continue
     }
+
+    const existingEntry =
+      proposal.targetEntryId && options?.existingEntriesById
+        ? options.existingEntriesById.get(proposal.targetEntryId)
+        : undefined
+    const matchedAddonSuggestion =
+      proposal.targetEntryId && options?.pendingSuggestionsById
+        ? options.pendingSuggestionsById.get(proposal.targetEntryId)
+        : undefined
+
+    if (existingEntry && existingEntry.status === 'running') {
+      overlaps += 1
+      continue
+    }
+
+    if (
+      proposal.targetEntryId &&
+      claimedTargetEntries.has(proposal.targetEntryId)
+    ) {
+      overlaps += 1
+      continue
+    }
+
+    const consolidatedBlock = resolveConsolidatedBlock(proposal, blocks)
+    const explicitWindow = resolveLocalWindowForProposal(
+      proposal,
+      options?.date,
+      consolidatedBlock,
+    )
+
+    let resolvedBlock: DayCloseBlock | null = consolidatedBlock
+
+    if (explicitWindow !== null) {
+      let baseId = proposal.blockId
+      let baseTitle = task.title
+      let baseSource = 'agent'
+
+      if (consolidatedBlock !== null) {
+        baseId = consolidatedBlock.id
+        baseTitle = consolidatedBlock.title
+        baseSource = consolidatedBlock.source
+      }
+
+      if (consolidatedBlock === null && existingEntry) {
+        baseId = `entry:${existingEntry.id}`
+        baseSource = existingEntry.source ? existingEntry.source : 'manual'
+      }
+
+      resolvedBlock = {
+        id: baseId,
+        title: baseTitle,
+        source: baseSource,
+        start: explicitWindow.start,
+        end: explicitWindow.end,
+        seconds: explicitWindow.seconds,
+      }
+    }
+
+    if (
+      resolvedBlock === null &&
+      existingEntry &&
+      existingEntry.startDate &&
+      existingEntry.timeSpentSeconds > 0
+    ) {
+      const startIso = existingEntry.startDate
+      let endIso = existingEntry.endDate
+      if (!endIso) {
+        endIso = new Date(
+          Date.parse(startIso) + existingEntry.timeSpentSeconds * 1000,
+        ).toISOString()
+      }
+
+      resolvedBlock = {
+        id: `entry:${existingEntry.id}`,
+        title: task.title,
+        source: existingEntry.source ? existingEntry.source : 'manual',
+        start: startIso,
+        end: endIso,
+        seconds: existingEntry.timeSpentSeconds,
+      }
+    }
+
+    if (!resolvedBlock) {
+      unknownBlocks += 1
+      continue
+    }
+
+    const resolvedStartMs = Date.parse(resolvedBlock.start)
+    const resolvedEndMs = Date.parse(resolvedBlock.end)
+
     if (
       drafts.some(
         (draft) =>
-          draft.block.start < block.end && draft.block.end > block.start,
+          Date.parse(draft.block.start) < resolvedEndMs &&
+          Date.parse(draft.block.end) > resolvedStartMs,
       )
     ) {
       overlaps += 1
@@ -293,12 +1007,47 @@ export function resolveDayCloseDrafts(
       }
     }
 
+    const cleanDescription = sanitizeSuggestedComment(proposal.description)
+    const cleanReason = sanitizeSuggestedComment(proposal.reason)
+
+    let finalReason = 'Associação sugerida pela IA.'
+    if (cleanReason.length > 0) {
+      finalReason = cleanReason
+    }
+
+    let resolvedOperation: DayCloseOperation | undefined = proposal.operation
+    if (
+      resolvedOperation === 'extend' &&
+      (!existingEntry || existingEntry.status === 'running')
+    ) {
+      resolvedOperation = 'create'
+    }
+
+    if (existingEntry && proposal.targetEntryId) {
+      claimedTargetEntries.add(proposal.targetEntryId)
+    }
+
+    let suggestionSource: string | undefined
+    if (matchedAddonSuggestion) {
+      suggestionSource = matchedAddonSuggestion.addonSource
+        ? matchedAddonSuggestion.addonSource.name
+        : 'Sugestão'
+    }
+
     drafts.push({
-      block,
+      block: resolvedBlock,
       task,
       activityId: resolvedActivityId,
-      description: proposal.description,
-      reason: proposal.reason,
+      description: cleanDescription,
+      reason: finalReason,
+      ...(resolvedOperation !== undefined && { operation: resolvedOperation }),
+      ...(existingEntry && {
+        targetEntryId: existingEntry.id,
+        originalStart: existingEntry.startDate,
+        originalEnd: existingEntry.endDate,
+        originalSeconds: existingEntry.timeSpentSeconds,
+      }),
+      ...(suggestionSource !== undefined && { suggestionSource }),
     })
   }
 
@@ -315,7 +1064,10 @@ export function resolveDayCloseDrafts(
 export function summarizeDayCloseResult(
   context: ReturnType<typeof buildDayCloseContext>,
   result: ReturnType<typeof resolveDayCloseDrafts>,
+  hasQuestions = false,
 ): string | null {
+  if (hasQuestions) return null
+
   if (context.blocks.length === 0) {
     if (context.covered > 0) {
       return `Os ${context.covered} intervalos medidos já coincidem com entradas de tempo registrados.`

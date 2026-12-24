@@ -11,6 +11,8 @@ import {
   buildFreeformAgentCommand,
   extractAgentExecutionMeta,
   extractFreeformAgentText,
+  formatCliLogLines,
+  parseCliLogChunks,
 } from './agent-actions-runner'
 
 describe('readAgentCommandFailure', () => {
@@ -92,6 +94,7 @@ describe('buildFreeformAgentCommand', () => {
     expect(req.executable).toBe('claude')
     expect(req.stdin).toBe('Liste blockers')
     expect(req.args).toContain('stream-json')
+    expect(req.args).toContain('--include-partial-messages')
     expect(req.args).not.toContain('--json-schema')
   })
 
@@ -108,6 +111,7 @@ describe('buildFreeformAgentCommand', () => {
       message: { content: 'Analise commits' },
     })
     expect(req.args).toContain('--sandbox')
+    expect(req.args).not.toContain('--mode')
   })
 
   it('builds a json run command for opencode', () => {
@@ -273,6 +277,64 @@ describe('auto envelope and context interpolation', () => {
     })
   })
 
+  it('parses opencode time_suggestions with blockIds, rationale and extra fields instead of falling back to raw JSON', () => {
+    const opencodeConsolidatedOut = JSON.stringify({
+      type: 'text',
+      part: {
+        type: 'text',
+        text: JSON.stringify({
+          kind: 'time_suggestions',
+          markdown: 'Consolidei os blocos contínuos em 1 apontamento.',
+          suggestions: [
+            {
+              taskKey: 't1',
+              taskId: '76597',
+              taskTitle: 'ERP - SUPRIMENTOS',
+              activityId: 18,
+              activityName: 'Apoio',
+              start: '2026-12-21T11:00:53.034Z',
+              end: '2026-12-21T11:03:32.459Z',
+              seconds: 159,
+              blockIds: ['b35', 'b36'],
+              rationale: 'Bloco contínuo na mesma tarefa.',
+            },
+          ],
+        }),
+      },
+    })
+
+    expect(parseAutoAgentResponse('opencode', opencodeConsolidatedOut)).toEqual(
+      {
+        kind: 'time_suggestions',
+        markdown: 'Consolidei os blocos contínuos em 1 apontamento.',
+        suggestions: [
+          {
+            blockId: 'b35',
+            blockIds: ['b35', 'b36'],
+            taskKey: 't1',
+            activityId: '18',
+            description: 'ERP - SUPRIMENTOS',
+            reason: 'Bloco contínuo na mesma tarefa.',
+          },
+        ],
+      },
+    )
+
+    const jsonEnvelopeFallback = JSON.stringify({
+      type: 'text',
+      part: {
+        type: 'text',
+        text: JSON.stringify({
+          kind: 'markdown',
+          markdown: '## Resumo\n- Entrega concluída.',
+        }),
+      },
+    })
+    expect(extractFreeformAgentText('opencode', jsonEnvelopeFallback)).toBe(
+      '## Resumo\n- Entrega concluída.',
+    )
+  })
+
   it('extracts token usage, model and account metadata from codex and claude output', () => {
     const codexStdout = [
       JSON.stringify({ type: 'thread.started', model: 'gpt-5.4' }),
@@ -314,5 +376,495 @@ describe('auto envelope and context interpolation', () => {
       outputTokens: 150,
       totalTokens: 950,
     })
+  })
+
+  it('parses guided questions alongside suggestions or markdown without failing schema', () => {
+    const stdout = JSON.stringify({
+      type: 'result',
+      result: JSON.stringify({
+        kind: 'time_suggestions',
+        markdown: 'Encontrei apenas duas batidas pela manhã.',
+        suggestions: [],
+        questions: [
+          {
+            id: 'q1',
+            prompt:
+              'Deseja considerar apenas até 12:00 ou seguir seu habitual até 17:30?',
+            reason: 'Há commits registrados até 17:15.',
+            options: [
+              {
+                id: 'o1',
+                label: 'Considerar habitual até 17:30',
+                value: 'Considerar até 17:30 conforme habitual',
+              },
+              {
+                id: 'o2',
+                label: 'Limitar até 12:00',
+                value: 'Limitar às batidas 08:00-12:00',
+              },
+            ],
+            allowCustomAnswer: true,
+          },
+        ],
+      }),
+    })
+
+    const parsed = parseAutoAgentResponse('claude', stdout)
+    expect(parsed?.kind).toBe('time_suggestions')
+    expect(parsed?.questions).toHaveLength(1)
+    expect(parsed?.questions?.[0]?.options).toHaveLength(2)
+  })
+
+  it('envia todos os blocos consolidados sem corte em 40 e inclui localStart, recentStyleExamples, punchContext e userAnswers', () => {
+    const blocks = Array.from({ length: 55 }, (unused, idx) => ({
+      id: `b${idx + 1}`,
+      title: `Bloco ${idx + 1}`,
+      source: 'vscode',
+      start: `2026-12-09T${String(8 + Math.floor(idx / 6)).padStart(2, '0')}:00:00.000Z`,
+      end: `2026-12-09T${String(8 + Math.floor(idx / 6)).padStart(2, '0')}:05:00.000Z`,
+      seconds: 300,
+    }))
+
+    const prompt = buildAutoAgentPrompt({
+      date: '2026-12-09',
+      instructions: 'Reconstrua {{date}} usando {{observer}} e {{entries}}',
+      dayContext: {
+        covered: 0,
+        blocks,
+        events: [],
+        tasks: new Map(),
+      },
+      loggedEntries: [
+        {
+          id: 'confirmed-1',
+          taskId: '81249',
+          startDate: '2026-12-09T08:00:00.000Z',
+          endDate: '2026-12-09T09:00:00.000Z',
+          timeSpentSeconds: 3600,
+          pauseSeconds: 0,
+          status: 'finished',
+          createdAt: '2026-12-09T09:00:00.000Z',
+        },
+        {
+          id: 'auto-1',
+          taskId: '81250',
+          startDate: '2026-12-09T09:10:00.000Z',
+          endDate: '2026-12-09T09:10:00.000Z',
+          timeSpentSeconds: 0,
+          pauseSeconds: 0,
+          status: 'suggestion',
+          source: 'addon',
+          addonSource: { id: 'autosuggest', name: '@autosuggest' },
+          createdAt: '2026-12-09T09:10:00.000Z',
+        },
+      ],
+      activitiesByConnection: {},
+      punchContext: {
+        targetDay: null,
+        recentHabitDays: [],
+        status: 'missing',
+        incoherenceReason: 'Sem marcações hoje.',
+      },
+      recentEntries: [
+        {
+          id: 'e1',
+          taskId: '81249',
+          comments: 'Ajuste #81249 no endpoint https://interno/api',
+          startDate: '2026-12-08T13:00:00.000Z',
+          endDate: '2026-12-08T14:00:00.000Z',
+          timeSpentSeconds: 3600,
+          pauseSeconds: 0,
+          createdAt: '2026-12-08T14:00:00.000Z',
+        },
+      ],
+      userAnswers: [
+        {
+          questionId: 'q1',
+          question: 'Qual fim considerar?',
+          answer: 'Considerar habitual até 17:30',
+        },
+      ],
+    })
+
+    expect(prompt).toContain('"id":"b55"')
+    expect(prompt).toContain('localStart')
+    expect(prompt).toContain('timezoneOffset')
+    expect(prompt).toContain('recentStyleExamples')
+    expect(prompt).toContain('existingEntries')
+    expect(prompt).toContain('pendingSuggestions')
+    expect(prompt).toContain('@autosuggest')
+    expect(prompt).toContain('observedSummary')
+    expect(prompt).toContain('Considerar habitual até 17:30')
+    expect(prompt).not.toContain('https://interno/api')
+  })
+
+  it('inclui autoria (assignedTo/isAssignedToCurrentUser), recentStatusChanges, isZeroDuration e taskTitle/activityName em recentStyleExamples', () => {
+    const taskMine = {
+      id: 'conn-1::76594',
+      sourceId: '76594',
+      connectionInstanceId: 'conn-1',
+      dataSourceId: 'provider',
+      _deleted: false,
+      syncStatus: 'synced' as const,
+      lastPulledAt: null,
+      lastPushedAt: null,
+      lastReconciledAt: null,
+      title: 'Minha tarefa ativa',
+      status: { id: '2', name: 'Em andamento' },
+      assignedTo: { id: '230', name: 'Dev Atual' },
+      author: { id: '10', name: 'PO' },
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+      timeEntryIds: [],
+    }
+
+    const taskOther = {
+      ...taskMine,
+      id: 'conn-1::80218',
+      sourceId: '80218',
+      title: 'Tarefa de outro dev',
+      status: { id: '5', name: 'Aguardando Teste' },
+      assignedTo: { id: '175', name: 'Outro Dev' },
+      statusChanges: [
+        {
+          fromStatus: 'Em andamento',
+          toStatus: 'Aguardando Teste',
+          changedBy: { id: '175', name: 'Outro Dev' },
+          changedAt: '2026-12-08T18:00:00.000Z',
+        },
+      ],
+    }
+
+    const taskUnknownMember = {
+      ...taskMine,
+      id: 'conn-2::99001',
+      sourceId: '99001',
+      connectionInstanceId: 'conn-2',
+      title: 'Conexão sem membro identificado',
+    }
+
+    const taskSupport = {
+      ...taskMine,
+      id: 'conn-1::81147',
+      sourceId: '81147',
+      title: 'APOIO ENTRE MEMBROS DO TIME',
+    }
+
+    const prompt = buildAutoAgentPrompt({
+      date: '2026-12-09',
+      instructions: 'Feche {{date}}',
+      dayContext: {
+        covered: 0,
+        blocks: [],
+        events: [],
+        tasks: new Map([
+          ['t1', taskMine],
+          ['t2', taskOther],
+          ['t3', taskUnknownMember],
+        ]),
+      },
+      loggedEntries: [
+        {
+          id: 'sug-zero',
+          taskId: '80218',
+          startDate: '2026-12-09T09:00:00.000Z',
+          endDate: '2026-12-09T09:00:00.000Z',
+          timeSpentSeconds: 0,
+          pauseSeconds: 0,
+          status: 'suggestion',
+          source: 'addon',
+          addonSource: { id: 'autosuggest', name: '@autosuggest' },
+          createdAt: '2026-12-09T09:00:00.000Z',
+        },
+      ],
+      activitiesByConnection: {
+        'conn-1': [{ id: '18', name: 'Apoio' }],
+      },
+      recentEntries: [
+        {
+          id: 'hist-1',
+          taskId: '81147',
+          connectionInstanceId: 'conn-1',
+          activityId: '18',
+          comments: 'Apoio técnico ao time',
+          startDate: '2026-12-08T15:00:00.000Z',
+          endDate: '2026-12-08T15:30:00.000Z',
+          timeSpentSeconds: 1800,
+          pauseSeconds: 0,
+          createdAt: '2026-12-08T15:30:00.000Z',
+        },
+      ],
+      currentUsersByConnection: {
+        'conn-1': { memberId: '230', memberName: 'Dev Atual' },
+        'meet-unrelated': {
+          memberId: '999',
+          memberName: 'Pessoal (pessoal@gmail.com)',
+        },
+      },
+      tasksById: {
+        [taskMine.id]: taskMine,
+        [taskOther.id]: taskOther,
+        [taskSupport.id]: taskSupport,
+      },
+    })
+
+    const payloadStart = prompt.lastIndexOf('\n\n')
+    const payload = JSON.parse(prompt.slice(payloadStart + 2))
+
+    expect(payload.currentUsersByConnection).toEqual({
+      'conn-1': { memberId: '230', memberName: 'Dev Atual' },
+    })
+
+    const t1 = payload.tasks.find(
+      (item: { readonly reference: string }) => item.reference === '76594',
+    )
+    const t2 = payload.tasks.find(
+      (item: { readonly reference: string }) => item.reference === '80218',
+    )
+    const t3 = payload.tasks.find(
+      (item: { readonly reference: string }) => item.reference === '99001',
+    )
+
+    expect(t1.isAssignedToCurrentUser).toBe(true)
+    expect(t2.isAssignedToCurrentUser).toBe(false)
+    expect(t2.assignedTo).toEqual({ id: '175', name: 'Outro Dev' })
+    expect(t2.recentStatusChanges).toHaveLength(1)
+    expect(t3.isAssignedToCurrentUser).toBeNull()
+
+    expect(payload.pendingSuggestions[0].isZeroDuration).toBe(true)
+    expect(payload.recentStyleExamples[0]).toMatchObject({
+      taskId: '81147',
+      taskTitle: 'APOIO ENTRE MEMBROS DO TIME',
+      activityId: '18',
+      activityName: 'Apoio',
+    })
+  })
+
+  it('envia dayBalance com alreadyMeetsPunchGoal e hasSyntheticConnectorTimestamps quando o dia já bate o ponto', () => {
+    const prompt = buildAutoAgentPrompt({
+      date: '2026-12-23',
+      instructions: 'Fechar dia {{date}}',
+      dayContext: null,
+      loggedEntries: [
+        {
+          id: 'e1',
+          taskId: '76594',
+          timeSpentSeconds: 18000,
+          pauseSeconds: 0,
+          status: 'synced',
+          startDate: '2026-12-23T15:00:00.000Z',
+          endDate: '2026-12-23T20:00:00.000Z',
+          comments: 'Desenvolvimento',
+        },
+        {
+          id: 'e2',
+          taskId: '81147',
+          timeSpentSeconds: 12708,
+          pauseSeconds: 0,
+          status: 'synced',
+          startDate: '2026-12-23T15:00:00.000Z',
+          endDate: '2026-12-23T18:31:48.000Z',
+          comments: 'Apoio técnico',
+        },
+      ],
+      activitiesByConnection: {},
+      punchContext: {
+        status: 'ok',
+        incoherenceReason: null,
+        recentHabitDays: [],
+        targetDay: {
+          date: '2026-12-23',
+          marksCount: 4,
+          marks: [
+            { time: '07:59', kind: 'entry', source: 'provider' },
+            { time: '12:00', kind: 'exit', source: 'provider' },
+            { time: '13:31', kind: 'entry', source: 'provider' },
+            { time: '18:01', kind: 'exit', source: 'provider' },
+          ],
+          workedSeconds: 30660,
+        },
+      },
+    })
+
+    expect(prompt).toContain('CONTRATO DE SALDO DO DIA ("dayBalance")')
+    const jsonLine = prompt.split('\n\n').pop()
+    expect(jsonLine).toBeDefined()
+    const payload = JSON.parse(jsonLine as string)
+
+    expect(payload.dayBalance).toEqual({
+      confirmedEntriesCount: 2,
+      confirmedTotalSeconds: 30708,
+      punchGoalSeconds: 30660,
+      remainingToPunchGoalSeconds: 0,
+      alreadyMeetsPunchGoal: true,
+      hasSyntheticConnectorTimestamps: true,
+    })
+  })
+
+  it('não marca alreadyMeetsPunchGoal quando punchContext está incoerente/incompleto', () => {
+    const prompt = buildAutoAgentPrompt({
+      date: '2026-12-23',
+      instructions: 'Fechar dia {{date}}',
+      dayContext: null,
+      loggedEntries: [
+        {
+          id: 'e1',
+          taskId: '76594',
+          timeSpentSeconds: 14400,
+          pauseSeconds: 0,
+          status: 'synced',
+          startDate: '2026-12-23T11:00:00.000Z',
+          endDate: '2026-12-23T15:00:00.000Z',
+          comments: 'Manhã',
+        },
+      ],
+      activitiesByConnection: {},
+      punchContext: {
+        status: 'incoherent',
+        incoherenceReason: 'Dia possui 2 batida(s), abaixo do hábito recente.',
+        recentHabitDays: [],
+        targetDay: {
+          date: '2026-12-23',
+          marksCount: 2,
+          marks: [
+            { time: '08:00', kind: 'entry', source: 'provider' },
+            { time: '12:00', kind: 'exit', source: 'provider' },
+          ],
+          workedSeconds: 14400,
+        },
+      },
+    })
+
+    const jsonLine = prompt.split('\n\n').pop()
+    expect(jsonLine).toBeDefined()
+    const payload = JSON.parse(jsonLine as string)
+
+    expect(payload.dayBalance).toEqual({
+      confirmedEntriesCount: 1,
+      confirmedTotalSeconds: 14400,
+      punchGoalSeconds: null,
+      remainingToPunchGoalSeconds: null,
+      alreadyMeetsPunchGoal: false,
+      hasSyntheticConnectorTimestamps: false,
+    })
+  })
+
+  it('formats NDJSON and stderr CLI lines into clean live logs', () => {
+    expect(
+      formatCliLogLines('opencode', 'stdout', [
+        JSON.stringify({ type: 'text', part: { text: 'Analisando blocos' } }),
+        JSON.stringify({ type: 'step_start' }),
+      ]),
+    ).toEqual(['Analisando blocos', 'Iniciando etapa de análise…'])
+
+    expect(
+      formatCliLogLines('opencode', 'stderr', ['  Aviso de rate limit  ']),
+    ).toEqual(['Aviso de rate limit'])
+
+    expect(
+      formatCliLogLines('agy', 'stdout', [
+        JSON.stringify({ event: 'init', session_id: 's1' }),
+        JSON.stringify({ event: 'result' }),
+        '{"event":"init","truncated":true…',
+      ]),
+    ).toEqual([
+      'Sessão de análise iniciada…',
+      'Execução concluída.',
+      'Processando saída estruturada…',
+    ])
+  })
+
+  it('extrai deltas e eventos em tempo real de agy, codex e claude via parseCliLogChunks', () => {
+    expect(
+      parseCliLogChunks('agy', 'stdout', [
+        JSON.stringify({
+          event: 'step_update',
+          step_update: {
+            step_type: 'user_input',
+            state: 'DONE',
+          },
+        }),
+        JSON.stringify({
+          event: 'step_update',
+          step_update: {
+            step_type: 'thinking',
+            state: 'ACTIVE',
+            thought_delta: 'Verificando batidas...',
+          },
+        }),
+        JSON.stringify({
+          event: 'step_update',
+          step_update: {
+            step_type: 'agent_response',
+            state: 'DONE',
+            text_delta:
+              '{"kind":"time_suggestions","markdown":"Dia fechado.","suggestions":[]}',
+          },
+        }),
+        JSON.stringify({
+          event: 'step_update',
+          step_update: {
+            step_type: 'finish',
+            state: 'DONE',
+          },
+        }),
+      ]),
+    ).toEqual([
+      {
+        text: 'Contexto enviado — aguardando análise do modelo…',
+        append: false,
+        tone: 'status',
+      },
+      { text: 'Verificando batidas...', append: true, tone: 'thinking' },
+      {
+        text: 'Resposta estruturada recebida.',
+        append: false,
+        tone: 'status',
+      },
+      { text: 'Finalizando resposta…', append: false, tone: 'status' },
+    ])
+
+    expect(
+      parseCliLogChunks('codex', 'stdout', [
+        JSON.stringify({ type: 'thread.started' }),
+        JSON.stringify({ type: 'turn.started' }),
+        JSON.stringify({
+          type: 'item.updated',
+          item: { type: 'reasoning', text: 'Consolidando blocos da manhã' },
+        }),
+      ]),
+    ).toEqual([
+      { text: 'Sessão Codex iniciada…', append: false, tone: 'status' },
+      { text: 'Analisando contexto…', append: false, tone: 'status' },
+      {
+        text: 'Consolidando blocos da manhã',
+        append: false,
+        tone: 'thinking',
+      },
+    ])
+
+    expect(
+      parseCliLogChunks('claude', 'stdout', [
+        JSON.stringify({ type: 'system', subtype: 'init' }),
+        JSON.stringify({
+          type: 'stream_event',
+          event: {
+            type: 'content_block_delta',
+            delta: { type: 'thinking_delta', thinking: 'Checando tarefas' },
+          },
+        }),
+        JSON.stringify({
+          type: 'stream_event',
+          event: {
+            type: 'content_block_delta',
+            delta: { type: 'text_delta', text: 'Resumo pronto' },
+          },
+        }),
+      ]),
+    ).toEqual([
+      { text: 'Sessão Claude iniciada…', append: false, tone: 'status' },
+      { text: 'Checando tarefas', append: true, tone: 'thinking' },
+      { text: 'Resumo pronto', append: true, tone: 'output' },
+    ])
   })
 })

@@ -1,10 +1,18 @@
 import type { LocalCommandRequest } from '@rastrokit/application'
 
+import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import {
   type DayCloseDraft,
   DEFAULT_DAY_CLOSE_PROMPT,
   readDayClosePrompt,
 } from '@/pages/time-entries/lib/day-close'
+import type { AgentClarificationQuestion } from '@/pages/time-entries/lib/day-close-command'
+
+import {
+  type FastModelsCatalog,
+  getCachedFastModelsCatalog,
+  resolveFastPresetCommand,
+} from './agent-fast-model-catalog'
 
 export type AgentOutputMode = 'time-suggestions' | 'markdown'
 
@@ -55,6 +63,7 @@ export interface AgentActionDefinition {
   readonly command: string
   readonly prompt: string
   readonly isBuiltin: boolean
+  readonly usePunchConstraints?: boolean
 }
 
 export interface AgentExecutionMeta {
@@ -64,6 +73,17 @@ export interface AgentExecutionMeta {
   readonly cachedTokens: number | null
   readonly outputTokens: number | null
   readonly totalTokens: number | null
+}
+
+export interface ConfirmedDayEntrySnapshot {
+  readonly id: string
+  readonly task: SyncTaskRxDBDTO
+  readonly activityId?: string
+  readonly comments: string
+  readonly startDate?: string
+  readonly endDate?: string
+  readonly timeSpentSeconds: number
+  readonly isRunning: boolean
 }
 
 export interface AgentActionExecutionResult {
@@ -77,6 +97,10 @@ export interface AgentActionExecutionResult {
   readonly summary: string | null
   readonly markdown: string
   readonly drafts: readonly DayCloseDraft[]
+  readonly confirmedEntries?: readonly ConfirmedDayEntrySnapshot[]
+  readonly punchGoalSeconds?: number | null
+  readonly punchLabel?: string | null
+  readonly questions?: readonly AgentClarificationQuestion[]
   readonly meta?: AgentExecutionMeta | null
   readonly completedAt?: string
   readonly failure?: AgentExecutionFailure
@@ -107,28 +131,100 @@ export const AGENT_RESULT_UPDATED_EVENT = 'rastro-agent-result-updated'
 export const AGENT_OPEN_REVIEW_EVENT = 'rastro-agent-open-review'
 
 export const DEFAULT_DAILY_SUMMARY_PROMPT =
-  'Prepare um resumo curto e natural da minha daily referente a {{date}} em português, pronto para falar em reunião ou colar no chat, usando {{observer}}, {{tasks}} e {{entries}}. Organize em três seções em Markdown: "Feito", "Em andamento / Próximos passos" e "Bloqueios". Escreva em linguagem simples e direta, focando na entrega útil (o que foi resolvido, revisado ou apoiado). Não cite IDs de MR/PR (como !123), nomes de branches, termos técnicos desnecessários nem frases robóticas sobre "os registros não indicam". Cite no máximo o código da tarefa (ex.: #81169) quando ajudar na referência. Agrupe assuntos parecidos em poucos tópicos objetivos e, se não houver impedimentos, responda apenas "Sem bloqueios."'
+  'Prepare um resumo curto e natural da minha daily referente a {{date}} em português, pronto para falar em reunião ou colar no chat, usando {{observer}}, {{tasks}} e {{entries}}. Organize em três seções em Markdown: "Feito", "Em andamento / Próximos passos" e "Bloqueios". Escreva em linguagem simples e direta, focando na entrega útil (o que foi resolvido, revisado ou apoiado). Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR, repositórios internos ou URLs. Cite no máximo o #ID da tarefa quando ajudar na referência. Agrupe assuntos parecidos em poucos tópicos objetivos e, se não houver impedimentos, responda apenas "Sem bloqueios."'
+
+export function makeAgentResultKey(actionId: string, date?: string): string {
+  if (date && date.trim().length > 0) {
+    return `${actionId}::${date.trim()}`
+  }
+
+  return actionId
+}
+
+export function findAgentResult(
+  results: AgentResultsByAction,
+  actionId: string,
+  date?: string,
+): AgentActionExecutionResult | undefined {
+  if (date) {
+    const scoped = results[makeAgentResultKey(actionId, date)]
+    if (scoped) return scoped
+
+    const legacy = results[actionId]
+    if (legacy && legacy.date === date) return legacy
+
+    return undefined
+  }
+
+  const direct = results[actionId]
+  if (direct) return direct
+
+  let latest: AgentActionExecutionResult | undefined
+
+  for (const candidate of Object.values(results)) {
+    if (candidate.actionId !== actionId) continue
+
+    if (!latest) {
+      latest = candidate
+      continue
+    }
+
+    let latestAt = latest.date
+    if (latest.completedAt !== undefined) {
+      latestAt = latest.completedAt
+    }
+
+    let currentAt = candidate.date
+    if (candidate.completedAt !== undefined) {
+      currentAt = candidate.completedAt
+    }
+
+    if (currentAt >= latestAt) {
+      latest = candidate
+    }
+  }
+
+  return latest
+}
 
 export function createDefaultActions(
   workspaceId: string,
+  catalogOverride?: FastModelsCatalog | null,
 ): AgentActionDefinition[] {
+  let catalog = getCachedFastModelsCatalog()
+
+  if (catalogOverride !== undefined) {
+    catalog = catalogOverride
+  }
+
+  const defaultCommand = resolveFastPresetCommand('codex', catalog)
+
+  const savedDayClosePrompt = readDayClosePrompt(workspaceId)
+  let dayClosePrompt = DEFAULT_DAY_CLOSE_PROMPT
+
+  if (savedDayClosePrompt.trim().length > 0) {
+    dayClosePrompt = savedDayClosePrompt
+  }
+
   return [
     {
       id: 'day-close',
       name: 'Fechar dia',
       description:
-        'Analisa Observar + tarefas e gera sugestões de entrada de tempo',
-      command: 'codex',
-      prompt: readDayClosePrompt(workspaceId) || DEFAULT_DAY_CLOSE_PROMPT,
+        'Analisa Observar + tarefas + ponto e gera sugestões de entrada de tempo',
+      command: defaultCommand,
+      prompt: dayClosePrompt,
       isBuiltin: true,
+      usePunchConstraints: true,
     },
     {
       id: 'daily-summary',
       name: 'Resumo da Daily',
       description: 'Gera resumo pronto da daily em Markdown com base no dia',
-      command: 'codex',
+      command: defaultCommand,
       prompt: DEFAULT_DAILY_SUMMARY_PROMPT,
       isBuiltin: true,
+      usePunchConstraints: false,
     },
   ]
 }
@@ -161,6 +257,11 @@ function parseActionEntry(
     description = raw['description']
   }
 
+  let usePunchConstraints: boolean | undefined
+  if (typeof raw['usePunchConstraints'] === 'boolean') {
+    usePunchConstraints = raw['usePunchConstraints']
+  }
+
   return {
     id: id.trim(),
     name: name.trim(),
@@ -168,44 +269,75 @@ function parseActionEntry(
     command,
     prompt,
     isBuiltin: raw['isBuiltin'] === true,
+    ...(usePunchConstraints !== undefined ? { usePunchConstraints } : {}),
   }
 }
 
-export function loadAgentActions(workspaceId: string): AgentActionDefinition[] {
-  const defaults = createDefaultActions(workspaceId)
-  if (typeof window === 'undefined') return defaults
-
+function parseJsonValueSafe(
+  raw: string,
+): object | string | number | boolean | null {
   try {
-    const raw = window.localStorage.getItem(
-      `${ACTIONS_STORAGE_PREFIX}${workspaceId}`,
-    )
-    if (!raw) return defaults
-
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return defaults
-
-    const actions: AgentActionDefinition[] = []
-    const seenIds = new Set<string>()
-
-    for (const entry of parsed) {
-      const parsedAction = parseActionEntry(entry)
-      if (!parsedAction || seenIds.has(parsedAction.id)) continue
-      seenIds.add(parsedAction.id)
-      actions.push(parsedAction)
-    }
-
-    if (actions.length === 0) return defaults
-
-    for (const builtin of defaults) {
-      if (!seenIds.has(builtin.id)) {
-        actions.push(builtin)
-      }
-    }
-
-    return actions
+    return JSON.parse(raw)
   } catch {
+    return null
+  }
+}
+
+export function loadExplicitAgentActions(
+  workspaceId: string,
+): AgentActionDefinition[] | null {
+  if (typeof window === 'undefined') return null
+
+  const raw = window.localStorage.getItem(
+    `${ACTIONS_STORAGE_PREFIX}${workspaceId}`,
+  )
+  if (!raw) return null
+
+  const parsed = parseJsonValueSafe(raw)
+  if (!Array.isArray(parsed)) return null
+
+  const actions: AgentActionDefinition[] = []
+  const seenIds = new Set<string>()
+
+  for (const entry of parsed) {
+    const parsedAction = parseActionEntry(entry)
+    if (!parsedAction || seenIds.has(parsedAction.id)) continue
+    seenIds.add(parsedAction.id)
+    actions.push(parsedAction)
+  }
+
+  if (actions.length === 0) return null
+  return actions
+}
+
+export function resolveWorkspaceAgentActions(
+  workspaceId: string,
+  explicitActions: readonly AgentActionDefinition[] | null,
+  catalogOverride?: FastModelsCatalog | null,
+): AgentActionDefinition[] {
+  const defaults = createDefaultActions(workspaceId, catalogOverride)
+  if (explicitActions === null || explicitActions.length === 0) {
     return defaults
   }
+
+  const actions = [...explicitActions]
+  const seenIds = new Set(actions.map((item) => item.id))
+
+  for (const builtin of defaults) {
+    if (!seenIds.has(builtin.id)) {
+      actions.push(builtin)
+    }
+  }
+
+  return actions
+}
+
+export function loadAgentActions(
+  workspaceId: string,
+  catalogOverride?: FastModelsCatalog | null,
+): AgentActionDefinition[] {
+  const explicit = loadExplicitAgentActions(workspaceId)
+  return resolveWorkspaceAgentActions(workspaceId, explicit, catalogOverride)
 }
 
 export function saveAgentActions(
@@ -225,36 +357,61 @@ export function saveAgentActions(
   )
 }
 
+function isStoredResultEntry(
+  value: object | string | number | boolean | null,
+): value is AgentActionExecutionResult {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+
+  return (
+    'runId' in value &&
+    typeof value.runId === 'string' &&
+    'actionId' in value &&
+    typeof value.actionId === 'string' &&
+    'date' in value &&
+    typeof value.date === 'string' &&
+    'mode' in value &&
+    typeof value.mode === 'string' &&
+    'drafts' in value &&
+    Array.isArray(value.drafts)
+  )
+}
+
 export function loadAgentResults(workspaceId: string): AgentResultsByAction {
   if (typeof window === 'undefined') return {}
 
-  try {
-    const raw = window.localStorage.getItem(
-      `${AGENT_RESULTS_STORAGE_PREFIX}${workspaceId}`,
-    )
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return {}
-    }
-    return parsed
-  } catch {
+  const raw = window.localStorage.getItem(
+    `${AGENT_RESULTS_STORAGE_PREFIX}${workspaceId}`,
+  )
+  if (!raw) return {}
+
+  const parsed = parseJsonValueSafe(raw)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return {}
   }
+
+  const sanitized: Record<string, AgentActionExecutionResult> = {}
+  for (const [key, entry] of Object.entries(parsed)) {
+    if (!isStoredResultEntry(entry)) continue
+    sanitized[key] = entry
+  }
+
+  return sanitized
 }
 
 export function saveAgentResult(
   workspaceId: string,
-  actionId: string,
+  resultKey: string,
   result: AgentActionExecutionResult | null,
 ): void {
   if (typeof window === 'undefined') return
 
   const key = `${AGENT_RESULTS_STORAGE_PREFIX}${workspaceId}`
   const results = { ...loadAgentResults(workspaceId) }
+
   if (result === null) {
-    delete results[actionId]
+    delete results[resultKey]
   }
+
   if (result !== null) {
     const { failure } = result
     let storedFailure: AgentExecutionFailure | undefined
@@ -266,12 +423,14 @@ export function saveAgentResult(
         exitCode: failure.exitCode,
       }
     }
-    results[actionId] = {
+
+    results[resultKey] = {
       ...result,
       commandDetails: undefined,
       failure: storedFailure,
     }
   }
+
   try {
     window.localStorage.setItem(key, JSON.stringify(results))
   } catch {

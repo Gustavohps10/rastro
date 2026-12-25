@@ -14,6 +14,20 @@ function getSourceIcon(source: AddonSourceInfo): string | null {
   return source.imageUrl || null
 }
 
+function getSourceDisplayName(source: AddonSourceInfo): string {
+  if (source.name) return source.name
+  return source.pluginId
+}
+
+function formatSuggestionSourceHandle(source: AddonSourceInfo): string {
+  if (source.pluginId === 'ai_suggestion' || source.name === 'ai_suggestion') {
+    return '@ia'
+  }
+
+  const displayName = getSourceDisplayName(source)
+  return `@${displayName.toLowerCase().replace(/\s+/g, '')}`
+}
+
 interface TimeEntrySuggestionBannerProps {
   count: number
   suggestions?: SuggestionRow[]
@@ -27,22 +41,31 @@ export function TimeEntrySuggestionBanner({
   onAcceptAll,
   onDismissAll,
 }: TimeEntrySuggestionBannerProps) {
-  if (count <= 0) return null
-
   const uniqueSources = useMemo(() => {
     const map = new Map<string, AddonSourceInfo>()
-    suggestions.forEach((s) => {
-      if (s.addonSource?.name) {
-        map.set(s.addonSource.pluginId || s.addonSource.name, s.addonSource)
-      } else if (s.source) {
-        map.set(s.source, {
-          pluginId: s.source,
-          name: s.source,
+
+    for (const item of suggestions) {
+      if (item.addonSource?.name) {
+        const key =
+          item.addonSource.pluginId.length > 0
+            ? item.addonSource.pluginId
+            : item.addonSource.name
+        map.set(key, item.addonSource)
+        continue
+      }
+
+      if (item.source) {
+        map.set(item.source, {
+          pluginId: item.source,
+          name: item.source,
         })
       }
-    })
+    }
+
     return Array.from(map.values())
   }, [suggestions])
+
+  if (count <= 0) return null
 
   const visibleSources =
     uniqueSources.length > 3 ? uniqueSources.slice(0, 2) : uniqueSources
@@ -68,7 +91,7 @@ export function TimeEntrySuggestionBanner({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {visibleSources.map((source) => {
-              const displayName = source.name || source.pluginId
+              const displayName = getSourceDisplayName(source)
               const key = source.pluginId || displayName
               const iconUrl = getSourceIcon(source)
               return (
@@ -85,7 +108,7 @@ export function TimeEntrySuggestionBanner({
                   ) : (
                     <Sparkles className="text-primary h-3.5 w-3.5" />
                   )}
-                  <span>@{displayName.toLowerCase().replace(/\s+/g, '')}</span>
+                  <span>{formatSuggestionSourceHandle(source)}</span>
                 </div>
               )
             })}
@@ -107,7 +130,7 @@ export function TimeEntrySuggestionBanner({
                   </p>
                   <div className="mt-1 flex flex-col gap-1">
                     {uniqueSources.map((source) => {
-                      const displayName = source.name || source.pluginId
+                      const displayName = getSourceDisplayName(source)
                       const key = source.pluginId || displayName
                       const iconUrl = getSourceIcon(source)
                       return (
@@ -125,7 +148,7 @@ export function TimeEntrySuggestionBanner({
                             <Sparkles className="text-primary h-4 w-4" />
                           )}
                           <span className="text-foreground font-medium">
-                            @{displayName.toLowerCase().replace(/\s+/g, '')}
+                            {formatSuggestionSourceHandle(source)}
                           </span>
                         </div>
                       )

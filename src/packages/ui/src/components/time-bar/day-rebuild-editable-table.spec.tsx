@@ -1,0 +1,258 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+
+import { TooltipProvider } from '@/components/ui/tooltip'
+import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
+import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
+
+import {
+  DayRebuildEditableTable,
+  type EditableRebuildRow,
+  validateAndBuildRebuildDrafts,
+} from './day-rebuild-editable-table'
+
+vi.mock('@/hooks', () => ({
+  useHostBridge: () => ({
+    core: {
+      listTasks: vi.fn().mockResolvedValue({
+        isSuccess: true,
+        statusCode: 200,
+        data: { items: [], total: 0, page: 1, pageSize: 20 },
+      }),
+      getLocalMetadata: vi.fn().mockResolvedValue({
+        isSuccess: true,
+        statusCode: 200,
+        data: { activities: [], taskStatuses: [] },
+      }),
+      getMetadata: vi.fn().mockResolvedValue({
+        isSuccess: true,
+        statusCode: 200,
+        data: { activities: [], taskStatuses: [] },
+      }),
+      listTaskReferences: vi.fn().mockResolvedValue({
+        isSuccess: true,
+        statusCode: 200,
+        data: [],
+      }),
+    },
+  }),
+}))
+
+vi.mock('@/contexts/WorkspaceContext', () => ({
+  useWorkspace: () => ({
+    workspace: { id: 'ws-1', name: 'Workspace Teste' },
+  }),
+}))
+
+vi.mock('@/contexts/DataSourceConnectionsContext', () => ({
+  useDataSourceConnections: () => ({
+    connections: [],
+    dataSourceConnections: [],
+  }),
+}))
+
+vi.mock('@/stores/syncStore', () => ({
+  useSyncStore: (selector: (state: { readonly db: null }) => unknown) =>
+    selector({ db: null }),
+  useConnectionsWithSync: () => [],
+}))
+
+const sampleTask: SyncTaskRxDBDTO = {
+  id: 'conn-1::81249',
+  sourceId: '81249',
+  connectionInstanceId: 'conn-1',
+  dataSourceId: 'redmine',
+  _deleted: false,
+  syncStatus: 'synced',
+  lastPulledAt: null,
+  lastPushedAt: null,
+  lastReconciledAt: null,
+  title: 'Ajustar fluxo do ponto',
+  status: { id: '1', name: 'Em andamento' },
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  timeEntryIds: [],
+}
+
+const sampleActivity: SyncMetadataItem = {
+  id: '9',
+  name: 'Desenvolvimento',
+  icon: 'code',
+  colors: {
+    badge: '#000',
+    background: '#fff',
+    text: '#000',
+  },
+}
+
+function Harness({
+  initialRows,
+}: {
+  readonly initialRows: readonly EditableRebuildRow[]
+}) {
+  const [rows, setRows] = useState(initialRows)
+  const [replacePending, setReplacePending] = useState(true)
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <DayRebuildEditableTable
+          date="2026-12-22"
+          rows={rows}
+          onChangeRows={setRows}
+          activitiesByConnection={{
+            'conn-1': [sampleActivity],
+          }}
+          replacePendingSuggestions={replacePending}
+          onChangeReplacePendingSuggestions={setReplacePending}
+          extraTasks={[sampleTask]}
+        />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+}
+
+describe('DayRebuildEditableTable', () => {
+  it('renderiza padrão tabular TimeEntries sem botão Mesclar, calcula total final vs ponto, detecta sobreposição e estende apontamento salvo', () => {
+    const initialRows: EditableRebuildRow[] = [
+      {
+        id: 'entry:e1',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Implementação inicial',
+        startTime: '08:00',
+        endTime: '09:00',
+        reason: 'Apontamento já salvo no dia.',
+        operation: 'keep',
+        targetEntryId: 'e1',
+        originalStartTime: '08:00',
+        originalEndTime: '09:00',
+        originalSeconds: 3600,
+        originalTaskId: '81249',
+        originalActivityId: '9',
+        originalComment: 'Implementação inicial',
+      },
+      {
+        id: 'b2',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Validação',
+        startTime: '09:00',
+        endTime: '11:00',
+        reason: 'Bloco sequência',
+      },
+    ]
+
+    render(<Harness initialRows={initialRows} />)
+
+    expect(
+      screen.queryByRole('button', { name: /Mesclar/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Já apontado: 1h')).toBeInTheDocument()
+    expect(screen.getByText('Ajustes: +2h')).toBeInTheDocument()
+    expect(screen.getByText('Total final: 3h')).toBeInTheDocument()
+    expect(screen.getByText('2 de 2 selecionada(s)')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Ticket da linha 1' }),
+    ).toHaveTextContent('#81249 - Ajustar fluxo do ponto')
+
+    const endInputs = screen.getAllByTestId('time-entry-end-time-input')
+    const firstEnd = endInputs[0]
+    if (!firstEnd) throw new Error('Expected first end input')
+    fireEvent.change(firstEnd, { target: { value: '10:30' } })
+    fireEvent.blur(firstEnd)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Estender')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar linha 1' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Já apontado')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar linha' }))
+    expect(screen.getByText('3 de 3 selecionada(s)')).toBeInTheDocument()
+  })
+
+  it('valida horários e sanitiza comentários em validateAndBuildRebuildDrafts', () => {
+    const result = validateAndBuildRebuildDrafts('2026-12-22', [
+      {
+        id: 'b1',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Ajuste #81249 em tabela dbo.Teste no commit a1b2c3d4e5',
+        startTime: '08:00',
+        endTime: '09:30',
+        reason: 'Ok',
+      },
+      {
+        id: 'b2',
+        selected: false,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Ignorado',
+        startTime: '08:30',
+        endTime: '09:00',
+        reason: 'Desmarcado',
+      },
+    ])
+
+    expect(result.hasErrors).toBe(false)
+    expect(result.totalSeconds).toBe(5400)
+    expect(result.drafts).toHaveLength(1)
+    expect(result.drafts[0]?.description).toContain('#81249')
+    expect(result.drafts[0]?.description).not.toContain('dbo.Teste')
+    expect(result.drafts[0]?.description).not.toContain('a1b2c3d4e5')
+  })
+
+  it('não acusa sobreposição entre lançamentos Já apontado com horário sintético 12:00', () => {
+    const validation = validateAndBuildRebuildDrafts('2026-12-24', [
+      {
+        id: 'entry:e1',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Apoio',
+        startTime: '12:00',
+        endTime: '12:25',
+        reason: 'Apontamento já salvo no dia.',
+        operation: 'keep',
+        targetEntryId: 'e1',
+        originalStartTime: '12:00',
+        originalEndTime: '12:25',
+        originalSeconds: 1500,
+        originalTaskId: '81249',
+        originalActivityId: '9',
+        originalComment: 'Apoio',
+      },
+      {
+        id: 'entry:e2',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Revisão',
+        startTime: '12:00',
+        endTime: '13:33',
+        reason: 'Apontamento já salvo no dia.',
+        operation: 'keep',
+        targetEntryId: 'e2',
+        originalStartTime: '12:00',
+        originalEndTime: '13:33',
+        originalSeconds: 5580,
+        originalTaskId: '81249',
+        originalActivityId: '9',
+        originalComment: 'Revisão',
+      },
+    ])
+
+    expect(validation.overlapRowIds.size).toBe(0)
+    expect(validation.actionableCount).toBe(0)
+  })
+})

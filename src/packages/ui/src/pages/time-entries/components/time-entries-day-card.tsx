@@ -1,13 +1,24 @@
 import { ColumnDef, ExpandedState } from '@tanstack/react-table'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { Clock, Plus } from 'lucide-react'
+import { ChevronDown, Clock, Plus, Settings2 } from 'lucide-react'
 import * as React from 'react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
+import {
+  type AgentActionsContextValue,
+  useAgentActionsOptional,
+} from '@/components/time-bar/agent-actions-context'
+import { AgentBrandIcon } from '@/components/time-bar/agent-actions-modals'
+import { makeAgentResultKey } from '@/components/time-bar/agent-actions-store'
 import { DataTable } from '@/components/time-entries-table/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
 import { TimeEntrySuggestionBanner } from '@/pages/time-entries/components/time-entry-suggestion-banner'
@@ -82,6 +93,219 @@ interface TimeEntriesDayCardProps {
   compact?: boolean
 }
 
+function getResultStatusDotClass(mode: string | undefined): string | null {
+  if (mode === undefined) return null
+  if (mode === 'failure') return 'bg-destructive'
+  if (mode === 'cancelled') return 'bg-amber-500'
+  return 'bg-emerald-500'
+}
+
+function DayAgentSplitButton({
+  dayKey,
+  formattedDayLabel,
+  aiContext,
+}: {
+  readonly dayKey: string
+  readonly formattedDayLabel: string
+  readonly aiContext: AgentActionsContextValue
+}) {
+  const [open, setOpen] = useState(false)
+  const { actions, runner } = aiContext
+
+  let primaryAction = actions.find((item) => item.id === 'day-close')
+
+  if (!primaryAction) {
+    primaryAction = actions.find((item) => item.id.length > 0)
+  }
+
+  if (!primaryAction) return null
+
+  const secondaryActions = actions.filter(
+    (item) => item.id !== primaryAction.id,
+  )
+  const builtinSecondary = secondaryActions.filter((item) => item.isBuiltin)
+  const customSecondary = secondaryActions.filter((item) => !item.isBuiltin)
+
+  const runningAttempt = runner.runningAttempt
+  const isDayRunning = runningAttempt !== null && runningAttempt.date === dayKey
+  const primaryResult =
+    runner.results[makeAgentResultKey(primaryAction.id, dayKey)]
+  const primaryDotClass = getResultStatusDotClass(primaryResult?.mode)
+
+  const renderMenuAction = (action: (typeof actions)[number]) => {
+    const isActionRunningForDay =
+      runningAttempt !== null &&
+      runningAttempt.actionId === action.id &&
+      runningAttempt.date === dayKey
+    const previousForDay = runner.results[makeAgentResultKey(action.id, dayKey)]
+    const dotClass = getResultStatusDotClass(previousForDay?.mode)
+
+    return (
+      <Button
+        key={action.id}
+        type="button"
+        variant="ghost"
+        title={action.description}
+        className={cn(
+          'h-auto w-full justify-start gap-2 rounded-md px-2 py-1.5 text-left',
+          isActionRunningForDay && 'bg-primary/5',
+        )}
+        onClick={() => {
+          setOpen(false)
+          aiContext.openResponse(action.id, dayKey)
+        }}
+      >
+        <AgentBrandIcon
+          command={action.command}
+          isSpinning={isActionRunningForDay}
+          size="sm"
+        />
+        <span className="min-w-0 flex-1 truncate text-xs">{action.name}</span>
+        {isActionRunningForDay && (
+          <span className="text-primary shrink-0 text-[10px] font-medium">
+            Executando…
+          </span>
+        )}
+        {!isActionRunningForDay && dotClass !== null && (
+          <span
+            className={cn('size-1.5 shrink-0 rounded-full', dotClass)}
+            aria-hidden="true"
+          />
+        )}
+      </Button>
+    )
+  }
+
+  const handlePrimaryClick = () => {
+    setOpen(false)
+
+    if (isDayRunning) {
+      aiContext.openResponse(runningAttempt.actionId, dayKey)
+      return
+    }
+
+    aiContext.openResponse(primaryAction.id, dayKey)
+  }
+
+  let primaryCommand = primaryAction.command
+
+  if (isDayRunning) {
+    primaryCommand = runningAttempt.agentCommand
+  }
+
+  let primaryLabel = primaryAction.name
+
+  if (isDayRunning) {
+    primaryLabel = `${runningAttempt.actionName}…`
+  }
+
+  let primaryTitle = `${primaryAction.name} (${formattedDayLabel})`
+
+  if (isDayRunning && runner.progressText) {
+    primaryTitle = runner.progressText
+  }
+
+  return (
+    <div
+      className={cn(
+        'bg-background border-border text-foreground inline-flex h-6 items-center overflow-hidden rounded-md border transition-colors',
+        isDayRunning && 'bg-accent/50',
+      )}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        data-testid={`day-ai-actions-btn-${dayKey}`}
+        aria-label={`${primaryAction.name} para ${dayKey}`}
+        title={primaryTitle}
+        onClick={handlePrimaryClick}
+        className="text-foreground hover:bg-accent hover:text-accent-foreground h-6 gap-1.5 rounded-none border-0 px-2 text-[11px] font-medium"
+      >
+        <AgentBrandIcon
+          command={primaryCommand}
+          isSpinning={isDayRunning}
+          size="xs"
+        />
+        <span>{primaryLabel}</span>
+        {!isDayRunning && primaryDotClass !== null && (
+          <span
+            className={cn('size-1.5 shrink-0 rounded-full', primaryDotClass)}
+            aria-hidden="true"
+          />
+        )}
+      </Button>
+
+      {secondaryActions.length > 0 && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              data-testid={`day-ai-actions-menu-btn-${dayKey}`}
+              aria-label={`Outras ações de IA para ${dayKey}`}
+              title={`Outras ações de IA (${formattedDayLabel})`}
+              className="border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground h-6 w-6 rounded-none border-0 border-l"
+            >
+              <ChevronDown className="h-3 w-3" />
+            </Button>
+          </PopoverTrigger>
+
+          <PopoverContent
+            side="bottom"
+            align="start"
+            sideOffset={6}
+            className="w-64 overflow-hidden rounded-lg p-0"
+          >
+            <div className="border-border flex items-center justify-between border-b px-3 py-2">
+              <span className="text-foreground truncate text-xs font-semibold">
+                Agentes &amp; Comandos
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                title="Configurar agentes e comandos"
+                aria-label="Configurar agentes e comandos"
+                className="text-muted-foreground hover:text-foreground size-6 shrink-0"
+                onClick={() => {
+                  setOpen(false)
+                  aiContext.openConfig(false, primaryAction.id)
+                }}
+              >
+                <Settings2 className="size-3.5" />
+              </Button>
+            </div>
+
+            <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5">
+              {builtinSecondary.length > 0 && (
+                <>
+                  {customSecondary.length > 0 && (
+                    <span className="text-muted-foreground px-2 pt-1 pb-0.5 text-[10px] font-semibold tracking-wide uppercase">
+                      Padrão
+                    </span>
+                  )}
+                  {builtinSecondary.map(renderMenuAction)}
+                </>
+              )}
+
+              {customSecondary.length > 0 && (
+                <>
+                  <span className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wide uppercase">
+                    Personalizados
+                  </span>
+                  {customSecondary.map(renderMenuAction)}
+                </>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  )
+}
+
 export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
   day,
   entries,
@@ -102,6 +326,7 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
   compact = false,
 }: TimeEntriesDayCardProps) {
   const dayKey = useMemo(() => getLocalDayKey(day), [day])
+  const aiContext = useAgentActionsOptional()
 
   const persistedDayEntries: SuggestionRow[] = useMemo(() => {
     const safeTemp = tempData ? tempData : {}
@@ -236,6 +461,13 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
               <Plus className={cn(compact ? 'h-2.5 w-2.5' : 'h-3 w-3')} />
               <span>Adicionar</span>
             </Button>
+          )}
+          {!compact && aiContext !== null && (
+            <DayAgentSplitButton
+              dayKey={dayKey}
+              formattedDayLabel={format(day, 'dd/MM')}
+              aiContext={aiContext}
+            />
           )}
           {isPulling && (
             <span

@@ -1,19 +1,28 @@
 'use client'
 
 import type { LocalCommandRequest } from '@rastrokit/application'
+import { useQuery } from '@tanstack/react-query'
 import {
   Check,
-  Clock,
+  ChevronDown,
   Copy,
   FileText,
-  Info,
-  LoaderCircle,
+  MessageCircleQuestion,
   Plus,
   RotateCcw,
+  Sparkles,
   SquareTerminal,
+  Terminal,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { toast } from 'sonner'
 
 import antigravityImg from '@/assets/ia-agents/antigravity/icon.png'
@@ -23,7 +32,6 @@ import opencodeDarkImg from '@/assets/ia-agents/opencode/icon-dark.svg'
 import opencodeLightImg from '@/assets/ia-agents/opencode/icon-light.svg'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Collapsible,
   CollapsibleContent,
@@ -39,13 +47,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -54,7 +56,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useDataSourceConnections } from '@/contexts/DataSourceConnectionsContext'
+import { useFastModelsCatalogQuery } from '@/hooks/queries'
 import { cn } from '@/lib/utils'
 import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import {
@@ -64,18 +66,40 @@ import {
   saveDayClosePrompt,
 } from '@/pages/time-entries/lib/day-close'
 import {
+  type AgentClarificationQuestion,
+  buildAutoAgentCommand,
   type DayCloseAgentKind,
   parseDayCloseCommandLine,
 } from '@/pages/time-entries/lib/day-close-command'
 
-import type { AgentCommandPreview } from './agent-actions-runner'
+import type {
+  AgentLiveLogEntry,
+  AgentQuestionAnswer,
+} from './agent-actions-runner'
 import {
   AGENT_CONTEXT_PARAMETERS,
   type AgentActionDefinition,
   type AgentActionExecutionResult,
   DEFAULT_DAILY_SUMMARY_PROMPT,
+  makeAgentResultKey,
 } from './agent-actions-store'
-import { AgentMarkdown } from './agent-markdown'
+import { resolveFastPresetCommand } from './agent-fast-model-catalog'
+import { AgentResponseMarkdownContent } from './agent-markdown'
+import {
+  AgentTaskReferenceChip,
+  EMPTY_REFERENCED_TASKS_MAP,
+  extractTaskReferenceIds,
+  renderInlineTextWithTaskChips,
+  useReferencedTasksQuery,
+} from './agent-task-reference-chip'
+import {
+  DayRebuildEditableTable,
+  draftsToEditableRebuildRows,
+  type EditableRebuildRow,
+  validateAndBuildRebuildDrafts,
+} from './day-rebuild-editable-table'
+
+const EMPTY_LIVE_LOGS: readonly AgentLiveLogEntry[] = []
 
 export interface AgentPresetOption {
   readonly kind: DayCloseAgentKind
@@ -197,16 +221,29 @@ export function AgentBrandIcon({
 }: {
   readonly command: string
   readonly isSpinning?: boolean
-  readonly size?: 'sm' | 'md'
+  readonly size?: 'xs' | 'sm' | 'md'
 }) {
   const preset = resolveAgentPreset(command)
-  const boxClass = size === 'sm' ? 'size-6' : 'size-7'
-  const imgClass = size === 'sm' ? 'size-3.5' : 'size-4'
+  let boxClass = 'size-7'
+  let imgClass = 'size-4'
+
+  if (size === 'sm') {
+    boxClass = 'size-6'
+    imgClass = 'size-3.5'
+  }
+
+  if (size === 'xs') {
+    boxClass = 'size-4'
+    imgClass = 'size-3.5'
+  }
+
+  const isFrameless = size === 'xs' && !isSpinning
 
   return (
     <span
       className={cn(
-        'border-border/70 bg-background/80 relative inline-flex shrink-0 items-center justify-center border',
+        'relative inline-flex shrink-0 items-center justify-center',
+        !isFrameless && 'border-border/70 bg-background/80 border',
         isSpinning ? 'rounded-full border-transparent' : 'rounded-md',
         boxClass,
       )}
@@ -222,20 +259,6 @@ export function AgentBrandIcon({
   )
 }
 
-function formatTimeRange(startIso: string, endIso: string): string {
-  return `${startIso.slice(11, 16)}–${endIso.slice(11, 16)}`
-}
-
-function formatDurationLabel(seconds: number): string {
-  const totalMinutes = Math.max(1, Math.round(seconds / 60))
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-
-  if (hours === 0) return `${minutes}m`
-  if (minutes === 0) return `${hours}h`
-  return `${hours}h ${minutes}m`
-}
-
 function formatTokenCount(tokens: number): string {
   if (tokens >= 1000) {
     const k = tokens / 1000
@@ -244,12 +267,12 @@ function formatTokenCount(tokens: number): string {
   return String(tokens)
 }
 
-function createDraftAction(): AgentActionDefinition {
+function createDraftAction(command: string): AgentActionDefinition {
   return {
     id: `custom-${Date.now()}`,
     name: '',
     description: '',
-    command: 'codex',
+    command,
     prompt: '',
     isBuiltin: false,
   }
@@ -263,89 +286,58 @@ interface AgentActionsConfigDialogProps {
   readonly initialActionId: string | null
   readonly createNewInitially: boolean
   readonly onSaveActions: (actions: readonly AgentActionDefinition[]) => void
-  readonly onPreparePreview: (
-    action: AgentActionDefinition,
-  ) => Promise<AgentCommandPreview>
 }
 
 function AgentConfigCommandPreview({
   action,
-  onPrepare,
 }: {
   readonly action: AgentActionDefinition
-  readonly onPrepare: (
-    action: AgentActionDefinition,
-  ) => Promise<AgentCommandPreview>
 }) {
-  const [snapshot, setSnapshot] = useState<{
-    readonly command: string
-    readonly prompt: string
-    readonly result: AgentCommandPreview
-  }>()
-  const [preparing, setPreparing] = useState(false)
-  const current =
-    snapshot?.command === action.command && snapshot.prompt === action.prompt
-      ? snapshot.result
-      : undefined
+  const [open, setOpen] = useState(false)
 
-  const generate = async () => {
-    setPreparing(true)
-    try {
-      const result = await onPrepare(action)
-      setSnapshot({ command: action.command, prompt: action.prompt, result })
-    } finally {
-      setPreparing(false)
-    }
-  }
+  const previewRequest = useMemo(() => {
+    if (!open) return null
+
+    const parsed = parseDayCloseCommandLine(action.command)
+    if (!parsed) return null
+
+    return buildAutoAgentCommand(parsed, 'preview', action.prompt)
+  }, [action.command, action.prompt, open])
 
   return (
-    <section className="border-border flex min-w-0 flex-col gap-2 border-t pt-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-medium">Prévia do stdin</h3>
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="border-border border-t pt-2"
+    >
+      <CollapsibleTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          onClick={() => void generate()}
-          disabled={preparing}
+          className="text-muted-foreground hover:text-foreground w-full justify-between px-2"
         >
-          {current === undefined && 'Gerar prévia'}
-          {current !== undefined && 'Atualizar prévia'}
+          <span>Ver comando completo</span>
+          <ChevronDown
+            className={cn(
+              'size-3.5 transition-transform',
+              open && 'rotate-180',
+            )}
+          />
         </Button>
-      </div>
-      {preparing && (
-        <p className="text-muted-foreground text-xs" role="status">
-          Preparando a entrada com o contexto do workspace…
-        </p>
-      )}
-      {!preparing && current?.ok === false && (
-        <p className="text-destructive text-xs" role="alert">
-          {current.message}
-        </p>
-      )}
-      {!preparing && current?.ok === true && (
-        <>
-          <AgentStdinExcerpt stdin={current.request.stdin} />
-          <Collapsible className="border-border border-t pt-2">
-            <CollapsibleTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground w-full justify-start"
-              >
-                Ver comando completo
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-2">
-              <AgentExecutionDetails
-                command={{ request: current.request, started: false }}
-              />
-            </CollapsibleContent>
-          </Collapsible>
-        </>
-      )}
-    </section>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">
+        {previewRequest !== null ? (
+          <AgentExecutionDetails
+            command={{ request: previewRequest, started: false }}
+          />
+        ) : (
+          <p className="text-muted-foreground px-2 text-xs">
+            Informe um comando de CLI válido para visualizar o comando completo.
+          </p>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -357,20 +349,29 @@ export function AgentActionsConfigDialog({
   initialActionId,
   createNewInitially,
   onSaveActions,
-  onPreparePreview,
 }: AgentActionsConfigDialogProps) {
   const [draftActions, setDraftActions] = useState<AgentActionDefinition[]>([])
   const [selectedId, setSelectedId] = useState<string>('')
+  const fastCatalog = useFastModelsCatalogQuery({ enabled: open })
   const nameInputRef = useRef<HTMLInputElement | null>(null)
   const promptTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const wasOpenRef = useRef(false)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      wasOpenRef.current = false
+      return
+    }
+
+    if (wasOpenRef.current) return
+    wasOpenRef.current = true
 
     const cloned = actions.map((item) => ({ ...item }))
 
     if (createNewInitially) {
-      const created = createDraftAction()
+      const created = createDraftAction(
+        resolveFastPresetCommand('codex', fastCatalog),
+      )
       cloned.push(created)
       setDraftActions(cloned)
       setSelectedId(created.id)
@@ -391,7 +392,7 @@ export function AgentActionsConfigDialog({
     if (firstAction) {
       setSelectedId(firstAction.id)
     }
-  }, [actions, createNewInitially, initialActionId, open])
+  }, [actions, createNewInitially, fastCatalog, initialActionId, open])
 
   const matchedAction = draftActions.find((item) => item.id === selectedId)
   const selectedAction = matchedAction ? matchedAction : null
@@ -414,7 +415,9 @@ export function AgentActionsConfigDialog({
   }
 
   const handleAddAction = () => {
-    const created = createDraftAction()
+    const created = createDraftAction(
+      resolveFastPresetCommand('codex', fastCatalog),
+    )
     setDraftActions((prev) => [...prev, created])
     setSelectedId(created.id)
   }
@@ -613,9 +616,12 @@ export function AgentActionsConfigDialog({
                         key={preset.kind}
                         value={preset.kind}
                         onClick={() => {
-                          if (preset.defaultCommand) {
-                            updateSelected({ command: preset.defaultCommand })
-                          }
+                          if (preset.kind === 'custom') return
+                          const nextCommand = resolveFastPresetCommand(
+                            preset.kind,
+                            fastCatalog,
+                          )
+                          updateSelected({ command: nextCommand })
                         }}
                         className="h-auto min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs whitespace-normal first:rounded-lg last:rounded-lg"
                       >
@@ -644,6 +650,32 @@ export function AgentActionsConfigDialog({
                       placeholder="codex, claude, agy, opencode ou comando local"
                       className="font-mono text-xs"
                     />
+                    <p className="text-muted-foreground text-[11px]">
+                      Presets preenchem o modelo mais rápido e econômico via
+                      Models.dev; edite livremente para alterar.
+                    </p>
+                  </div>
+
+                  <div className="bg-muted/30 flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <Label
+                        htmlFor="agent-action-punch-switch"
+                        className="cursor-pointer text-xs font-medium"
+                      >
+                        Considerar batidas de ponto
+                      </Label>
+                      <span className="text-muted-foreground text-[11px]">
+                        Inclui marcações do dia e histórico habitual do usuário;
+                        se houver incoerência, a IA pergunta antes de fechar.
+                      </span>
+                    </div>
+                    <Switch
+                      id="agent-action-punch-switch"
+                      checked={selectedAction.usePunchConstraints !== false}
+                      onCheckedChange={(checked) =>
+                        updateSelected({ usePunchConstraints: checked })
+                      }
+                    />
                   </div>
                 </div>
 
@@ -660,14 +692,15 @@ export function AgentActionsConfigDialog({
                           variant="ghost"
                           size="sm"
                           className="h-6 gap-1 px-2 text-[11px]"
-                          onClick={() =>
-                            updateSelected({
-                              prompt:
-                                selectedAction.id === 'day-close'
-                                  ? DEFAULT_DAY_CLOSE_PROMPT
-                                  : DEFAULT_DAILY_SUMMARY_PROMPT,
-                            })
-                          }
+                          onClick={() => {
+                            let defaultPrompt = DEFAULT_DAILY_SUMMARY_PROMPT
+
+                            if (selectedAction.id === 'day-close') {
+                              defaultPrompt = DEFAULT_DAY_CLOSE_PROMPT
+                            }
+
+                            updateSelected({ prompt: defaultPrompt })
+                          }}
                         >
                           <RotateCcw className="size-3" />
                           Restaurar padrão
@@ -721,7 +754,6 @@ export function AgentActionsConfigDialog({
                 <AgentConfigCommandPreview
                   key={selectedAction.id}
                   action={selectedAction}
-                  onPrepare={onPreparePreview}
                 />
               </div>
             ) : (
@@ -841,13 +873,24 @@ function PromptHighlightedTextarea({
   )
 }
 
+interface AgentPendingExecutionTarget {
+  readonly action: AgentActionDefinition
+  readonly date: string
+}
+
 interface AgentActionResponseDialogProps {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly result: AgentActionExecutionResult | null
+  readonly pendingAction?: AgentPendingExecutionTarget | null
   readonly saving: boolean
   readonly busy: boolean
   readonly progressText: string | null
+  readonly subscribeRunLogs?: (
+    runId: string,
+    listener: () => void,
+  ) => () => void
+  readonly getRunLogs?: (runId: string) => readonly AgentLiveLogEntry[]
   readonly onCancel: () => void
   readonly onEdit: (actionId: string) => void
   readonly loadActivitiesByConnection: () => Promise<
@@ -858,19 +901,15 @@ interface AgentActionResponseDialogProps {
     readonly drafts: readonly DayCloseDraft[]
     readonly selectedIds: ReadonlySet<string>
     readonly activityIds: Readonly<Record<string, string>>
+    readonly replacePendingSuggestions?: boolean
+    readonly applyDirectly?: boolean
   }) => Promise<{ readonly savedCount: number; readonly error: string | null }>
-  readonly onRerun: (actionId: string) => void
-  readonly onDismissResult: (actionId: string) => void
-}
-
-function AgentStdinExcerpt({ stdin }: { readonly stdin: string }) {
-  const maxCharacters = 560
-  return (
-    <pre className="bg-muted/50 rounded-md p-2 text-xs break-words whitespace-pre-wrap">
-      {stdin.slice(0, maxCharacters)}
-      {stdin.length > maxCharacters && '…'}
-    </pre>
-  )
+  readonly onRerun: (
+    actionId: string,
+    date: string,
+    userAnswers?: readonly AgentQuestionAnswer[],
+  ) => void
+  readonly onDismissResult: (resultKey: string) => void
 }
 
 function quoteShellToken(token: string): string {
@@ -944,6 +983,24 @@ function AgentExecutionDetails({
               {command.request.files.map((file) => file.name).join(', ')}
             </p>
           )}
+          {command.request.stdin.trim().length > 0 && (
+            <Collapsible className="border-border/70 rounded-md border">
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="hover:bg-muted/40 flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors"
+                >
+                  <span>Entrada enviada (stdin)</span>
+                  <ChevronDown className="text-muted-foreground size-3.5" />
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="border-border/60 border-t">
+                <pre className="bg-muted/30 max-h-72 overflow-auto overscroll-contain p-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+                  {command.request.stdin}
+                </pre>
+              </CollapsibleContent>
+            </Collapsible>
+          )}
         </div>
       )}
       {diagnostic && (
@@ -969,13 +1026,399 @@ function formatExecutionTimestamp(iso: string | undefined): string | null {
   }).format(parsed)
 }
 
+function formatElapsedClock(seconds: number): string {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+function resolveLiveStageLabel(
+  logs: readonly AgentLiveLogEntry[],
+  fallbackText: string | null,
+): string {
+  const last = logs.length > 0 ? logs[logs.length - 1] : undefined
+
+  if (last) {
+    if (last.tone === 'thinking') {
+      return 'Raciocinando sobre o contexto do dia…'
+    }
+
+    if (last.tone === 'output') {
+      return 'Recebendo resposta do agente…'
+    }
+
+    if (last.tone === 'status') {
+      return last.text
+    }
+  }
+
+  if (fallbackText) return fallbackText
+  return 'Iniciando execução do agente…'
+}
+
+function getLogEntryToneClass(entry: AgentLiveLogEntry): string {
+  if (entry.stream === 'stderr' || entry.tone === 'error') {
+    return 'text-amber-600 dark:text-amber-400'
+  }
+
+  if (entry.tone === 'thinking') {
+    return 'text-muted-foreground italic'
+  }
+
+  if (entry.tone === 'status') {
+    return 'text-muted-foreground'
+  }
+
+  return 'text-foreground/90'
+}
+
+function AgentExecutionStatusBar({
+  runId,
+  agentCommand,
+  progressText,
+  subscribeRunLogs,
+  getRunLogs,
+}: {
+  readonly runId: string
+  readonly agentCommand: string
+  readonly progressText: string | null
+  readonly subscribeRunLogs?: (
+    runId: string,
+    listener: () => void,
+  ) => () => void
+  readonly getRunLogs?: (runId: string) => readonly AgentLiveLogEntry[]
+}) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+  useEffect(() => {
+    const startedAt = Date.now()
+    const interval = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000))
+    }, 1000)
+
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [runId])
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!subscribeRunLogs) return () => undefined
+      return subscribeRunLogs(runId, listener)
+    },
+    [runId, subscribeRunLogs],
+  )
+
+  const getSnapshot = useCallback(() => {
+    if (!getRunLogs) return EMPTY_LIVE_LOGS
+    return getRunLogs(runId)
+  }, [getRunLogs, runId])
+
+  const logs = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const stageLabel = resolveLiveStageLabel(logs, progressText)
+
+  return (
+    <div
+      role="status"
+      className="border-border bg-muted/30 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <AgentBrandIcon command={agentCommand} isSpinning size="sm" />
+        <span className="text-foreground truncate text-xs font-medium">
+          {stageLabel}
+        </span>
+      </div>
+      <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
+        {formatElapsedClock(elapsedSeconds)}
+      </span>
+    </div>
+  )
+}
+
+function AgentLiveLogsSection({
+  runId,
+  running,
+  subscribeRunLogs,
+  getRunLogs,
+}: {
+  readonly runId: string
+  readonly running: boolean
+  readonly subscribeRunLogs?: (
+    runId: string,
+    listener: () => void,
+  ) => () => void
+  readonly getRunLogs?: (runId: string) => readonly AgentLiveLogEntry[]
+}) {
+  const [logsOpen, setLogsOpen] = useState(running)
+  const wasRunningRef = useRef(running)
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (wasRunningRef.current && !running) {
+      setLogsOpen(false)
+    }
+
+    wasRunningRef.current = running
+  }, [running])
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!subscribeRunLogs) return () => undefined
+      return subscribeRunLogs(runId, listener)
+    },
+    [runId, subscribeRunLogs],
+  )
+
+  const getSnapshot = useCallback(() => {
+    if (!getRunLogs) return EMPTY_LIVE_LOGS
+    return getRunLogs(runId)
+  }, [getRunLogs, runId])
+
+  const logs = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const lastLogEntry = logs.length > 0 ? logs[logs.length - 1] : undefined
+  const lastLogTextLength = lastLogEntry ? lastLogEntry.text.length : 0
+
+  useEffect(() => {
+    if (!running || !logsOpen) return
+
+    const container = scrollContainerRef.current
+    if (!container) return
+    container.scrollTop = container.scrollHeight
+  }, [running, logsOpen, logs.length, lastLogTextLength])
+
+  if (!running && logs.length === 0) return null
+
+  return (
+    <Collapsible
+      open={logsOpen}
+      onOpenChange={setLogsOpen}
+      className="border-border/80 bg-muted/20 rounded-lg border"
+    >
+      <CollapsibleTrigger asChild>
+        <button
+          type="button"
+          className="hover:bg-muted/40 flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <Terminal className="text-muted-foreground size-3.5" />
+            <span>Logs de Execução</span>
+            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+              {logs.length}
+            </Badge>
+          </span>
+          <ChevronDown
+            className={cn(
+              'text-muted-foreground size-3.5 transition-transform',
+              logsOpen && 'rotate-180',
+            )}
+          />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="border-border/60 border-t">
+        {logs.length === 0 ? (
+          <p className="text-muted-foreground px-3 py-2.5 font-mono text-[11px]">
+            Aguardando saída do agente em segundo plano…
+          </p>
+        ) : (
+          <div
+            ref={scrollContainerRef}
+            className="max-h-52 overflow-y-auto overscroll-contain px-3 py-2 font-mono text-[11px] leading-relaxed"
+          >
+            {logs.map((entry) => (
+              <div
+                key={entry.id}
+                className={cn(
+                  'flex items-start gap-2 py-0.5 break-words',
+                  getLogEntryToneClass(entry),
+                )}
+              >
+                <span className="text-muted-foreground shrink-0 text-[10px] tabular-nums">
+                  {entry.timestamp}
+                </span>
+                <span className="min-w-0 flex-1 whitespace-pre-wrap">
+                  {entry.text}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function AgentClarificationQuestionsSection({
+  questions,
+  busy,
+  onSubmitAnswers,
+}: {
+  readonly questions: readonly AgentClarificationQuestion[]
+  readonly busy: boolean
+  readonly onSubmitAnswers: (answers: readonly AgentQuestionAnswer[]) => void
+}) {
+  const [answersById, setAnswersById] = useState<Record<string, string>>({})
+
+  const referencedIds = useMemo(() => {
+    const texts: string[] = []
+
+    for (const question of questions) {
+      texts.push(question.prompt)
+      if (question.reason) texts.push(question.reason)
+
+      for (const option of question.options) {
+        texts.push(option.label)
+      }
+    }
+
+    return extractTaskReferenceIds(texts)
+  }, [questions])
+
+  const { data: tasksByRef = EMPTY_REFERENCED_TASKS_MAP } =
+    useReferencedTasksQuery(referencedIds)
+
+  const handleSelectOption = (questionId: string, value: string) => {
+    setAnswersById((previous) => ({ ...previous, [questionId]: value }))
+  }
+
+  const collectedAnswers: AgentQuestionAnswer[] = []
+
+  for (const question of questions) {
+    const raw = answersById[question.id]
+    if (!raw) continue
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+
+    collectedAnswers.push({
+      questionId: question.id,
+      question: question.prompt,
+      answer: trimmed,
+    })
+  }
+
+  return (
+    <section
+      aria-label="Perguntas de esclarecimento da IA"
+      className="border-primary/30 bg-primary/5 flex flex-col gap-3 rounded-lg border p-3"
+    >
+      <div className="flex items-center gap-2 text-xs font-semibold">
+        <MessageCircleQuestion className="text-primary size-4 shrink-0" />
+        <span>A IA precisa de uma confirmação para fechar melhor o dia</span>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        {questions.map((questionItem) => {
+          const savedAnswer = answersById[questionItem.id]
+          const currentValue = savedAnswer !== undefined ? savedAnswer : ''
+          const selectedPresetOption = questionItem.options.find(
+            (option) => option.value === currentValue,
+          )
+          const customInputValue = selectedPresetOption ? '' : currentValue
+          const promptRefs = extractTaskReferenceIds([
+            questionItem.prompt,
+            questionItem.reason ? questionItem.reason : '',
+          ])
+          const resolvedPromptTasks = promptRefs
+            .map((refId) => tasksByRef.get(refId))
+            .filter(
+              (item): item is NonNullable<typeof item> => item !== undefined,
+            )
+
+          return (
+            <div
+              key={questionItem.id}
+              className="bg-background/80 flex flex-col gap-2 rounded-md border p-2.5"
+            >
+              <div className="flex flex-col gap-1">
+                <p className="text-foreground text-xs font-medium">
+                  {questionItem.prompt}
+                </p>
+                {resolvedPromptTasks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {resolvedPromptTasks.map((task) => (
+                      <AgentTaskReferenceChip key={task.id} task={task} />
+                    ))}
+                  </div>
+                )}
+                {questionItem.reason && (
+                  <p className="text-muted-foreground text-[11px]">
+                    {questionItem.reason}
+                  </p>
+                )}
+              </div>
+
+              {questionItem.options.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {questionItem.options.map((option) => {
+                    const isSelected = currentValue === option.value
+
+                    return (
+                      <Button
+                        key={option.id}
+                        type="button"
+                        size="sm"
+                        variant={isSelected ? 'default' : 'outline'}
+                        disabled={busy}
+                        className="h-auto min-h-7 flex-wrap gap-1 px-2.5 py-1 text-left text-xs"
+                        onClick={() =>
+                          handleSelectOption(questionItem.id, option.value)
+                        }
+                      >
+                        {renderInlineTextWithTaskChips(
+                          option.label,
+                          tasksByRef,
+                        )}
+                      </Button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {(questionItem.allowCustomAnswer ||
+                questionItem.options.length === 0) && (
+                <Input
+                  value={customInputValue}
+                  disabled={busy}
+                  aria-label={`Resposta para ${questionItem.prompt}`}
+                  placeholder={
+                    selectedPresetOption
+                      ? 'Ou digite outra resposta personalizada…'
+                      : 'Escolha uma opção acima ou digite sua resposta…'
+                  }
+                  onChange={(event) =>
+                    handleSelectOption(questionItem.id, event.target.value)
+                  }
+                  className="h-7 px-2 text-xs"
+                />
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy || collectedAnswers.length === 0}
+          onClick={() => onSubmitAnswers(collectedAnswers)}
+        >
+          Responder e reanalisar
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 export function AgentActionResponseDialog({
   open,
   onOpenChange,
   result,
+  pendingAction = null,
   saving,
   busy,
   progressText,
+  subscribeRunLogs,
+  getRunLogs,
   onCancel,
   onEdit,
   loadActivitiesByConnection,
@@ -983,76 +1426,124 @@ export function AgentActionResponseDialog({
   onRerun,
   onDismissResult,
 }: AgentActionResponseDialogProps) {
-  const { dataSourceConnections } = useDataSourceConnections()
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  const [rebuildRows, setRebuildRows] = useState<readonly EditableRebuildRow[]>(
+    [],
   )
-  const [activityIds, setActivityIds] = useState<
-    Readonly<Record<string, string>>
-  >({})
-  const [activitiesByConnection, setActivitiesByConnection] = useState<
-    Readonly<Record<string, SyncMetadataItem[]>>
-  >({})
+  const [replacePendingSuggestions, setReplacePendingSuggestions] =
+    useState(true)
+  const [applyDirectly, setApplyDirectly] = useState(true)
+  const [bypassQuestions, setBypassQuestions] = useState(false)
   const [copied, setCopied] = useState(false)
   const [detailTab, setDetailTab] = useState('resposta')
 
-  const sourceInfoByConnection = useMemo(() => {
-    const map = new Map<
-      string,
-      { readonly logo: string; readonly name: string }
-    >()
-    for (const conn of dataSourceConnections) {
-      const logo = conn.addon?.logo
-      const name = conn.addon?.name || 'Conexão'
-      if (logo) {
-        map.set(conn.connectionId, { logo, name })
-      }
-    }
-    return map
-  }, [dataSourceConnections])
+  const { data: activitiesByConnection = {} } = useQuery({
+    queryKey: [
+      'agent-response-activities',
+      open,
+      result ? result.runId : 'none',
+      result ? result.mode : 'none',
+    ],
+    enabled: open && result !== null && result.mode === 'time-suggestions',
+    queryFn: loadActivitiesByConnection,
+    staleTime: 60_000,
+  })
+
+  const safeDate = result ? result.date : ''
+  const rebuildValidation = useMemo(
+    () => validateAndBuildRebuildDrafts(safeDate, rebuildRows),
+    [rebuildRows, safeDate],
+  )
+
+  const confirmedExtraTasks = useMemo(() => {
+    if (!result?.confirmedEntries) return []
+    return result.confirmedEntries.map((item) => item.task)
+  }, [result])
 
   useEffect(() => {
     if (!open || !result) return
 
     setCopied(false)
     setDetailTab('resposta')
+    setBypassQuestions(false)
 
     if (result.mode !== 'time-suggestions') {
-      setSelectedIds(new Set())
-      setActivityIds({})
+      setRebuildRows([])
       return
     }
 
-    setSelectedIds(new Set(result.drafts.map((draft) => draft.block.id)))
+    setRebuildRows(
+      draftsToEditableRebuildRows(result.drafts, result.confirmedEntries),
+    )
+    setReplacePendingSuggestions(true)
+    setApplyDirectly(true)
+  }, [open, result])
 
-    const initialActivities: Record<string, string> = {}
-    for (const draft of result.drafts) {
-      if (draft.activityId) {
-        initialActivities[draft.block.id] = String(draft.activityId)
-      }
-    }
-    setActivityIds(initialActivities)
+  if (!result) {
+    if (!pendingAction) return null
 
-    void loadActivitiesByConnection().then((map) => {
-      setActivitiesByConnection(map)
-    })
-  }, [loadActivitiesByConnection, open, result])
+    const { action: idleAction, date: idleDate } = pendingAction
 
-  if (!result) return null
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="top-9 bottom-0 my-auto flex h-fit max-h-[85vh] w-[95vw] max-w-2xl min-w-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 gap-0.5 border-b px-6 py-4 pr-10">
+            <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
+              <AgentBrandIcon command={idleAction.command} size="sm" />
+              <span className="min-w-0 truncate">{idleAction.name}</span>
+              {idleDate && (
+                <Badge
+                  variant="outline"
+                  className="ml-1 shrink-0 font-mono text-[10px] font-normal tabular-nums"
+                >
+                  {idleDate}
+                </Badge>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground truncate font-mono text-xs tabular-nums">
+              {idleAction.command}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col items-center justify-center gap-4 px-6 py-8 text-center">
+            {idleAction.description && (
+              <p className="text-muted-foreground max-w-md text-sm">
+                {idleAction.description}
+              </p>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              className="gap-1.5"
+              disabled={busy || saving}
+              onClick={() => onRerun(idleAction.id, idleDate)}
+            >
+              <Sparkles className="size-3.5" />
+              Executar {idleAction.name}
+            </Button>
+          </div>
+
+          <DialogFooter className="bg-muted/20 flex shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-t px-6 py-3 sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
+              Fechar
+            </Button>
+            <span className="text-muted-foreground text-xs">
+              Nenhuma execução realizada ainda para este dia.
+            </span>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   const running = result.mode === 'running'
   const failure = result.failure
 
-  let totalSuggestedSeconds = 0
-  let selectedSuggestedSeconds = 0
-  for (const draft of result.drafts) {
-    totalSuggestedSeconds += draft.block.seconds
-    if (selectedIds.has(draft.block.id)) {
-      selectedSuggestedSeconds += draft.block.seconds
-    }
-  }
-
-  const meta = result.meta ?? null
+  const meta = result.meta
   const formattedTimestamp = formatExecutionTimestamp(result.completedAt)
   let executionTimestampLabel = result.date
   if (formattedTimestamp !== null) {
@@ -1069,33 +1560,29 @@ export function AgentActionResponseDialog({
   }
   const metaLine = metaParts.join(' · ')
 
-  const toggleDraft = (blockId: string, checked: boolean) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (checked) {
-        next.add(blockId)
-      }
-      if (!checked) {
-        next.delete(blockId)
-      }
-      return next
-    })
-  }
+  const isRebuildMode =
+    result.mode === 'time-suggestions' && result.actionId === 'day-rebuild'
+  const hasPendingQuestions = Boolean(
+    result.questions && result.questions.length > 0,
+  )
+  const isClarificationStep = hasPendingQuestions && !bypassQuestions
+  const hasSuggestionsTable =
+    result.mode === 'time-suggestions' && !isClarificationStep
+  const hasPartialDraftsDuringQuestions =
+    isClarificationStep &&
+    result.mode === 'time-suggestions' &&
+    result.drafts.length > 0
 
-  const handleToggleAll = () => {
-    if (selectedIds.size === result.drafts.length) {
-      setSelectedIds(new Set())
-      return
-    }
-    setSelectedIds(new Set(result.drafts.map((draft) => draft.block.id)))
-  }
+  const handleApplySuggestions = async () => {
+    if (rebuildValidation.hasErrors) return
 
-  const handleSaveSelected = async () => {
     const outcome = await onSaveDrafts({
       date: result.date,
-      drafts: result.drafts,
-      selectedIds,
-      activityIds,
+      drafts: rebuildValidation.drafts,
+      selectedIds: rebuildValidation.selectedIds,
+      activityIds: rebuildValidation.activityIds,
+      replacePendingSuggestions,
+      applyDirectly,
     })
 
     if (outcome.error) {
@@ -1104,12 +1591,22 @@ export function AgentActionResponseDialog({
     }
 
     if (outcome.savedCount === 0) {
-      toast.info('Nenhuma sugestão nova foi criada (conflitos ou desmarcadas).')
+      toast.info(
+        'Nenhum lançamento aplicado (conflito com entradas já aceitas no dia).',
+      )
       return
     }
 
-    toast.success(`${outcome.savedCount} sugestão(ões) salva(s) para revisão.`)
-    onDismissResult(result.actionId)
+    let successLabel = `${outcome.savedCount} sugestão(ões) salva(s) para revisão.`
+
+    if (applyDirectly) {
+      successLabel = isRebuildMode
+        ? `${outcome.savedCount} apontamento(s) aplicado(s) na reconstrução do dia.`
+        : `${outcome.savedCount} apontamento(s) aplicado(s) no fechamento do dia.`
+    }
+
+    toast.success(successLabel)
+    onDismissResult(makeAgentResultKey(result.actionId, result.date))
     onOpenChange(false)
   }
 
@@ -1126,367 +1623,287 @@ export function AgentActionResponseDialog({
   const hasTechnicalTabs =
     result.commandDetails !== undefined || Boolean(result.failure?.details)
 
+  const headerTitle = (
+    <>
+      <AgentBrandIcon command={result.agentCommand} size="sm" />
+      <span className="min-w-0 truncate">{result.actionName}</span>
+      {result.date && (
+        <Badge
+          variant="outline"
+          className="ml-1 shrink-0 font-mono text-[10px] font-normal tabular-nums"
+        >
+          {result.date}
+        </Badge>
+      )}
+    </>
+  )
+
+  const responseBody = (
+    <>
+      {result.fallbackReason && (
+        <div className="bg-muted/40 text-muted-foreground flex shrink-0 items-center gap-2 border-b px-5 py-2 text-xs">
+          <FileText className="size-3.5 shrink-0 text-amber-500" />
+          <span className="min-w-0 flex-1">{result.fallbackReason}</span>
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+        <Tabs value={detailTab} onValueChange={setDetailTab} className="gap-4">
+          {hasTechnicalTabs && (
+            <TabsList className="h-8 self-start">
+              <TabsTrigger value="resposta" className="px-3 text-xs">
+                {failure ? 'Resultado' : 'Resposta'}
+              </TabsTrigger>
+              <TabsTrigger value="comando" className="px-3 text-xs">
+                Comando
+              </TabsTrigger>
+            </TabsList>
+          )}
+          <TabsContent value="resposta" className="mt-0 flex flex-col gap-3">
+            {running && (
+              <AgentExecutionStatusBar
+                key={`status-${result.runId}`}
+                runId={result.runId}
+                agentCommand={result.agentCommand}
+                progressText={progressText}
+                subscribeRunLogs={subscribeRunLogs}
+                getRunLogs={getRunLogs}
+              />
+            )}
+            <AgentLiveLogsSection
+              key={`logs-${result.runId}`}
+              runId={result.runId}
+              running={running}
+              subscribeRunLogs={subscribeRunLogs}
+              getRunLogs={getRunLogs}
+            />
+            {isClarificationStep && result.questions && (
+              <AgentClarificationQuestionsSection
+                key={`questions-${result.runId}`}
+                questions={result.questions}
+                busy={busy || saving}
+                onSubmitAnswers={(answers) =>
+                  onRerun(result.actionId, result.date, answers)
+                }
+              />
+            )}
+            {failure && (
+              <section role="alert" className="flex flex-col gap-2">
+                <Badge variant="destructive" className="w-fit">
+                  Falha na execução
+                </Badge>
+                <h3 className="text-sm font-semibold">{failure.title}</h3>
+                <p className="text-foreground text-sm break-words whitespace-pre-wrap">
+                  {failure.message}
+                </p>
+                {failure.exitCode !== undefined &&
+                  failure.exitCode !== null && (
+                    <p className="text-muted-foreground text-xs">
+                      Código de saída {failure.exitCode}
+                    </p>
+                  )}
+              </section>
+            )}
+            {failure?.action === 'install' && (
+              <Collapsible className="mt-2">
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm">
+                    Ver como instalar
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="text-muted-foreground px-3 py-2 text-sm">
+                  Instale a CLI oficial do agente e confira se o executável está
+                  no PATH. Se ela já estiver instalada, edite o comando e
+                  informe o caminho do executável.
+                </CollapsibleContent>
+              </Collapsible>
+            )}
+            {result.mode === 'cancelled' && (
+              <p className="text-muted-foreground text-sm">
+                Execução cancelada. Clique em Executar novamente se desejar
+                rodar uma nova análise.
+              </p>
+            )}
+            {hasSuggestionsTable && (
+              <div className="flex min-w-0 flex-col gap-3">
+                {result.markdown.trim() && (
+                  <div className="border-border/70 bg-muted/25 text-muted-foreground rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
+                    {result.markdown.trim()}
+                  </div>
+                )}
+                {result.summary && !result.markdown.trim() && (
+                  <p className="text-muted-foreground text-sm break-words">
+                    {result.summary}
+                  </p>
+                )}
+                <DayRebuildEditableTable
+                  date={result.date}
+                  rows={rebuildRows}
+                  onChangeRows={setRebuildRows}
+                  activitiesByConnection={activitiesByConnection}
+                  replacePendingSuggestions={replacePendingSuggestions}
+                  onChangeReplacePendingSuggestions={
+                    setReplacePendingSuggestions
+                  }
+                  applyDirectly={applyDirectly}
+                  onChangeApplyDirectly={setApplyDirectly}
+                  punchGoalSeconds={result.punchGoalSeconds}
+                  punchLabel={result.punchLabel}
+                  extraTasks={confirmedExtraTasks}
+                />
+              </div>
+            )}
+            {result.mode === 'markdown' && !isClarificationStep && (
+              <AgentResponseMarkdownContent markdown={result.markdown} />
+            )}
+          </TabsContent>
+          {hasTechnicalTabs && (
+            <TabsContent value="comando" className="mt-0">
+              <AgentExecutionDetails
+                command={result.commandDetails}
+                diagnostic={result.failure?.details}
+              />
+            </TabsContent>
+          )}
+        </Tabs>
+      </div>
+    </>
+  )
+
+  const hasActionableSuggestions =
+    hasSuggestionsTable && rebuildValidation.actionableCount > 0
+  const showFooterClose =
+    running ||
+    failure !== undefined ||
+    isClarificationStep ||
+    (hasSuggestionsTable && !hasActionableSuggestions)
+
+  const footerContent = (
+    <>
+      {showFooterClose && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onOpenChange(false)}
+        >
+          Fechar
+        </Button>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {running && (
+          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+            Cancelar execução
+          </Button>
+        )}
+        {hasPartialDraftsDuringQuestions && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setBypassQuestions(true)}
+          >
+            Pular perguntas e revisar prévia ({result.drafts.length})
+          </Button>
+        )}
+        {failure?.action === 'edit' && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onEdit(result.actionId)}
+          >
+            Editar comando
+          </Button>
+        )}
+        {result.mode === 'markdown' && !isClarificationStep && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={handleCopyMarkdown}
+          >
+            {copied ? (
+              <Check className="size-3.5 text-emerald-500" />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
+            {copied ? 'Copiado' : 'Copiar tudo'}
+          </Button>
+        )}
+
+        {!running && failure?.action !== 'edit' && (
+          <Button
+            type="button"
+            variant={failure ? 'default' : 'outline'}
+            size="sm"
+            disabled={busy || saving}
+            onClick={() => onRerun(result.actionId, result.date)}
+          >
+            <RotateCcw data-icon="inline-start" />
+            {failure && 'Tentar novamente'}
+            {!failure && 'Executar novamente'}
+          </Button>
+        )}
+
+        {hasActionableSuggestions && (
+          <Button
+            type="button"
+            size="sm"
+            disabled={saving || rebuildValidation.hasErrors}
+            onClick={handleApplySuggestions}
+          >
+            {saving && 'Aplicando…'}
+            {!saving &&
+              applyDirectly &&
+              isRebuildMode &&
+              `Aplicar reconstrução no dia (${rebuildValidation.actionableCount})`}
+            {!saving &&
+              applyDirectly &&
+              !isRebuildMode &&
+              `Aplicar fechamento no dia (${rebuildValidation.actionableCount})`}
+            {!saving &&
+              !applyDirectly &&
+              `Salvar ${rebuildValidation.actionableCount} sugestão(ões)`}
+          </Button>
+        )}
+      </div>
+    </>
+  )
+
+  const footerLayoutClass = cn(
+    'bg-muted/20 flex shrink-0 flex-row flex-wrap items-center gap-2 border-t px-6 py-3',
+    showFooterClose
+      ? 'justify-between sm:justify-between'
+      : 'justify-end sm:justify-end',
+  )
+
+  const dialogSizeClass = hasSuggestionsTable
+    ? 'max-w-6xl sm:max-w-6xl'
+    : 'max-w-3xl sm:max-w-3xl'
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-9 bottom-0 my-auto flex h-fit max-h-[85vh] w-[95vw] max-w-3xl min-w-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-3xl">
-        <DialogHeader className="shrink-0 gap-0.5 px-6 py-4 pr-10">
+      <DialogContent
+        className={cn(
+          'top-9 bottom-0 my-auto flex h-fit max-h-[85vh] w-[95vw] min-w-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-lg p-0',
+          dialogSizeClass,
+        )}
+      >
+        <DialogHeader className="shrink-0 gap-0.5 border-b px-6 py-4 pr-10">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <AgentBrandIcon command={result.agentCommand} size="sm" />
-            <span className="min-w-0 truncate">{result.actionName}</span>
+            {headerTitle}
           </DialogTitle>
           <DialogDescription className="text-muted-foreground truncate text-xs tabular-nums">
             {metaLine}
           </DialogDescription>
         </DialogHeader>
 
-        {result.fallbackReason && (
-          <div className="bg-muted/40 text-muted-foreground flex shrink-0 items-center gap-2 border-b px-5 py-2 text-xs">
-            <FileText className="size-3.5 shrink-0 text-amber-500" />
-            <span className="min-w-0 flex-1">{result.fallbackReason}</span>
-          </div>
-        )}
+        {responseBody}
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
-          <Tabs
-            value={detailTab}
-            onValueChange={setDetailTab}
-            className="gap-4"
-          >
-            {hasTechnicalTabs && (
-              <TabsList className="h-8 self-start">
-                <TabsTrigger value="resposta" className="px-3 text-xs">
-                  {failure ? 'Resultado' : 'Resposta'}
-                </TabsTrigger>
-                {result.commandDetails !== undefined && (
-                  <TabsTrigger value="previa" className="px-3 text-xs">
-                    Prévia
-                  </TabsTrigger>
-                )}
-                <TabsTrigger value="comando" className="px-3 text-xs">
-                  Comando
-                </TabsTrigger>
-              </TabsList>
-            )}
-            <TabsContent value="resposta" className="mt-0">
-              {running && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 py-3 text-sm"
-                >
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="text-primary size-4 motion-safe:animate-spin"
-                  />
-                  {progressText}
-                </div>
-              )}
-              {failure && (
-                <section role="alert" className="flex flex-col gap-2">
-                  <Badge variant="destructive" className="w-fit">
-                    Falha na execução
-                  </Badge>
-                  <h3 className="text-sm font-semibold">{failure.title}</h3>
-                  <p className="text-foreground text-sm break-words whitespace-pre-wrap">
-                    {failure.message}
-                  </p>
-                  {typeof failure.exitCode === 'number' && (
-                    <p className="text-muted-foreground text-xs">
-                      Código de saída {failure.exitCode}
-                    </p>
-                  )}
-                </section>
-              )}
-              {failure?.action === 'install' && (
-                <Collapsible className="mt-2">
-                  <CollapsibleTrigger asChild>
-                    <Button type="button" variant="ghost" size="sm">
-                      Ver como instalar
-                    </Button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="text-muted-foreground px-3 py-2 text-sm">
-                    Instale a CLI oficial do agente e confira se o executável
-                    está no PATH. Se ela já estiver instalada, edite o comando e
-                    informe o caminho do executável.
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-              {result.mode === 'time-suggestions' && (
-                <div className="flex min-w-0 flex-col gap-2">
-                  {result.summary && (
-                    <p className="text-muted-foreground text-sm break-words">
-                      {result.summary}
-                    </p>
-                  )}
-                  {result.drafts.length > 0 && (
-                    <>
-                      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <span>
-                            {selectedIds.size} de {result.drafts.length}{' '}
-                            selecionada(s)
-                          </span>
-                          <span className="bg-muted/70 text-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums">
-                            <Clock className="text-primary size-3" />
-                            {selectedIds.size === result.drafts.length
-                              ? `Total sugerido: ${formatDurationLabel(totalSuggestedSeconds)}`
-                              : `Selecionado: ${formatDurationLabel(selectedSuggestedSeconds)} / ${formatDurationLabel(totalSuggestedSeconds)}`}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleToggleAll}
-                          className="text-primary hover:underline"
-                        >
-                          {selectedIds.size === result.drafts.length
-                            ? 'Desmarcar todas'
-                            : 'Selecionar todas'}
-                        </button>
-                      </div>
-
-                      <div className="divide-border/60 border-border/80 bg-card/30 min-w-0 divide-y overflow-hidden rounded-lg border">
-                        {result.drafts.map((draft) => {
-                          const isChecked = selectedIds.has(draft.block.id)
-                          const activities =
-                            activitiesByConnection[
-                              draft.task.connectionInstanceId
-                            ]
-                          const selectedActivity = activityIds[draft.block.id]
-                          const sourceInfo = sourceInfoByConnection.get(
-                            draft.task.connectionInstanceId,
-                          )
-
-                          return (
-                            <div
-                              key={draft.block.id}
-                              className={cn(
-                                'hover:bg-muted/30 flex min-w-0 flex-col gap-1 px-3 py-2 transition-colors',
-                                !isChecked && 'opacity-50',
-                              )}
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <Checkbox
-                                  checked={isChecked}
-                                  onCheckedChange={(checked) =>
-                                    toggleDraft(
-                                      draft.block.id,
-                                      checked === true,
-                                    )
-                                  }
-                                  className="shrink-0"
-                                />
-
-                                <span className="text-foreground shrink-0 font-mono text-[11px] font-medium tabular-nums">
-                                  {formatTimeRange(
-                                    draft.block.start,
-                                    draft.block.end,
-                                  )}
-                                </span>
-
-                                <Badge
-                                  variant="secondary"
-                                  className="shrink-0 px-1.5 py-0 text-[10px] tabular-nums"
-                                >
-                                  {formatDurationLabel(draft.block.seconds)}
-                                </Badge>
-
-                                {sourceInfo && (
-                                  <img
-                                    src={sourceInfo.logo}
-                                    alt={sourceInfo.name}
-                                    title={sourceInfo.name}
-                                    className="size-3.5 shrink-0 rounded-xs object-contain"
-                                  />
-                                )}
-
-                                {draft.task.sourceId && (
-                                  <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
-                                    #{draft.task.sourceId}
-                                  </span>
-                                )}
-
-                                <span
-                                  title={draft.task.title}
-                                  className="text-foreground min-w-0 flex-1 truncate text-xs font-medium"
-                                >
-                                  {draft.task.title}
-                                </span>
-
-                                {activities && activities.length > 0 && (
-                                  <div className="w-36 shrink-0">
-                                    <Select
-                                      value={selectedActivity}
-                                      onValueChange={(value) =>
-                                        setActivityIds((prev) => ({
-                                          ...prev,
-                                          [draft.block.id]: value,
-                                        }))
-                                      }
-                                    >
-                                      <SelectTrigger className="h-6 w-full px-2 text-[11px]">
-                                        <SelectValue placeholder="Atividade" />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {activities.map((act) => (
-                                          <SelectItem
-                                            key={act.id}
-                                            value={String(act.id)}
-                                            className="text-xs"
-                                          >
-                                            {act.name}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                  </div>
-                                )}
-                              </div>
-
-                              {(draft.description || draft.reason) && (
-                                <div className="flex min-w-0 items-center gap-1.5 pl-6">
-                                  <p
-                                    title={draft.description}
-                                    className="text-muted-foreground min-w-0 flex-1 truncate text-[11px]"
-                                  >
-                                    {draft.description}
-                                  </p>
-
-                                  {draft.reason && (
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <button
-                                          type="button"
-                                          aria-label="Ver motivo da associação"
-                                          className="text-muted-foreground/70 hover:text-foreground shrink-0"
-                                        >
-                                          <Info className="size-3.5" />
-                                        </button>
-                                      </TooltipTrigger>
-                                      <TooltipContent
-                                        side="left"
-                                        className="max-w-xs text-xs"
-                                      >
-                                        {draft.reason}
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </>
-                  )}
-                  {result.markdown.trim() && (
-                    <AgentMarkdown markdown={result.markdown} />
-                  )}
-                </div>
-              )}
-              {result.mode === 'markdown' && (
-                <AgentMarkdown markdown={result.markdown} />
-              )}
-            </TabsContent>
-            {result.commandDetails !== undefined && (
-              <TabsContent value="previa" className="mt-0">
-                <pre className="bg-muted/50 max-h-80 overflow-auto rounded-md p-4 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
-                  {result.commandDetails.request.stdin}
-                </pre>
-              </TabsContent>
-            )}
-            {hasTechnicalTabs && (
-              <TabsContent value="comando" className="mt-0">
-                <AgentExecutionDetails
-                  command={result.commandDetails}
-                  diagnostic={result.failure?.details}
-                />
-              </TabsContent>
-            )}
-          </Tabs>
-        </div>
-
-        <DialogFooter
-          className={cn(
-            'bg-muted/20 flex shrink-0 flex-row flex-wrap items-center gap-2 border-t px-6 py-3',
-            running || failure !== undefined
-              ? 'justify-between sm:justify-between'
-              : 'justify-end sm:justify-end',
-          )}
-        >
-          {(running || failure !== undefined) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenChange(false)}
-            >
-              Fechar
-            </Button>
-          )}
-
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {running && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onCancel}
-              >
-                Cancelar execução
-              </Button>
-            )}
-            {failure?.action === 'edit' && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onEdit(result.actionId)}
-              >
-                Editar comando
-              </Button>
-            )}
-            {result.mode === 'markdown' && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={handleCopyMarkdown}
-              >
-                {copied ? (
-                  <Check className="size-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )}
-                {copied ? 'Copiado' : 'Copiar Markdown'}
-              </Button>
-            )}
-
-            {!running && failure?.action !== 'edit' && (
-              <Button
-                type="button"
-                variant={failure ? 'default' : 'outline'}
-                size="sm"
-                disabled={busy || saving}
-                onClick={() => onRerun(result.actionId)}
-              >
-                <RotateCcw data-icon="inline-start" />
-                {failure && 'Tentar novamente'}
-                {!failure && 'Executar novamente'}
-              </Button>
-            )}
-
-            {result.mode === 'time-suggestions' && result.drafts.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={saving || selectedIds.size === 0}
-                onClick={handleSaveSelected}
-              >
-                {saving
-                  ? 'Salvando…'
-                  : `Salvar ${selectedIds.size} sugestão(ões)`}
-              </Button>
-            )}
-          </div>
+        <DialogFooter className={footerLayoutClass}>
+          {footerContent}
         </DialogFooter>
       </DialogContent>
     </Dialog>

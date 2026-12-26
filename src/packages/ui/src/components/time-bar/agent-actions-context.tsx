@@ -303,7 +303,12 @@ function AgentActionsProviderInner({
       }
 
       if (openMode === 'always') {
-        setReviewTarget({ actionId: action.id, date: outcome.result.date })
+        const resultDate = outcome.result.date
+        setReviewTarget((previous) =>
+          previous !== null
+            ? { actionId: action.id, date: resultDate }
+            : previous,
+        )
         return outcome
       }
 

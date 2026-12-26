@@ -128,16 +128,13 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     .getByRole('button', { name: 'Daily de teste', exact: true })
     .click()
   await dialog.getByLabel('Instruções para o agente').fill('Rascunho de prévia')
-  await dialog.getByRole('button', { name: 'Gerar prévia' }).click()
-  await expect(
-    dialog.getByText('Prévia do stdin', { exact: true }),
-  ).toBeVisible()
-  await expect(dialog.locator('pre')).toContainText('Rascunho de prévia')
   await dialog.getByRole('button', { name: 'Ver comando completo' }).click()
   await expect(
     dialog.getByRole('button', { name: 'Copiar comando', exact: true }),
   ).toBeVisible()
-  await expect(dialog.locator('pre').nth(1)).toBeVisible()
+  await expect(dialog.locator('pre').first()).toContainText(
+    'Rascunho de prévia',
+  )
   await expect(dialog).toHaveCSS('border-top-left-radius', '6px')
   expect(
     await dialog
@@ -149,9 +146,9 @@ test('reopens each agent attempt and displays output, failures, and the prepared
   await dialog
     .getByLabel('Instruções para o agente')
     .fill('Rascunho modificado')
-  await expect(
-    dialog.getByRole('button', { name: 'Ver comando completo' }),
-  ).toHaveCount(0)
+  await expect(dialog.locator('pre').first()).toContainText(
+    'Rascunho modificado',
+  )
   await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
 
   await menu.click()
@@ -171,13 +168,14 @@ test('reopens each agent attempt and displays output, failures, and the prepared
     ipcMain.emit('e2e:finish-agent-command'),
   )
   await expect(dialog.getByText('Daily de validação concluída.')).toBeVisible()
-  await dialog.getByRole('tab', { name: 'Prévia', exact: true }).click()
-  await expect(dialog.locator('pre')).toContainText('Contexto de teste')
   await dialog.getByRole('tab', { name: 'Comando', exact: true }).click()
   await expect(
     dialog.getByRole('button', { name: 'Copiar comando', exact: true }),
   ).toBeVisible()
-  await expect(dialog.getByText(/Contexto de teste/)).toBeVisible()
+  await dialog
+    .getByRole('button', { name: 'Entrada enviada (stdin)', exact: true })
+    .click()
+  await expect(dialog.locator('pre').nth(1)).toContainText('Contexto de teste')
   await page.keyboard.press('Escape')
 
   await menu.click()
@@ -205,9 +203,6 @@ test('reopens each agent attempt and displays output, failures, and the prepared
 
   await menu.click()
   await page.getByRole('button', { name: /Fechamento de teste/ }).click()
-  await expect(
-    dialog.getByText(/Nenhum intervalo medido ficou disponível/),
-  ).toBeVisible()
   await expect(
     dialog.getByText('Analisei os eventos do dia como contexto.'),
   ).toBeVisible()

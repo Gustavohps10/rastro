@@ -1,5 +1,17 @@
 ﻿# @rastrokit/ui
 
+## 1.23.0
+
+### Minor Changes
+
+- 335c160: Add silent background CLI log streaming, dynamic fast-model catalog via models.dev, day Split Button (`Fechar dia` + `Resumo da Daily`), two-stage AI execution modal with task reference chips, editable day review table, and day-balance guards against duplicate hours on already-closed days.
+
+### Patch Changes
+
+- Updated dependencies [335c160]
+  - @rastrokit/application@2.12.0
+  - @rastrokit/sdk@0.22.0
+
 ## 1.22.2
 
 ### Patch Changes

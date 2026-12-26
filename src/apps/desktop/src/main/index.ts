@@ -151,7 +151,7 @@ app.name = 'Rastro'
 const testUserDataPath = process.env.RASTRO_TEST_USER_DATA_DIR
 
 function configureUserDataPath(): void {
-  if (process.env.NODE_ENV === 'test' && testUserDataPath) {
+  if (!app.isPackaged && testUserDataPath) {
     app.setPath('userData', testUserDataPath)
     return
   }

@@ -157,6 +157,7 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
           id,
         )
         expect(oldCommand.data).toBe('0.9.0')
+        await page.reload({ waitUntil: 'domcontentloaded' })
         const workspace = page.locator('nav a[href*="/workspaces/"]').first()
         await expect(workspace).toBeVisible()
         await workspace.click()

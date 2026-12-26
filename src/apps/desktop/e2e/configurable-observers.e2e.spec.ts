@@ -1330,6 +1330,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
         return res.data?.id ?? ''
       })
       expect(thirdWorkspaceId.length).toBeGreaterThan(0)
+      await win.reload({ waitUntil: 'domcontentloaded' })
       await openWorkspace(win)
 
       // 1. Abrir diálogo de configurações com o workspace principal ativo na rota

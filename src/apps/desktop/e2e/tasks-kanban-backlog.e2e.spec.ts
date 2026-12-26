@@ -20,7 +20,7 @@ test.describe('E2E - Tarefas (Kanban, Backlog, TaskLookup e Modal em Portal)', (
 
     await expect(tarefasLink).toContainText('Tarefas')
     await expect(entradaTempoLink).toContainText('Entrada de Tempo')
-    await expect(timelineLink).toContainText('Linha do Tempo')
+    await expect(timelineLink).toContainText('Observar')
 
     const tarefasBox = await tarefasLink.boundingBox()
     const entradaBox = await entradaTempoLink.boundingBox()

@@ -1,5 +1,6 @@
 export * from './contracts'
 export * from './dtos'
+export * from './quality-gate'
 export * from './services'
 export * from './utils/addon-settings-schema'
 export * from './utils/analytics-spaces-validation'

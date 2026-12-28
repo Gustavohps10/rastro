@@ -10,6 +10,8 @@ import { TaskKanbanColumnRxDBDTO } from '@/local-db/schemas/kanban-task-columns-
 import { SyncMetadataRxDBDTO } from '@/local-db/schemas/metadata-sync-schema'
 import { PunchBalanceRxDBDTO } from '@/local-db/schemas/punch-balances-schema'
 import { PunchDayRxDBDTO } from '@/local-db/schemas/punch-days-schema'
+import { QualityGateOverrideRxDBDTO } from '@/local-db/schemas/quality-gate-overrides-schema'
+import { QualityGatePolicyRxDBDTO } from '@/local-db/schemas/quality-gate-policies-schema'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
 
@@ -38,6 +40,8 @@ export type AppCollections = {
   punchBalances: RxCollection<PunchBalanceRxDBDTO>
   codeReviews: RxCollection<CodeReviewRxDBDTO>
   codeReviewSpaces: RxCollection<CodeReviewSpaceRxDBDTO>
+  qualityGatePolicies: RxCollection<QualityGatePolicyRxDBDTO>
+  qualityGateOverrides: RxCollection<QualityGateOverrideRxDBDTO>
 }
 
 export type AppDatabase = RxDatabase<AppCollections>

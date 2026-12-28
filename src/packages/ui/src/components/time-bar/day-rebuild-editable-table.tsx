@@ -1,5 +1,14 @@
 'use client'
 
+import {
+  buildPrefixedTaskReferenceComment,
+  evaluateDayQualityGate,
+  type QualityGateDayEvaluation,
+  type QualityGateEntryEvaluation,
+  type QualityGateEntryInput,
+  type QualityGateOverrideReceipt,
+  type QualityGateQuickFix,
+} from '@rastrokit/application'
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import {
@@ -9,9 +18,11 @@ import {
   MessageSquareDiff,
   Plus,
   RotateCcw,
+  ShieldAlert,
   Trash2,
+  Wand2,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { DataSourceLogo } from '@/components/datasource-logo'
 import { TaskPopover } from '@/components/task-popover'
@@ -21,6 +32,11 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -34,6 +50,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useQualityGate } from '@/hooks/use-quality-gate'
 import { cn } from '@/lib/utils'
 import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
@@ -357,6 +374,562 @@ export function validateAndBuildRebuildDrafts(
   }
 }
 
+function resolveTaskEstimatedHours(task: SyncTaskRxDBDTO): number | null {
+  if (!task.estimatedTimes || task.estimatedTimes.length === 0) {
+    return null
+  }
+
+  let total = 0
+
+  for (const item of task.estimatedTimes) {
+    if (Number.isFinite(item.hours) && item.hours > 0) {
+      total += item.hours
+    }
+  }
+
+  return total > 0 ? total : null
+}
+
+function resolveRowActivityName(
+  row: EditableRebuildRow,
+  activitiesByConnection: Readonly<Record<string, readonly SyncMetadataItem[]>>,
+): string | null {
+  if (row.activityId.length === 0) {
+    return null
+  }
+
+  const list = activitiesByConnection[row.task.connectionInstanceId]
+
+  if (!list) {
+    return null
+  }
+
+  const matched = list.find(
+    (item) => String(item.id) === String(row.activityId),
+  )
+
+  if (!matched) {
+    return null
+  }
+
+  return matched.name
+}
+
+export function buildRebuildQualityGateEntryInputs(
+  date: string,
+  rows: readonly EditableRebuildRow[],
+  activitiesByConnection: Readonly<Record<string, readonly SyncMetadataItem[]>>,
+): QualityGateEntryInput[] {
+  const inputs: QualityGateEntryInput[] = []
+
+  for (const row of rows) {
+    if (row.selected === false) {
+      continue
+    }
+
+    const startDate = localHHmmToIso(date, row.startTime)
+    const endDate = localHHmmToIso(date, row.endTime)
+    const durationSeconds = computeRowSeconds(date, row.startTime, row.endTime)
+
+    if (startDate === null || endDate === null || durationSeconds === null) {
+      continue
+    }
+
+    inputs.push({
+      id: row.id,
+      connectionInstanceId: row.task.connectionInstanceId,
+      taskId: row.task.sourceId,
+      taskTitle: row.task.title,
+      taskStatusName: row.task.status.name,
+      taskProjectName: row.task.projectName ? row.task.projectName : null,
+      taskEstimatedHours: resolveTaskEstimatedHours(row.task),
+      taskSpentHours:
+        row.task.spentHours !== undefined && row.task.spentHours !== null
+          ? row.task.spentHours
+          : null,
+      activityId: row.activityId,
+      activityName: resolveRowActivityName(row, activitiesByConnection),
+      startDate,
+      endDate,
+      durationSeconds,
+      comments: row.comment,
+      timeStatus: row.isRunning === true ? 'running' : 'finished',
+      isDeleted: false,
+      isSuggestion: false,
+      isDraft: row.targetEntryId === undefined,
+    })
+  }
+
+  return inputs
+}
+
+function resolveAdjustedEndTime(
+  date: string,
+  startTime: string,
+  targetSeconds: number,
+  newEndDate: string | null,
+): string | null {
+  let candidateEnd: string | null = null
+
+  if (newEndDate !== null) {
+    candidateEnd = isoToLocalHHmm(newEndDate)
+  }
+
+  if (candidateEnd === null) {
+    const startIso = localHHmmToIso(date, startTime)
+
+    if (startIso === null) {
+      return null
+    }
+
+    candidateEnd = isoToLocalHHmm(
+      new Date(Date.parse(startIso) + targetSeconds * 1000).toISOString(),
+    )
+  }
+
+  if (computeRowSeconds(date, startTime, candidateEnd) !== null) {
+    return candidateEnd
+  }
+
+  if (computeRowSeconds(date, startTime, '23:59') !== null) {
+    return '23:59'
+  }
+
+  return null
+}
+
+function defaultSplitRowIdFactory(baseId: string, index: number): string {
+  return `${baseId}-split-${index + 1}-${crypto.randomUUID().slice(0, 8)}`
+}
+
+export function applyQualityGateQuickFixToRows(
+  date: string,
+  rows: readonly EditableRebuildRow[],
+  rowId: string,
+  fix: QualityGateQuickFix,
+  createSplitRowId: (
+    baseId: string,
+    index: number,
+  ) => string = defaultSplitRowIdFactory,
+): EditableRebuildRow[] {
+  if (fix.kind === 'round_duration' || fix.kind === 'adjust_min_duration') {
+    return rows.map((row) => {
+      if (row.id !== rowId) return row
+
+      const nextEndTime = resolveAdjustedEndTime(
+        date,
+        row.startTime,
+        fix.targetSeconds,
+        fix.newEndDate,
+      )
+
+      if (nextEndTime === null) return row
+
+      return {
+        ...row,
+        endTime: nextEndTime,
+      }
+    })
+  }
+
+  if (fix.kind === 'sanitize_comment') {
+    return rows.map((row) => {
+      if (row.id !== rowId) return row
+
+      return {
+        ...row,
+        comment: fix.sanitizedComment.slice(0, 255),
+      }
+    })
+  }
+
+  if (fix.kind === 'prefix_task_reference') {
+    return rows.map((row) => {
+      if (row.id !== rowId) return row
+
+      return {
+        ...row,
+        comment: fix.updatedComment.slice(0, 255),
+      }
+    })
+  }
+
+  if (fix.kind === 'focus_comment') {
+    if (fix.suggestedComment === null) {
+      return [...rows]
+    }
+
+    const suggested = fix.suggestedComment
+
+    return rows.map((row) => {
+      if (row.id !== rowId) return row
+
+      return {
+        ...row,
+        comment: suggested.slice(0, 255),
+      }
+    })
+  }
+
+  if (fix.kind === 'split_entry') {
+    if (fix.parts.length === 0) {
+      return [...rows]
+    }
+
+    const nextRows: EditableRebuildRow[] = []
+
+    for (const row of rows) {
+      if (row.id !== rowId) {
+        nextRows.push(row)
+        continue
+      }
+
+      for (let index = 0; index < fix.parts.length; index += 1) {
+        const part = fix.parts[index]
+
+        if (part === undefined) continue
+
+        const partStart = isoToLocalHHmm(part.startDate)
+        const partEnd = isoToLocalHHmm(part.endDate)
+        const partComment = part.comments.slice(0, 255)
+
+        if (index === 0 && row.targetEntryId !== undefined) {
+          nextRows.push({
+            ...row,
+            startTime: partStart,
+            endTime: partEnd,
+            comment: partComment,
+            operation: 'extend',
+          })
+          continue
+        }
+
+        nextRows.push({
+          id: createSplitRowId(row.id, index),
+          selected: row.selected,
+          task: row.task,
+          activityId: row.activityId,
+          comment: partComment,
+          startTime: partStart,
+          endTime: partEnd,
+          reason: row.reason,
+          operation: 'create',
+          ...(row.suggestionSource !== undefined && {
+            suggestionSource: row.suggestionSource,
+          }),
+        })
+      }
+    }
+
+    return nextRows
+  }
+
+  return [...rows]
+}
+
+export function applyAllAutoFixableQualityGateFixes(
+  date: string,
+  rows: readonly EditableRebuildRow[],
+  dayEvaluation: QualityGateDayEvaluation,
+  entryInputsById: ReadonlyMap<string, QualityGateEntryInput>,
+): EditableRebuildRow[] {
+  return rows.map((row) => {
+    const rowEval = dayEvaluation.entriesById[row.id]
+
+    if (!rowEval || rowEval.findings.length === 0) {
+      return row
+    }
+
+    let nextEndTime = row.endTime
+    let nextComment = row.comment
+    let sanitizedInPass = false
+    let prefixFixComment: string | null = null
+    let needsPrefixAfterSanitize = false
+    let durationFix: {
+      readonly targetSeconds: number
+      readonly newEndDate: string | null
+    } | null = null
+
+    for (const finding of rowEval.findings) {
+      if (finding.overridden) continue
+
+      for (const fix of finding.quickFixes) {
+        if (
+          fix.kind === 'adjust_min_duration' ||
+          fix.kind === 'round_duration'
+        ) {
+          if (
+            durationFix === null ||
+            fix.targetSeconds > durationFix.targetSeconds
+          ) {
+            durationFix = {
+              targetSeconds: fix.targetSeconds,
+              newEndDate: fix.newEndDate,
+            }
+          }
+
+          continue
+        }
+
+        if (fix.kind === 'sanitize_comment') {
+          nextComment = fix.sanitizedComment.slice(0, 255)
+          sanitizedInPass = true
+          continue
+        }
+
+        if (fix.kind === 'prefix_task_reference') {
+          prefixFixComment = fix.updatedComment.slice(0, 255)
+          needsPrefixAfterSanitize = true
+        }
+      }
+    }
+
+    if (durationFix !== null) {
+      const adjustedEnd = resolveAdjustedEndTime(
+        date,
+        row.startTime,
+        durationFix.targetSeconds,
+        durationFix.newEndDate,
+      )
+
+      if (adjustedEnd !== null) {
+        nextEndTime = adjustedEnd
+      }
+    }
+
+    if (needsPrefixAfterSanitize) {
+      if (!sanitizedInPass && prefixFixComment !== null) {
+        nextComment = prefixFixComment
+      }
+
+      if (sanitizedInPass) {
+        const baseInput = entryInputsById.get(row.id)
+
+        if (baseInput !== undefined) {
+          const prefixed = buildPrefixedTaskReferenceComment({
+            ...baseInput,
+            comments: nextComment,
+          })
+
+          if (prefixed !== null) {
+            nextComment = prefixed.slice(0, 255)
+          }
+        }
+      }
+    }
+
+    if (nextEndTime === row.endTime && nextComment === row.comment) {
+      return row
+    }
+
+    return {
+      ...row,
+      endTime: nextEndTime,
+      comment: nextComment,
+    }
+  })
+}
+
+export function resolveRebuildRowOverridesById(
+  rows: readonly EditableRebuildRow[],
+  overridesByEntryId: Readonly<Record<string, QualityGateOverrideReceipt>>,
+): Record<string, QualityGateOverrideReceipt> {
+  const mapped: Record<string, QualityGateOverrideReceipt> = {}
+
+  for (const row of rows) {
+    let receipt: QualityGateOverrideReceipt | undefined
+
+    if (row.targetEntryId !== undefined) {
+      receipt = overridesByEntryId[row.targetEntryId]
+    }
+
+    if (receipt === undefined) {
+      receipt = overridesByEntryId[row.id]
+    }
+
+    if (receipt !== undefined) {
+      mapped[row.id] = receipt
+    }
+  }
+
+  return mapped
+}
+
+function buildQualityGateSummaryLabel(
+  evaluation: QualityGateDayEvaluation,
+): string {
+  const parts: string[] = []
+
+  if (evaluation.totalBlocked > 0) {
+    parts.push(
+      `${evaluation.totalBlocked} ${evaluation.totalBlocked === 1 ? 'bloqueio' : 'bloqueios'}`,
+    )
+  }
+
+  if (evaluation.totalWarnings > 0) {
+    parts.push(
+      `${evaluation.totalWarnings} ${evaluation.totalWarnings === 1 ? 'alerta' : 'alertas'}`,
+    )
+  }
+
+  return `Quality Gate: ${parts.join(' · ')}`
+}
+
+function RowQualityGatePopover({
+  rowIndex,
+  evaluation,
+  disabled,
+  onApplyQuickFix,
+  onFocusComment,
+  onFocusTask,
+}: {
+  readonly rowIndex: number
+  readonly evaluation: QualityGateEntryEvaluation
+  readonly disabled: boolean
+  readonly onApplyQuickFix: (fix: QualityGateQuickFix) => void
+  readonly onFocusComment: () => void
+  readonly onFocusTask: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const pendingFocusTargetRef = useRef<'comment' | 'task' | null>(null)
+  const isBlocked = evaluation.status === 'blocked'
+  const activeFindings = evaluation.findings.filter(
+    (finding) => !finding.overridden,
+  )
+  const findingsCount = activeFindings.length
+  const findingsWord = findingsCount === 1 ? 'achado' : 'achados'
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-testid={`row-quality-gate-trigger-${evaluation.entryId}`}
+          aria-label={`Quality Gate da linha ${rowIndex + 1} (${findingsCount} ${findingsWord})`}
+          title={
+            isBlocked
+              ? 'Bloqueio do Quality Gate — clique para ver detalhes e corrigir'
+              : 'Alerta do Quality Gate — clique para ver detalhes e corrigir'
+          }
+          className={cn(
+            'inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium tabular-nums transition-colors',
+            isBlocked
+              ? 'border-destructive/50 bg-destructive/10 text-destructive hover:bg-destructive/15'
+              : 'border-border bg-muted/70 text-foreground hover:bg-accent hover:text-accent-foreground',
+          )}
+        >
+          {isBlocked ? (
+            <ShieldAlert className="size-3 shrink-0" />
+          ) : (
+            <AlertTriangle className="text-primary size-3 shrink-0" />
+          )}
+          <span>{findingsCount}</span>
+        </button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        align="end"
+        className="w-80 p-3"
+        onCloseAutoFocus={(event) => {
+          const target = pendingFocusTargetRef.current
+
+          if (target === null) {
+            return
+          }
+
+          event.preventDefault()
+          pendingFocusTargetRef.current = null
+
+          if (target === 'comment') {
+            onFocusComment()
+            return
+          }
+
+          onFocusTask()
+        }}
+      >
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-foreground text-xs font-semibold">
+              Quality Gate
+            </span>
+            <Badge
+              variant={isBlocked ? 'destructive' : 'secondary'}
+              className="px-1.5 py-0 text-[10px]"
+            >
+              {isBlocked ? 'Bloqueio' : 'Alerta'}
+            </Badge>
+          </div>
+
+          <div className="flex max-h-72 flex-col gap-2 overflow-y-auto overscroll-contain">
+            {activeFindings.map((finding) => (
+              <div
+                key={`${finding.ruleId}-${finding.title}`}
+                className="border-border/70 bg-muted/20 flex flex-col gap-1.5 rounded-md border p-2.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <Badge
+                    variant={
+                      finding.severity === 'error' ? 'destructive' : 'secondary'
+                    }
+                    className="px-1.5 py-0 text-[10px]"
+                  >
+                    {finding.severity === 'error' ? 'Bloqueio' : 'Alerta'}
+                  </Badge>
+                  <span className="text-foreground text-xs font-medium">
+                    {finding.title}
+                  </span>
+                </div>
+
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  {finding.message}
+                </p>
+
+                {finding.quickFixes.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {finding.quickFixes.map((fix) => (
+                      <Button
+                        key={`${finding.ruleId}-${fix.kind}-${fix.label}`}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={disabled}
+                        className="h-6 gap-1 px-2 text-[11px]"
+                        onClick={() => {
+                          if (
+                            fix.kind === 'focus_comment' &&
+                            fix.suggestedComment === null
+                          ) {
+                            pendingFocusTargetRef.current = 'comment'
+                            setOpen(false)
+                            return
+                          }
+
+                          if (fix.kind === 'change_task') {
+                            pendingFocusTargetRef.current = 'task'
+                            setOpen(false)
+                            return
+                          }
+
+                          onApplyQuickFix(fix)
+                          setOpen(false)
+                        }}
+                      >
+                        <Wand2 className="size-3" />
+                        {fix.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export function DayRebuildEditableTable({
   date,
   rows,
@@ -385,6 +958,9 @@ export function DayRebuildEditableTable({
   readonly extraTasks?: readonly SyncTaskRxDBDTO[]
 }) {
   const db = useSyncStore((state) => state.db)
+  const { resolveBlueprintForConnection, overridesByEntryId } = useQualityGate()
+  const commentInputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
+  const taskTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
 
   const { data: syncedTasks = [] } = useQuery({
     queryKey: ['day-rebuild-synced-tasks', db ? db.name : 'none'],
@@ -435,6 +1011,64 @@ export function DayRebuildEditableTable({
     () => validateAndBuildRebuildDrafts(date, rows),
     [date, rows],
   )
+
+  const qualityGateInputs = useMemo(
+    () =>
+      buildRebuildQualityGateEntryInputs(date, rows, activitiesByConnection),
+    [activitiesByConnection, date, rows],
+  )
+
+  const qualityGateInputsById = useMemo(() => {
+    const map = new Map<string, QualityGateEntryInput>()
+
+    for (const input of qualityGateInputs) {
+      map.set(input.id, input)
+    }
+
+    return map
+  }, [qualityGateInputs])
+
+  const rowOverridesById = useMemo(
+    () => resolveRebuildRowOverridesById(rows, overridesByEntryId),
+    [overridesByEntryId, rows],
+  )
+
+  const dayQualityGateEval = useMemo(
+    () =>
+      evaluateDayQualityGate(
+        date,
+        qualityGateInputs,
+        resolveBlueprintForConnection,
+        rowOverridesById,
+      ),
+    [date, qualityGateInputs, resolveBlueprintForConnection, rowOverridesById],
+  )
+
+  const handleApplyRowQuickFix = useCallback(
+    (rowId: string, fix: QualityGateQuickFix) => {
+      onChangeRows(applyQualityGateQuickFixToRows(date, rows, rowId, fix))
+    },
+    [date, onChangeRows, rows],
+  )
+
+  const handleFocusRowComment = useCallback((rowId: string) => {
+    commentInputRefs.current.get(rowId)?.focus()
+  }, [])
+
+  const handleFocusRowTask = useCallback((rowId: string) => {
+    taskTriggerRefs.current.get(rowId)?.focus()
+  }, [])
+
+  const handleApplyAllAutoFixable = useCallback(() => {
+    onChangeRows(
+      applyAllAutoFixableQualityGateFixes(
+        date,
+        rows,
+        dayQualityGateEval,
+        qualityGateInputsById,
+      ),
+    )
+  }, [date, dayQualityGateEval, onChangeRows, qualityGateInputsById, rows])
 
   const selectedCount = rows.filter((row) => row.selected !== false).length
   const allSelected = rows.length > 0 && selectedCount === rows.length
@@ -606,6 +1240,8 @@ export function DayRebuildEditableTable({
   }
 
   const hasInvalidTimes = validation.invalidTimeRowIds.size > 0
+  const hasQualityGateIssues =
+    dayQualityGateEval.totalBlocked > 0 || dayQualityGateEval.totalWarnings > 0
   const hasPunchGoal =
     punchGoalSeconds !== null &&
     punchGoalSeconds !== undefined &&
@@ -651,20 +1287,70 @@ export function DayRebuildEditableTable({
               )
             </span>
           )}
+          {hasQualityGateIssues && (
+            <Badge
+              variant={
+                dayQualityGateEval.totalBlocked > 0 ? 'outline' : 'secondary'
+              }
+              data-testid="quality-gate-summary-badge"
+              className={cn(
+                'gap-1 px-2 py-0.5 text-[11px] font-medium tabular-nums',
+                dayQualityGateEval.totalBlocked > 0 &&
+                  'border-destructive/50 bg-destructive/10 text-destructive',
+              )}
+            >
+              {dayQualityGateEval.totalBlocked > 0 ? (
+                <ShieldAlert className="size-3" />
+              ) : (
+                <AlertTriangle className="text-primary size-3" />
+              )}
+              {buildQualityGateSummaryLabel(dayQualityGateEval)}
+            </Badge>
+          )}
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-7 gap-1 px-2.5 text-xs"
-          disabled={availableTasks.length === 0}
-          onClick={handleAddRow}
-        >
-          <Plus className="size-3.5" />
-          Adicionar linha
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {dayQualityGateEval.totalAutoFixable > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 px-2.5 text-xs"
+              onClick={handleApplyAllAutoFixable}
+            >
+              <Wand2 className="size-3.5" />
+              Corrigir auto-fixáveis
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2.5 text-xs"
+            disabled={availableTasks.length === 0}
+            onClick={handleAddRow}
+          >
+            <Plus className="size-3.5" />
+            Adicionar linha
+          </Button>
+        </div>
       </div>
+
+      {dayQualityGateEval.totalBlocked > 0 && (
+        <div
+          role="status"
+          data-testid="quality-gate-blocked-notice"
+          className="border-destructive/40 bg-destructive/10 text-destructive flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
+        >
+          <ShieldAlert className="size-3.5 shrink-0" />
+          <span>
+            {dayQualityGateEval.totalBlocked === 1
+              ? '1 entrada de tempo possui bloqueio no Quality Gate. Você ainda pode aplicar localmente, mas ela ficará retida no Push Gate até ser corrigida ou justificada.'
+              : `${dayQualityGateEval.totalBlocked} entradas de tempo possuem bloqueios no Quality Gate. Você ainda pode aplicar localmente, mas elas ficarão retidas no Push Gate até serem corrigidas ou justificadas.`}
+          </span>
+        </div>
+      )}
 
       {hasInvalidTimes && (
         <div
@@ -735,6 +1421,13 @@ export function DayRebuildEditableTable({
                 const durationHours =
                   durationSeconds !== null ? durationSeconds / 3600 : 0
                 const isInvalidRow = validation.invalidTimeRowIds.has(row.id)
+                const rowQualityEval = dayQualityGateEval.entriesById[row.id]
+                const hasRowQualityFindings =
+                  rowQualityEval !== undefined &&
+                  rowQualityEval.findings.some((finding) => !finding.overridden)
+                const isRowQualityBlocked =
+                  rowQualityEval !== undefined &&
+                  rowQualityEval.status === 'blocked'
 
                 let originLabel = 'Nova'
                 let originVariant: 'default' | 'secondary' | 'outline' =
@@ -775,7 +1468,8 @@ export function DayRebuildEditableTable({
                     className={cn(
                       'hover:bg-muted/25 transition-colors',
                       !isSelected && 'opacity-50',
-                      isInvalidRow && 'bg-destructive/5',
+                      (isInvalidRow || isRowQualityBlocked) &&
+                        'bg-destructive/5',
                     )}
                   >
                     <td className="px-2.5 py-2 text-center align-middle">
@@ -811,6 +1505,14 @@ export function DayRebuildEditableTable({
                         }
                         trigger={
                           <Button
+                            ref={(element) => {
+                              if (element !== null) {
+                                taskTriggerRefs.current.set(row.id, element)
+                                return
+                              }
+
+                              taskTriggerRefs.current.delete(row.id)
+                            }}
                             type="button"
                             variant="outline"
                             size="sm"
@@ -877,6 +1579,14 @@ export function DayRebuildEditableTable({
                     <td className="px-2 py-2 align-middle">
                       <div className="flex items-center gap-1.5">
                         <Input
+                          ref={(element) => {
+                            if (element !== null) {
+                              commentInputRefs.current.set(row.id, element)
+                              return
+                            }
+
+                            commentInputRefs.current.delete(row.id)
+                          }}
                           value={row.comment}
                           maxLength={255}
                           disabled={isLockedRunning}
@@ -887,6 +1597,21 @@ export function DayRebuildEditableTable({
                           }
                           className="h-7 min-w-[170px] px-2 text-xs"
                         />
+                        {hasRowQualityFindings &&
+                          rowQualityEval !== undefined && (
+                            <RowQualityGatePopover
+                              rowIndex={index}
+                              evaluation={rowQualityEval}
+                              disabled={isLockedRunning}
+                              onApplyQuickFix={(fix) =>
+                                handleApplyRowQuickFix(row.id, fix)
+                              }
+                              onFocusComment={() =>
+                                handleFocusRowComment(row.id)
+                              }
+                              onFocusTask={() => handleFocusRowTask(row.id)}
+                            />
+                          )}
                         {row.reason && (
                           <Tooltip>
                             <TooltipTrigger asChild>

@@ -1,6 +1,8 @@
+import { Shield, ShieldCheck } from 'lucide-react'
 import { DateRange } from 'react-day-picker'
 
 import { DatePickerWithRange } from '@/components'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
@@ -16,6 +18,8 @@ interface TimeEntriesHeaderProps {
   syncErrorMessage?: string | null
   isGrouped?: boolean
   onToggleGrouped?: (grouped: boolean) => void
+  hasActiveQualityGate?: boolean
+  onOpenQualityGateSettings?: () => void
   compact?: boolean
 }
 
@@ -29,6 +33,8 @@ export function TimeEntriesHeader({
   syncErrorMessage = null,
   isGrouped = true,
   onToggleGrouped,
+  hasActiveQualityGate = false,
+  onOpenQualityGateSettings,
   compact = false,
 }: TimeEntriesHeaderProps) {
   return (
@@ -38,6 +44,34 @@ export function TimeEntriesHeader({
         compact && 'mb-1 gap-1.5',
       )}
     >
+      {!compact && onOpenQualityGateSettings && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-testid="time-entries-quality-gate-btn"
+          onClick={onOpenQualityGateSettings}
+          title={
+            hasActiveQualityGate
+              ? 'Quality Gate ativo — configurar regras'
+              : 'Configurar regras do Quality Gate'
+          }
+          className="border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 px-2.5 text-xs font-medium shadow-2xs"
+        >
+          {hasActiveQualityGate ? (
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <Shield className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span>Quality Gate</span>
+          {hasActiveQualityGate && (
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-emerald-500"
+              aria-hidden="true"
+            />
+          )}
+        </Button>
+      )}
       {onToggleGrouped && (
         <div
           className={cn(

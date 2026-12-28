@@ -13,6 +13,8 @@ import { kanbanTaskColumnsSchema } from '@/local-db/schemas/kanban-task-columns-
 import { metadataSyncSchema } from '@/local-db/schemas/metadata-sync-schema'
 import { punchBalancesSchema } from '@/local-db/schemas/punch-balances-schema'
 import { punchDaysSchema } from '@/local-db/schemas/punch-days-schema'
+import { qualityGateOverridesSchema } from '@/local-db/schemas/quality-gate-overrides-schema'
+import { qualityGatePoliciesSchema } from '@/local-db/schemas/quality-gate-policies-schema'
 import { tasksSyncSchema } from '@/local-db/schemas/tasks-sync-schema'
 import { timeEntriesSyncSchema } from '@/local-db/schemas/time-entries-sync-schema'
 
@@ -288,6 +290,12 @@ export const getOrCreateDatabase = async (
         },
         codeReviewSpaces: {
           schema: codeReviewSpacesSchema,
+        },
+        qualityGatePolicies: {
+          schema: qualityGatePoliciesSchema,
+        },
+        qualityGateOverrides: {
+          schema: qualityGateOverridesSchema,
         },
       })
       console.log('[SYNC][db] addCollections OK', { name: dbName })

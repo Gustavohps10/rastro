@@ -1,7 +1,17 @@
+import type { QualityGateDayEvaluation } from '@rastrokit/application'
 import { ColumnDef, ExpandedState } from '@tanstack/react-table'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { ChevronDown, Clock, Plus, Settings2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  ChevronDown,
+  Clock,
+  Plus,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  Wand2,
+} from 'lucide-react'
 import * as React from 'react'
 import { useMemo, useState } from 'react'
 
@@ -90,7 +100,187 @@ interface TimeEntriesDayCardProps {
   onRowClick?: (row: SuggestionRow) => void
   onRowDoubleClick?: (row: SuggestionRow) => void
   focusedRowId?: string | null
+  qualityGateDayEvaluation?: QualityGateDayEvaluation
+  onAutoFixDayQualityGate?: (dayKey: string) => Promise<void> | void
   compact?: boolean
+}
+
+interface DayQualityGatePillProps {
+  readonly dayKey: string
+  readonly evaluation: QualityGateDayEvaluation
+  readonly onAutoFix?: (dayKey: string) => Promise<void> | void
+}
+
+function DayQualityGatePill({
+  dayKey,
+  evaluation,
+  onAutoFix,
+}: DayQualityGatePillProps) {
+  const [open, setOpen] = useState(false)
+  const [isAutoFixing, setIsAutoFixing] = useState(false)
+
+  const topFindingTitles = useMemo(() => {
+    const titles: string[] = []
+    const seen = new Set<string>()
+
+    for (const entryEval of Object.values(evaluation.entriesById)) {
+      for (const finding of entryEval.findings) {
+        if (finding.overridden || seen.has(finding.title)) continue
+        seen.add(finding.title)
+        titles.push(finding.title)
+
+        if (titles.length >= 4) {
+          return titles
+        }
+      }
+    }
+
+    return titles
+  }, [evaluation.entriesById])
+
+  const hasBlocked = evaluation.totalBlocked > 0
+  const hasWarnings = evaluation.totalWarnings > 0
+
+  if (!hasBlocked && !hasWarnings) {
+    return null
+  }
+
+  const blockedLabel = `${evaluation.totalBlocked} ${
+    evaluation.totalBlocked === 1 ? 'bloqueio' : 'bloqueios'
+  }`
+  const warningLabel = `${evaluation.totalWarnings} ${
+    evaluation.totalWarnings === 1 ? 'aviso' : 'avisos'
+  }`
+
+  const pillLabel =
+    hasBlocked && hasWarnings
+      ? `${blockedLabel} · ${warningLabel}`
+      : hasBlocked
+        ? blockedLabel
+        : warningLabel
+
+  const handleAutoFixClick = async () => {
+    if (!onAutoFix || isAutoFixing) return
+
+    setIsAutoFixing(true)
+
+    try {
+      await onAutoFix(dayKey)
+      setOpen(false)
+    } finally {
+      setIsAutoFixing(false)
+    }
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-testid={`day-quality-gate-pill-${dayKey}`}
+          className={cn(
+            'h-6 gap-1 rounded-md px-2 text-[11px] font-semibold shadow-2xs transition-colors',
+            hasBlocked
+              ? 'border-destructive/50 bg-destructive/10 text-destructive hover:bg-destructive/15'
+              : 'border-amber-500/50 bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400',
+          )}
+        >
+          {hasBlocked ? (
+            <ShieldAlert className="h-3 w-3 shrink-0" />
+          ) : (
+            <AlertTriangle className="h-3 w-3 shrink-0" />
+          )}
+          <span>{pillLabel}</span>
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent
+        side="bottom"
+        align="end"
+        sideOffset={6}
+        className="border-border bg-popover text-popover-foreground w-72 overflow-hidden rounded-lg p-0 shadow-md"
+      >
+        <div className="border-border flex items-center justify-between border-b px-3 py-2">
+          <span className="text-foreground text-xs font-semibold">
+            Quality Gate do dia
+          </span>
+          <span className="text-muted-foreground font-mono text-[10px] tabular-nums">
+            {dayKey}
+          </span>
+        </div>
+
+        <div className="space-y-2 px-3 py-2.5 text-xs">
+          <div className="space-y-1">
+            {hasBlocked && (
+              <div className="text-destructive flex items-center gap-1.5 font-medium">
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                <span>{blockedLabel} impedindo envio</span>
+              </div>
+            )}
+
+            {hasWarnings && (
+              <div className="flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{warningLabel} para revisão</span>
+              </div>
+            )}
+
+            {evaluation.totalOverridden > 0 && (
+              <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {evaluation.totalOverridden}{' '}
+                  {evaluation.totalOverridden === 1
+                    ? 'entrada justificada'
+                    : 'entradas justificadas'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {topFindingTitles.length > 0 && (
+            <div className="border-border space-y-1 border-t pt-2">
+              <p className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                Regras acionadas
+              </p>
+              <ul className="text-muted-foreground space-y-0.5 text-[11px]">
+                {topFindingTitles.map((title) => (
+                  <li key={title} className="truncate">
+                    • {title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {evaluation.totalAutoFixable > 0 && onAutoFix !== undefined && (
+          <div className="border-border bg-muted/20 border-t px-3 py-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid={`day-quality-gate-autofix-btn-${dayKey}`}
+              disabled={isAutoFixing}
+              onClick={() => {
+                void handleAutoFixClick()
+              }}
+              className="border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground h-7 w-full justify-center gap-1.5 text-xs font-medium"
+            >
+              <Wand2 className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isAutoFixing
+                  ? 'Corrigindo...'
+                  : `Corrigir auto-fixáveis (${evaluation.totalAutoFixable})`}
+              </span>
+            </Button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 function getResultStatusDotClass(mode: string | undefined): string | null {
@@ -323,6 +513,8 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
   onRowClick,
   onRowDoubleClick,
   focusedRowId,
+  qualityGateDayEvaluation,
+  onAutoFixDayQualityGate,
   compact = false,
 }: TimeEntriesDayCardProps) {
   const dayKey = useMemo(() => getLocalDayKey(day), [day])
@@ -481,6 +673,16 @@ export const TimeEntriesDayCard = React.memo(function TimeEntriesDayCard({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {!compact &&
+            qualityGateDayEvaluation !== undefined &&
+            (qualityGateDayEvaluation.totalBlocked > 0 ||
+              qualityGateDayEvaluation.totalWarnings > 0) && (
+              <DayQualityGatePill
+                dayKey={dayKey}
+                evaluation={qualityGateDayEvaluation}
+                onAutoFix={onAutoFixDayQualityGate}
+              />
+            )}
           <Badge
             variant={totalDaySeconds > 0 ? 'secondary' : 'outline'}
             className={cn(

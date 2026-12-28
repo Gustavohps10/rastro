@@ -1,3 +1,9 @@
+import {
+  QUALITY_GATE_BLOCKED_ERROR_KEY,
+  type QualityGateEntryEvaluation,
+  type QualityGateOverrideReceipt,
+  type QualityGateQuickFix,
+} from '@rastrokit/application'
 import type { ConfiguredFieldMapping } from '@rastrokit/sdk'
 import { ColumnDef, Row as TanStackRow } from '@tanstack/react-table'
 import { format, isValid, parseISO } from 'date-fns'
@@ -8,6 +14,7 @@ import {
   MessageSquareDiff,
   Pause,
   Plus,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react'
 import React from 'react'
@@ -46,6 +53,7 @@ import {
   SuggestionRow,
 } from '@/pages/time-entries/lib/time-entries-utils'
 
+import { QualityGateFindingPopover } from './quality-gate-finding-popover'
 import { SyncStatusCell } from './sync-status-cell'
 import {
   useTimeEntriesColumnsActions,
@@ -93,6 +101,14 @@ export interface CreateColumnsOptions {
   onOpenConflict?: (row: SuggestionRow) => void
   onConfirmRetryAmbiguousCreation?: (rowId: string) => Promise<void> | void
   onRetrySync?: (rowId: string) => Promise<void> | void
+  qualityGateByEntryId?: Readonly<Record<string, QualityGateEntryEvaluation>>
+  onApplyQualityGateQuickFix?: (
+    row: SuggestionRow,
+    fix: QualityGateQuickFix,
+  ) => Promise<void> | void
+  onApproveQualityGateOverride?: (
+    receipt: QualityGateOverrideReceipt,
+  ) => Promise<void> | void
   autoOpenTaskRowId?: string | null
   onConsumeAutoOpenTaskRow?: (rowId: string) => void
   onFocusRow?: (rowId: string) => void
@@ -455,7 +471,8 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
 
   const isSuggestionRow =
     Boolean(original.isSuggestion) || original.timeStatus === 'suggestion'
@@ -1012,8 +1029,21 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 }
 
 function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
+  const original = row.original
+  const rowKey = getRowKey(original)
+  const isGroupMaster =
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
   const compact = useTimeEntriesColumnsSelector((options) =>
     Boolean(options.compact),
+  )
+  const isRowEditing = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
+  )
+  const qualityGateEvaluation = useTimeEntriesColumnsSelector((options) =>
+    options.qualityGateByEntryId
+      ? options.qualityGateByEntryId[original.id]
+      : undefined,
   )
   const {
     onResolveConflict,
@@ -1021,10 +1051,6 @@ function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     onConfirmRetryAmbiguousCreation,
     onRetrySync,
   } = useTimeEntriesColumnsActions()
-
-  const original = row.original
-  const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
 
   return (
     <SyncStatusCell
@@ -1034,8 +1060,114 @@ function SyncStatusTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       onOpenConflict={onOpenConflict}
       onConfirmRetryAmbiguousCreation={onConfirmRetryAmbiguousCreation}
       onRetrySync={onRetrySync}
+      qualityGateEvaluation={qualityGateEvaluation}
+      isEditing={isRowEditing}
       compact={compact}
     />
+  )
+}
+
+function QualityGateTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
+  const original = row.original
+  const isGroupMaster =
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
+  const compact = useTimeEntriesColumnsSelector((options) =>
+    Boolean(options.compact),
+  )
+  const qualityGateEvaluation = useTimeEntriesColumnsSelector((options) =>
+    options.qualityGateByEntryId
+      ? options.qualityGateByEntryId[original.id]
+      : undefined,
+  )
+  const {
+    onRetrySync,
+    onApplyQualityGateQuickFix,
+    onApproveQualityGateOverride,
+  } = useTimeEntriesColumnsActions()
+
+  const handleApplyQuickFix = React.useCallback(
+    async (entryId: string, fix: QualityGateQuickFix) => {
+      if (!onApplyQualityGateQuickFix) return
+      if (entryId !== original.id) return
+      await onApplyQualityGateQuickFix(original, fix)
+    },
+    [onApplyQualityGateQuickFix, original],
+  )
+
+  if (isGroupMaster) {
+    return (
+      <div className="text-muted-foreground/40 flex justify-center font-mono text-xs select-none">
+        —
+      </div>
+    )
+  }
+
+  const isQualityGateSyncError =
+    original.syncStatus === 'error' &&
+    original.syncFailure?.messageKey === QUALITY_GATE_BLOCKED_ERROR_KEY
+  const hasFindings =
+    qualityGateEvaluation !== undefined &&
+    qualityGateEvaluation.findings.length > 0
+  const isBlocked =
+    isQualityGateSyncError ||
+    (qualityGateEvaluation !== undefined && qualityGateEvaluation.isPushBlocked)
+
+  if (isBlocked || hasFindings) {
+    return (
+      <div
+        data-testid={
+          isBlocked ? 'quality-gate-cell-blocked' : 'quality-gate-cell-findings'
+        }
+        className="flex items-center justify-center"
+      >
+        <QualityGateFindingPopover
+          evaluation={qualityGateEvaluation}
+          entryId={original.id}
+          fallbackBlockedMessage={
+            isQualityGateSyncError && original.syncError
+              ? original.syncError
+              : undefined
+          }
+          compact={compact}
+          onApplyQuickFix={
+            onApplyQualityGateQuickFix ? handleApplyQuickFix : undefined
+          }
+          onApproveOverride={onApproveQualityGateOverride}
+          onRetrySync={isQualityGateSyncError ? onRetrySync : undefined}
+        />
+      </div>
+    )
+  }
+
+  if (
+    qualityGateEvaluation !== undefined &&
+    qualityGateEvaluation.status === 'pass'
+  ) {
+    return (
+      <div
+        data-testid="quality-gate-cell-pass"
+        className="flex items-center justify-center"
+      >
+        <LazyTooltip
+          side="top"
+          contentClassName="text-xs"
+          content={
+            <p className="text-[11px] font-medium">Aprovado no Quality Gate</p>
+          }
+        >
+          <span className="flex cursor-help items-center justify-center text-emerald-600/75 dark:text-emerald-400/75">
+            <ShieldCheck className={compact ? 'size-3' : 'size-3.5'} />
+          </span>
+        </LazyTooltip>
+      </div>
+    )
+  }
+
+  return (
+    <div className="text-muted-foreground/30 flex justify-center font-mono text-xs select-none">
+      —
+    </div>
   )
 }
 
@@ -1043,7 +1175,8 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
 
   const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
     Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
@@ -1532,7 +1665,8 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
 
   const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
     Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
@@ -1606,7 +1740,8 @@ function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
 
   const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
     Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
@@ -1721,7 +1856,8 @@ function ActionsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const original = row.original
   const rowKey = getRowKey(original)
   const isGroupMaster =
-    (original.subRows?.length ?? 0) > 1 && !row.getParentRow()
+    Boolean(original.subRows && original.subRows.length > 1) &&
+    !row.getParentRow()
 
   const isRowEditingFlag = useTimeEntriesColumnsSelector((options) =>
     Boolean(options.editingRows[rowKey] || options.editingRows[original.id]),
@@ -1851,10 +1987,25 @@ export function createTimeEntriesColumns(
           Sync
         </div>
       ),
-      size: compact ? 84 : 100,
-      minSize: compact ? 76 : 90,
-      maxSize: compact ? 95 : 120,
+      size: compact ? 88 : 112,
+      minSize: compact ? 80 : 96,
+      maxSize: compact ? 105 : 132,
       cell: SyncStatusTableCell,
+    },
+    {
+      id: 'qualityGate',
+      header: () => (
+        <div
+          className="text-center text-[10px] font-bold uppercase opacity-70"
+          title="Quality Gate"
+        >
+          QG
+        </div>
+      ),
+      size: compact ? 48 : 62,
+      minSize: compact ? 44 : 56,
+      maxSize: compact ? 60 : 74,
+      cell: QualityGateTableCell,
     },
     {
       id: 'activity',

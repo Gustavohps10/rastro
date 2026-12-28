@@ -1,8 +1,13 @@
 'use client'
 
+import {
+  QUALITY_GATE_BLOCKED_ERROR_KEY,
+  type QualityGateEntryEvaluation,
+} from '@rastrokit/application'
 import { format, parseISO } from 'date-fns'
 import {
   AlertTriangle,
+  Clock,
   CloudAlert,
   CloudOff,
   Lightbulb,
@@ -46,6 +51,8 @@ export interface SyncStatusCellProps {
   onOpenConflict?: (row: SuggestionRow) => void
   onConfirmRetryAmbiguousCreation?: (rowId: string) => Promise<void> | void
   onRetrySync?: (rowId: string) => Promise<void> | void
+  qualityGateEvaluation?: QualityGateEntryEvaluation
+  isEditing?: boolean
   compact?: boolean
 }
 
@@ -66,6 +73,8 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
   onOpenConflict,
   onConfirmRetryAmbiguousCreation,
   onRetrySync,
+  qualityGateEvaluation,
+  isEditing = false,
   compact = false,
 }: SyncStatusCellProps) {
   const [isAmbiguousRetryOpen, setIsAmbiguousRetryOpen] = React.useState(false)
@@ -76,6 +85,10 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
   const openConflictModal = useConflictModalStore(
     (state) => state.openConflictModal,
   )
+
+  const isQualityGateSyncError =
+    original.syncStatus === 'error' &&
+    original.syncFailure?.messageKey === QUALITY_GATE_BLOCKED_ERROR_KEY
 
   if (isGroupMaster) {
     return (
@@ -122,8 +135,8 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
                   Atividade Não Selecionada
                 </p>
                 <p className="text-muted-foreground text-[10px]">
-                  Selecione uma atividade para que o entrada de tempo possa ser
-                  enviado ao servidor ao finalizar.
+                  Selecione uma atividade para que a entrada de tempo possa ser
+                  enviada ao servidor ao finalizar.
                 </p>
               </>
             }
@@ -275,9 +288,44 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
     )
   }
 
+  const showQualityGateRetention =
+    isQualityGateSyncError &&
+    (isEditing ||
+      qualityGateEvaluation === undefined ||
+      qualityGateEvaluation.isPushBlocked)
+
+  if (showQualityGateRetention) {
+    return (
+      <div
+        data-testid="sync-status-quality-gate-blocked"
+        className="flex items-center justify-center"
+      >
+        <LazyTooltip
+          side="top"
+          contentClassName="text-xs"
+          content={
+            <>
+              <p className="text-destructive text-[11px] font-semibold">
+                Envio Retido pelo Quality Gate
+              </p>
+              <p className="text-muted-foreground text-[10px]">
+                Resolva ou justifique na coluna QG para sincronizar com o
+                servidor.
+              </p>
+            </>
+          }
+        >
+          <span className="text-muted-foreground flex cursor-help items-center gap-1 transition-colors">
+            <Clock className="h-3.5 w-3.5" />
+          </span>
+        </LazyTooltip>
+      </div>
+    )
+  }
+
   if (hasTaskAndConn && isMissingActivity) {
     return (
-      <div className="flex justify-center">
+      <div className="flex items-center justify-center gap-1">
         <LazyTooltip
           side="top"
           contentClassName="text-xs"
@@ -309,7 +357,7 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
 
   if (isLocalOnly) {
     return (
-      <div className="flex justify-center">
+      <div className="flex items-center justify-center gap-1">
         <LazyTooltip
           side="top"
           contentClassName="text-xs"

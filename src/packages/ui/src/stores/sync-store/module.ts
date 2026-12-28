@@ -11,7 +11,10 @@ import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schem
 
 import { MetadataReplication } from './replication-strategies/MetadataReplication'
 import { TasksReplication } from './replication-strategies/TasksReplication'
-import { TimeEntriesReplication } from './replication-strategies/TimeEntriesReplication'
+import {
+  TimeEntriesReplication,
+  type TimeEntryPushQualityGate,
+} from './replication-strategies/TimeEntriesReplication'
 import {
   IReplicationStrategy,
   ReplicationBridge,
@@ -403,6 +406,7 @@ export interface CollectionConfigTimeEntries {
     connectionInstanceId: string,
     dataSourceId: string,
     collection?: RxCollection<SyncTimeEntryRxDBDTO>,
+    pushQualityGate?: TimeEntryPushQualityGate,
   ) => IReplicationStrategy<SyncTimeEntryRxDBDTO, ReplicationCheckpoint>
   interval: number
   batch: number
@@ -431,8 +435,22 @@ export const COLLECTION_CONFIGS: CollectionConfig[] = [
   {
     name: 'timeEntries',
     hasPush: true,
-    strategyFactory: (client, workspaceId, connId, dsId, collection) =>
-      new TimeEntriesReplication(client, workspaceId, connId, dsId, collection),
+    strategyFactory: (
+      client,
+      workspaceId,
+      connId,
+      dsId,
+      collection,
+      pushQualityGate,
+    ) =>
+      new TimeEntriesReplication(
+        client,
+        workspaceId,
+        connId,
+        dsId,
+        collection,
+        pushQualityGate,
+      ),
     interval: 60 * 20, // 20 minutos
     batch: 200,
   },

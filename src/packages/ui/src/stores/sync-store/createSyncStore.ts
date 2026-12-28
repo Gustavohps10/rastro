@@ -2,6 +2,10 @@ import { RXDB_VERSION, RxError } from 'rxdb'
 import { createStore, type StoreApi } from 'zustand'
 
 import { ConnectionInstanceId } from '@/contexts/DataSourceConnectionsContext'
+import {
+  buildConnectionQualityGateDocId,
+  evaluatePushEntryWithQualityGate,
+} from '@/lib/quality-gate-storage'
 
 import {
   COLLECTION_CONFIGS,
@@ -108,6 +112,7 @@ export const createSyncStore = (
       connectionInstanceId,
       dataSourceId,
       db.timeEntries,
+      (entry) => evaluatePushEntryWithQualityGate(db, entry),
     )
     return new ReplicationModule(db.timeEntries, strategy, {
       identifier: `rep_timeEntries_${workspaceId}_${connectionInstanceId}`,
@@ -285,7 +290,25 @@ export const createSyncStore = (
         const entries = await db.timeEntries
           .find({ selector: { connectionInstanceId } })
           .exec()
+        const entryIds = entries.map((entry) => entry.id)
         await Promise.all(entries.map((doc) => doc.remove()))
+
+        if (db.qualityGateOverrides && entryIds.length > 0) {
+          const overrideDocs = await db.qualityGateOverrides
+            .find({ selector: { entryId: { $in: entryIds } } })
+            .exec()
+          await Promise.all(overrideDocs.map((doc) => doc.remove()))
+        }
+      }
+
+      if (db.qualityGatePolicies) {
+        const policyDoc = await db.qualityGatePolicies
+          .findOne(buildConnectionQualityGateDocId(connectionInstanceId))
+          .exec()
+
+        if (policyDoc !== null) {
+          await policyDoc.remove()
+        }
       }
 
       if (db.metadata) {

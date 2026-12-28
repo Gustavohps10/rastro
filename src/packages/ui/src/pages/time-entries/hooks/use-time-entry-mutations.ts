@@ -27,6 +27,27 @@ export interface PendingOverlapResolution {
   readonly targetInterval?: TimeInterval
 }
 
+export function selectFresherCachedEntry(
+  cached: SyncTimeEntryRxDBDTO,
+  persisted: SyncTimeEntryRxDBDTO,
+): SyncTimeEntryRxDBDTO {
+  if (cached.updatedAt > persisted.updatedAt) {
+    return cached
+  }
+
+  const pushAlreadyAdvanced =
+    cached.updatedAt === persisted.updatedAt &&
+    persisted.syncStatus === 'pending_push' &&
+    cached.syncStatus !== 'pending_push' &&
+    cached.syncStatus !== 'local_only'
+
+  if (pushAlreadyAdvanced) {
+    return cached
+  }
+
+  return persisted
+}
+
 export function useTimeEntryMutations(
   db: AppDatabase | null | undefined,
   memberIdsByConnection: Record<string, string>,
@@ -605,6 +626,25 @@ export function useTimeEntryMutations(
           isSuggestion ? 'Sugestão confirmada e salva!' : 'Alterações salvas',
         )
 
+        // Injeta a atualização no cache do TanStack Query ANTES de limpar tempData
+        // e de disparar forceSync, preservando transições já aplicadas pelo Push Gate/sync.
+        queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+          { queryKey: ['time-entries-range'] },
+          (previous) => {
+            if (!previous) return [updatedJson]
+            return previous.map((item) => {
+              if (
+                item.id === updatedJson.id ||
+                item.id === rowUid ||
+                item.id === docJson.id
+              ) {
+                return selectFresherCachedEntry(item, updatedJson)
+              }
+              return item
+            })
+          },
+        )
+
         if (
           forceSync &&
           updatedJson.connectionInstanceId &&
@@ -630,24 +670,6 @@ export function useTimeEntryMutations(
         }
 
         bridge.events.emit('time-entry:sync', updatedJson)
-
-        // Injeta a atualização no cache do TanStack Query ANTES de limpar tempData
-        queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
-          { queryKey: ['time-entries-range'] },
-          (previous) => {
-            if (!previous) return [updatedJson]
-            return previous.map((item) => {
-              if (
-                item.id === updatedJson.id ||
-                item.id === rowUid ||
-                item.id === docJson.id
-              ) {
-                return updatedJson
-              }
-              return item
-            })
-          },
-        )
 
         setEditingRows((prev) => {
           const next = { ...prev }
@@ -942,7 +964,10 @@ export function useTimeEntryMutations(
   )
 
   const handleDirectUpdateRow = useCallback(
-    async (rowId: string, rawUpdates: Partial<SyncTimeEntryRxDBDTO>) => {
+    async (
+      rowId: string,
+      rawUpdates: Partial<SyncTimeEntryRxDBDTO>,
+    ): Promise<boolean> => {
       const updates = { ...rawUpdates }
       if (updates.task?.id !== undefined) {
         updates.task = {
@@ -966,103 +991,106 @@ export function useTimeEntryMutations(
         setDraftEntries((prev) =>
           prev.map((d) => (d.id === rowId ? { ...d, ...updates } : d)),
         )
-        return
+        return true
       }
 
       // 3. If it's a persisted entry, patch RxDB
-      if (!db) return
+      if (!db) return false
       try {
         const doc = await db.timeEntries.findOne(rowId).exec()
-        if (doc) {
-          const isLinkedToRemote = Boolean(
-            (doc.remoteId &&
-              doc.remoteId.trim() !== '' &&
-              !doc.remoteId.startsWith('local-')) ||
-            doc.syncStatus === 'synced',
-          )
+
+        if (!doc) return false
+
+        const isLinkedToRemote = Boolean(
+          (doc.remoteId &&
+            doc.remoteId.trim() !== '' &&
+            !doc.remoteId.startsWith('local-')) ||
+          doc.syncStatus === 'synced',
+        )
+
+        if (
+          updates.connectionInstanceId &&
+          updates.connectionInstanceId !== doc.connectionInstanceId &&
+          Boolean(doc.confirmationState)
+        ) {
+          toast.error('Confirme a operação remota antes de trocar a conexão')
+          return false
+        }
+
+        if (isLinkedToRemote) {
+          if (
+            updates.task?.id !== undefined &&
+            !cleanTaskId(updates.task.id) &&
+            Boolean(cleanTaskId(doc.task.id))
+          ) {
+            toast.error('Registros remotos não podem ficar sem tarefa')
+            return false
+          }
 
           if (
-            updates.connectionInstanceId &&
-            updates.connectionInstanceId !== doc.connectionInstanceId &&
-            Boolean(doc.confirmationState)
+            updates.activity?.id !== undefined &&
+            !updates.activity.id.trim()
           ) {
-            toast.error('Confirme a operação remota antes de trocar a conexão')
-            return
+            toast.error('Registros remotos não podem ficar sem atividade')
+            return false
           }
-
-          if (isLinkedToRemote) {
-            if (
-              updates.task?.id !== undefined &&
-              !cleanTaskId(updates.task.id) &&
-              Boolean(cleanTaskId(doc.task.id))
-            ) {
-              toast.error('Registros remotos não podem ficar sem tarefa')
-              return
-            }
-
-            if (
-              updates.activity?.id !== undefined &&
-              !updates.activity.id.trim()
-            ) {
-              toast.error('Registros remotos não podem ficar sem atividade')
-              return
-            }
-          }
-
-          console.log('[DEBUG handleDirectUpdateRow]', {
-            id: doc.id,
-            updatesConn: updates.connectionInstanceId,
-            docConn: doc.connectionInstanceId,
-            confirmationState: doc.confirmationState,
-            syncStatus: doc.syncStatus,
-          })
-
-          const edit = await requestEntryPersistence(bridge, db, {
-            action: 'editRecord',
-            entryId: doc.id,
-            changes: updates,
-          })
-          if (edit.isFailure()) {
-            toast.error(edit.failure.messageKey)
-            return
-          }
-          const updatedJson = edit.success
-          if (!updatedJson) return
-          if (updatedJson._deleted) return
-
-          const isCurrentActive =
-            activeTimeEntry &&
-            (activeTimeEntry.id === updatedJson.id ||
-              activeTimeEntry.id === rowId)
-
-          if (isCurrentActive) {
-            setActive(updatedJson)
-          }
-
-          queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
-            { queryKey: ['time-entries-range'] },
-            (previous) => {
-              if (!previous) return previous
-              return previous.map((item) => {
-                if (item.id === updatedJson.id || item.id === rowId) {
-                  return updatedJson
-                }
-                return item
-              })
-            },
-          )
-
-          setTempData((prev) => {
-            const next = { ...prev }
-            delete next[rowId]
-            return next
-          })
-
-          bridge.events.emit('time-entry:sync', updatedJson)
         }
+
+        console.log('[DEBUG handleDirectUpdateRow]', {
+          id: doc.id,
+          updatesConn: updates.connectionInstanceId,
+          docConn: doc.connectionInstanceId,
+          confirmationState: doc.confirmationState,
+          syncStatus: doc.syncStatus,
+        })
+
+        const edit = await requestEntryPersistence(bridge, db, {
+          action: 'editRecord',
+          entryId: doc.id,
+          changes: updates,
+        })
+        if (edit.isFailure()) {
+          toast.error(edit.failure.messageKey)
+          return false
+        }
+        const updatedJson = edit.success
+        if (!updatedJson) return false
+        if (updatedJson._deleted) return false
+
+        const isCurrentActive =
+          activeTimeEntry &&
+          (activeTimeEntry.id === updatedJson.id ||
+            activeTimeEntry.id === rowId)
+
+        if (isCurrentActive) {
+          setActive(updatedJson)
+        }
+
+        queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+          { queryKey: ['time-entries-range'] },
+          (previous) => {
+            if (!previous) return previous
+            return previous.map((item) => {
+              if (item.id === updatedJson.id || item.id === rowId) {
+                return selectFresherCachedEntry(item, updatedJson)
+              }
+              return item
+            })
+          },
+        )
+
+        setTempData((prev) => {
+          const next = { ...prev }
+          delete next[rowId]
+          return next
+        })
+
+        bridge.events.emit('time-entry:sync', updatedJson)
+        return true
       } catch (err) {
         console.error('Erro ao atualizar entrada de tempo diretamente:', err)
         toast.error('Erro ao atualizar entrada de tempo')
+        return false
       }
     },
     [db, queryClient, bridge, activeTimeEntry, setActive],
@@ -1228,7 +1256,17 @@ export function useTimeEntryMutations(
         )
         bridge.events.emit('time-entry:sync', updatedData)
 
+        if (updatedData.syncStatus === 'error') {
+          toast.error(
+            updatedData.syncError
+              ? updatedData.syncError
+              : 'Entrada de tempo ainda retida antes do envio.',
+          )
+          return
+        }
+
         if (updatedData.syncStatus === 'pending_push' && forceSync) {
+          toast.info('Entrada de tempo re-enfileirada para sincronização.')
           await forceSync(updatedData.connectionInstanceId, 'push')
         }
       } catch (error) {

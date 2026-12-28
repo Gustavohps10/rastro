@@ -9,7 +9,10 @@ import type { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-
 import { registerDatabaseScope } from '@/local-runtime/persistence-client'
 import type { SuggestionRow } from '@/pages/time-entries/lib/time-entries-utils'
 
-import { useTimeEntryMutations } from './use-time-entry-mutations'
+import {
+  selectFresherCachedEntry,
+  useTimeEntryMutations,
+} from './use-time-entry-mutations'
 
 vi.mock('@/hooks', () => ({
   useHostBridge: vi.fn(),
@@ -397,5 +400,49 @@ describe('useTimeEntryMutations - Canonical Suggestion Acceptance and Overlap Is
 
     expect(accepted).toBe(false)
     expect(mockBridge.localRuntime.request).not.toHaveBeenCalled()
+  })
+
+  it('selectFresherCachedEntry preserves Push Gate error transition when live replication finishes before IPC reply', () => {
+    const baseEntry: SyncTimeEntryRxDBDTO = {
+      id: 'entry-race-1',
+      connectionInstanceId: 'conn-1',
+      dataSourceId: 'redmine',
+      _deleted: false,
+      syncStatus: 'pending_push',
+      remoteId: 'remote-1',
+      lastPulledAt: null,
+      lastPushedAt: null,
+      task: { id: '101' },
+      activity: { id: '9' },
+      user: { id: '1' },
+      startDate: '2026-12-25T09:00:00.000Z',
+      endDate: '2026-12-25T10:00:00.000Z',
+      timeSpent: 1,
+      comments: 'Texto https://interno.local/segredo',
+      timeStatus: 'finished',
+      createdAt: '2026-12-25T09:00:00.000Z',
+      updatedAt: '2026-12-25T10:05:00.000Z',
+    }
+
+    const blockedInCache: SyncTimeEntryRxDBDTO = {
+      ...baseEntry,
+      syncStatus: 'error',
+      syncError: 'Retido pelo Quality Gate: Dado sensível detectado.',
+      syncFailure: {
+        messageKey: 'QUALITY_GATE_BLOCKED',
+        statusCode: 422,
+      },
+    }
+
+    expect(selectFresherCachedEntry(blockedInCache, baseEntry)).toBe(
+      blockedInCache,
+    )
+
+    const newerEdit: SyncTimeEntryRxDBDTO = {
+      ...baseEntry,
+      comments: 'Texto limpo',
+      updatedAt: '2026-12-25T10:06:00.000Z',
+    }
+    expect(selectFresherCachedEntry(blockedInCache, newerEdit)).toBe(newerEdit)
   })
 })

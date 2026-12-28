@@ -1,12 +1,22 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Briefcase, ImageIcon, Loader2, Trash2, X } from 'lucide-react'
+import {
+  Briefcase,
+  ImageIcon,
+  Loader2,
+  ShieldCheck,
+  Tags,
+  Trash2,
+  X,
+} from 'lucide-react'
 import React from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
 import { LocalMetadataSettings } from '@/components/settings/local-metadata-settings'
+import { QualityGateSettings } from '@/components/settings/quality-gate-settings'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -244,6 +254,21 @@ function DeleteWorkspaceDialog({
 // WorkspaceSettings
 // ---------------------------------------------------------------------------
 
+type WorkspaceSettingsTab = 'general' | 'local-metadata' | 'quality-gate'
+
+function resolveWorkspaceSettingsTab(
+  rawTab: string | null,
+): WorkspaceSettingsTab {
+  switch (rawTab) {
+    case 'local-metadata':
+      return 'local-metadata'
+    case 'quality-gate':
+      return 'quality-gate'
+    default:
+      return 'general'
+  }
+}
+
 export function WorkspaceSettings() {
   const {
     workspace,
@@ -255,6 +280,22 @@ export function WorkspaceSettings() {
   } = useWorkspace()
 
   const drop = useSyncDrop()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = resolveWorkspaceSettingsTab(searchParams.get('tab'))
+
+  function handleTabChange(nextValue: string) {
+    const resolvedTab = resolveWorkspaceSettingsTab(nextValue)
+    const nextParams = new URLSearchParams(searchParams)
+
+    if (resolvedTab === 'general') {
+      nextParams.delete('tab')
+      setSearchParams(nextParams, { replace: true })
+      return
+    }
+
+    nextParams.set('tab', resolvedTab)
+    setSearchParams(nextParams, { replace: true })
+  }
 
   const {
     register,
@@ -314,12 +355,41 @@ export function WorkspaceSettings() {
 
   return (
     <div className="space-y-6 pb-12">
-      <Tabs defaultValue="general">
-        <TabsList>
-          <TabsTrigger value="general">Geral</TabsTrigger>
-          <TabsTrigger value="local-metadata">Metadados locais</TabsTrigger>
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <TabsList className="border-border h-auto w-full flex-wrap justify-start gap-0 rounded-none border-b bg-transparent p-0">
+          <TabsTrigger
+            value="general"
+            className="text-muted-foreground hover:text-foreground data-[state=active]:text-foreground dark:data-[state=active]:text-foreground relative flex-none gap-2 rounded-none border-0 bg-transparent px-3.5 py-2.5 text-sm font-bold tracking-tighter shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent"
+          >
+            <Briefcase size={16} />
+            <span>Geral</span>
+            {activeTab === 'general' && (
+              <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
+            )}
+          </TabsTrigger>
+          <TabsTrigger
+            value="local-metadata"
+            className="text-muted-foreground hover:text-foreground data-[state=active]:text-foreground dark:data-[state=active]:text-foreground relative flex-none gap-2 rounded-none border-0 bg-transparent px-3.5 py-2.5 text-sm font-bold tracking-tighter shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent"
+          >
+            <Tags size={16} />
+            <span>Metadados locais</span>
+            {activeTab === 'local-metadata' && (
+              <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
+            )}
+          </TabsTrigger>
+          <TabsTrigger
+            value="quality-gate"
+            data-testid="quality-gate-tab-trigger"
+            className="text-muted-foreground hover:text-foreground data-[state=active]:text-foreground dark:data-[state=active]:text-foreground relative flex-none gap-2 rounded-none border-0 bg-transparent px-3.5 py-2.5 text-sm font-bold tracking-tighter shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent"
+          >
+            <ShieldCheck size={16} />
+            <span>Quality Gate</span>
+            {activeTab === 'quality-gate' && (
+              <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
+            )}
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="local-metadata">
+        <TabsContent value="local-metadata" className="pt-3">
           {workspace && (
             <LocalMetadataSettings
               key={workspace.id}
@@ -327,7 +397,10 @@ export function WorkspaceSettings() {
             />
           )}
         </TabsContent>
-        <TabsContent value="general">
+        <TabsContent value="quality-gate" className="pt-3">
+          {workspace && <QualityGateSettings key={workspace.id} />}
+        </TabsContent>
+        <TabsContent value="general" className="space-y-6 pt-3">
           {/* Identidade */}
           <form onSubmit={handleSubmit(onSubmit)}>
             <Card>

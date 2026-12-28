@@ -236,6 +236,24 @@ export function setupRxDBQueryCacheSync(
   })
   subscriptions.push(tasksSubscription)
 
+  if (db.qualityGatePolicies) {
+    const policiesSub = db.qualityGatePolicies.$.subscribe(() => {
+      void queryClient.invalidateQueries({
+        queryKey: ['quality-gate-policies', db.name],
+      })
+    })
+    subscriptions.push(policiesSub)
+  }
+
+  if (db.qualityGateOverrides) {
+    const overridesSub = db.qualityGateOverrides.$.subscribe(() => {
+      void queryClient.invalidateQueries({
+        queryKey: ['quality-gate-overrides', db.name],
+      })
+    })
+    subscriptions.push(overridesSub)
+  }
+
   return {
     unsubscribe: () => {
       for (const subscription of subscriptions) {

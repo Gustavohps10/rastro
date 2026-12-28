@@ -1,4 +1,8 @@
-import { IHostBridge } from '@rastrokit/application'
+import {
+  IHostBridge,
+  QUALITY_GATE_BLOCKED_ERROR_KEY,
+  type QualityGateEntryEvaluation,
+} from '@rastrokit/application'
 import {
   SyncDocumentViewModel,
   TimeEntryViewModel,
@@ -11,6 +15,7 @@ import {
   RxDocument,
 } from 'rxdb'
 
+import { buildQualityGateBlockedSummaryMessage } from '@/lib/quality-gate-storage'
 import {
   SyncTimeEntryRxDBDTO,
   TimeEntryRemoteState,
@@ -29,6 +34,12 @@ import {
   toPushEntry,
   toRemoteState,
 } from './timeEntrySyncState'
+
+export type TimeEntryPushQualityGate = (
+  entry: SyncTimeEntryRxDBDTO,
+) => Promise<QualityGateEntryEvaluation | null>
+
+const noopPushQualityGate: TimeEntryPushQualityGate = async () => null
 
 type PushResult = SyncDocumentViewModel<TimeEntryViewModel>
 
@@ -65,6 +76,7 @@ export class TimeEntriesReplication implements IReplicationStrategy<
     private readonly connectionInstanceId: string,
     private readonly pluginId: string,
     private readonly collection?: RxCollection<SyncTimeEntryRxDBDTO>,
+    private readonly pushQualityGate: TimeEntryPushQualityGate = noopPushQualityGate,
   ) {}
 
   /** Queries include tombstones: a delete can race with a successful POST. */
@@ -657,6 +669,49 @@ export class TimeEntriesReplication implements IReplicationStrategy<
       if (doc._deleted && (doc.remoteDeleted || doc.deletionConfirmed)) continue
       let creationAttempted =
         doc.syncStatus === 'creating' || Boolean(doc.creationState)
+
+      if (
+        !doc._deleted &&
+        !creationAttempted &&
+        doc.timeStatus !== 'suggestion' &&
+        doc.timeStatus !== 'running' &&
+        doc.timeStatus !== 'paused'
+      ) {
+        const gateEvaluation = await this.pushQualityGate(doc)
+
+        if (gateEvaluation !== null && gateEvaluation.isPushBlocked) {
+          if (local) {
+            const blockedMessage =
+              buildQualityGateBlockedSummaryMessage(gateEvaluation)
+
+            await local.incrementalModify((draft) => {
+              if (
+                draft.connectionInstanceId !== this.connectionInstanceId ||
+                draft.syncStatus !== 'pending_push' ||
+                draft._deleted
+              ) {
+                return draft
+              }
+
+              return {
+                ...draft,
+                syncStatus: 'error',
+                syncError: blockedMessage,
+                syncFailure: {
+                  messageKey: QUALITY_GATE_BLOCKED_ERROR_KEY,
+                  statusCode: 422,
+                  details: {
+                    rules: [...gateEvaluation.activeErrorRuleIds],
+                  },
+                },
+              }
+            })
+          }
+
+          continue
+        }
+      }
+
       if (
         !doc._deleted &&
         !doc.remoteId &&

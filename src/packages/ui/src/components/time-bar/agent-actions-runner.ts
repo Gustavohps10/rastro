@@ -1,9 +1,13 @@
 import {
+  type BillingBlueprint,
+  buildQualityGateAiPolicySummary,
   type CorePunchDay,
   type CorePunchMark,
   LOCAL_COMMAND_PROGRESS_CHANNEL,
   type LocalCommandProgress,
   type LocalCommandRequest,
+  type QualityGateAiPolicySummary,
+  resolveEffectiveBlueprint,
   type TimeEntryRecordDTO,
   toPublicRecord,
 } from '@rastrokit/application'
@@ -13,6 +17,7 @@ import { toast } from 'sonner'
 
 import { useOptionalDataSourceConnections } from '@/contexts/DataSourceConnectionsContext'
 import { useHostBridge } from '@/hooks'
+import { readQualityGatePolicies } from '@/lib/quality-gate-storage'
 import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import type { PunchDayRxDBDTO } from '@/local-db/schemas/punch-days-schema'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
@@ -741,6 +746,81 @@ export interface AgentConnectionMemberInfo {
   readonly memberName: string
 }
 
+function isAiShiftLeftBlueprintActive(
+  blueprint: BillingBlueprint | null,
+): blueprint is BillingBlueprint {
+  return (
+    blueprint !== null &&
+    blueprint.enabled &&
+    blueprint.enforcement.injectIntoAiDayClose
+  )
+}
+
+export function selectActiveAiQualityGateBlueprint(
+  policies: {
+    readonly workspaceBlueprint: BillingBlueprint | null
+    readonly connectionBlueprints: Readonly<Record<string, BillingBlueprint>>
+  },
+  preferredConnectionIds: readonly string[] = [],
+): BillingBlueprint | null {
+  const uniqueConnectionIds: string[] = []
+  const seen = new Set<string>()
+
+  for (const connId of preferredConnectionIds) {
+    if (connId.length === 0 || seen.has(connId)) continue
+    seen.add(connId)
+    uniqueConnectionIds.push(connId)
+  }
+
+  for (const connId of uniqueConnectionIds) {
+    const connOverride = policies.connectionBlueprints[connId]
+
+    if (connOverride === undefined) continue
+
+    const effective = resolveEffectiveBlueprint(
+      policies.workspaceBlueprint,
+      connOverride,
+    )
+
+    if (isAiShiftLeftBlueprintActive(effective)) {
+      return effective
+    }
+  }
+
+  if (uniqueConnectionIds.length > 0) {
+    for (const connId of uniqueConnectionIds) {
+      const connOverride = policies.connectionBlueprints[connId]
+      const effective = resolveEffectiveBlueprint(
+        policies.workspaceBlueprint,
+        connOverride !== undefined ? connOverride : null,
+      )
+
+      if (isAiShiftLeftBlueprintActive(effective)) {
+        return effective
+      }
+    }
+
+    return null
+  }
+
+  if (isAiShiftLeftBlueprintActive(policies.workspaceBlueprint)) {
+    return policies.workspaceBlueprint
+  }
+
+  for (const blueprint of Object.values(policies.connectionBlueprints)) {
+    const effective = resolveEffectiveBlueprint(
+      policies.workspaceBlueprint,
+      blueprint,
+    )
+
+    if (isAiShiftLeftBlueprintActive(effective)) {
+      return effective
+    }
+  }
+
+  return null
+}
+
 export function buildAutoAgentPrompt({
   date,
   instructions,
@@ -752,6 +832,7 @@ export function buildAutoAgentPrompt({
   userAnswers = [],
   currentUsersByConnection = {},
   tasksById = {},
+  qualityGatePolicy = null,
 }: {
   readonly date: string
   readonly instructions: string
@@ -767,6 +848,7 @@ export function buildAutoAgentPrompt({
     Record<string, AgentConnectionMemberInfo>
   >
   readonly tasksById?: Readonly<Record<string, SyncTaskRxDBDTO>>
+  readonly qualityGatePolicy?: QualityGateAiPolicySummary | null
 }): string {
   const blocks = dayContext
     ? dayContext.blocks.map((block) => ({
@@ -1125,6 +1207,7 @@ export function buildAutoAgentPrompt({
     recentStyleExamples,
     punchContext,
     userAnswers,
+    ...(qualityGatePolicy !== null && { qualityGatePolicy }),
   }
 
   const guidanceLines = [
@@ -1153,6 +1236,12 @@ export function buildAutoAgentPrompt({
 
     guidanceLines.push(
       `RESPOSTAS JÁ FORNECIDAS PELO USUÁRIO (aplique-as estritamente — nunca repita essas perguntas e nunca lance "create" ou "extend" para tarefas que o usuário pediu para descartar):\n${formattedAnswers}`,
+    )
+  }
+
+  if (qualityGatePolicy !== null) {
+    guidanceLines.push(
+      `POLÍTICA ATIVA DE QUALITY GATE ("qualityGatePolicy" — Blueprint "${qualityGatePolicy.blueprintName}"): obedeça estritamente todos os limites ativos em "qualityGatePolicy" para que os apontamentos passem na primeira geração sem bloqueios: nunca exceda "maxEntryMinutes" em um único bloco (divida em blocos menores quando necessário), respeite "minEntryMinutes" e "maxDailyHours", alinhe as durações ao incremento "roundingIncrementMinutes" usando "roundingPolicy", escreva comentários descritivos respeitando "requireComment" e "minCommentLength", evite todos os termos de "forbiddenVagueTerms" e padrões bloqueados de "privacyGuards", não lance horas em tarefas cujos status estejam em "blockedTaskStatuses" e inclua a referência da tarefa no comentário quando "requireTaskReference" estiver definido.`,
     )
   }
 
@@ -1992,6 +2081,17 @@ export function useAgentActionsRunner(
     [bridge, workspaceId],
   )
 
+  const loadQualityGatePoliciesSnapshot = useCallback(async () => {
+    if (!db) {
+      return {
+        workspaceBlueprint: null,
+        connectionBlueprints: {},
+      }
+    }
+
+    return readQualityGatePolicies(db)
+  }, [db])
+
   const prepareAction = useCallback(
     async (
       scopeId: string,
@@ -2016,6 +2116,7 @@ export function useAgentActionsRunner(
         punchDaysList,
         tasksById,
         activitiesByConnection,
+        qualityGatePolicies,
       ] = await Promise.all([
         bridge.addons.getObserverTimeline({
           body: { workspaceId: scopeId, date },
@@ -2034,6 +2135,7 @@ export function useAgentActionsRunner(
           : Promise.resolve([]),
         loadTasksMap(),
         loadActivitiesByConnection(),
+        loadQualityGatePoliciesSnapshot(),
       ])
 
       const loggedEntries = logged.ok ? logged.value.entries : []
@@ -2065,6 +2167,32 @@ export function useAgentActionsRunner(
         )
       }
 
+      const preferredConnectionIds: string[] = []
+      const seenConnectionIds = new Set<string>()
+
+      const collectConnectionId = (connectionId: string | undefined) => {
+        if (!connectionId || seenConnectionIds.has(connectionId)) return
+        seenConnectionIds.add(connectionId)
+        preferredConnectionIds.push(connectionId)
+      }
+
+      for (const entry of loggedEntries) {
+        collectConnectionId(entry.connectionInstanceId)
+      }
+
+      if (dayContext !== null) {
+        for (const task of dayContext.tasks.values()) {
+          collectConnectionId(task.connectionInstanceId)
+        }
+      }
+
+      const selectedBlueprint = selectActiveAiQualityGateBlueprint(
+        qualityGatePolicies,
+        preferredConnectionIds,
+      )
+      const qualityGatePolicy =
+        buildQualityGateAiPolicySummary(selectedBlueprint)
+
       let punchContext: PunchContextSummary | null = null
 
       if (shouldIncludePunch && punchDaysList.length > 0) {
@@ -2086,6 +2214,7 @@ export function useAgentActionsRunner(
         userAnswers,
         currentUsersByConnection,
         tasksById,
+        qualityGatePolicy,
       })
 
       return {
@@ -2104,6 +2233,7 @@ export function useAgentActionsRunner(
       currentUsersByConnection,
       loadActivitiesByConnection,
       loadPunchDaysForWindow,
+      loadQualityGatePoliciesSnapshot,
       loadRecentEntriesFromDb,
       loadTasksMap,
     ],

@@ -1038,4 +1038,73 @@ describe('auto envelope and context interpolation', () => {
       possibleSuccessorRefs: ['82010'],
     })
   })
+
+  it('constrói dayBalance com rebuildFromScratch e existingEntries vazio no modo Reconstruir dia mesmo quando o dia já fechou a meta', () => {
+    const prompt = buildAutoAgentPrompt({
+      date: '2026-12-28',
+      instructions: 'Reconstrua do zero {{date}}',
+      dayContext: {
+        covered: 0,
+        blocks: [
+          {
+            id: 'b1',
+            title: 'chrome — #76594 Orçamentos',
+            source: 'Window Watcher',
+            start: new Date('2026-12-28T09:00:00').toISOString(),
+            end: new Date('2026-12-28T12:00:00').toISOString(),
+            seconds: 10800,
+          },
+        ],
+        events: [],
+        tasks: new Map(),
+      },
+      loggedEntries: [
+        {
+          id: 'entry-1',
+          taskId: '76594',
+          connectionInstanceId: 'conn-1',
+          startDate: '2026-12-28T12:00:00.000Z',
+          endDate: '2026-12-28T20:30:00.000Z',
+          timeSpentSeconds: 30600,
+          pauseSeconds: 0,
+          status: 'synced',
+          createdAt: '2026-12-28T20:30:00.000Z',
+        },
+      ],
+      activitiesByConnection: {},
+      punchContext: {
+        targetDay: {
+          date: '2026-12-28',
+          dayStatus: 'normal',
+          marksCount: 4,
+          marks: [
+            { time: '08:00', kind: 'clock_in', source: 'provider' },
+            { time: '12:00', kind: 'break_start', source: 'provider' },
+            { time: '13:30', kind: 'break_end', source: 'provider' },
+            { time: '18:00', kind: 'clock_out', source: 'provider' },
+          ],
+          workedSeconds: 30600,
+        },
+        recentHabitDays: [],
+        status: 'ok',
+        incoherenceReason: null,
+      },
+      rebuildMode: true,
+    })
+
+    expect(prompt).toContain('CONTRATO DE RECONSTRUÇÃO DO ZERO')
+    expect(prompt).not.toContain('CONTRATO DE SALDO DO DIA')
+
+    const lastLine = prompt.split('\n\n').pop()
+    const payload = JSON.parse(lastLine ?? '{}')
+    expect(payload.existingEntries).toEqual([])
+    expect(payload.dayBalance).toMatchObject({
+      confirmedEntriesCount: 1,
+      confirmedTotalSeconds: 30600,
+      punchGoalSeconds: 30600,
+      remainingToPunchGoalSeconds: 30600,
+      alreadyMeetsPunchGoal: false,
+      rebuildFromScratch: true,
+    })
+  })
 })

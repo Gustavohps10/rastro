@@ -4,6 +4,7 @@ import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import {
   type DayCloseDraft,
   DEFAULT_DAY_CLOSE_PROMPT,
+  DEFAULT_DAY_REBUILD_PROMPT,
   readDayClosePrompt,
 } from '@/pages/time-entries/lib/day-close'
 import type { AgentClarificationQuestion } from '@/pages/time-entries/lib/day-close-command'
@@ -133,6 +134,21 @@ export const AGENT_OPEN_REVIEW_EVENT = 'rastro-agent-open-review'
 export const DEFAULT_DAILY_SUMMARY_PROMPT =
   'Prepare um resumo curto e natural da minha daily referente a {{date}} em português, pronto para falar em reunião ou colar no chat, usando {{observer}}, {{tasks}} e {{entries}}. Organize em três seções em Markdown: "Feito", "Em andamento / Próximos passos" e "Bloqueios". Escreva em linguagem simples e direta, focando na entrega útil (o que foi resolvido, revisado ou apoiado). Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR, repositórios internos ou URLs. Cite no máximo o #ID da tarefa quando ajudar na referência. Agrupe assuntos parecidos em poucos tópicos objetivos e, se não houver impedimentos, responda apenas "Sem bloqueios."'
 
+const BUILTIN_DEFAULT_PROMPTS: Readonly<Record<string, string>> = {
+  'day-close': DEFAULT_DAY_CLOSE_PROMPT,
+  'day-rebuild': DEFAULT_DAY_REBUILD_PROMPT,
+  'daily-summary': DEFAULT_DAILY_SUMMARY_PROMPT,
+}
+
+export function resolveBuiltinDefaultPrompt(actionId: string): string | null {
+  const prompt = BUILTIN_DEFAULT_PROMPTS[actionId]
+  if (prompt !== undefined) {
+    return prompt
+  }
+
+  return null
+}
+
 export function makeAgentResultKey(actionId: string, date?: string): string {
   if (date && date.trim().length > 0) {
     return `${actionId}::${date.trim()}`
@@ -214,6 +230,16 @@ export function createDefaultActions(
         'Analisa Observar + tarefas + ponto e gera sugestões de entrada de tempo',
       command: defaultCommand,
       prompt: dayClosePrompt,
+      isBuiltin: true,
+      usePunchConstraints: true,
+    },
+    {
+      id: 'day-rebuild',
+      name: 'Reconstruir dia',
+      description:
+        'Reconstrói o dia do zero com Observar + tarefas + ponto, sem descontar já apontados',
+      command: defaultCommand,
+      prompt: DEFAULT_DAY_REBUILD_PROMPT,
       isBuiltin: true,
       usePunchConstraints: true,
     },

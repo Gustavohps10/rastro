@@ -678,4 +678,124 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
     expect(createCalls).toHaveLength(1)
     expect(createCalls[0]?.[0]?.payload?.timeSpentSeconds).toBe(7200)
   })
+
+  it('expõe Reconstruir dia como ação nativa e permite salvar sugestões reconstruídas mesmo sobre entradas confirmadas', async () => {
+    mockHostBridge.localRuntime.request.mockImplementation(
+      async (req: { readonly action: string }) => {
+        if (req.action === 'list') {
+          return {
+            ok: true,
+            value: {
+              entries: [
+                {
+                  id: 'confirmed-entry-1',
+                  taskId: '81249',
+                  startDate: '2026-12-22T09:00:00.000Z',
+                  endDate: '2026-12-22T11:00:00.000Z',
+                  timeSpentSeconds: 7200,
+                  pauseSeconds: 0,
+                  status: 'synced',
+                  createdAt: '2026-12-22T11:00:00.000Z',
+                },
+              ],
+            },
+          }
+        }
+
+        if (req.action === 'detectOverlaps') {
+          return {
+            ok: true,
+            value: { overlap: { hasOverlap: true } },
+          }
+        }
+
+        return {
+          ok: true,
+          value: { replayed: false, entry: null },
+        }
+      },
+    )
+
+    let capturedActions: ReturnType<typeof useAgentActionsOptional> | undefined
+
+    function Probe() {
+      capturedActions = useAgentActionsOptional()
+      return null
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <AgentActionsProvider workspaceId="ws-1">
+            <Probe />
+            <TimeEntriesDayCard
+              day={new Date(2026, 11, 22, 12, 0, 0)}
+              entries={[]}
+              columns={[]}
+              expandedRows={{}}
+              onExpandedChange={vi.fn()}
+              onAddNewEntry={vi.fn()}
+            />
+          </AgentActionsProvider>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByTestId('day-ai-actions-menu-btn-2026-12-22'))
+    expect(await screen.findByText('Reconstruir dia')).toBeInTheDocument()
+
+    const sampleTask: SyncTaskRxDBDTO = {
+      id: 'conn-1::81249',
+      sourceId: '81249',
+      connectionInstanceId: 'conn-1',
+      dataSourceId: 'redmine',
+      _deleted: false,
+      syncStatus: 'synced',
+      lastPulledAt: null,
+      lastPushedAt: null,
+      lastReconciledAt: null,
+      title: 'Revisar sincronização',
+      status: { id: '1', name: 'Em andamento' },
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      timeEntryIds: [],
+    }
+
+    const outcome = await act(async () =>
+      capturedActions?.runner.saveDraftSuggestions({
+        date: '2026-12-22',
+        drafts: [
+          {
+            block: {
+              id: 'b1',
+              title: 'Revisar sincronização',
+              source: 'day-rebuild',
+              start: '2026-12-22T09:00:00.000Z',
+              end: '2026-12-22T11:00:00.000Z',
+              seconds: 7200,
+            },
+            task: sampleTask,
+            description: 'Reconstrução #81249',
+            reason: 'Bloco reconstruído do zero',
+            operation: 'create',
+          },
+        ],
+        selectedIds: new Set(['b1']),
+        activityIds: {},
+        replacePendingSuggestions: true,
+        applyDirectly: false,
+        allowSuggestionOverlaps: true,
+      }),
+    )
+
+    expect(outcome?.savedCount).toBe(1)
+    const suggestCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
+      (call) => call[0]?.action === 'suggest',
+    )
+    expect(suggestCalls).toHaveLength(1)
+  })
 })

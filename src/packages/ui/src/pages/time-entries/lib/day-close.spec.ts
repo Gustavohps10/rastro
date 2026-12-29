@@ -2,6 +2,7 @@ import type {
   AddonObserverTimelineItem,
   AddonObserverTimelineSnapshot,
   CorePunchDay,
+  TimeEntryRecordDTO,
 } from '@rastrokit/application'
 import { describe, expect, it } from 'vitest'
 
@@ -1021,5 +1022,41 @@ describe('day closing context', () => {
       operation: 'create',
       block: { seconds: 1800 },
     })
+  })
+
+  it('preserves observed blocks overlapping confirmed entries when ignoreExistingEntries is enabled', () => {
+    const confirmedEntry: TimeEntryRecordDTO = {
+      id: 'confirmed-overlap',
+      taskId: task.sourceId,
+      connectionInstanceId: task.connectionInstanceId,
+      startDate: '2026-12-09T13:00:00.000Z',
+      endDate: '2026-12-09T13:20:00.000Z',
+      timeSpentSeconds: 1200,
+      pauseSeconds: 0,
+      status: 'finished',
+      createdAt: '2026-12-09T13:20:00.000Z',
+    }
+
+    const incremental = buildDayCloseContext(
+      timeline,
+      [confirmedEntry],
+      { [task.id]: task },
+      dayStart,
+      dayEnd,
+    )
+    expect(incremental.covered).toBe(1)
+    expect(incremental.blocks).toHaveLength(1)
+
+    const rebuild = buildDayCloseContext(
+      timeline,
+      [confirmedEntry],
+      { [task.id]: task },
+      dayStart,
+      dayEnd,
+      [],
+      { ignoreExistingEntries: true },
+    )
+    expect(rebuild.covered).toBe(0)
+    expect(rebuild.blocks).toHaveLength(2)
   })
 })

@@ -10,6 +10,8 @@ import type { DayCloseOperation, DayCloseProposal } from './day-close-command'
 
 export const DEFAULT_DAY_CLOSE_PROMPT =
   'Prepare o fechamento completo de apontamentos em português para {{date}}. Antes de tudo, confira "dayBalance": se "alreadyMeetsPunchGoal": true (os apontamentos já confirmados em "existingEntries" já atingem a meta do ponto, com diferença <= 5 min), NÃO abra perguntas nem proponha "create"/"extend" — devolva "suggestions": [] e informe em "markdown" que o dia já está fechado. Caso falte tempo real para fechar o dia, primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" se o usuário prefere apontar em uma tarefa sucessora aberta ("possibleSuccessorRefs"), informar outra tarefa, ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere os apontamentos finais somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, feche apenas o tempo faltante ("remainingToPunchGoalSeconds") com horários contínuos ("localStart"/"localEnd") sem sobrescrever horários sintéticos de entradas já sincronizadas e sem ultrapassar "punchGoalSeconds", usando "operation":"extend" apenas quando houver continuação real; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de fechar. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que os apontamentos passem no Quality Gate já na primeira geração.'
+export const DEFAULT_DAY_REBUILD_PROMPT =
+  'Reconstrua do zero todas as entradas de tempo em português para {{date}} usando {{observer}}, {{tasks}} e as marcações de ponto, desconsiderando lançamentos já apontados anteriormente no dia ("rebuildFromScratch": true em "dayBalance"). NUNCA devolva "suggestions": [] apenas porque entradas anteriores já cobriam a meta, e NUNCA emita "operation": "extend" — proponha toda a jornada do dia com "operation": "create". Primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" se o usuário prefere apontar em uma tarefa sucessora aberta ("possibleSuccessorRefs"), informar outra tarefa, ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere a reconstrução final completa somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, reconstrua a jornada integral com horários contínuos ("localStart"/"localEnd") alinhados a "punchGoalSeconds" quando disponível; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de reconstruir. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que os apontamentos passem no Quality Gate já na primeira geração.'
 export const DAY_CLOSE_PROMPT_LIMIT = 6000
 
 export function readDayClosePrompt(workspaceId: string): string {
@@ -812,6 +814,10 @@ export function blockOverlapsEntries(
   })
 }
 
+export interface BuildDayCloseContextOptions {
+  readonly ignoreExistingEntries?: boolean
+}
+
 export function buildDayCloseContext(
   snapshot: AddonObserverTimelineSnapshot,
   entries: readonly TimeEntryRecordDTO[],
@@ -819,7 +825,9 @@ export function buildDayCloseContext(
   dayStart: Date,
   dayEnd: Date,
   recentEntries: readonly TimeEntryRecordDTO[] = [],
+  options?: BuildDayCloseContextOptions,
 ) {
+  const ignoreExistingEntries = options?.ignoreExistingEntries === true
   const rawBlocks: DayCloseBlock[] = []
   const events: Array<{
     title: string
@@ -877,7 +885,10 @@ export function buildDayCloseContext(
         seconds,
       }
 
-      if (blockOverlapsEntries(block, confirmedEntries)) {
+      if (
+        !ignoreExistingEntries &&
+        blockOverlapsEntries(block, confirmedEntries)
+      ) {
         covered += 1
         continue
       }

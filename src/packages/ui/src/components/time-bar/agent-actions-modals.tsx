@@ -7,9 +7,11 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  Loader2,
   MessageCircleQuestion,
   Plus,
   RotateCcw,
+  Save,
   Sparkles,
   SquareTerminal,
   Terminal,
@@ -62,7 +64,6 @@ import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import {
   DAY_CLOSE_PROMPT_LIMIT,
   type DayCloseDraft,
-  DEFAULT_DAY_CLOSE_PROMPT,
   saveDayClosePrompt,
 } from '@/pages/time-entries/lib/day-close'
 import {
@@ -80,8 +81,8 @@ import {
   AGENT_CONTEXT_PARAMETERS,
   type AgentActionDefinition,
   type AgentActionExecutionResult,
-  DEFAULT_DAILY_SUMMARY_PROMPT,
   makeAgentResultKey,
+  resolveBuiltinDefaultPrompt,
 } from './agent-actions-store'
 import { resolveFastPresetCommand } from './agent-fast-model-catalog'
 import { AgentResponseMarkdownContent } from './agent-markdown'
@@ -278,6 +279,53 @@ function createDraftAction(command: string): AgentActionDefinition {
   }
 }
 
+function normalizeActionForDirtyCheck(action: AgentActionDefinition) {
+  return {
+    id: action.id,
+    name: action.name.trim(),
+    description: action.description.trim(),
+    command: action.command.trim(),
+    prompt: action.prompt.slice(0, DAY_CLOSE_PROMPT_LIMIT),
+    isBuiltin: action.isBuiltin,
+    usePunchConstraints: action.usePunchConstraints !== false,
+  }
+}
+
+function areAgentActionListsEqual(
+  baseline: readonly AgentActionDefinition[],
+  draft: readonly AgentActionDefinition[],
+): boolean {
+  if (baseline.length !== draft.length) {
+    return false
+  }
+
+  for (let index = 0; index < baseline.length; index += 1) {
+    const leftItem = baseline[index]
+    const rightItem = draft[index]
+
+    if (!leftItem || !rightItem) {
+      return false
+    }
+
+    const left = normalizeActionForDirtyCheck(leftItem)
+    const right = normalizeActionForDirtyCheck(rightItem)
+
+    if (
+      left.id !== right.id ||
+      left.name !== right.name ||
+      left.description !== right.description ||
+      left.command !== right.command ||
+      left.prompt !== right.prompt ||
+      left.isBuiltin !== right.isBuiltin ||
+      left.usePunchConstraints !== right.usePunchConstraints
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
+
 interface AgentActionsConfigDialogProps {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
@@ -285,7 +333,9 @@ interface AgentActionsConfigDialogProps {
   readonly actions: readonly AgentActionDefinition[]
   readonly initialActionId: string | null
   readonly createNewInitially: boolean
-  readonly onSaveActions: (actions: readonly AgentActionDefinition[]) => void
+  readonly onSaveActions: (
+    actions: readonly AgentActionDefinition[],
+  ) => void | Promise<void>
 }
 
 function AgentConfigCommandPreview({
@@ -350,8 +400,12 @@ export function AgentActionsConfigDialog({
   createNewInitially,
   onSaveActions,
 }: AgentActionsConfigDialogProps) {
+  const [baselineActions, setBaselineActions] = useState<
+    AgentActionDefinition[]
+  >([])
   const [draftActions, setDraftActions] = useState<AgentActionDefinition[]>([])
   const [selectedId, setSelectedId] = useState<string>('')
+  const [isSaving, setIsSaving] = useState(false)
   const fastCatalog = useFastModelsCatalogQuery({ enabled: open })
   const nameInputRef = useRef<HTMLInputElement | null>(null)
   const promptTextareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -360,15 +414,18 @@ export function AgentActionsConfigDialog({
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false
+      setIsSaving(false)
       return
     }
 
     if (wasOpenRef.current) return
     wasOpenRef.current = true
 
-    const cloned = actions.map((item) => ({ ...item }))
+    const baseline = actions.map((item) => ({ ...item }))
+    setBaselineActions(baseline)
 
     if (createNewInitially) {
+      const cloned = baseline.map((item) => ({ ...item }))
       const created = createDraftAction(
         resolveFastPresetCommand('codex', fastCatalog),
       )
@@ -378,6 +435,7 @@ export function AgentActionsConfigDialog({
       return
     }
 
+    const cloned = baseline.map((item) => ({ ...item }))
     setDraftActions(cloned)
 
     if (initialActionId) {
@@ -393,6 +451,11 @@ export function AgentActionsConfigDialog({
       setSelectedId(firstAction.id)
     }
   }, [actions, createNewInitially, fastCatalog, initialActionId, open])
+
+  const hasChanges = useMemo(
+    () => !areAgentActionListsEqual(baselineActions, draftActions),
+    [baselineActions, draftActions],
+  )
 
   const matchedAction = draftActions.find((item) => item.id === selectedId)
   const selectedAction = matchedAction ? matchedAction : null
@@ -466,7 +529,9 @@ export function AgentActionsConfigDialog({
     })
   }
 
-  const handleSaveAll = () => {
+  const handleSaveAll = async () => {
+    if (isSaving || !hasChanges) return
+
     const cleaned: AgentActionDefinition[] = []
 
     for (const item of draftActions) {
@@ -486,10 +551,6 @@ export function AgentActionsConfigDialog({
         return
       }
 
-      if (item.id === 'day-close') {
-        saveDayClosePrompt(workspaceId, item.prompt.trim())
-      }
-
       cleaned.push({
         ...item,
         name: trimmedName,
@@ -499,17 +560,39 @@ export function AgentActionsConfigDialog({
       })
     }
 
-    setDraftActions(cleaned)
-    onSaveActions(cleaned)
-    toast.success('Comandos de IA salvos.')
+    setIsSaving(true)
+
+    try {
+      for (const item of cleaned) {
+        if (item.id === 'day-close') {
+          saveDayClosePrompt(workspaceId, item.prompt.trim())
+        }
+      }
+
+      await Promise.resolve(onSaveActions(cleaned))
+      setDraftActions(cleaned)
+      setBaselineActions(cleaned)
+      toast.success('Comandos de IA salvos.')
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const currentKind = selectedAction
     ? resolveAgentKind(selectedAction.command)
     : 'custom'
+  const builtinDefaultPrompt = selectedAction
+    ? resolveBuiltinDefaultPrompt(selectedAction.id)
+    : null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (isSaving) return
+        onOpenChange(nextOpen)
+      }}
+    >
       <DialogContent className="flex max-h-[85vh] w-[95vw] max-w-4xl min-w-0 flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b px-6 py-4 pr-10">
           <DialogTitle>Configurar Comandos e Agentes</DialogTitle>
@@ -685,21 +768,14 @@ export function AgentActionsConfigDialog({
                       Instruções para o agente
                     </Label>
                     <div className="flex items-center gap-2">
-                      {(selectedAction.id === 'day-close' ||
-                        selectedAction.id === 'daily-summary') && (
+                      {builtinDefaultPrompt !== null && (
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           className="h-6 gap-1 px-2 text-[11px]"
                           onClick={() => {
-                            let defaultPrompt = DEFAULT_DAILY_SUMMARY_PROMPT
-
-                            if (selectedAction.id === 'day-close') {
-                              defaultPrompt = DEFAULT_DAY_CLOSE_PROMPT
-                            }
-
-                            updateSelected({ prompt: defaultPrompt })
+                            updateSelected({ prompt: builtinDefaultPrompt })
                           }}
                         >
                           <RotateCcw className="size-3" />
@@ -768,12 +844,30 @@ export function AgentActionsConfigDialog({
           <Button
             type="button"
             variant="ghost"
+            disabled={isSaving}
             onClick={() => onOpenChange(false)}
           >
             Cancelar
           </Button>
-          <Button type="button" onClick={handleSaveAll}>
-            Salvar alterações
+          <Button
+            type="button"
+            disabled={!hasChanges || isSaving}
+            onClick={() => {
+              void handleSaveAll()
+            }}
+          >
+            {isSaving && (
+              <>
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+                Salvando…
+              </>
+            )}
+            {!isSaving && (
+              <>
+                <Save data-icon="inline-start" />
+                Salvar alterações
+              </>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -903,6 +997,7 @@ interface AgentActionResponseDialogProps {
     readonly activityIds: Readonly<Record<string, string>>
     readonly replacePendingSuggestions?: boolean
     readonly applyDirectly?: boolean
+    readonly allowSuggestionOverlaps?: boolean
   }) => Promise<{ readonly savedCount: number; readonly error: string | null }>
   readonly onRerun: (
     actionId: string,
@@ -1471,11 +1566,29 @@ export function AgentActionResponseDialog({
       return
     }
 
+    const isRebuildResult = result.actionId === 'day-rebuild'
+    const confirmedEntriesList = result.confirmedEntries
+      ? result.confirmedEntries
+      : []
+    const hasConfirmedEntries = confirmedEntriesList.length > 0
+
+    let existingToDisplay = confirmedEntriesList
+    if (isRebuildResult) {
+      existingToDisplay = []
+    }
+
+    let shouldApplyDirectly = !result.drafts.some(
+      (draft) => draft.task === null,
+    )
+    if (isRebuildResult && hasConfirmedEntries) {
+      shouldApplyDirectly = false
+    }
+
     setRebuildRows(
-      draftsToEditableRebuildRows(result.drafts, result.confirmedEntries),
+      draftsToEditableRebuildRows(result.drafts, existingToDisplay),
     )
     setReplacePendingSuggestions(true)
-    setApplyDirectly(!result.drafts.some((draft) => draft.task === null))
+    setApplyDirectly(shouldApplyDirectly)
   }, [open, result])
 
   if (!result) {
@@ -1562,6 +1675,9 @@ export function AgentActionResponseDialog({
 
   const isRebuildMode =
     result.mode === 'time-suggestions' && result.actionId === 'day-rebuild'
+  const rebuildConfirmedCount = result.confirmedEntries
+    ? result.confirmedEntries.length
+    : 0
   const hasPendingQuestions = Boolean(
     result.questions && result.questions.length > 0,
   )
@@ -1586,6 +1702,7 @@ export function AgentActionResponseDialog({
       activityIds: rebuildValidation.activityIds,
       replacePendingSuggestions,
       applyDirectly,
+      allowSuggestionOverlaps: isRebuildMode,
     })
 
     if (outcome.error) {
@@ -1739,6 +1856,19 @@ export function AgentActionResponseDialog({
                     {result.summary}
                   </p>
                 )}
+                {isRebuildMode && rebuildConfirmedCount > 0 && (
+                  <div
+                    role="status"
+                    data-testid="day-rebuild-existing-notice"
+                    className="border-border bg-muted/40 text-muted-foreground rounded-md border px-3 py-2 text-xs leading-relaxed"
+                  >
+                    Este dia já possui {rebuildConfirmedCount} entrada(s)
+                    confirmada(s) (desconsideradas no cálculo desta reconstrução
+                    do zero). Salve como sugestões pendentes para comparar na
+                    tabela ou remova as entradas anteriores antes de aplicar
+                    diretamente nos mesmos horários.
+                  </div>
+                )}
                 <DayRebuildEditableTable
                   date={result.date}
                   rows={rebuildRows}
@@ -1859,7 +1989,12 @@ export function AgentActionResponseDialog({
             }
             onClick={handleApplySuggestions}
           >
-            {saving && 'Aplicando…'}
+            {saving && (
+              <>
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+                Aplicando…
+              </>
+            )}
             {!saving &&
               applyDirectly &&
               isRebuildMode &&

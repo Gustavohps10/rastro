@@ -7,6 +7,7 @@ import {
   loadAgentActions,
   loadAgentResults,
   makeAgentResultKey,
+  resolveBuiltinDefaultPrompt,
   saveAgentActions,
   saveAgentResult,
 } from './agent-actions-store'
@@ -21,13 +22,21 @@ describe('agent-actions-store', () => {
     resetFastModelsCatalogCacheForTests()
   })
 
-  it('retorna ações padrão Fechar dia e Resumo da Daily quando workspace ainda não possui configuração', () => {
+  it('retorna ações padrão Fechar dia, Reconstruir dia e Resumo da Daily quando workspace ainda não possui configuração', () => {
     const actions = loadAgentActions('ws-1')
-    expect(actions).toHaveLength(2)
+    expect(actions).toHaveLength(3)
     expect(actions[0]?.id).toBe('day-close')
     expect(actions[0]?.command).toBe('codex')
-    expect(actions[1]?.id).toBe('daily-summary')
-    expect(actions[1]?.name).toBe('Resumo da Daily')
+    expect(actions[1]?.id).toBe('day-rebuild')
+    expect(actions[1]?.name).toBe('Reconstruir dia')
+    expect(actions[1]?.command).toBe('codex')
+    expect(actions[1]?.isBuiltin).toBe(true)
+    expect(actions[2]?.id).toBe('daily-summary')
+    expect(actions[2]?.name).toBe('Resumo da Daily')
+    expect(resolveBuiltinDefaultPrompt('day-rebuild')).toContain(
+      'Reconstrua do zero',
+    )
+    expect(resolveBuiltinDefaultPrompt('custom-1')).toBeNull()
   })
 
   it('usa o modelo rápido cacheado do models.dev como comando padrão quando disponível', () => {
@@ -55,6 +64,7 @@ describe('agent-actions-store', () => {
     const actions = loadAgentActions('ws-2')
     expect(actions[0]?.command).toBe('codex --model gpt-6-luna')
     expect(actions[1]?.command).toBe('codex --model gpt-6-luna')
+    expect(actions[2]?.command).toBe('codex --model gpt-6-luna')
   })
 
   it('indexa resultados por ação e data com makeAgentResultKey e findAgentResult', () => {
@@ -119,9 +129,10 @@ describe('agent-actions-store', () => {
 
     saveAgentActions('ws-1', custom)
     const reloaded = loadAgentActions('ws-1')
-    expect(reloaded).toHaveLength(2)
+    expect(reloaded).toHaveLength(3)
     expect(reloaded[0]?.command).toBe('claude')
     expect(reloaded[1]?.name).toBe('Resumo Daily')
+    expect(reloaded[2]?.id).toBe('day-rebuild')
   })
 
   it('keeps the latest result for each command and leaves execution input in memory', () => {
@@ -173,6 +184,9 @@ describe('agent-actions-store', () => {
     const defaults = loadAgentActions('ws-punch')
     expect(
       defaults.find((item) => item.id === 'day-close')?.usePunchConstraints,
+    ).toBe(true)
+    expect(
+      defaults.find((item) => item.id === 'day-rebuild')?.usePunchConstraints,
     ).toBe(true)
     expect(
       defaults.find((item) => item.id === 'daily-summary')?.usePunchConstraints,

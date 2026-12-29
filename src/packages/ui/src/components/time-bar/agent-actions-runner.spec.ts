@@ -867,4 +867,175 @@ describe('auto envelope and context interpolation', () => {
       { text: 'Resumo pronto', append: true, tone: 'output' },
     ])
   })
+
+  it('annotates outside-punch blocks and recurring closed task metadata in buildAutoAgentPrompt', () => {
+    const prompt = buildAutoAgentPrompt({
+      date: '2026-12-28',
+      instructions: 'Feche o dia {{date}}',
+      dayContext: {
+        covered: 0,
+        blocks: [
+          {
+            id: 'b1',
+            title: 'Discord — Amigos',
+            source: 'Window Watcher',
+            start: new Date('2026-12-28T00:10:00').toISOString(),
+            end: new Date('2026-12-28T00:25:00').toISOString(),
+            seconds: 900,
+          },
+          {
+            id: 'b2',
+            title: 'chrome — #76594 Orçamentos',
+            source: 'Window Watcher',
+            start: new Date('2026-12-28T09:00:00').toISOString(),
+            end: new Date('2026-12-28T10:00:00').toISOString(),
+            seconds: 3600,
+          },
+        ],
+        events: [
+          {
+            title: 'Push em #76594',
+            source: 'GitLab',
+            at: new Date('2026-12-28T09:30:00').toISOString(),
+            key: '#76594',
+          },
+        ],
+        tasks: new Map([
+          [
+            't1',
+            {
+              id: 'conn-1::76594',
+              sourceId: '76594',
+              connectionInstanceId: 'conn-1',
+              dataSourceId: 'redmine',
+              _deleted: false,
+              syncStatus: 'synced',
+              lastPulledAt: null,
+              lastPushedAt: null,
+              lastReconciledAt: null,
+              title: 'Pré-aprovação de Orçamentos',
+              status: { id: '2', name: 'Em andamento' },
+              createdAt: '2026-12-01T00:00:00.000Z',
+              updatedAt: '2026-12-28T09:30:00.000Z',
+              timeEntryIds: [],
+            },
+          ],
+          [
+            't2',
+            {
+              id: 'conn-1::81147',
+              sourceId: '81147',
+              connectionInstanceId: 'conn-1',
+              dataSourceId: 'redmine',
+              _deleted: false,
+              syncStatus: 'synced',
+              lastPulledAt: null,
+              lastPushedAt: null,
+              lastReconciledAt: null,
+              title: 'APOIO ENTRE MEMBROS DO TIME',
+              status: { id: '3', name: 'Concluída' },
+              doneRatio: 100,
+              createdAt: '2026-12-07T00:00:00.000Z',
+              updatedAt: '2026-12-21T00:00:00.000Z',
+              timeEntryIds: [],
+            },
+          ],
+        ]),
+      },
+      loggedEntries: [],
+      activitiesByConnection: {},
+      punchContext: {
+        targetDay: {
+          date: '2026-12-28',
+          dayStatus: 'normal',
+          marksCount: 4,
+          marks: [
+            { time: '08:00', kind: 'clock_in', source: 'provider' },
+            { time: '12:00', kind: 'break_start', source: 'provider' },
+            { time: '13:30', kind: 'break_end', source: 'provider' },
+            { time: '18:00', kind: 'clock_out', source: 'provider' },
+          ],
+          workedSeconds: 30600,
+        },
+        recentHabitDays: [],
+        status: 'ok',
+        incoherenceReason: null,
+      },
+      recentEntries: [
+        {
+          id: 'hist-1',
+          taskId: '81147',
+          connectionInstanceId: 'conn-1',
+          startDate: '2026-12-24T12:00:00.000Z',
+          endDate: '2026-12-24T12:30:00.000Z',
+          timeSpentSeconds: 1800,
+          pauseSeconds: 0,
+          status: 'finished',
+          comments: 'Apoio',
+          createdAt: '2026-12-24T12:30:00.000Z',
+        },
+      ],
+      tasksById: {
+        'conn-1::82010': {
+          id: 'conn-1::82010',
+          sourceId: '82010',
+          connectionInstanceId: 'conn-1',
+          dataSourceId: 'redmine',
+          _deleted: false,
+          syncStatus: 'synced',
+          lastPulledAt: null,
+          lastPushedAt: null,
+          lastReconciledAt: null,
+          title: 'APOIO ENTRE MEMBROS DO TIME',
+          status: { id: '2', name: 'Em andamento' },
+          createdAt: '2026-12-27T00:00:00.000Z',
+          updatedAt: '2026-12-27T00:00:00.000Z',
+          timeEntryIds: [],
+        },
+      },
+      qualityGatePolicy: {
+        blueprintId: 'custom',
+        blueprintName: 'Contrato Teste',
+        maxEntryMinutes: null,
+        minEntryMinutes: 5,
+        maxDailyHours: 12,
+        roundingIncrementMinutes: null,
+        roundingPolicy: null,
+        requireComment: true,
+        minCommentLength: null,
+        forbiddenVagueTerms: [],
+        privacyGuards: {
+          blockFilePaths: true,
+          blockUrls: true,
+          blockCommitHashes: true,
+          blockSqlPatterns: true,
+          customBlockedTerms: [],
+        },
+        blockedTaskStatuses: ['Concluída'],
+        requireTaskReference: null,
+      },
+    })
+
+    const lastLine = prompt.split('\n\n').pop() ?? ''
+    const payload = JSON.parse(lastLine)
+    expect(payload.observedSummary).toMatchObject({
+      outsidePunchBlocksCount: 1,
+      outsidePunchMinutes: 15,
+    })
+    expect(payload.blocks[0].withinPunchWindow).toBe(false)
+    expect(payload.blocks[1].withinPunchWindow).toBe(true)
+    expect(payload.tasks[0]).toMatchObject({
+      reference: '76594',
+      hasExplicitEventToday: true,
+      observedMinutesInBlocks: 60,
+    })
+    expect(payload.tasks[1]).toMatchObject({
+      reference: '81147',
+      isRecurringInHistory: true,
+      recentEntriesCount: 1,
+      blockedByQualityGate: true,
+      doneRatio: 100,
+      possibleSuccessorRefs: ['82010'],
+    })
+  })
 })

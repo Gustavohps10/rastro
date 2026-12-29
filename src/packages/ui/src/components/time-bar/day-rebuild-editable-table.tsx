@@ -66,7 +66,7 @@ import type { ConfirmedDayEntrySnapshot } from './agent-actions-store'
 export interface EditableRebuildRow {
   readonly id: string
   readonly selected?: boolean
-  readonly task: SyncTaskRxDBDTO
+  readonly task: SyncTaskRxDBDTO | null
   readonly activityId: string
   readonly comment: string
   readonly startTime: string
@@ -90,12 +90,92 @@ export interface ValidatedRebuildPayload {
   readonly selectedIds: ReadonlySet<string>
   readonly activityIds: Readonly<Record<string, string>>
   readonly hasErrors: boolean
+  readonly hasTasklessSelectedRows: boolean
+  readonly tasklessSelectedCount: number
   readonly actionableCount: number
   readonly alreadyLoggedSeconds: number
   readonly addedOrAdjustedSeconds: number
   readonly totalSeconds: number
   readonly overlapRowIds: ReadonlySet<string>
   readonly invalidTimeRowIds: ReadonlySet<string>
+}
+
+export type DayClosePunchMatchStatus =
+  'exact' | 'within_tolerance' | 'under_goal' | 'over_goal' | 'none'
+
+export interface DayClosePostValidationSummary {
+  readonly punchStatus: DayClosePunchMatchStatus
+  readonly punchDeltaSeconds: number
+  readonly tasklessSelectedCount: number
+  readonly belowMinDurationCount: number
+  readonly qualityGateBlockedCount: number
+  readonly qualityGateWarningCount: number
+}
+
+const PUNCH_GOAL_TOLERANCE_SECONDS = 300
+
+export function evaluateDayClosePostValidation(params: {
+  readonly rows: readonly EditableRebuildRow[]
+  readonly validation: ValidatedRebuildPayload
+  readonly punchGoalSeconds: number | null | undefined
+  readonly dayQualityGateEval: QualityGateDayEvaluation
+}): DayClosePostValidationSummary {
+  let punchStatus: DayClosePunchMatchStatus = 'none'
+  let punchDeltaSeconds = 0
+
+  if (
+    params.punchGoalSeconds !== null &&
+    params.punchGoalSeconds !== undefined &&
+    params.punchGoalSeconds > 0
+  ) {
+    punchDeltaSeconds = params.validation.totalSeconds - params.punchGoalSeconds
+
+    if (punchDeltaSeconds === 0) {
+      punchStatus = 'exact'
+    }
+
+    if (
+      punchDeltaSeconds !== 0 &&
+      Math.abs(punchDeltaSeconds) <= PUNCH_GOAL_TOLERANCE_SECONDS
+    ) {
+      punchStatus = 'within_tolerance'
+    }
+
+    if (punchDeltaSeconds < -PUNCH_GOAL_TOLERANCE_SECONDS) {
+      punchStatus = 'under_goal'
+    }
+
+    if (punchDeltaSeconds > PUNCH_GOAL_TOLERANCE_SECONDS) {
+      punchStatus = 'over_goal'
+    }
+  }
+
+  let belowMinDurationCount = 0
+
+  for (const row of params.rows) {
+    if (row.selected === false) continue
+
+    const entryEval = params.dayQualityGateEval.entriesById[row.id]
+    if (!entryEval) continue
+
+    const hasMinDurationFinding = entryEval.findings.some(
+      (finding) =>
+        !finding.overridden && finding.ruleId === 'min-entry-duration',
+    )
+
+    if (hasMinDurationFinding) {
+      belowMinDurationCount += 1
+    }
+  }
+
+  return {
+    punchStatus,
+    punchDeltaSeconds,
+    tasklessSelectedCount: params.validation.tasklessSelectedCount,
+    belowMinDurationCount,
+    qualityGateBlockedCount: params.dayQualityGateEval.totalBlocked,
+    qualityGateWarningCount: params.dayQualityGateEval.totalWarnings,
+  }
 }
 
 function isoToLocalHHmm(isoString: string): string {
@@ -156,7 +236,7 @@ function resolveEffectiveOperation(row: EditableRebuildRow): DayCloseOperation {
     row.endTime !== row.originalEndTime ||
     row.comment !== row.originalComment ||
     row.activityId !== row.originalActivityId ||
-    row.task.sourceId !== row.originalTaskId
+    (row.task ? row.task.sourceId : undefined) !== row.originalTaskId
 
   if (changed || row.operation === 'extend') {
     return 'extend'
@@ -206,8 +286,10 @@ export function draftsToEditableRebuildRows(
         originalStartTime: origStart,
         originalEndTime: origEnd,
         originalSeconds: origSec,
-        originalTask: draft.task,
-        originalTaskId: draft.task.sourceId,
+        ...(draft.task !== null && {
+          originalTask: draft.task,
+          originalTaskId: draft.task.sourceId,
+        }),
         originalActivityId: actId,
         originalComment: draft.description,
       }),
@@ -278,6 +360,7 @@ export function validateAndBuildRebuildDrafts(
   let alreadyLoggedSeconds = 0
   let addedOrAdjustedSeconds = 0
   let actionableCount = 0
+  let tasklessSelectedCount = 0
 
   for (const row of rows) {
     const effectiveOp = resolveEffectiveOperation(row)
@@ -326,6 +409,10 @@ export function validateAndBuildRebuildDrafts(
 
     actionableCount += 1
 
+    if (row.task === null) {
+      tasklessSelectedCount += 1
+    }
+
     const cleanComment = sanitizeSuggestedComment(row.comment)
 
     let draftActivityId: string | undefined
@@ -333,10 +420,15 @@ export function validateAndBuildRebuildDrafts(
       draftActivityId = row.activityId
     }
 
+    let draftBlockTitle = cleanComment
+    if (row.task !== null) {
+      draftBlockTitle = row.task.title
+    }
+
     drafts.push({
       block: {
         id: row.id,
-        title: row.task.title,
+        title: draftBlockTitle,
         source: 'day-rebuild',
         start: startIso,
         end: endIso,
@@ -365,6 +457,8 @@ export function validateAndBuildRebuildDrafts(
     selectedIds,
     activityIds,
     hasErrors: actionableCount === 0 || invalidTimeRowIds.size > 0,
+    hasTasklessSelectedRows: tasklessSelectedCount > 0,
+    tasklessSelectedCount,
     actionableCount,
     alreadyLoggedSeconds,
     addedOrAdjustedSeconds,
@@ -394,7 +488,7 @@ function resolveRowActivityName(
   row: EditableRebuildRow,
   activitiesByConnection: Readonly<Record<string, readonly SyncMetadataItem[]>>,
 ): string | null {
-  if (row.activityId.length === 0) {
+  if (row.activityId.length === 0 || row.task === null) {
     return null
   }
 
@@ -423,7 +517,7 @@ export function buildRebuildQualityGateEntryInputs(
   const inputs: QualityGateEntryInput[] = []
 
   for (const row of rows) {
-    if (row.selected === false) {
+    if (row.selected === false || row.task === null) {
       continue
     }
 
@@ -977,7 +1071,9 @@ export function DayRebuildEditableTable({
     const map = new Map<string, SyncTaskRxDBDTO>()
 
     for (const row of rows) {
-      map.set(row.task.id, row.task)
+      if (row.task !== null) {
+        map.set(row.task.id, row.task)
+      }
     }
 
     for (const task of extraTasks) {
@@ -1044,6 +1140,17 @@ export function DayRebuildEditableTable({
     [date, qualityGateInputs, resolveBlueprintForConnection, rowOverridesById],
   )
 
+  const postValidation = useMemo(
+    () =>
+      evaluateDayClosePostValidation({
+        rows,
+        validation,
+        punchGoalSeconds,
+        dayQualityGateEval,
+      }),
+    [dayQualityGateEval, punchGoalSeconds, rows, validation],
+  )
+
   const handleApplyRowQuickFix = useCallback(
     (rowId: string, fix: QualityGateQuickFix) => {
       onChangeRows(applyQualityGateQuickFixToRows(date, rows, rowId, fix))
@@ -1093,7 +1200,10 @@ export function DayRebuildEditableTable({
     const allowedActivities =
       activitiesByConnection[nextTask.connectionInstanceId]
     let nextActivityId = targetRow.activityId
-    if (nextTask.connectionInstanceId !== targetRow.task.connectionInstanceId) {
+    if (
+      targetRow.task !== null &&
+      nextTask.connectionInstanceId !== targetRow.task.connectionInstanceId
+    ) {
       nextActivityId = ''
     }
 
@@ -1352,6 +1462,51 @@ export function DayRebuildEditableTable({
         </div>
       )}
 
+      {postValidation.punchStatus !== 'none' &&
+        (postValidation.punchStatus === 'under_goal' ||
+          postValidation.punchStatus === 'over_goal') && (
+          <div
+            role="status"
+            data-testid="day-rebuild-punch-divergence"
+            className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+          >
+            <Clock className="size-3.5 shrink-0" />
+            <span>
+              {postValidation.punchStatus === 'under_goal'
+                ? `Saldo abaixo da meta do ponto em ${formatDurationCompact(Math.abs(postValidation.punchDeltaSeconds))} (fora da tolerância de 5 min).`
+                : `Total acima da meta do ponto em ${formatDurationCompact(Math.abs(postValidation.punchDeltaSeconds))} (fora da tolerância de 5 min).`}
+            </span>
+          </div>
+        )}
+
+      {applyDirectly === true && postValidation.tasklessSelectedCount > 0 && (
+        <div
+          role="alert"
+          data-testid="day-rebuild-taskless-alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-3.5 shrink-0" />
+            <span>
+              {postValidation.tasklessSelectedCount === 1
+                ? '1 entrada selecionada está sem tarefa vinculada. Entradas sem tarefa só podem ser salvas como sugestões pendentes.'
+                : `${postValidation.tasklessSelectedCount} entradas selecionadas estão sem tarefa vinculada. Entradas sem tarefa só podem ser salvas como sugestões pendentes.`}
+            </span>
+          </span>
+          {onChangeApplyDirectly !== undefined && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              onClick={() => onChangeApplyDirectly(false)}
+            >
+              Salvar como sugestões pendentes
+            </Button>
+          )}
+        </div>
+      )}
+
       {hasInvalidTimes && (
         <div
           role="alert"
@@ -1403,7 +1558,9 @@ export function DayRebuildEditableTable({
                 const isLockedRunning = row.isRunning === true
                 const isExistingRow = row.targetEntryId !== undefined
                 const rawActivities =
-                  activitiesByConnection[row.task.connectionInstanceId]
+                  row.task !== null
+                    ? activitiesByConnection[row.task.connectionInstanceId]
+                    : undefined
                 const activities: readonly SyncMetadataItem[] = rawActivities
                   ? rawActivities
                   : []
@@ -1488,8 +1645,10 @@ export function DayRebuildEditableTable({
                         side="bottom"
                         align="start"
                         hideDetails
-                        taskId={row.task.sourceId}
-                        selectedConnectionId={row.task.connectionInstanceId}
+                        taskId={row.task ? row.task.sourceId : ''}
+                        selectedConnectionId={
+                          row.task ? row.task.connectionInstanceId : ''
+                        }
                         selectedActivity={row.activityId}
                         activities={formattedActivities}
                         onSelectTask={(task) =>
@@ -1518,22 +1677,42 @@ export function DayRebuildEditableTable({
                             size="sm"
                             disabled={isLockedRunning}
                             aria-label={`Ticket da linha ${index + 1}`}
-                            title={`#${row.task.sourceId} - ${row.task.title}`}
-                            className="border-primary/40 bg-background hover:border-primary flex h-7 w-full max-w-[260px] items-center justify-start gap-1.5 px-2 text-xs font-medium shadow-2xs"
+                            title={
+                              row.task !== null
+                                ? `#${row.task.sourceId} - ${row.task.title}`
+                                : 'Selecione uma tarefa antes de enviar ao provedor'
+                            }
+                            className={cn(
+                              'bg-background flex h-7 w-full max-w-[260px] items-center justify-start gap-1.5 px-2 text-xs font-medium shadow-2xs',
+                              row.task !== null
+                                ? 'border-primary/40 hover:border-primary'
+                                : 'border-dashed border-amber-500/60 text-amber-700 hover:border-amber-500 dark:text-amber-300',
+                            )}
                           >
-                            <DataSourceLogo
-                              connectionInstanceId={
-                                row.task.connectionInstanceId
-                              }
-                              dataSourceId={row.task.dataSourceId}
-                              className="size-3.5 shrink-0 rounded-xs"
-                              fallback={
-                                <MessageSquareDiff className="text-primary size-3.5 shrink-0" />
-                              }
-                            />
-                            <span className="truncate">
-                              #{row.task.sourceId} - {row.task.title}
-                            </span>
+                            {row.task !== null ? (
+                              <>
+                                <DataSourceLogo
+                                  connectionInstanceId={
+                                    row.task.connectionInstanceId
+                                  }
+                                  dataSourceId={row.task.dataSourceId}
+                                  className="size-3.5 shrink-0 rounded-xs"
+                                  fallback={
+                                    <MessageSquareDiff className="text-primary size-3.5 shrink-0" />
+                                  }
+                                />
+                                <span className="truncate">
+                                  #{row.task.sourceId} - {row.task.title}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <MessageSquareDiff className="size-3.5 shrink-0" />
+                                <span className="truncate">
+                                  Selecione uma tarefa (pendente)
+                                </span>
+                              </>
+                            )}
                           </Button>
                         }
                       />

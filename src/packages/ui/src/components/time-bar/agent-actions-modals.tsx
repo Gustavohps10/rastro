@@ -1475,7 +1475,7 @@ export function AgentActionResponseDialog({
       draftsToEditableRebuildRows(result.drafts, result.confirmedEntries),
     )
     setReplacePendingSuggestions(true)
-    setApplyDirectly(true)
+    setApplyDirectly(!result.drafts.some((draft) => draft.task === null))
   }, [open, result])
 
   if (!result) {
@@ -1573,8 +1573,11 @@ export function AgentActionResponseDialog({
     result.mode === 'time-suggestions' &&
     result.drafts.length > 0
 
+  const hasTasklessApplyConflict =
+    applyDirectly && rebuildValidation.hasTasklessSelectedRows
+
   const handleApplySuggestions = async () => {
-    if (rebuildValidation.hasErrors) return
+    if (rebuildValidation.hasErrors || hasTasklessApplyConflict) return
 
     const outcome = await onSaveDrafts({
       date: result.date,
@@ -1851,7 +1854,9 @@ export function AgentActionResponseDialog({
           <Button
             type="button"
             size="sm"
-            disabled={saving || rebuildValidation.hasErrors}
+            disabled={
+              saving || rebuildValidation.hasErrors || hasTasklessApplyConflict
+            }
             onClick={handleApplySuggestions}
           >
             {saving && 'Aplicando…'}

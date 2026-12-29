@@ -11,6 +11,8 @@ import {
   buildDayCloseContext,
   buildDayClosePrompt,
   buildPunchContextSummary,
+  buildRecurringTaskMetadataMap,
+  buildTaskEvidenceSummaryMap,
   consolidateTimelineBlocks,
   resolveDayCloseDrafts,
   sanitizeSuggestedComment,
@@ -863,5 +865,161 @@ describe('day closing context', () => {
       (item) => item.sourceId,
     )
     expect(candidateSourceIds).toContain('81147')
+  })
+
+  it('promotes Discord voice calls with real duration to blocks instead of point events', () => {
+    const voiceTimeline: AddonObserverTimelineSnapshot = {
+      date: '2026-12-28',
+      idleIntervals: [],
+      tracks: [
+        {
+          addonId: 'rastrokit-discord',
+          addonName: 'Discord Presence',
+          totalSeconds: 283,
+          items: [
+            {
+              itemId: 'discord-call-1798457364459-1798457647093',
+              title: 'ERP - #Voz 1',
+              subtitle: 'Chamada de voz Discord',
+              startedAt: '2026-12-09T11:29:24.459Z',
+              endedAt: '2026-12-09T11:34:07.459Z',
+              durationSeconds: 283,
+              availableActions: [],
+            },
+          ],
+        },
+        {
+          addonId: 'rastrokit-gitlab',
+          addonName: 'GitLab',
+          totalSeconds: 300,
+          items: [
+            {
+              ...item('gitlab-evt-1', '12:50:00', '12:55:00'),
+              metadata: { category: 'git_push', correlationKey: '#81129' },
+            },
+          ],
+        },
+      ],
+    }
+
+    const context = buildDayCloseContext(
+      voiceTimeline,
+      [],
+      { [task.id]: task },
+      dayStart,
+      dayEnd,
+    )
+
+    expect(context.blocks).toHaveLength(1)
+    expect(context.blocks[0]).toMatchObject({
+      title: 'ERP - #Voz 1',
+      source: 'Discord Presence',
+      seconds: 283,
+    })
+    expect(context.events).toHaveLength(1)
+    expect(context.events[0]?.source).toBe('GitLab')
+  })
+
+  it('links task evidence, detects closed recurring tasks, and finds open successors', () => {
+    const evidenceMap = buildTaskEvidenceSummaryMap(
+      [
+        {
+          id: 'b1',
+          title: 'chrome — #81129 Implementação',
+          source: 'Window Watcher',
+          start: '2026-12-09T13:00:00.000Z',
+          end: '2026-12-09T13:20:00.000Z',
+          seconds: 1200,
+        },
+      ],
+      [{ title: 'Mesclou MR #81129', key: '#81129' }],
+    )
+    expect(evidenceMap.get('81129')).toMatchObject({
+      observedSeconds: 1200,
+      measuredBlocksCount: 1,
+      explicitEventsCount: 1,
+      hasExplicitEventToday: true,
+    })
+
+    const closedSupport: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'connection::81147',
+      sourceId: '81147',
+      title: 'APOIO ENTRE MEMBROS DO TIME',
+      status: { id: '3', name: 'Concluída' },
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    }
+    const openSuccessor: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'connection::82010',
+      sourceId: '82010',
+      title: 'APOIO ENTRE MEMBROS DO TIME',
+      status: { id: '2', name: 'Em andamento' },
+      updatedAt: '2026-12-08T09:00:00.000Z',
+    }
+
+    const recurringMap = buildRecurringTaskMetadataMap({
+      recentEntries: [
+        {
+          id: 'r1',
+          taskId: '81147',
+          connectionInstanceId: 'connection',
+          startDate: '2026-12-08T12:00:00.000Z',
+          endDate: '2026-12-08T12:30:00.000Z',
+          timeSpentSeconds: 1800,
+          pauseSeconds: 0,
+          status: 'finished',
+          createdAt: '2026-12-08T12:30:00.000Z',
+        },
+      ],
+      candidateTasks: [closedSupport],
+      allTasks: [closedSupport, openSuccessor],
+      blockedTaskStatuses: ['Concluída'],
+    })
+
+    expect(recurringMap.get('connection::81147')).toEqual({
+      isRecurringInHistory: true,
+      recentEntriesCount: 1,
+      blockedByQualityGate: true,
+      possibleSuccessorRefs: ['82010'],
+    })
+  })
+
+  it('resolves taskKey null proposals as taskless drafts without discarding them', () => {
+    const context = buildDayCloseContext(
+      timeline,
+      [],
+      { [task.id]: task },
+      dayStart,
+      dayEnd,
+    )
+    const resolution = resolveDayCloseDrafts(
+      [
+        {
+          blockId: 'b1',
+          taskKey: null,
+          activityId: null,
+          description: 'Apoio entre membros do time no Discord',
+          reason:
+            'Tarefa recorrente fechada; usuário optou por deixar pendente sem tarefa.',
+          operation: 'create',
+          targetEntryId: null,
+          localStart: '13:00',
+          localEnd: '13:30',
+        },
+      ],
+      context,
+      undefined,
+      { date: '2026-12-09' },
+    )
+
+    expect(resolution.unknownTasks).toBe(0)
+    expect(resolution.drafts).toHaveLength(1)
+    expect(resolution.drafts[0]).toMatchObject({
+      task: null,
+      description: 'Apoio entre membros do time no Discord',
+      operation: 'create',
+      block: { seconds: 1800 },
+    })
   })
 })

@@ -84,43 +84,37 @@ export function parseDayCloseCommandLine(
 
 const proposalSchema = z
   .object({
-    blockId: z.string().min(1).max(100),
-    taskKey: z.string().min(1).max(100),
-    activityId: z.string().trim().min(1).max(100).nullable().optional(),
-    description: z.string().trim().min(1).max(500),
-    reason: z.string().trim().min(1).max(500),
+    blockId: z.string().min(1),
+    taskKey: z.string().min(1),
+    activityId: z.string().trim().min(1).nullable().optional(),
+    description: z.string().trim().min(1),
+    reason: z.string().trim().min(1),
   })
   .strict()
 
 const rawProposalSchema = z.object({
-  blockId: z.string().trim().max(100).nullable().optional(),
-  blockIds: z
-    .array(z.string().trim().min(1).max(100))
-    .max(200)
-    .nullable()
-    .optional(),
-  taskKey: z.string().trim().min(1).max(100),
+  blockId: z.string().trim().nullable().optional(),
+  blockIds: z.array(z.string().trim().min(1)).nullable().optional(),
+  taskKey: z.string().trim().nullable().optional(),
   activityId: z.union([z.string(), z.number()]).nullable().optional(),
-  description: z.string().trim().max(500).optional(),
-  reason: z.string().trim().max(500).optional(),
-  rationale: z.string().trim().max(500).optional(),
-  taskTitle: z.string().trim().max(500).optional(),
+  description: z.string().trim().nullable().optional(),
+  reason: z.string().trim().nullable().optional(),
+  rationale: z.string().trim().nullable().optional(),
+  taskTitle: z.string().trim().nullable().optional(),
   operation: z.enum(['create', 'extend', 'keep']).nullable().optional(),
-  targetEntryId: z.string().trim().min(1).max(120).nullable().optional(),
-  localStart: z.string().trim().max(10).nullable().optional(),
-  localEnd: z.string().trim().max(10).nullable().optional(),
+  targetEntryId: z.string().trim().min(1).nullable().optional(),
+  localStart: z.string().trim().nullable().optional(),
+  localEnd: z.string().trim().nullable().optional(),
 })
 
-const resultSchema = z
-  .object({ suggestions: z.array(proposalSchema).max(150) })
-  .strict()
+const resultSchema = z.object({ suggestions: z.array(proposalSchema) }).strict()
 
 export type DayCloseOperation = 'create' | 'extend' | 'keep'
 
 export interface DayCloseProposal {
   readonly blockId: string
   readonly blockIds?: readonly string[]
-  readonly taskKey: string
+  readonly taskKey: string | null
   readonly activityId?: string | null
   readonly description: string
   readonly reason: string
@@ -175,7 +169,7 @@ const schema = JSON.stringify({
         properties: {
           blockId: { type: 'string' },
           blockIds: { type: ['array', 'null'], items: { type: 'string' } },
-          taskKey: { type: 'string' },
+          taskKey: { type: ['string', 'null'] },
           activityId: { type: ['string', 'null'] },
           description: { type: 'string' },
           reason: { type: 'string' },
@@ -427,24 +421,24 @@ export interface AgentClarificationQuestion {
 }
 
 const rawQuestionOptionSchema = z.object({
-  id: z.string().trim().min(1).max(80).optional(),
-  label: z.string().trim().min(1).max(200),
-  value: z.string().trim().min(1).max(200).optional(),
+  id: z.string().trim().nullable().optional(),
+  label: z.string().trim().min(1),
+  value: z.string().trim().nullable().optional(),
 })
 
 const rawQuestionSchema = z.object({
-  id: z.string().trim().min(1).max(80).optional(),
-  prompt: z.string().trim().min(1).max(500),
-  reason: z.string().trim().max(400).nullable().optional(),
-  options: z.array(rawQuestionOptionSchema).max(8).optional(),
-  allowCustomAnswer: z.boolean().optional(),
+  id: z.string().trim().nullable().optional(),
+  prompt: z.string().trim().min(1),
+  reason: z.string().trim().nullable().optional(),
+  options: z.array(rawQuestionOptionSchema).nullable().optional(),
+  allowCustomAnswer: z.boolean().nullable().optional(),
 })
 
 const rawAutoResponseSchema = z.object({
   kind: z.enum(['time_suggestions', 'markdown']),
-  markdown: z.string().optional(),
-  suggestions: z.array(rawProposalSchema).max(200).optional(),
-  questions: z.array(rawQuestionSchema).max(6).optional(),
+  markdown: z.string().nullable().optional(),
+  suggestions: z.array(rawProposalSchema).nullable().optional(),
+  questions: z.array(rawQuestionSchema).nullable().optional(),
 })
 
 function normalizeOptionalHHmm(
@@ -545,10 +539,20 @@ function normalizeRawProposal(
     resolvedDescription = raw.taskTitle
   }
 
+  let normalizedTaskKey: string | null = null
+
+  if (
+    raw.taskKey !== undefined &&
+    raw.taskKey !== null &&
+    raw.taskKey.length > 0
+  ) {
+    normalizedTaskKey = raw.taskKey
+  }
+
   return {
     blockId: primaryBlockId,
     ...(collectedIds.length > 1 && { blockIds: collectedIds }),
-    taskKey: raw.taskKey,
+    taskKey: normalizedTaskKey,
     activityId: resolvedActivityId,
     description: resolvedDescription,
     reason: resolvedReason,
@@ -601,7 +605,7 @@ const autoResponseJsonSchema = JSON.stringify({
         properties: {
           blockId: { type: 'string' },
           blockIds: { type: ['array', 'null'], items: { type: 'string' } },
-          taskKey: { type: 'string' },
+          taskKey: { type: ['string', 'null'] },
           activityId: { type: ['string', 'null'] },
           description: { type: 'string' },
           reason: { type: 'string' },
@@ -746,7 +750,7 @@ export function buildAutoAgentCommand(
 }
 
 function normalizeQuestions(
-  rawQuestions: readonly z.infer<typeof rawQuestionSchema>[] | undefined,
+  rawQuestions: readonly z.infer<typeof rawQuestionSchema>[] | null | undefined,
 ): readonly AgentClarificationQuestion[] {
   if (!rawQuestions || rawQuestions.length === 0) return []
 
@@ -759,16 +763,34 @@ function normalizeQuestions(
     if (raw.options) {
       for (let optIdx = 0; optIdx < raw.options.length; optIdx += 1) {
         const opt = raw.options[optIdx]
+        let optionId = `opt-${optIdx + 1}`
+
+        if (opt.id && opt.id.length > 0) {
+          optionId = opt.id
+        }
+
+        let optionValue = opt.label
+
+        if (opt.value && opt.value.length > 0) {
+          optionValue = opt.value
+        }
+
         options.push({
-          id: opt.id ? opt.id : `opt-${optIdx + 1}`,
+          id: optionId,
           label: opt.label,
-          value: opt.value ? opt.value : opt.label,
+          value: optionValue,
         })
       }
     }
 
+    let questionId = `q-${index + 1}`
+
+    if (raw.id && raw.id.length > 0) {
+      questionId = raw.id
+    }
+
     normalized.push({
-      id: raw.id ? raw.id : `q-${index + 1}`,
+      id: questionId,
       prompt: raw.prompt,
       ...(raw.reason !== undefined &&
       raw.reason !== null &&
@@ -790,7 +812,7 @@ function parseRawAutoResponseValue(
   if (!result.success) return null
 
   let markdown = ''
-  if (result.data.markdown !== undefined) {
+  if (result.data.markdown !== undefined && result.data.markdown !== null) {
     markdown = result.data.markdown
   }
 

@@ -10,6 +10,7 @@ import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import {
   DayRebuildEditableTable,
   type EditableRebuildRow,
+  evaluateDayClosePostValidation,
   validateAndBuildRebuildDrafts,
 } from './day-rebuild-editable-table'
 
@@ -254,5 +255,74 @@ describe('DayRebuildEditableTable', () => {
 
     expect(validation.overlapRowIds.size).toBe(0)
     expect(validation.actionableCount).toBe(0)
+  })
+
+  it('valida sugestões sem tarefa (task null), sinaliza conflito ao aplicar direto e calcula pós-validação do ponto', () => {
+    const tasklessRows: EditableRebuildRow[] = [
+      {
+        id: 'taskless-1',
+        selected: true,
+        task: null,
+        activityId: '',
+        comment: 'Apoio técnico no Discord sem tarefa aberta',
+        startTime: '09:00',
+        endTime: '10:00',
+        reason: 'Tarefa habitual de apoio concluída.',
+        operation: 'create',
+      },
+    ]
+
+    const validation = validateAndBuildRebuildDrafts('2026-12-28', tasklessRows)
+    expect(validation.hasErrors).toBe(false)
+    expect(validation.hasTasklessSelectedRows).toBe(true)
+    expect(validation.tasklessSelectedCount).toBe(1)
+    expect(validation.drafts[0]?.task).toBeNull()
+
+    const postUnder = evaluateDayClosePostValidation({
+      rows: tasklessRows,
+      validation,
+      punchGoalSeconds: 30600,
+      dayQualityGateEval: {
+        dateKey: '2026-12-28',
+        totalBlocked: 0,
+        totalWarnings: 0,
+        totalOverridden: 0,
+        totalAutoFixable: 0,
+        entriesById: {},
+      },
+    })
+    expect(postUnder.punchStatus).toBe('under_goal')
+    expect(postUnder.tasklessSelectedCount).toBe(1)
+
+    const onChangeApplyDirectly = vi.fn()
+    const testQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={testQueryClient}>
+        <TooltipProvider>
+          <DayRebuildEditableTable
+            date="2026-12-28"
+            rows={tasklessRows}
+            onChangeRows={vi.fn()}
+            activitiesByConnection={{}}
+            replacePendingSuggestions={true}
+            onChangeReplacePendingSuggestions={vi.fn()}
+            applyDirectly={true}
+            onChangeApplyDirectly={onChangeApplyDirectly}
+            punchGoalSeconds={30600}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Selecione uma tarefa (pendente)')).toBeTruthy()
+    expect(screen.getByTestId('day-rebuild-punch-divergence')).toBeTruthy()
+    expect(screen.getByTestId('day-rebuild-taskless-alert')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salvar como sugestões pendentes' }),
+    )
+    expect(onChangeApplyDirectly).toHaveBeenCalledWith(false)
   })
 })

@@ -9,7 +9,7 @@ import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import type { DayCloseOperation, DayCloseProposal } from './day-close-command'
 
 export const DEFAULT_DAY_CLOSE_PROMPT =
-  'Prepare o fechamento completo de apontamentos em português para {{date}}. Antes de tudo, confira "dayBalance": se "alreadyMeetsPunchGoal": true (os apontamentos já confirmados em "existingEntries" já atingem a meta do ponto, com diferença <= 5 min), NÃO abra perguntas nem proponha "create"/"extend" — devolva "suggestions": [] e informe em "markdown" que o dia já está fechado. Caso falte tempo real para fechar o dia, primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se houver tarefas suspeitas (de terceiros sem ação explícita ou já concluídas sem evidência ativa), agrupe-as em 1 pergunta objetiva em "questions" oferecendo descartar (só consulta rápida), agrupar em tarefa recorrente de apoio/suporte do histórico ("recentStyleExamples") ou confirmar atuação real. IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere os apontamentos finais somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, feche apenas o tempo faltante ("remainingToPunchGoalSeconds") com horários contínuos ("localStart"/"localEnd") sem sobrescrever horários sintéticos de entradas já sincronizadas e sem ultrapassar "punchGoalSeconds", usando "operation":"extend" apenas quando houver continuação real; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de fechar. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que os apontamentos passem no Quality Gate já na primeira geração.'
+  'Prepare o fechamento completo de apontamentos em português para {{date}}. Antes de tudo, confira "dayBalance": se "alreadyMeetsPunchGoal": true (os apontamentos já confirmados em "existingEntries" já atingem a meta do ponto, com diferença <= 5 min), NÃO abra perguntas nem proponha "create"/"extend" — devolva "suggestions": [] e informe em "markdown" que o dia já está fechado. Caso falte tempo real para fechar o dia, primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" se o usuário prefere apontar em uma tarefa sucessora aberta ("possibleSuccessorRefs"), informar outra tarefa, ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere os apontamentos finais somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, feche apenas o tempo faltante ("remainingToPunchGoalSeconds") com horários contínuos ("localStart"/"localEnd") sem sobrescrever horários sintéticos de entradas já sincronizadas e sem ultrapassar "punchGoalSeconds", usando "operation":"extend" apenas quando houver continuação real; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de fechar. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que os apontamentos passem no Quality Gate já na primeira geração.'
 export const DAY_CLOSE_PROMPT_LIMIT = 6000
 
 export function readDayClosePrompt(workspaceId: string): string {
@@ -556,7 +556,7 @@ export interface DayCloseActivityOption {
 
 export interface DayCloseDraft {
   block: DayCloseBlock
-  task: SyncTaskRxDBDTO
+  task: SyncTaskRxDBDTO | null
   activityId?: string
   description: string
   reason: string
@@ -566,6 +566,228 @@ export interface DayCloseDraft {
   originalEnd?: string
   originalSeconds?: number
   suggestionSource?: string
+}
+
+export interface TaskEvidenceSummary {
+  readonly referenceKey: string
+  readonly observedSeconds: number
+  readonly measuredBlocksCount: number
+  readonly explicitEventsCount: number
+  readonly hasExplicitEventToday: boolean
+}
+
+export interface RecurringTaskMetadataSummary {
+  readonly isRecurringInHistory: boolean
+  readonly recentEntriesCount: number
+  readonly blockedByQualityGate: boolean
+  readonly possibleSuccessorRefs: readonly string[]
+}
+
+export function extractReferenceKeysFromText(text: string): string[] {
+  const keys: string[] = []
+  const seen = new Set<string>()
+
+  for (const [match] of text.matchAll(/#[\d]+|\b[A-Z][A-Z0-9]*-\d+\b/gi)) {
+    const clean = match.replace(/^#/, '').toLowerCase()
+
+    if (clean.length > 0 && !seen.has(clean)) {
+      seen.add(clean)
+      keys.push(clean)
+    }
+  }
+
+  return keys
+}
+
+function isMeasuredDurationTimelineItem(
+  item: AddonObserverTimelineSnapshot['tracks'][number]['items'][number],
+): boolean {
+  if (item.metadata?.durationMeasured === true) {
+    return true
+  }
+
+  const category = item.metadata?.category
+
+  if (category === 'voice_call' || category === 'meeting') {
+    return true
+  }
+
+  if (
+    item.metadata === undefined &&
+    item.itemId.startsWith('discord-call-') &&
+    item.durationSeconds !== undefined &&
+    item.durationSeconds > 0
+  ) {
+    return true
+  }
+
+  return false
+}
+
+export function buildTaskEvidenceSummaryMap(
+  blocks: readonly DayCloseBlock[],
+  events: readonly { readonly title: string; readonly key: string | null }[],
+): ReadonlyMap<string, TaskEvidenceSummary> {
+  const accumulator = new Map<
+    string,
+    {
+      observedSeconds: number
+      measuredBlocksCount: number
+      explicitEventsCount: number
+    }
+  >()
+
+  const getOrCreate = (refKey: string) => {
+    let current = accumulator.get(refKey)
+
+    if (!current) {
+      current = {
+        observedSeconds: 0,
+        measuredBlocksCount: 0,
+        explicitEventsCount: 0,
+      }
+      accumulator.set(refKey, current)
+    }
+
+    return current
+  }
+
+  for (const block of blocks) {
+    const refs = extractReferenceKeysFromText(block.title)
+
+    for (const refKey of refs) {
+      const entry = getOrCreate(refKey)
+      entry.observedSeconds += block.seconds
+      entry.measuredBlocksCount += 1
+    }
+  }
+
+  for (const eventItem of events) {
+    const rawText = eventItem.key
+      ? `${eventItem.title} ${eventItem.key}`
+      : eventItem.title
+    const refs = extractReferenceKeysFromText(rawText)
+
+    for (const refKey of refs) {
+      const entry = getOrCreate(refKey)
+      entry.explicitEventsCount += 1
+    }
+  }
+
+  const result = new Map<string, TaskEvidenceSummary>()
+
+  for (const [referenceKey, counts] of accumulator.entries()) {
+    result.set(referenceKey, {
+      referenceKey,
+      observedSeconds: counts.observedSeconds,
+      measuredBlocksCount: counts.measuredBlocksCount,
+      explicitEventsCount: counts.explicitEventsCount,
+      hasExplicitEventToday: counts.explicitEventsCount > 0,
+    })
+  }
+
+  return result
+}
+
+function normalizeComparableTitle(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+export function buildRecurringTaskMetadataMap(params: {
+  readonly recentEntries: readonly TimeEntryRecordDTO[]
+  readonly candidateTasks: readonly SyncTaskRxDBDTO[]
+  readonly allTasks: readonly SyncTaskRxDBDTO[]
+  readonly blockedTaskStatuses: readonly string[]
+}): ReadonlyMap<string, RecurringTaskMetadataSummary> {
+  const recentCountsByComposite = new Map<string, number>()
+  const recentCountsBySource = new Map<string, number>()
+
+  for (const entry of params.recentEntries) {
+    if (!entry.taskId) continue
+
+    const prevSource = recentCountsBySource.get(entry.taskId)
+    recentCountsBySource.set(
+      entry.taskId,
+      prevSource !== undefined ? prevSource + 1 : 1,
+    )
+
+    if (entry.connectionInstanceId) {
+      const compositeKey = `${entry.connectionInstanceId}::${entry.taskId}`
+      const prevComposite = recentCountsByComposite.get(compositeKey)
+      recentCountsByComposite.set(
+        compositeKey,
+        prevComposite !== undefined ? prevComposite + 1 : 1,
+      )
+    }
+  }
+
+  const blockedKeys = new Set<string>(
+    params.blockedTaskStatuses.map((status) => status.trim().toLowerCase()),
+  )
+  const result = new Map<string, RecurringTaskMetadataSummary>()
+
+  for (const task of params.candidateTasks) {
+    const compositeCount = recentCountsByComposite.get(task.id)
+    const sourceCount = recentCountsBySource.get(task.sourceId)
+    let recentEntriesCount = 0
+
+    if (compositeCount !== undefined) {
+      recentEntriesCount = compositeCount
+    }
+
+    if (compositeCount === undefined && sourceCount !== undefined) {
+      recentEntriesCount = sourceCount
+    }
+
+    const isRecurringInHistory = recentEntriesCount > 0
+    const normalizedStatus = task.status.name.trim().toLowerCase()
+    const blockedByQualityGate = blockedKeys.has(normalizedStatus)
+
+    const possibleSuccessorRefs: string[] = []
+
+    if (isRecurringInHistory) {
+      const normalizedTaskTitle = normalizeComparableTitle(task.title)
+      const matchingSuccessors = params.allTasks
+        .filter((other) => {
+          if (other._deleted) return false
+          if (other.id === task.id) return false
+          if (other.connectionInstanceId !== task.connectionInstanceId) {
+            return false
+          }
+
+          if (other.doneRatio === 100) return false
+
+          const otherStatus = other.status.name.trim().toLowerCase()
+
+          if (blockedKeys.has(otherStatus)) return false
+          if (
+            other.updatedAt <= task.updatedAt &&
+            otherStatus === normalizedStatus
+          ) {
+            return false
+          }
+
+          return normalizeComparableTitle(other.title) === normalizedTaskTitle
+        })
+        .sort((first, second) =>
+          second.updatedAt.localeCompare(first.updatedAt),
+        )
+        .slice(0, 3)
+
+      for (const successor of matchingSuccessors) {
+        possibleSuccessorRefs.push(successor.sourceId)
+      }
+    }
+
+    result.set(task.id, {
+      isRecurringInHistory,
+      recentEntriesCount,
+      blockedByQualityGate,
+      possibleSuccessorRefs,
+    })
+  }
+
+  return result
 }
 
 export function isConfirmedTimeEntry(entry: TimeEntryRecordDTO): boolean {
@@ -615,7 +837,7 @@ export function buildDayCloseContext(
 
   for (const track of snapshot.tracks) {
     for (const item of track.items) {
-      const measured = item.metadata?.durationMeasured === true
+      const measured = isMeasuredDurationTimelineItem(item)
       if (!measured) {
         const key = item.metadata?.correlationKey
         const eventType = item.metadata?.eventType
@@ -888,10 +1110,17 @@ export function resolveDayCloseDrafts(
   let overlaps = 0
 
   for (const proposal of proposals) {
-    const task = context.tasks.get(proposal.taskKey)
-    if (!task) {
-      unknownTasks += 1
-      continue
+    let task: SyncTaskRxDBDTO | null = null
+
+    if (proposal.taskKey !== null) {
+      const matchedTask = context.tasks.get(proposal.taskKey)
+
+      if (!matchedTask) {
+        unknownTasks += 1
+        continue
+      }
+
+      task = matchedTask
     }
 
     const existingEntry =
@@ -927,7 +1156,9 @@ export function resolveDayCloseDrafts(
 
     if (explicitWindow !== null) {
       let baseId = proposal.blockId
-      let baseTitle = task.title
+      let baseTitle = task
+        ? task.title
+        : sanitizeSuggestedComment(proposal.description)
       let baseSource = 'agent'
 
       if (consolidatedBlock !== null) {
@@ -967,7 +1198,9 @@ export function resolveDayCloseDrafts(
 
       resolvedBlock = {
         id: `entry:${existingEntry.id}`,
-        title: task.title,
+        title: task
+          ? task.title
+          : sanitizeSuggestedComment(proposal.description),
         source: existingEntry.source ? existingEntry.source : 'manual',
         start: startIso,
         end: endIso,
@@ -995,7 +1228,7 @@ export function resolveDayCloseDrafts(
     }
 
     let resolvedActivityId: string | undefined
-    if (proposal.activityId && activitiesByConnection) {
+    if (task !== null && proposal.activityId && activitiesByConnection) {
       const allowed = activitiesByConnection[task.connectionInstanceId]
       if (allowed) {
         const matched = allowed.find(

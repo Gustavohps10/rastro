@@ -124,28 +124,35 @@ describe('Quality Gate — Schema & Presets', () => {
 })
 
 describe('Quality Gate — Regras Determinísticas & Anti-Falso-Positivo', () => {
-  it('não avalia entradas quando Blueprint desativado, deletado ou timer ativo', () => {
+  it('retorna status skipped (nunca pass) quando Blueprint desativado, deletado, sugestão ou timer ativo', () => {
     const strict = getBlueprintPresetById('consulting-tm-strict')
     const disabled = createDefaultDisabledBlueprint()
     const badEntry = makeEntry({ comments: '', durationSeconds: 18000 })
 
     expect(
       evaluateEntryQualityGate(badEntry, [badEntry], disabled).status,
-    ).toBe('pass')
+    ).toBe('skipped')
     expect(
       evaluateEntryQualityGate(
         makeEntry({ comments: '', isDeleted: true }),
         [],
         strict,
       ).status,
-    ).toBe('pass')
+    ).toBe('skipped')
     expect(
       evaluateEntryQualityGate(
         makeEntry({ comments: '', timeStatus: 'running' }),
         [],
         strict,
       ).status,
-    ).toBe('pass')
+    ).toBe('skipped')
+    expect(
+      evaluateEntryQualityGate(
+        makeEntry({ comments: '', timeStatus: 'paused' }),
+        [],
+        strict,
+      ).status,
+    ).toBe('skipped')
     expect(
       evaluateEntryQualityGate(
         makeEntry({
@@ -156,7 +163,7 @@ describe('Quality Gate — Regras Determinísticas & Anti-Falso-Positivo', () =>
         [],
         strict,
       ).status,
-    ).toBe('pass')
+    ).toBe('skipped')
   })
 
   it('evita falso positivo em números longos (NFe/protocolo), remove nome da tabela SQL e mantém match exato sem wildcard', () => {
@@ -269,15 +276,42 @@ describe('Quality Gate — Regras Determinísticas & Anti-Falso-Positivo', () =>
     ).toBe(false)
   })
 
-  it('isenta rituais curtos (ex.: Daily <= 30 min em Reunião) via override do Blueprint', () => {
+  it('isenta rituais curtos via override explícito configurado no modelo (sem hardcode de idioma nos presets)', () => {
+    const moderate = getBlueprintPresetById('consulting-tm-moderate')
     const strict = getBlueprintPresetById('consulting-tm-strict')
+
+    expect(moderate.overrides).toEqual([])
+    expect(strict.overrides).toEqual([])
+
+    const strictWithOverride: BillingBlueprint = {
+      ...strict,
+      overrides: [
+        {
+          id: 'short-meetings-exemption',
+          name: 'Rituais curtos (<= 30 min)',
+          match: {
+            activityNames: ['Reunião'],
+            maxDurationMinutes: 30,
+          },
+          rules: {
+            'min-comment-length': { severity: 'off' },
+            'forbidden-vague-terms': { severity: 'off' },
+          },
+        },
+      ],
+    }
+
     const daily = makeEntry({
       activityName: 'Reunião',
       durationSeconds: 15 * 60,
       comments: 'Reunião',
     })
 
-    const evaluation = evaluateEntryQualityGate(daily, [daily], strict)
+    const evaluation = evaluateEntryQualityGate(
+      daily,
+      [daily],
+      strictWithOverride,
+    )
     expect(
       evaluation.findings.some((item) => item.ruleId === 'min-comment-length'),
     ).toBe(false)
@@ -655,5 +689,160 @@ describe('Quality Gate — Regras Determinísticas & Anti-Falso-Positivo', () =>
     })
     const okEval = evaluateEntryQualityGate(okEntry, [okEntry], blueprint)
     expect(okEval.status).toBe('pass')
+  })
+
+  it('projeta task-budget-threshold somando entradas ainda não sincronizadas sem duplicar já sincronizadas', () => {
+    const blueprint: BillingBlueprint = {
+      ...createDefaultDisabledBlueprint(),
+      id: 'budget-test',
+      name: 'Budget Test',
+      enabled: true,
+      rules: applyRulesPatch(DEFAULT_BLUEPRINT_RULES, {
+        'task-budget-threshold': { severity: 'warn', warnPercent: 100 },
+      }),
+    }
+
+    const pendingEntry = makeEntry({
+      id: 'pending-budget',
+      taskEstimatedHours: 10,
+      taskSpentHours: 9,
+      durationSeconds: 4 * 3600,
+      isSynced: false,
+    })
+    const pendingEval = evaluateEntryQualityGate(
+      pendingEntry,
+      [pendingEntry],
+      blueprint,
+    )
+    const pendingFinding = pendingEval.findings.find(
+      (f) => f.ruleId === 'task-budget-threshold',
+    )
+    expect(pendingFinding).toBeDefined()
+    expect(pendingFinding?.message).toContain('13.0h')
+    expect(pendingFinding?.message).toContain('130%')
+
+    const syncedEntry = makeEntry({
+      id: 'synced-budget',
+      taskEstimatedHours: 10,
+      taskSpentHours: 6,
+      durationSeconds: 4 * 3600,
+      isSynced: true,
+    })
+    const syncedEval = evaluateEntryQualityGate(
+      syncedEntry,
+      [syncedEntry],
+      blueprint,
+    )
+    expect(
+      syncedEval.findings.some((f) => f.ruleId === 'task-budget-threshold'),
+    ).toBe(false)
+  })
+
+  it('conta totalBlocked e totalWarnings de forma consistente por entrada em evaluateDayQualityGate', () => {
+    const blueprint: BillingBlueprint = {
+      ...createDefaultDisabledBlueprint(),
+      id: 'count-test',
+      name: 'Count Test',
+      enabled: true,
+      rules: applyRulesPatch(DEFAULT_BLUEPRINT_RULES, {
+        'require-comment': { severity: 'error', exemptActivities: [] },
+        'min-entry-duration': { severity: 'warn', minMinutes: 15 },
+        'weekend-work-guard': { severity: 'warn' },
+      }),
+    }
+
+    const blockedWithWarnings = makeEntry({
+      id: 'blocked-1',
+      startDate: '2026-12-27T10:00:00.000Z',
+      durationSeconds: 300,
+      comments: '',
+    })
+    const warnOnlyMultipleRules = makeEntry({
+      id: 'warn-1',
+      startDate: '2026-12-27T11:00:00.000Z',
+      durationSeconds: 300,
+      comments: 'Implementação validada de teste',
+    })
+
+    const dayEval = evaluateDayQualityGate(
+      '2026-12-27',
+      [blockedWithWarnings, warnOnlyMultipleRules],
+      () => blueprint,
+      {},
+    )
+    expect(dayEval.totalBlocked).toBe(1)
+    expect(dayEval.totalWarnings).toBe(1)
+  })
+
+  it('inclui todas as regras ativas e regex customizada em buildQualityGateAiPolicySummary', () => {
+    const base = getBlueprintPresetById('consulting-tm-strict')
+    const customBlueprint: BillingBlueprint = {
+      ...base,
+      rules: applyRulesPatch(base.rules, {
+        'require-comment': { severity: 'error', exemptActivities: ['Daily'] },
+        'require-task-reference': {
+          severity: 'error',
+          patternKind: 'custom_regex',
+          customRegex: 'GLPI-\\d+',
+          exemptActivities: ['Daily'],
+        },
+        'multi-task-narrative': {
+          severity: 'warn',
+          minDurationMinutes: 90,
+          maxSeparators: 2,
+          separators: [';', '|'],
+        },
+        'retroactive-window': {
+          severity: 'warn',
+          maxPastDays: 7,
+          monthlyCutoffDay: 3,
+        },
+        'weekend-work-guard': { severity: 'warn' },
+      }),
+      overrides: [
+        {
+          id: 'ov-1',
+          name: 'Curta',
+          match: { activityNames: ['Daily'], maxDurationMinutes: 15 },
+          rules: { 'min-comment-length': { severity: 'off' } },
+        },
+      ],
+    }
+
+    const summary = buildQualityGateAiPolicySummary(customBlueprint)
+    expect(summary).not.toBeNull()
+    expect(summary?.requireTaskReferenceCustomRegex).toBe('GLPI-\\d+')
+    expect(summary?.multiTaskNarrative).toEqual({
+      minDurationMinutes: 90,
+      maxSeparators: 2,
+      separators: [';', '|'],
+    })
+    expect(summary?.exemptActivitiesByRule['require-comment']).toEqual([
+      'Daily',
+    ])
+    expect(summary?.retroactiveWindow).toEqual({
+      maxPastDays: 7,
+      monthlyCutoffDay: 3,
+    })
+    expect(summary?.weekendWorkGuard).toBe(true)
+    expect(summary?.overrides).toHaveLength(1)
+  })
+
+  it('usa linguagem clara em português sem jargões block billing ou faturamento nos achados', () => {
+    const strict = getBlueprintPresetById('consulting-tm-strict')
+    const longWeekend = makeEntry({
+      startDate: '2026-12-27T08:00:00.000Z',
+      endDate: '2026-12-27T12:30:00.000Z',
+      durationSeconds: 4.5 * 3600,
+    })
+
+    const evaluation = evaluateEntryQualityGate(
+      longWeekend,
+      [longWeekend],
+      strict,
+    )
+    const serialized = JSON.stringify(evaluation.findings).toLowerCase()
+    expect(serialized).not.toContain('block billing')
+    expect(serialized).not.toContain('faturamento')
   })
 })

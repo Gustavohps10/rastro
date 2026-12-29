@@ -13,10 +13,11 @@ import {
   compileUserRegexLiteral,
   parseRegexLiteral,
 } from './regex-pattern'
-import { applyRulesPatch } from './schema'
+import { ALL_QUALITY_GATE_RULE_IDS, applyRulesPatch } from './schema'
 import type {
   BillingBlueprint,
   BillingBlueprintRules,
+  QualityGateAiPolicyOverrideSummary,
   QualityGateAiPolicySummary,
   QualityGateDayEvaluation,
   QualityGateEntryEvaluation,
@@ -323,7 +324,7 @@ function isOverrideCoveringRule(
   return overrideReceipt.ruleIds.includes(ruleId)
 }
 
-function createPassEvaluation(
+function createSkippedEvaluation(
   entry: QualityGateEntryInput,
   blueprint: BillingBlueprint | null,
 ): QualityGateEntryEvaluation {
@@ -332,7 +333,7 @@ function createPassEvaluation(
   return {
     entryId: entry.id,
     contentFingerprint: fingerprint,
-    status: 'pass',
+    status: 'skipped',
     isPushBlocked: false,
     findings: [],
     activeErrorRuleIds: [],
@@ -360,7 +361,7 @@ export function evaluateEntryQualityGate(
     entry.timeStatus === 'running' ||
     entry.timeStatus === 'paused'
   ) {
-    return createPassEvaluation(entry, blueprint)
+    return createSkippedEvaluation(entry, blueprint)
   }
 
   const fingerprint = computeEntryQualityFingerprint(entry)
@@ -426,7 +427,7 @@ export function evaluateEntryQualityGate(
     pushFinding(
       'max-entry-duration',
       maxDurationRule.severity,
-      'Possível block billing',
+      'Bloco de tempo muito longo',
       `Bloco único de ${formatMinutesCompact(durationMinutes)} excede o limite de ${formatMinutesCompact(maxDurationRule.maxMinutes)}.`,
       splitFixes,
     )
@@ -803,16 +804,54 @@ export function evaluateEntryQualityGate(
   ) {
     const baseSpentHours =
       entry.taskSpentHours !== null ? entry.taskSpentHours : 0
+    let pendingTaskSeconds = 0
+    let entryIncludedInDay = false
+
+    for (const item of dayEntries) {
+      if (item.id === entry.id) {
+        entryIncludedInDay = true
+      }
+
+      if (
+        item.isDeleted ||
+        item.isSuggestion ||
+        item.timeStatus === 'suggestion' ||
+        item.isSynced === true
+      ) {
+        continue
+      }
+
+      if (
+        item.connectionInstanceId !== entry.connectionInstanceId ||
+        item.taskId !== entry.taskId ||
+        item.taskId.trim().length === 0
+      ) {
+        continue
+      }
+
+      pendingTaskSeconds += Math.max(0, Math.round(item.durationSeconds))
+    }
+
+    if (!entryIncludedInDay && entry.isSynced !== true) {
+      pendingTaskSeconds += durationSeconds
+    }
+
+    const projectedHours = baseSpentHours + pendingTaskSeconds / 3600
     const projectedPercent = Math.round(
-      (baseSpentHours / entry.taskEstimatedHours) * 100,
+      (projectedHours / entry.taskEstimatedHours) * 100,
     )
 
     if (projectedPercent >= budgetRule.warnPercent) {
+      const budgetMessage =
+        pendingTaskSeconds > 0
+          ? `Com esta entrada, a tarefa soma ${projectedHours.toFixed(1)}h de ${entry.taskEstimatedHours.toFixed(1)}h estimadas (${projectedPercent}%).`
+          : `A tarefa já soma ${projectedHours.toFixed(1)}h de ${entry.taskEstimatedHours.toFixed(1)}h estimadas (${projectedPercent}%).`
+
       pushFinding(
         'task-budget-threshold',
         budgetRule.severity,
         'Estimativa da tarefa atingida',
-        `A tarefa já soma ${baseSpentHours.toFixed(1)}h de ${entry.taskEstimatedHours.toFixed(1)}h estimadas (${projectedPercent}%).`,
+        budgetMessage,
         [],
       )
     }
@@ -914,7 +953,7 @@ export function evaluateEntryQualityGate(
           'weekend-work-guard',
           weekendRule.severity,
           'Entrada de tempo em fim de semana',
-          `Lançamento registrado em ${weekday === 0 ? 'domingo' : 'sábado'} (${entryDayKey}). Confirme se há aprovação para faturamento.`,
+          `Entrada de tempo registrada em ${weekday === 0 ? 'domingo' : 'sábado'} (${entryDayKey}). Confirme se este registro é esperado.`,
           [],
         )
       }
@@ -1002,8 +1041,8 @@ export function evaluateDayQualityGate(
       totalBlocked += 1
     }
 
-    if (evaluation.activeWarningRuleIds.length > 0) {
-      totalWarnings += evaluation.activeWarningRuleIds.length
+    if (evaluation.status === 'warn') {
+      totalWarnings += 1
     }
 
     if (evaluation.status === 'overridden') {
@@ -1037,6 +1076,71 @@ export function evaluateDayQualityGate(
   }
 }
 
+function collectExemptActivitiesByRule(
+  rules: BillingBlueprintRules,
+): Partial<Record<QualityGateRuleId, readonly string[]>> {
+  const result: Partial<Record<QualityGateRuleId, readonly string[]>> = {}
+
+  if (
+    rules['max-entry-duration'].severity !== 'off' &&
+    rules['max-entry-duration'].exemptActivities.length > 0
+  ) {
+    result['max-entry-duration'] = rules['max-entry-duration'].exemptActivities
+  }
+
+  if (
+    rules['require-comment'].severity !== 'off' &&
+    rules['require-comment'].exemptActivities.length > 0
+  ) {
+    result['require-comment'] = rules['require-comment'].exemptActivities
+  }
+
+  if (
+    rules['min-comment-length'].severity !== 'off' &&
+    rules['min-comment-length'].exemptActivities.length > 0
+  ) {
+    result['min-comment-length'] = rules['min-comment-length'].exemptActivities
+  }
+
+  if (
+    rules['forbidden-vague-terms'].severity !== 'off' &&
+    rules['forbidden-vague-terms'].exemptActivities.length > 0
+  ) {
+    result['forbidden-vague-terms'] =
+      rules['forbidden-vague-terms'].exemptActivities
+  }
+
+  if (
+    rules['require-task-reference'].severity !== 'off' &&
+    rules['require-task-reference'].exemptActivities.length > 0
+  ) {
+    result['require-task-reference'] =
+      rules['require-task-reference'].exemptActivities
+  }
+
+  return result
+}
+
+function summarizeOverridesForAi(
+  blueprint: BillingBlueprint,
+): readonly QualityGateAiPolicyOverrideSummary[] {
+  return blueprint.overrides.map((override) => {
+    const relaxedRuleIds: QualityGateRuleId[] = []
+
+    for (const ruleId of ALL_QUALITY_GATE_RULE_IDS) {
+      if (override.rules[ruleId] !== undefined) {
+        relaxedRuleIds.push(ruleId)
+      }
+    }
+
+    return {
+      name: override.name,
+      match: override.match,
+      relaxedRuleIds,
+    }
+  })
+}
+
 export function buildQualityGateAiPolicySummary(
   blueprint: BillingBlueprint | null,
 ): QualityGateAiPolicySummary | null {
@@ -1049,6 +1153,14 @@ export function buildQualityGateAiPolicySummary(
   }
 
   const rules = blueprint.rules
+  const taskRefRule = rules['require-task-reference']
+  const customRegex =
+    taskRefRule.severity !== 'off' &&
+    taskRefRule.patternKind === 'custom_regex' &&
+    taskRefRule.customRegex &&
+    taskRefRule.customRegex.trim().length > 0
+      ? taskRefRule.customRegex.trim()
+      : null
 
   return {
     blueprintId: blueprint.id,
@@ -1100,8 +1212,26 @@ export function buildQualityGateAiPolicySummary(
         ? rules['disallow-task-statuses'].blockedStatuses
         : [],
     requireTaskReference:
-      rules['require-task-reference'].severity !== 'off'
-        ? rules['require-task-reference'].patternKind
+      taskRefRule.severity !== 'off' ? taskRefRule.patternKind : null,
+    requireTaskReferenceCustomRegex: customRegex,
+    multiTaskNarrative:
+      rules['multi-task-narrative'].severity !== 'off'
+        ? {
+            minDurationMinutes:
+              rules['multi-task-narrative'].minDurationMinutes,
+            maxSeparators: rules['multi-task-narrative'].maxSeparators,
+            separators: rules['multi-task-narrative'].separators,
+          }
         : null,
+    exemptActivitiesByRule: collectExemptActivitiesByRule(rules),
+    retroactiveWindow:
+      rules['retroactive-window'].severity !== 'off'
+        ? {
+            maxPastDays: rules['retroactive-window'].maxPastDays,
+            monthlyCutoffDay: rules['retroactive-window'].monthlyCutoffDay,
+          }
+        : null,
+    weekendWorkGuard: rules['weekend-work-guard'].severity !== 'off',
+    overrides: summarizeOverridesForAi(blueprint),
   }
 }

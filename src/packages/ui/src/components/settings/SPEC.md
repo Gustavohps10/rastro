@@ -7,26 +7,25 @@
 
 ## 1. Propósito
 
-Este módulo fornece a interface de configuração e edição do **Quality Gate Pré-Envio (`rastro-blueprint.json`)** dentro das configurações do Workspace (`?tab=quality-gate`).
+Este módulo fornece a interface de configuração e edição do **Quality Gate Pré-Envio (`rastro-quality-gate-*.json`)** dentro das configurações do Workspace (`?tab=quality-gate`).
 
 Ele permite ao usuário:
-- Escolher o escopo da política (**Padrão do Workspace** ou **override por conexão de DataSource**).
-- Ativar/desativar o Quality Gate, aplicar presets prontos em 1 clique e configurar regras de enforcement (bloqueio de envio, justificativa de override e injeção no fechamento de dia com IA).
-- Editar visualmente todas as 10 regras principais (v1), as 5 regras avançadas (v1.1 em seção colapsável) e isenções por atividade/projeto/duração (`overrides`).
+- Escolher o escopo da política (**Espaço de Trabalho** ou **regras próprias por DataSource**) na barra lateral com contraste legível nos temas claro e escuro.
+- Ativar/desativar o Quality Gate, aplicar modelos prontos ou personalizados no topo (com indicador `Modificado` quando alterado em relação ao modelo base) e configurar bloqueio de envio, justificativa e uso pela IA.
+- Editar visualmente todas as 15 regras distribuídas em categorias (`Descrição e privacidade`, `Tempo e blocos`, `Tarefas e prazos`, `Comportamento e IA`) e cadastrar isenções selecionando qualquer regra para flexibilizar.
 - Importar, exportar, copiar e validar JSON bruto em tempo real via `parseBillingBlueprintJson`.
-- Simular apontamentos em tempo real com `evaluateEntryQualityGate`, exibindo achados e badges de Quick-Fix antes de salvar.
+- Simular Entradas de tempo em tempo real com `evaluateEntryQualityGate` (incluindo horas já registradas no dia, orçamento da tarefa e duplicidade), gerar exemplos dinâmicos conforme as regras ativas e aplicar correções sugeridas em 1 clique direto no simulador.
 
 ---
 
 ## 2. O que FAZER (Invariantes)
 
-1. **Respeitar o escopo em cascata (`Workspace → Conexão`):**
-   - Exibir seleção explícita entre `'workspace'` (`Padrão do Workspace`) e conexões de DataSource vinculadas ao workspace.
-   - Quando uma conexão herda a política do workspace, exibir o badge **`Herdando do Workspace`** e a ação **`Criar override para esta conexão`** (clonando o Blueprint efetivo em rascunho editável).
-   - Quando uma conexão possui override salvo, exibir a ação **`Remover override (voltar a herdar)`** invocando `removeConnectionPolicy(connectionId)`.
+1. **Respeitar o escopo em cascata (`Espaço de Trabalho → DataSource`):**
+   - Exibir seleção explícita entre `'workspace'` (`Espaço de Trabalho`) e conexões de DataSource vinculadas ao workspace.
+   - Usar um único controle claro (`Herdar do espaço de trabalho` — switch `quality-gate-inherit-switch`) para alternar entre herança (somente leitura) e personalização própria (ou remover personalização via `removeConnectionPolicy(connectionId)`).
 2. **Manter persistência exclusivamente via `useQualityGate()` e rascunho explícito:**
    - Leitura e invalidação de políticas acontecem exclusivamente via `useQualityGate()` (TanStack Query), exibindo `<Skeleton />` estruturado enquanto `isLoading` for `true`.
-   - Alterações de UI permanecem em rascunho local até o clique em **`Salvar Blueprint`** (`savePolicy`) ou descarte em **`Descartar alterações`**.
+   - Alterações de UI permanecem em rascunho local até o clique em **`Salvar alterações`** (`savePolicy`) ou descarte em **`Descartar`**.
    - Ao salvar com sucesso, informar o usuário via toast (`sonner`), reportando `releasedCount` sempre que entradas anteriormente retidas pelo Push Gate forem re-enfileiradas automaticamente.
 3. **Zero `useEffect` para dados ou estado derivado (`vercel-react-best-practices`):**
    - Validação de JSON (`parseBillingBlueprintJson`), validação estrutural do Blueprint e avaliação do simulador ao vivo (`evaluateEntryQualityGate`) DEVEM ser derivados diretamente durante o render com `useMemo`.

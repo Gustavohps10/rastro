@@ -205,6 +205,7 @@ export interface QualityGateEntryInput {
   readonly isDeleted: boolean
   readonly isSuggestion: boolean
   readonly isDraft: boolean
+  readonly isSynced?: boolean
 }
 
 export interface QualityGateObservedInterval {
@@ -276,7 +277,8 @@ export interface QualityGateOverrideReceipt {
   readonly approvedAt: string
 }
 
-export type QualityGateEntryStatus = 'pass' | 'warn' | 'blocked' | 'overridden'
+export type QualityGateEntryStatus =
+  'pass' | 'warn' | 'blocked' | 'overridden' | 'skipped'
 
 export interface QualityGateEntryEvaluation {
   readonly entryId: string
@@ -300,6 +302,12 @@ export interface QualityGateDayEvaluation {
   readonly totalAutoFixable: number
 }
 
+export interface QualityGateAiPolicyOverrideSummary {
+  readonly name: string
+  readonly match: BillingBlueprintOverrideMatch
+  readonly relaxedRuleIds: readonly QualityGateRuleId[]
+}
+
 export interface QualityGateAiPolicySummary {
   readonly blueprintId: string
   readonly blueprintName: string
@@ -320,6 +328,21 @@ export interface QualityGateAiPolicySummary {
   } | null
   readonly blockedTaskStatuses: readonly string[]
   readonly requireTaskReference: TaskReferencePatternKind | null
+  readonly requireTaskReferenceCustomRegex: string | null
+  readonly multiTaskNarrative: {
+    readonly minDurationMinutes: number
+    readonly maxSeparators: number
+    readonly separators: readonly string[]
+  } | null
+  readonly exemptActivitiesByRule: Readonly<
+    Partial<Record<QualityGateRuleId, readonly string[]>>
+  >
+  readonly retroactiveWindow: {
+    readonly maxPastDays: number
+    readonly monthlyCutoffDay: number | null
+  } | null
+  readonly weekendWorkGuard: boolean
+  readonly overrides: readonly QualityGateAiPolicyOverrideSummary[]
 }
 
 export interface QualityGatePresetMetadata {

@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  ALL_QUALITY_GATE_RULE_IDS,
   applyRulesPatch,
   type BillingBlueprint,
   type BillingBlueprintOverride,
@@ -15,6 +16,7 @@ import {
   getBlueprintPresetById,
   parseBillingBlueprintJson,
   type QualityGateEntryInput,
+  type QualityGateQuickFix,
   type QualityGateRuleId,
   type QualityGateSeverity,
   type RoundingIncrementMinutes,
@@ -45,6 +47,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Wand2,
 } from 'lucide-react'
 import React, { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -209,7 +212,7 @@ const MAIN_RULES_METADATA: readonly RuleMetadata[] = [
     id: 'max-entry-duration',
     title: 'Duração máxima por bloco',
     description:
-      'Detecta possível block billing quando um único lançamento ultrapassa o limite configurado.',
+      'Detecta blocos de tempo muito longos quando uma única entrada ultrapassa o limite configurado.',
   },
   {
     id: 'multi-task-narrative',
@@ -1499,6 +1502,69 @@ function RuleParametersBody({
 // Overrides / Exemptions Card
 // ---------------------------------------------------------------------------
 
+function buildOffRulesPatch(
+  ruleIds: readonly QualityGateRuleId[],
+): BillingBlueprintRulesPatch {
+  let patch: BillingBlueprintRulesPatch = {}
+
+  for (const ruleId of ruleIds) {
+    switch (ruleId) {
+      case 'max-entry-duration':
+        patch = { ...patch, 'max-entry-duration': { severity: 'off' } }
+        break
+      case 'multi-task-narrative':
+        patch = { ...patch, 'multi-task-narrative': { severity: 'off' } }
+        break
+      case 'require-comment':
+        patch = { ...patch, 'require-comment': { severity: 'off' } }
+        break
+      case 'min-comment-length':
+        patch = { ...patch, 'min-comment-length': { severity: 'off' } }
+        break
+      case 'forbidden-vague-terms':
+        patch = { ...patch, 'forbidden-vague-terms': { severity: 'off' } }
+        break
+      case 'privacy-forbidden-patterns':
+        patch = { ...patch, 'privacy-forbidden-patterns': { severity: 'off' } }
+        break
+      case 'rounding-increment':
+        patch = { ...patch, 'rounding-increment': { severity: 'off' } }
+        break
+      case 'min-entry-duration':
+        patch = { ...patch, 'min-entry-duration': { severity: 'off' } }
+        break
+      case 'max-daily-hours':
+        patch = { ...patch, 'max-daily-hours': { severity: 'off' } }
+        break
+      case 'disallow-task-statuses':
+        patch = { ...patch, 'disallow-task-statuses': { severity: 'off' } }
+        break
+      case 'retroactive-window':
+        patch = { ...patch, 'retroactive-window': { severity: 'off' } }
+        break
+      case 'task-budget-threshold':
+        patch = { ...patch, 'task-budget-threshold': { severity: 'off' } }
+        break
+      case 'duplicate-entry-detection':
+        patch = { ...patch, 'duplicate-entry-detection': { severity: 'off' } }
+        break
+      case 'require-task-reference':
+        patch = { ...patch, 'require-task-reference': { severity: 'off' } }
+        break
+      case 'weekend-work-guard':
+        patch = { ...patch, 'weekend-work-guard': { severity: 'off' } }
+        break
+    }
+  }
+
+  return patch
+}
+
+const DEFAULT_OVERRIDE_RULE_IDS: readonly QualityGateRuleId[] = [
+  'min-comment-length',
+  'forbidden-vague-terms',
+]
+
 function OverridesSection({
   overrides,
   metadataOptions,
@@ -1516,8 +1582,22 @@ function OverridesSection({
   const [activityNames, setActivityNames] = useState<string[]>([])
   const [projectPatterns, setProjectPatterns] = useState<string[]>([])
   const [maxDurationText, setMaxDurationText] = useState('')
-  const [disableMinComment, setDisableMinComment] = useState(true)
-  const [disableVagueTerms, setDisableVagueTerms] = useState(true)
+  const [selectedRuleIds, setSelectedRuleIds] = useState<
+    readonly QualityGateRuleId[]
+  >(DEFAULT_OVERRIDE_RULE_IDS)
+
+  function toggleOverrideRule(ruleId: QualityGateRuleId, checked: boolean) {
+    if (checked) {
+      if (selectedRuleIds.includes(ruleId)) {
+        return
+      }
+
+      setSelectedRuleIds([...selectedRuleIds, ruleId])
+      return
+    }
+
+    setSelectedRuleIds(selectedRuleIds.filter((item) => item !== ruleId))
+  }
 
   function handleAdd() {
     const trimmedName = name.trim()
@@ -1527,7 +1607,7 @@ function OverridesSection({
       return
     }
 
-    if (!disableMinComment && !disableVagueTerms) {
+    if (selectedRuleIds.length === 0) {
       toast.error('Selecione ao menos uma regra para flexibilizar na isenção.')
       return
     }
@@ -1541,14 +1621,7 @@ function OverridesSection({
         ? parsedMaxDuration
         : undefined
 
-    const rulesPatch: BillingBlueprintRulesPatch = {
-      ...(disableMinComment
-        ? { 'min-comment-length': { severity: 'off' } }
-        : {}),
-      ...(disableVagueTerms
-        ? { 'forbidden-vague-terms': { severity: 'off' } }
-        : {}),
-    }
+    const rulesPatch = buildOffRulesPatch(selectedRuleIds)
 
     onAddOverride({
       id: slugifyOverrideId(trimmedName),
@@ -1565,8 +1638,7 @@ function OverridesSection({
     setActivityNames([])
     setProjectPatterns([])
     setMaxDurationText('')
-    setDisableMinComment(true)
-    setDisableVagueTerms(true)
+    setSelectedRuleIds(DEFAULT_OVERRIDE_RULE_IDS)
   }
 
   return (
@@ -1717,28 +1789,34 @@ function OverridesSection({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <Checkbox
-                checked={disableMinComment}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  setDisableMinComment(checked === true)
-                }
-              />
-              <span>Desligar tamanho mínimo de comentário</span>
-            </label>
+          <div className="flex flex-col gap-2">
+            <span className="text-muted-foreground text-xs font-medium">
+              Regras flexibilizadas (desligadas quando a isenção corresponder)
+            </span>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {ALL_QUALITY_GATE_RULE_IDS.map((ruleId) => {
+                const isChecked = selectedRuleIds.includes(ruleId)
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs">
-              <Checkbox
-                checked={disableVagueTerms}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  setDisableVagueTerms(checked === true)
-                }
-              />
-              <span>Desligar termos vagos proibidos</span>
-            </label>
+                return (
+                  <label
+                    key={ruleId}
+                    className="border-border/70 bg-muted/20 flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs"
+                  >
+                    <Checkbox
+                      checked={isChecked}
+                      disabled={disabled}
+                      data-testid={`quality-gate-override-rule-${ruleId}`}
+                      onCheckedChange={(checked) =>
+                        toggleOverrideRule(ruleId, checked === true)
+                      }
+                    />
+                    <span className="truncate">
+                      {getRuleLabelByKey(ruleId)}
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
           </div>
 
           <div className="flex justify-end">
@@ -1788,8 +1866,13 @@ function LiveSimulatorCard({
   const [entryDateKey, setEntryDateKey] = useState(() =>
     extractLocalDayKey(buildTodayNineAmIso()),
   )
+  const [existingDayHoursText, setExistingDayHoursText] = useState('0')
+  const [taskSpentHoursText, setTaskSpentHoursText] = useState('6')
+  const [taskEstimatedHoursText, setTaskEstimatedHoursText] = useState('10')
+  const [simulateDuplicate, setSimulateDuplicate] = useState(false)
   const [retestCount, setRetestCount] = useState(0)
   const [lastRetestTime, setLastRetestTime] = useState<string | null>(null)
+  const commentsInputRef = useRef<HTMLInputElement>(null)
 
   const effectiveStartIso = useMemo(
     () => buildNineAmIsoForDateKey(entryDateKey),
@@ -1801,22 +1884,36 @@ function LiveSimulatorCard({
     const durationMinutes =
       Number.isFinite(parsedMinutes) && parsedMinutes >= 0 ? parsedMinutes : 0
     const durationSeconds = Math.round(durationMinutes * 60)
+    const parsedExistingHours = Number(existingDayHoursText)
+    const existingDayHours =
+      Number.isFinite(parsedExistingHours) && parsedExistingHours > 0
+        ? parsedExistingHours
+        : 0
+    const parsedTaskSpent = Number(taskSpentHoursText)
+    const taskSpentHours =
+      Number.isFinite(parsedTaskSpent) && parsedTaskSpent >= 0
+        ? parsedTaskSpent
+        : null
+    const parsedTaskEstimated = Number(taskEstimatedHoursText)
+    const taskEstimatedHours =
+      Number.isFinite(parsedTaskEstimated) && parsedTaskEstimated > 0
+        ? parsedTaskEstimated
+        : null
     const todayDateKey = extractLocalDayKey(buildTodayNineAmIso())
+    const connectionId =
+      activeConnectionId !== null ? activeConnectionId : 'simulator-connection'
 
     const sampleEntry: QualityGateEntryInput = {
       id: 'quality-gate-simulator-entry',
-      connectionInstanceId:
-        activeConnectionId !== null
-          ? activeConnectionId
-          : 'simulator-connection',
+      connectionInstanceId: connectionId,
       taskId: taskIdText.trim().replace(/^#/, ''),
       taskTitle: 'Simulação de Entrada de tempo',
       taskStatusName:
         taskStatusName.trim().length > 0 ? taskStatusName.trim() : null,
       taskProjectName:
         projectName.trim().length > 0 ? projectName.trim() : null,
-      taskEstimatedHours: 10,
-      taskSpentHours: 6,
+      taskEstimatedHours,
+      taskSpentHours,
       activityId: 'sim-activity',
       activityName: activityName.trim().length > 0 ? activityName.trim() : null,
       startDate: effectiveStartIso,
@@ -1827,9 +1924,46 @@ function LiveSimulatorCard({
       isDeleted: false,
       isSuggestion: false,
       isDraft: false,
+      isSynced: false,
     }
 
-    return evaluateEntryQualityGate(sampleEntry, [sampleEntry], blueprint, {
+    const dayEntries: QualityGateEntryInput[] = [sampleEntry]
+
+    if (existingDayHours > 0) {
+      const existingSeconds = Math.round(existingDayHours * 3600)
+
+      dayEntries.push({
+        id: 'quality-gate-simulator-existing-day',
+        connectionInstanceId: connectionId,
+        taskId: 'sim-existing-task',
+        taskTitle: 'Outras entradas já registradas no dia',
+        taskStatusName: null,
+        taskProjectName: null,
+        taskEstimatedHours: null,
+        taskSpentHours: null,
+        activityId: 'sim-other-activity',
+        activityName: null,
+        startDate: effectiveStartIso,
+        endDate: computeEndDateIso(effectiveStartIso, existingSeconds),
+        durationSeconds: existingSeconds,
+        comments: 'Registro prévio simulado no mesmo dia',
+        timeStatus: 'finished',
+        isDeleted: false,
+        isSuggestion: false,
+        isDraft: false,
+        isSynced: true,
+      })
+    }
+
+    if (simulateDuplicate) {
+      dayEntries.push({
+        ...sampleEntry,
+        id: 'quality-gate-simulator-duplicate-peer',
+        isSynced: true,
+      })
+    }
+
+    return evaluateEntryQualityGate(sampleEntry, dayEntries, blueprint, {
       referenceDateKey: todayDateKey,
     })
   }, [
@@ -1839,9 +1973,13 @@ function LiveSimulatorCard({
     comments,
     durationMinutesText,
     effectiveStartIso,
+    existingDayHoursText,
     projectName,
     retestCount,
+    simulateDuplicate,
+    taskEstimatedHoursText,
     taskIdText,
+    taskSpentHoursText,
     taskStatusName,
   ])
 
@@ -1856,17 +1994,120 @@ function LiveSimulatorCard({
     )
   }
 
+  function handleApplySimulatedQuickFix(fix: QualityGateQuickFix) {
+    switch (fix.kind) {
+      case 'round_duration':
+      case 'adjust_min_duration':
+        setDurationMinutesText(
+          String(Math.max(1, Math.round(fix.targetSeconds / 60))),
+        )
+        markRetested()
+        return
+
+      case 'sanitize_comment':
+        setComments(fix.sanitizedComment)
+        markRetested()
+        return
+
+      case 'prefix_task_reference':
+        setComments(fix.updatedComment)
+        markRetested()
+        return
+
+      case 'focus_comment':
+        if (fix.suggestedComment !== null) {
+          setComments(fix.suggestedComment)
+          markRetested()
+          return
+        }
+
+        commentsInputRef.current?.focus()
+        return
+
+      case 'split_entry': {
+        const [firstPart] = fix.parts
+
+        if (firstPart !== undefined) {
+          setDurationMinutesText(
+            String(Math.max(1, Math.round(firstPart.durationSeconds / 60))),
+          )
+          setComments(firstPart.comments)
+          markRetested()
+        }
+
+        return
+      }
+
+      case 'change_task':
+        setTaskStatusName('')
+        markRetested()
+        return
+    }
+  }
+
   function handleLoadProblematicSample() {
     const [firstActivity] = metadataOptions.activities
     const [firstStatus] = metadataOptions.statuses
     const [firstProject] = metadataOptions.projects
+    const rules = blueprint.rules
 
-    setComments('Ajustes em https://interno.cliente.local/segredo')
-    setDurationMinutesText('67')
+    const shouldUseEmptyComment =
+      rules['require-comment'].severity !== 'off' &&
+      rules['privacy-forbidden-patterns'].severity === 'off' &&
+      rules['forbidden-vague-terms'].severity === 'off'
+
+    const shouldUseVagueTerm =
+      rules['privacy-forbidden-patterns'].severity === 'off' &&
+      rules['forbidden-vague-terms'].severity !== 'off'
+
+    let sampleComment = 'Ajustes em https://interno.cliente.local/segredo'
+
+    if (shouldUseVagueTerm) {
+      const literalVagueTerm = rules['forbidden-vague-terms'].exactTerms.find(
+        (term) => !term.startsWith('/'),
+      )
+
+      sampleComment =
+        literalVagueTerm !== undefined ? literalVagueTerm : 'Ajustes'
+    }
+
+    if (shouldUseEmptyComment) {
+      sampleComment = ''
+    }
+
+    let sampleDuration = '67'
+
+    if (rules['max-entry-duration'].severity !== 'off') {
+      sampleDuration = String(rules['max-entry-duration'].maxMinutes + 30)
+    }
+
+    if (
+      rules['max-entry-duration'].severity === 'off' &&
+      rules['rounding-increment'].severity === 'off' &&
+      rules['min-entry-duration'].severity !== 'off'
+    ) {
+      sampleDuration = String(
+        Math.max(1, rules['min-entry-duration'].minMinutes - 1),
+      )
+    }
+
+    const [firstBlockedStatus] = rules['disallow-task-statuses'].blockedStatuses
+    const targetStatus =
+      rules['disallow-task-statuses'].severity !== 'off' &&
+      firstBlockedStatus !== undefined
+        ? firstBlockedStatus
+        : firstStatus !== undefined
+          ? firstStatus
+          : ''
+
+    setComments(sampleComment)
+    setDurationMinutesText(sampleDuration)
     setActivityName(firstActivity !== undefined ? firstActivity : '')
-    setTaskStatusName(firstStatus !== undefined ? firstStatus : '')
+    setTaskStatusName(targetStatus)
     setProjectName(firstProject !== undefined ? firstProject : '')
     setTaskIdText('81249')
+    setExistingDayHoursText('0')
+    setSimulateDuplicate(false)
     markRetested()
   }
 
@@ -1883,6 +2124,10 @@ function LiveSimulatorCard({
     setTaskStatusName(firstStatus !== undefined ? firstStatus : '')
     setProjectName(firstProject !== undefined ? firstProject : '')
     setTaskIdText('81249')
+    setExistingDayHoursText('0')
+    setTaskSpentHoursText('4')
+    setTaskEstimatedHoursText('10')
+    setSimulateDuplicate(false)
     markRetested()
   }
 
@@ -1894,6 +2139,10 @@ function LiveSimulatorCard({
     setProjectName('')
     setTaskIdText('')
     setEntryDateKey(extractLocalDayKey(buildTodayNineAmIso()))
+    setExistingDayHoursText('0')
+    setTaskSpentHoursText('6')
+    setTaskEstimatedHoursText('10')
+    setSimulateDuplicate(false)
     markRetested()
   }
 
@@ -1952,6 +2201,7 @@ function LiveSimulatorCard({
               Descrição / Comentário
             </Label>
             <Input
+              ref={commentsInputRef}
               id="sim-comments"
               data-testid="quality-gate-sim-comments"
               value={comments}
@@ -2042,6 +2292,75 @@ function LiveSimulatorCard({
               onChange={(event) => setTaskIdText(event.target.value)}
             />
           </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label
+              htmlFor="sim-existing-hours"
+              className="text-muted-foreground text-xs font-medium"
+            >
+              Horas já registradas hoje
+            </Label>
+            <Input
+              id="sim-existing-hours"
+              data-testid="quality-gate-sim-existing-hours"
+              type="number"
+              min={0}
+              max={24}
+              step={0.5}
+              value={existingDayHoursText}
+              onChange={(event) => setExistingDayHoursText(event.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label
+              htmlFor="sim-task-spent"
+              className="text-muted-foreground text-xs font-medium"
+            >
+              Horas já gastas na tarefa
+            </Label>
+            <Input
+              id="sim-task-spent"
+              data-testid="quality-gate-sim-task-spent"
+              type="number"
+              min={0}
+              max={999}
+              step={0.5}
+              value={taskSpentHoursText}
+              onChange={(event) => setTaskSpentHoursText(event.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label
+              htmlFor="sim-task-estimated"
+              className="text-muted-foreground text-xs font-medium"
+            >
+              Estimativa da tarefa (h)
+            </Label>
+            <Input
+              id="sim-task-estimated"
+              data-testid="quality-gate-sim-task-estimated"
+              type="number"
+              min={0}
+              max={999}
+              step={0.5}
+              value={taskEstimatedHoursText}
+              onChange={(event) =>
+                setTaskEstimatedHoursText(event.target.value)
+              }
+            />
+          </div>
+
+          <label className="border-border/80 bg-background flex cursor-pointer items-center justify-between gap-2 self-end rounded-md border px-3 py-2 text-xs">
+            <span className="text-foreground">Simular duplicada</span>
+            <Switch
+              checked={simulateDuplicate}
+              aria-label="Simular entrada duplicada no mesmo dia"
+              data-testid="quality-gate-sim-duplicate-switch"
+              onCheckedChange={setSimulateDuplicate}
+            />
+          </label>
         </div>
       </div>
 
@@ -2173,12 +2492,18 @@ function LiveSimulatorCard({
                 {finding.quickFixes.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     {finding.quickFixes.map((fix) => (
-                      <Badge
+                      <Button
                         key={`${fix.kind}-${fix.label}`}
-                        variant="secondary"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid={`quality-gate-sim-quickfix-${fix.kind}`}
+                        className="h-7 gap-1.5 px-2.5 text-xs"
+                        onClick={() => handleApplySimulatedQuickFix(fix)}
                       >
-                        Quick-Fix: {fix.label}
-                      </Badge>
+                        <Wand2 className="size-3 shrink-0" />
+                        <span>{fix.label}</span>
+                      </Button>
                     ))}
                   </div>
                 )}
@@ -2458,6 +2783,37 @@ export function QualityGateSettings() {
   const activeCustomPreset = customPresets.find(
     (preset) => preset.id === selectedModelValue,
   )
+
+  const isModelModified = useMemo(() => {
+    if (selectedModelValue === 'custom-unsaved') {
+      return false
+    }
+
+    const builtinMatch = selectableBuiltinPresets.find(
+      (preset) => preset.id === selectedModelValue,
+    )
+
+    if (builtinMatch !== undefined) {
+      return (
+        serializeBillingBlueprint(currentBlueprint) !==
+        serializeBillingBlueprint(builtinMatch.blueprint)
+      )
+    }
+
+    if (activeCustomPreset !== undefined) {
+      return (
+        serializeBillingBlueprint(currentBlueprint) !==
+        serializeBillingBlueprint(activeCustomPreset.blueprint)
+      )
+    }
+
+    return false
+  }, [
+    activeCustomPreset,
+    currentBlueprint,
+    selectableBuiltinPresets,
+    selectedModelValue,
+  ])
 
   const displayedJson = useMemo(() => {
     if (rawJsonDraft !== null) {
@@ -2893,6 +3249,16 @@ export function QualityGateSettings() {
             </SelectContent>
           </Select>
 
+          {isModelModified && (
+            <Badge
+              variant="outline"
+              data-testid="quality-gate-model-modified-badge"
+              className="border-amber-500/40 bg-amber-500/10 text-[11px] font-medium text-amber-600 dark:text-amber-400"
+            >
+              Modificado
+            </Badge>
+          )}
+
           <Button
             type="button"
             variant="outline"
@@ -2995,7 +3361,14 @@ export function QualityGateSettings() {
                 <Building2 className="size-4 shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">Espaço de Trabalho</span>
-                  <span className="text-muted-foreground text-[11px] font-normal">
+                  <span
+                    className={cn(
+                      'text-[11px] font-normal',
+                      isWorkspaceScope
+                        ? 'text-accent-foreground/80'
+                        : 'text-muted-foreground',
+                    )}
+                  >
                     Padrão geral
                   </span>
                 </div>
@@ -3030,12 +3403,26 @@ export function QualityGateSettings() {
                     <div className="flex min-w-0 flex-1 flex-col">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate">{connection.label}</span>
-                        <span className="text-muted-foreground shrink-0 text-[11px] font-normal">
+                        <span
+                          className={cn(
+                            'shrink-0 text-[11px] font-normal',
+                            isSelectedConnection
+                              ? 'text-accent-foreground/85'
+                              : 'text-muted-foreground',
+                          )}
+                        >
                           {connection.hasOverride ? 'Própria' : 'Herda'}
                         </span>
                       </div>
                       {connection.sublabel && (
-                        <span className="text-muted-foreground truncate text-[11px] font-normal">
+                        <span
+                          className={cn(
+                            'truncate text-[11px] font-normal',
+                            isSelectedConnection
+                              ? 'text-accent-foreground/80'
+                              : 'text-muted-foreground',
+                          )}
+                        >
                           {connection.sublabel}
                         </span>
                       )}
@@ -3133,6 +3520,9 @@ export function QualityGateSettings() {
 
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-medium whitespace-nowrap">
+                  {isRemovingOverride && (
+                    <Loader2 className="text-muted-foreground size-3.5 animate-spin" />
+                  )}
                   <span>Herdar do espaço de trabalho</span>
                   <Switch
                     checked={isReadOnlyInherited}
@@ -3149,23 +3539,6 @@ export function QualityGateSettings() {
                     }}
                   />
                 </label>
-
-                {hasPersistedConnectionOverride && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isRemovingOverride}
-                    data-testid="quality-gate-remove-override-btn"
-                    onClick={() => {
-                      void handleRemoveConnectionOverride()
-                    }}
-                  >
-                    {isRemovingOverride && <Loader2 className="animate-spin" />}
-                    {!isRemovingOverride && <RotateCcw />}
-                    Voltar a herdar
-                  </Button>
-                )}
               </div>
             </div>
           )}

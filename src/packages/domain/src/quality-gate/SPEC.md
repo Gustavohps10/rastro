@@ -7,14 +7,17 @@
 
 ## 1. Propósito
 
-Este módulo implementa o motor determinístico e 100% local do **Quality Gate Pré-Envio ("Linter de Faturamento")** e do contrato **`rastro-blueprint.json`**.
+Este módulo implementa o motor determinístico e 100% local do **Quality Gate Pré-Envio** e do contrato JSON de regras (`rastro-quality-gate.json` / `BillingBlueprint`).
 
 Ele roda integralmente na máquina do usuário (em `< 5ms`, sem rede e sem LLM), oferecendo:
-- Validação estrutural de Blueprints JSON retornando `Either<AppError, BillingBlueprint>`.
-- Resolução em cascata de políticas (`Workspace → Conexão → Overrides por Projeto/Atividade/Duração`).
-- Avaliação determinística de apontamentos com severidade configurável (`off` | `warn` | `error`).
-- Geração segura de **Quick-Fixes** (arredondamento, sanitização de dados sensíveis, divisão de bloco, prefixo de referência e sugestão contextual).
-- Fingerprint determinístico (`computeEntryQualityFingerprint`) para invalidar automaticamente justificativas de override sempre que o apontamento for alterado.
+- Validação estrutural de regras JSON retornando `Either<AppError, BillingBlueprint>`.
+- Resolução em cascata de políticas (`Workspace → Conexão → Isenções por Projeto/Atividade/Duração`).
+- Avaliação determinística de Entradas de tempo com severidade configurável (`off` | `warn` | `error`) e status explícito (`pass` | `warn` | `blocked` | `overridden` | `skipped`).
+- Projeção de orçamento da tarefa (`task-budget-threshold`) considerando horas já registradas no provedor somadas às Entradas de tempo pendentes do dia, sem duplicar entradas já sincronizadas (`isSynced: true`).
+- Contagem consistente por entrada em `evaluateDayQualityGate` (`totalBlocked`, `totalWarnings`, `totalOverridden`, `totalAutoFixable`).
+- Geração segura de correções sugeridas (arredondamento, sanitização de dados sensíveis, divisão de bloco, prefixo de referência e sugestão contextual).
+- Fingerprint determinístico (`computeEntryQualityFingerprint`) para invalidar automaticamente justificativas de liberação sempre que a Entrada de tempo for alterada.
+- Resumo completo para IA (`buildQualityGateAiPolicySummary`) incluindo `multiTaskNarrative`, `requireTaskReferenceCustomRegex`, `exemptActivitiesByRule`, `retroactiveWindow`, `weekendWorkGuard` e `overrides`.
 
 ---
 
@@ -39,6 +42,6 @@ Ele roda integralmente na máquina do usuário (em `< 5ms`, sem rede e sem LLM),
 ## 3. O que NÃO FAZER
 
 1. **NUNCA hardcodar dicionários de idiomas ou nomes de status de empresas** dentro de `evaluator.ts` ou `quick-fixes.ts`.
-2. **NUNCA bloquear salvamento local, edição de rascunhos, exclusão (`isDeleted: true`) ou timer ativo (`running`/`paused`)** — o Quality Gate avalia somente apontamentos finalizados elegíveis para envio remoto.
+2. **NUNCA bloquear salvamento local, edição de rascunhos, exclusão (`isDeleted: true`), sugestões pendentes (`suggestion`) ou timer ativo (`running`/`paused`)** — nesses casos o avaliador retorna `status: 'skipped'` (nunca `'pass'`), garantindo que a UI nunca exiba aprovação falsa.
 3. **NUNCA depender de RxDB, Electron, IPC, React ou rede** dentro de `@rastrokit/domain/src/quality-gate/`.
-4. **NUNCA permitir que um override continue válido após alteração material do apontamento** — qualquer mudança em tarefa, atividade, data, duração ou comentário altera o `contentFingerprint` e exige nova validação.
+4. **NUNCA permitir que uma justificativa continue válida após alteração material da Entrada de tempo** — qualquer mudança em tarefa, atividade, data, duração ou comentário altera o `contentFingerprint` e exige nova validação.

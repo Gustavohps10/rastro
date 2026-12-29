@@ -153,7 +153,7 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
     fireEvent.click(await screen.findByText('Resumo da Daily'))
 
     const executeBtn = await screen.findByRole('button', {
-      name: 'Executar Resumo da Daily',
+      name: 'Executar com Codex',
     })
     expect(mockRunCommand).toHaveBeenCalledTimes(0)
     fireEvent.click(executeBtn)
@@ -253,7 +253,7 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
 
     fireEvent.click(screen.getByTestId('day-ai-actions-btn-2026-12-22'))
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Executar Fechar dia' }),
+      await screen.findByRole('button', { name: 'Executar com Codex' }),
     )
 
     const optionBtn = await screen.findByRole('button', {
@@ -272,18 +272,33 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
       screen.queryByRole('button', { name: 'Adicionar linha' }),
     ).not.toBeInTheDocument()
 
+    const questionsRegion = screen.getByRole('region', {
+      name: 'Perguntas de esclarecimento da IA',
+    })
+    expect(questionsRegion.querySelectorAll('button')).toHaveLength(1)
+
+    const submitAnswersBtn = screen.getByRole('button', {
+      name: 'Responder e reanalisar',
+    })
+    expect(submitAnswersBtn).toBeDisabled()
+
     fireEvent.click(optionBtn)
     expect(
       screen.getByLabelText(
         'Resposta para Qual janela da tarde devo considerar?',
       ),
     ).toHaveValue('')
+    expect(submitAnswersBtn).toBeEnabled()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Responder e reanalisar' }),
-    )
+    fireEvent.click(submitAnswersBtn)
 
     expect(await screen.findByText('Análise atualizada')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Executar com Codex' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Executar novamente' }),
+    ).not.toBeInTheDocument()
     expect(mockRunCommand).toHaveBeenCalledTimes(2)
     expect(mockRunCommand.mock.calls[1]?.[0]?.stdin).toContain(
       'Seguir habitual até 17:30',
@@ -390,7 +405,7 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
 
     fireEvent.click(screen.getByTestId('day-ai-actions-btn-2026-12-22'))
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Executar Fechar dia' }),
+      await screen.findByRole('button', { name: 'Executar com Codex' }),
     )
 
     expect(
@@ -797,5 +812,192 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
       (call) => call[0]?.action === 'suggest',
     )
     expect(suggestCalls).toHaveLength(1)
+  })
+
+  it('não descarta entradas do mesmo lote quando Redmine reescreve startDate para 12:00 durante push e reporta skippedCount para conflitos reais', async () => {
+    const createdIds: string[] = []
+
+    mockHostBridge.localRuntime.request.mockImplementation(
+      async (req: {
+        readonly action: string
+        readonly entryId?: string
+        readonly start?: string
+      }) => {
+        if (req.action === 'list') {
+          return {
+            ok: true,
+            value: { entries: [] },
+          }
+        }
+
+        if (req.action === 'create' && req.entryId) {
+          createdIds.push(req.entryId)
+          return {
+            ok: true,
+            value: { replayed: false, entry: null },
+          }
+        }
+
+        if (req.action === 'detectOverlaps') {
+          // Simula Redmine push movendo a 1ª entrada criada no lote para 12:00-16:00
+          if (
+            req.start === '2026-12-29T16:30:00.000Z' &&
+            createdIds.length > 0
+          ) {
+            return {
+              ok: true,
+              value: {
+                overlap: {
+                  hasOverlap: true,
+                  conflicts: [
+                    {
+                      id: createdIds[0],
+                      timeStatus: 'finished',
+                      startDate: '2026-12-29T15:00:00.000Z',
+                      endDate: '2026-12-29T19:00:00.000Z',
+                      effectiveIntervals: [],
+                    },
+                  ],
+                },
+              },
+            }
+          }
+
+          // Simula conflito real com entrada pré-existente no banco
+          if (req.start === '2026-12-29T20:00:00.000Z') {
+            return {
+              ok: true,
+              value: {
+                overlap: {
+                  hasOverlap: true,
+                  conflicts: [
+                    {
+                      id: 'pre-existing-entry-999',
+                      timeStatus: 'finished',
+                      startDate: '2026-12-29T20:00:00.000Z',
+                      endDate: '2026-12-29T21:00:00.000Z',
+                      effectiveIntervals: [],
+                    },
+                  ],
+                },
+              },
+            }
+          }
+
+          return {
+            ok: true,
+            value: { overlap: { hasOverlap: false, conflicts: [] } },
+          }
+        }
+
+        return {
+          ok: true,
+          value: { replayed: false, entry: null },
+        }
+      },
+    )
+
+    let capturedActions: ReturnType<typeof useAgentActionsOptional> | undefined
+
+    function Probe() {
+      capturedActions = useAgentActionsOptional()
+      return null
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <AgentActionsProvider workspaceId="ws-1">
+            <Probe />
+            <TimeEntriesDayCard
+              day={new Date(2026, 11, 29, 12, 0, 0)}
+              entries={[]}
+              columns={[]}
+              expandedRows={{}}
+              onExpandedChange={vi.fn()}
+              onAddNewEntry={vi.fn()}
+            />
+          </AgentActionsProvider>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    )
+
+    const sampleTask: SyncTaskRxDBDTO = {
+      id: 'conn-1::76594',
+      sourceId: '76594',
+      connectionInstanceId: 'conn-1',
+      dataSourceId: 'redmine',
+      _deleted: false,
+      syncStatus: 'synced',
+      lastPulledAt: null,
+      lastPushedAt: null,
+      lastReconciledAt: null,
+      title: 'Pré-aprovação',
+      status: { id: '1', name: 'Em andamento' },
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      timeEntryIds: [],
+    }
+
+    const outcome = await act(async () =>
+      capturedActions?.runner.saveDraftSuggestions({
+        date: '2026-12-29',
+        drafts: [
+          {
+            block: {
+              id: 'b1',
+              title: 'Manhã',
+              source: 'day-rebuild',
+              start: '2026-12-29T11:00:00.000Z',
+              end: '2026-12-29T15:00:00.000Z',
+              seconds: 14400,
+            },
+            task: sampleTask,
+            description: 'Bloco manhã (#76594)',
+            reason: 'Manhã',
+            operation: 'create',
+          },
+          {
+            block: {
+              id: 'b2',
+              title: 'Tarde',
+              source: 'day-rebuild',
+              start: '2026-12-29T16:30:00.000Z',
+              end: '2026-12-29T18:30:00.000Z',
+              seconds: 7200,
+            },
+            task: sampleTask,
+            description: 'Bloco tarde (#76594)',
+            reason: 'Tarde',
+            operation: 'create',
+          },
+          {
+            block: {
+              id: 'b3',
+              title: 'Conflito real',
+              source: 'day-rebuild',
+              start: '2026-12-29T20:00:00.000Z',
+              end: '2026-12-29T20:30:00.000Z',
+              seconds: 1800,
+            },
+            task: sampleTask,
+            description: 'Bloco conflito (#76594)',
+            reason: 'Conflito',
+            operation: 'create',
+          },
+        ],
+        selectedIds: new Set(['b1', 'b2', 'b3']),
+        activityIds: {},
+        replacePendingSuggestions: true,
+        applyDirectly: true,
+      }),
+    )
+
+    expect(outcome?.savedCount).toBe(2)
+    expect(outcome?.skippedCount).toBe(1)
   })
 })

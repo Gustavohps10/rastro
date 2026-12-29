@@ -439,16 +439,47 @@ test('exibe perguntas e opções do Claude mesmo com justificativa longa (> 400 
     dialog.getByRole('button', { name: 'Copiar tudo', exact: true }),
   ).toHaveCount(0)
 
+  await expect(
+    questionsSection.getByRole('button', {
+      name: 'Responder e reanalisar',
+      exact: true,
+    }),
+  ).toHaveCount(0)
+
+  const submitAnswersBtn = dialog.getByRole('button', {
+    name: 'Responder e reanalisar',
+    exact: true,
+  })
+  await expect(submitAnswersBtn).toBeDisabled()
+  await expect(
+    dialog.getByRole('button', { name: 'Executar com Claude', exact: true }),
+  ).toBeVisible()
+
   await questionsSection
     .getByRole('button', { name: 'Fechar dentro da jornada batida' })
     .click()
+  await expect(submitAnswersBtn).toBeDisabled()
+  await expect(
+    questionsSection.getByText('Respondida', { exact: true }),
+  ).toHaveCount(1)
+
   await questionsSection
-    .getByRole('button', { name: 'Responder e reanalisar', exact: true })
+    .getByRole('button', {
+      name: 'Descartar essas tarefas (foram só consultas rápidas)',
+    })
     .click()
+  await expect(
+    questionsSection.getByText('Respondida', { exact: true }),
+  ).toHaveCount(2)
+  await expect(submitAnswersBtn).toBeEnabled()
+  await submitAnswersBtn.click()
 
   await expect(
     dialog.getByText('Fechamento aplicado com as respostas do ponto.'),
   ).toBeVisible({ timeout: 10000 })
+  await expect(
+    dialog.getByRole('button', { name: 'Executar com Claude', exact: true }),
+  ).toBeVisible()
 })
 
 test('permite responder pergunta de tarefa recorrente encerrada deixando sugestão sem tarefa no Fechar dia', async ({
@@ -580,7 +611,7 @@ test('permite responder pergunta de tarefa recorrente encerrada deixando sugest�
       name: 'Deixar sem tarefa (salvar como sugestão pendente)',
     })
     .click()
-  await questionsSection
+  await dialog
     .getByRole('button', { name: 'Responder e reanalisar', exact: true })
     .click()
 
@@ -588,7 +619,7 @@ test('permite responder pergunta de tarefa recorrente encerrada deixando sugest�
     { timeout: 10000 },
   )
   await expect(
-    dialog.getByLabel('Aplicar diretamente como apontamentos do dia'),
+    dialog.getByLabel('Aplicar diretamente como entradas de tempo do dia'),
   ).not.toBeChecked()
 
   const saveBtn = dialog.getByRole('button', {
@@ -602,4 +633,259 @@ test('permite responder pergunta de tarefa recorrente encerrada deixando sugest�
   await expect(page.getByText('Selecione uma tarefa').first()).toBeVisible({
     timeout: 10000,
   })
+})
+
+test('exibe prova factual da entrada no Fechar dia sem disparar consultas extras ao provedor', async ({
+  electronApp,
+  page,
+}) => {
+  const workspace = seedWorkspaces.workspaces.find(
+    (item) => item.name === 'TESTE',
+  )
+  if (!workspace) {
+    throw new Error('CONNECTED_FIXTURE_WORKSPACE_NOT_FOUND')
+  }
+
+  await electronApp.evaluate(({ ipcMain }) => {
+    process.env.E2E_EVIDENCE_OBSERVER_CALLS = '0'
+    process.env.E2E_EVIDENCE_PUNCH_CALLS = '0'
+    process.env.E2E_EVIDENCE_COMMAND_CALLS = '0'
+
+    const incrementCounter = (envKey: string): void => {
+      const currentRaw = process.env[envKey]
+      const nextValue = currentRaw ? Number(currentRaw) + 1 : 1
+      process.env[envKey] = String(nextValue)
+    }
+
+    ipcMain.removeHandler('ADDON_GET_OBSERVER_TIMELINE')
+    ipcMain.handle(
+      'ADDON_GET_OBSERVER_TIMELINE',
+      async (
+        event,
+        req: { readonly body?: { readonly date?: string } } | undefined,
+      ) => {
+        void event
+        incrementCounter('E2E_EVIDENCE_OBSERVER_CALLS')
+
+        const now = new Date()
+        const fallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        const date = req?.body?.date ? req.body.date : fallbackDate
+
+        return {
+          isSuccess: true,
+          statusCode: 200,
+          data: {
+            idleIntervals: [],
+            tracks: [
+              {
+                addonId: 'discord-addon',
+                addonName: 'Discord Presence',
+                totalSeconds: 3600,
+                items: [
+                  {
+                    itemId: 'ev-discord-1',
+                    title: 'Voz — Alinhamento prova factual',
+                    startedAt: new Date(`${date}T09:00:00`).toISOString(),
+                    endedAt: new Date(`${date}T10:00:00`).toISOString(),
+                    durationSeconds: 3600,
+                    availableActions: [],
+                    metadata: { durationMeasured: true },
+                  },
+                ],
+              },
+              {
+                addonId: 'gitlab-addon',
+                addonName: 'GitLab',
+                totalSeconds: 0,
+                items: [
+                  {
+                    itemId: 'ev-gitlab-1',
+                    title: 'MR !204 Ajustar prova factual',
+                    startedAt: new Date(`${date}T09:45:00`).toISOString(),
+                    durationSeconds: 0,
+                    availableActions: [],
+                    metadata: { durationMeasured: false },
+                  },
+                ],
+              },
+            ],
+          },
+        }
+      },
+    )
+
+    ipcMain.removeHandler('CORE_PUNCH_LIST_DAYS')
+    ipcMain.handle(
+      'CORE_PUNCH_LIST_DAYS',
+      async (
+        event,
+        req: { readonly body?: { readonly endDate?: string } } | undefined,
+      ) => {
+        void event
+        incrementCounter('E2E_EVIDENCE_PUNCH_CALLS')
+
+        const now = new Date()
+        const fallbackDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        const date = req?.body?.endDate ? req.body.endDate : fallbackDate
+
+        return {
+          isSuccess: true,
+          statusCode: 200,
+          data: [
+            {
+              date,
+              marks: [
+                {
+                  id: 'mark-entry-1',
+                  kind: 'entry',
+                  timestamp: new Date(`${date}T08:05:00`).toISOString(),
+                  source: 'ahgora',
+                },
+                {
+                  id: 'mark-exit-1',
+                  kind: 'exit',
+                  timestamp: new Date(`${date}T12:00:00`).toISOString(),
+                  source: 'ahgora',
+                },
+              ],
+              workedSeconds: 14100,
+              breakSeconds: 0,
+              expectedWorkSeconds: 14100,
+              dayStatus: 'normal',
+            },
+          ],
+        }
+      },
+    )
+
+    ipcMain.removeHandler('LOCAL_COMMAND_RUN')
+    ipcMain.handle(
+      'LOCAL_COMMAND_RUN',
+      async (event, input: LocalCommandRequest) => {
+        void event
+
+        if (!input.stdin.includes('Prepare o fechamento')) {
+          return {
+            isSuccess: true,
+            statusCode: 200,
+            data: {
+              exitCode: 0,
+              stderr: '',
+              stdout: '',
+            },
+          }
+        }
+
+        incrementCounter('E2E_EVIDENCE_COMMAND_CALLS')
+
+        const payload = {
+          kind: 'time_suggestions',
+          markdown: 'Sugestão pronta com prova factual.',
+          suggestions: [
+            {
+              blockId: 'window:09:00-10:00',
+              blockIds: null,
+              taskKey: null,
+              activityId: null,
+              description: 'Alinhamento e implementação da prova factual',
+              reason:
+                'Consolidado a partir da chamada e evento GitLab dentro do ponto.',
+              operation: 'create',
+              targetEntryId: null,
+              localStart: '09:00',
+              localEnd: '10:00',
+            },
+          ],
+          questions: [],
+        }
+
+        return {
+          isSuccess: true,
+          statusCode: 200,
+          data: {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({
+              type: 'result',
+              is_error: false,
+              result: JSON.stringify(payload),
+              structured_output: payload,
+            }),
+          },
+        }
+      },
+    )
+  })
+
+  await page.evaluate((workspaceId) => {
+    const actions = [
+      {
+        id: 'claude-evidence-proof',
+        name: 'Fechar prova factual',
+        command: 'claude --model claude-haiku-5-5',
+        prompt: 'Prepare o fechamento para {{date}}',
+        description: '',
+        isBuiltin: false,
+      },
+    ]
+    localStorage.setItem(
+      `rastro:agent-actions:v1:${workspaceId}`,
+      JSON.stringify(actions),
+    )
+    location.hash = `#/workspaces/${workspaceId}/time-entries`
+  }, workspace.id)
+
+  const menu = page.getByRole('button', { name: 'Agentes e comandos de IA' })
+  const dialog = page.getByRole('dialog')
+
+  await menu.click()
+  await page.getByRole('button', { name: /Fechar prova factual/ }).click()
+
+  const evidenceTrigger = dialog
+    .locator('[data-testid^="rebuild-evidence-trigger-"]')
+    .first()
+  await expect(evidenceTrigger).toBeVisible({ timeout: 10000 })
+
+  const countsBeforeInspect = await electronApp.evaluate(() => ({
+    observer: Number(process.env.E2E_EVIDENCE_OBSERVER_CALLS),
+    punch: Number(process.env.E2E_EVIDENCE_PUNCH_CALLS),
+    command: Number(process.env.E2E_EVIDENCE_COMMAND_CALLS),
+  }))
+
+  expect(countsBeforeInspect.observer).toBe(1)
+  expect(countsBeforeInspect.punch).toBe(1)
+  expect(countsBeforeInspect.command).toBe(1)
+
+  await evidenceTrigger.click()
+
+  await expect(page.getByText('Origem factual', { exact: true })).toBeVisible({
+    timeout: 5000,
+  })
+  await expect(page.getByText('Dentro do ponto', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Faixa: 08:05–12:00', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Discord Presence', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Voz — Alinhamento prova factual', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('GitLab', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('MR !204 Ajustar prova factual', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(
+      'Consolidado a partir da chamada e evento GitLab dentro do ponto.',
+    ),
+  ).toBeVisible()
+
+  const countsAfterInspect = await electronApp.evaluate(() => ({
+    observer: Number(process.env.E2E_EVIDENCE_OBSERVER_CALLS),
+    punch: Number(process.env.E2E_EVIDENCE_PUNCH_CALLS),
+    command: Number(process.env.E2E_EVIDENCE_COMMAND_CALLS),
+  }))
+
+  expect(countsAfterInspect).toEqual(countsBeforeInspect)
 })

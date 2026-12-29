@@ -14,6 +14,7 @@ import { format } from 'date-fns'
 import {
   AlertTriangle,
   Clock,
+  FileCheck2,
   Info,
   MessageSquareDiff,
   Plus,
@@ -23,6 +24,7 @@ import {
   Wand2,
 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import { DataSourceLogo } from '@/components/datasource-logo'
 import { TaskPopover } from '@/components/task-popover'
@@ -56,6 +58,7 @@ import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import {
   type DayCloseDraft,
+  type DayCloseEvidenceProof,
   sanitizeSuggestedComment,
 } from '@/pages/time-entries/lib/day-close'
 import type { DayCloseOperation } from '@/pages/time-entries/lib/day-close-command'
@@ -83,6 +86,7 @@ export interface EditableRebuildRow {
   readonly originalComment?: string
   readonly isRunning?: boolean
   readonly suggestionSource?: string
+  readonly evidence?: DayCloseEvidenceProof
 }
 
 export interface ValidatedRebuildPayload {
@@ -296,6 +300,9 @@ export function draftsToEditableRebuildRows(
       ...(draft.suggestionSource !== undefined && {
         suggestionSource: draft.suggestionSource,
       }),
+      ...(draft.evidence !== undefined && {
+        evidence: draft.evidence,
+      }),
     })
   }
 
@@ -329,7 +336,7 @@ export function draftsToEditableRebuildRows(
       comment: entry.comments,
       startTime,
       endTime,
-      reason: 'Apontamento já salvo no dia.',
+      reason: 'Entrada de tempo já salva no dia.',
       operation: 'keep',
       targetEntryId: entry.id,
       originalStartTime: startTime,
@@ -357,6 +364,11 @@ export function validateAndBuildRebuildDrafts(
   const drafts: DayCloseDraft[] = []
   const selectedIds = new Set<string>()
   const activityIds: Record<string, string> = {}
+  const actionableIntervals: {
+    readonly id: string
+    readonly startMs: number
+    readonly endMs: number
+  }[] = []
   let alreadyLoggedSeconds = 0
   let addedOrAdjustedSeconds = 0
   let actionableCount = 0
@@ -448,6 +460,37 @@ export function validateAndBuildRebuildDrafts(
     if (row.activityId) {
       activityIds[row.id] = row.activityId
     }
+
+    actionableIntervals.push({
+      id: row.id,
+      startMs: Date.parse(startIso),
+      endMs: Date.parse(endIso),
+    })
+  }
+
+  const sortedIntervals = [...actionableIntervals].sort(
+    (first, second) => first.startMs - second.startMs,
+  )
+
+  for (let index = 0; index + 1 < sortedIntervals.length; index += 1) {
+    const current = sortedIntervals[index]
+
+    if (current === undefined) continue
+
+    for (
+      let nextIndex = index + 1;
+      nextIndex < sortedIntervals.length;
+      nextIndex += 1
+    ) {
+      const candidate = sortedIntervals[nextIndex]
+
+      if (candidate === undefined || candidate.startMs >= current.endMs) {
+        break
+      }
+
+      overlapRowIds.add(current.id)
+      overlapRowIds.add(candidate.id)
+    }
   }
 
   const totalSeconds = alreadyLoggedSeconds + addedOrAdjustedSeconds
@@ -517,7 +560,7 @@ export function buildRebuildQualityGateEntryInputs(
   const inputs: QualityGateEntryInput[] = []
 
   for (const row of rows) {
-    if (row.selected === false || row.task === null) {
+    if (row.selected === false) {
       continue
     }
 
@@ -531,14 +574,19 @@ export function buildRebuildQualityGateEntryInputs(
 
     inputs.push({
       id: row.id,
-      connectionInstanceId: row.task.connectionInstanceId,
-      taskId: row.task.sourceId,
-      taskTitle: row.task.title,
-      taskStatusName: row.task.status.name,
-      taskProjectName: row.task.projectName ? row.task.projectName : null,
-      taskEstimatedHours: resolveTaskEstimatedHours(row.task),
+      connectionInstanceId:
+        row.task !== null ? row.task.connectionInstanceId : '',
+      taskId: row.task !== null ? row.task.sourceId : '',
+      taskTitle: row.task !== null ? row.task.title : null,
+      taskStatusName: row.task !== null ? row.task.status.name : null,
+      taskProjectName:
+        row.task !== null && row.task.projectName ? row.task.projectName : null,
+      taskEstimatedHours:
+        row.task !== null ? resolveTaskEstimatedHours(row.task) : null,
       taskSpentHours:
-        row.task.spentHours !== undefined && row.task.spentHours !== null
+        row.task !== null &&
+        row.task.spentHours !== undefined &&
+        row.task.spentHours !== null
           ? row.task.spentHours
           : null,
       activityId: row.activityId,
@@ -551,6 +599,7 @@ export function buildRebuildQualityGateEntryInputs(
       isDeleted: false,
       isSuggestion: false,
       isDraft: row.targetEntryId === undefined,
+      isSynced: row.targetEntryId !== undefined,
     })
   }
 
@@ -1024,6 +1073,199 @@ function RowQualityGatePopover({
   )
 }
 
+function resolvePunchEvidenceSummary(
+  status: 'within' | 'outside' | 'partial',
+): {
+  readonly label: string
+  readonly badgeClass: string
+} {
+  if (status === 'within') {
+    return {
+      label: 'Dentro do ponto',
+      badgeClass:
+        'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    }
+  }
+
+  if (status === 'partial') {
+    return {
+      label: 'Parcialmente no ponto',
+      badgeClass:
+        'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    }
+  }
+
+  return {
+    label: 'Fora das batidas do ponto',
+    badgeClass:
+      'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  }
+}
+
+function RowEvidenceProofPopover({
+  rowIndex,
+  rowId,
+  reason,
+  evidence,
+}: {
+  readonly rowIndex: number
+  readonly rowId: string
+  readonly reason: string
+  readonly evidence: DayCloseEvidenceProof
+}) {
+  const [open, setOpen] = useState(false)
+  const itemsCount = evidence.blocks.length + evidence.events.length
+  const isOutsidePunch = evidence.punch?.status === 'outside'
+  const isPartialPunch = evidence.punch?.status === 'partial'
+  const hasPunchWarning = isOutsidePunch || isPartialPunch
+  const itemsWord = itemsCount === 1 ? 'evidência' : 'evidências'
+
+  let triggerTitle = 'Inspecionar origem factual e evidências capturadas'
+  if (isOutsidePunch) {
+    triggerTitle =
+      'Horário fora das batidas do ponto — clique para inspecionar evidências'
+  }
+
+  let punchMeta: ReturnType<typeof resolvePunchEvidenceSummary> | null = null
+  if (evidence.punch !== null) {
+    punchMeta = resolvePunchEvidenceSummary(evidence.punch.status)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-testid={`rebuild-evidence-trigger-${rowId}`}
+          aria-label={`Evidências da linha ${rowIndex + 1} (${itemsCount} ${itemsWord})`}
+          title={triggerTitle}
+          className={cn(
+            'inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium tabular-nums transition-colors',
+            hasPunchWarning
+              ? 'border-amber-500/45 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
+              : 'border-border bg-muted/60 text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+          )}
+        >
+          {itemsCount > 0 ? (
+            <>
+              <FileCheck2 className="size-3 shrink-0" />
+              <span>{itemsCount}</span>
+            </>
+          ) : (
+            <Clock className="size-3 shrink-0" />
+          )}
+        </button>
+      </PopoverTrigger>
+
+      <PopoverContent align="start" className="w-88 p-3">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-foreground text-xs font-semibold">
+              Origem factual
+            </span>
+            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+              {itemsCount > 0 ? `${itemsCount} ${itemsWord}` : 'Faixa do ponto'}
+            </Badge>
+          </div>
+
+          <div className="flex max-h-72 flex-col gap-2 overflow-y-auto overscroll-contain pr-0.5">
+            {evidence.punch !== null && punchMeta !== null && (
+              <div className="border-border/70 bg-muted/20 flex flex-col gap-1 rounded-md border p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                    Ponto
+                  </span>
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium',
+                      punchMeta.badgeClass,
+                    )}
+                  >
+                    {punchMeta.label}
+                  </span>
+                </div>
+                {evidence.punch.matchedWindows.length > 0 && (
+                  <p className="text-foreground font-mono text-[11px] tabular-nums">
+                    Faixa: {evidence.punch.matchedWindows.join(' · ')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {evidence.blocks.length > 0 && (
+              <div className="border-border/70 bg-muted/20 flex flex-col gap-1.5 rounded-md border p-2">
+                <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                  Intervalos observados
+                </span>
+                <div className="flex flex-col gap-1.5">
+                  {evidence.blocks.map((block) => (
+                    <div
+                      key={`${block.id}-${block.startTime}-${block.endTime}`}
+                      className="flex flex-col gap-0.5 text-[11px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-foreground font-medium">
+                          {block.source}
+                        </span>
+                        <span className="text-muted-foreground font-mono text-[10px] tabular-nums">
+                          {block.startTime}–{block.endTime} ·{' '}
+                          {formatDurationCompact(block.seconds)}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground line-clamp-2 leading-snug break-words">
+                        {block.title}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {evidence.events.length > 0 && (
+              <div className="border-border/70 bg-muted/20 flex flex-col gap-1.5 rounded-md border p-2">
+                <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                  Eventos associados
+                </span>
+                <div className="flex flex-col gap-1.5">
+                  {evidence.events.map((eventItem, idx) => (
+                    <div
+                      key={`${eventItem.source}-${eventItem.time}-${idx}`}
+                      className="flex flex-col gap-0.5 text-[11px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-foreground font-medium">
+                          {eventItem.source}
+                          {eventItem.key !== null && (
+                            <span className="text-muted-foreground ml-1 font-mono text-[10px]">
+                              #{eventItem.key}
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-muted-foreground font-mono text-[10px] tabular-nums">
+                          {eventItem.time}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground line-clamp-2 leading-snug break-words">
+                        {eventItem.title}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {reason.length > 0 && (
+              <p className="text-muted-foreground border-border/50 border-t pt-1.5 text-[11px] leading-snug">
+                {reason}
+              </p>
+            )}
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export function DayRebuildEditableTable({
   date,
   rows,
@@ -1167,14 +1409,49 @@ export function DayRebuildEditableTable({
   }, [])
 
   const handleApplyAllAutoFixable = useCallback(() => {
-    onChangeRows(
-      applyAllAutoFixableQualityGateFixes(
-        date,
-        rows,
-        dayQualityGateEval,
-        qualityGateInputsById,
-      ),
+    const nextRows = applyAllAutoFixableQualityGateFixes(
+      date,
+      rows,
+      dayQualityGateEval,
+      qualityGateInputsById,
     )
+
+    let changedCount = 0
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const prevRow = rows[index]
+      const nextRow = nextRows[index]
+
+      if (
+        prevRow !== undefined &&
+        nextRow !== undefined &&
+        (prevRow.endTime !== nextRow.endTime ||
+          prevRow.comment !== nextRow.comment)
+      ) {
+        changedCount += 1
+      }
+    }
+
+    onChangeRows(nextRows)
+
+    if (changedCount === 0) {
+      return
+    }
+
+    const nextValidation = validateAndBuildRebuildDrafts(date, nextRows)
+    const label =
+      changedCount === 1
+        ? '1 entrada de tempo ajustada'
+        : `${changedCount} entradas de tempo ajustadas`
+
+    if (nextValidation.overlapRowIds.size > 0) {
+      toast.warning(
+        `${label} pelo Quality Gate. Revise os horários marcados com sobreposição.`,
+      )
+      return
+    }
+
+    toast.success(`${label} automaticamente pelo Quality Gate.`)
   }, [date, dayQualityGateEval, onChangeRows, qualityGateInputsById, rows])
 
   const selectedCount = rows.filter((row) => row.selected !== false).length
@@ -1369,7 +1646,7 @@ export function DayRebuildEditableTable({
           </span>
           {validation.alreadyLoggedSeconds > 0 && (
             <span className="bg-muted/50 text-muted-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] tabular-nums">
-              Já apontado:{' '}
+              Já registrado:{' '}
               {formatDurationCompact(validation.alreadyLoggedSeconds)}
             </span>
           )}
@@ -1456,8 +1733,23 @@ export function DayRebuildEditableTable({
           <ShieldAlert className="size-3.5 shrink-0" />
           <span>
             {dayQualityGateEval.totalBlocked === 1
-              ? '1 entrada de tempo possui bloqueio no Quality Gate. Você ainda pode aplicar localmente, mas ela ficará retida no Push Gate até ser corrigida ou justificada.'
-              : `${dayQualityGateEval.totalBlocked} entradas de tempo possuem bloqueios no Quality Gate. Você ainda pode aplicar localmente, mas elas ficarão retidas no Push Gate até serem corrigidas ou justificadas.`}
+              ? '1 entrada de tempo possui bloqueio no Quality Gate. Você ainda pode aplicar localmente, mas ela ficará retida antes do envio ao servidor até ser corrigida ou justificada.'
+              : `${dayQualityGateEval.totalBlocked} entradas de tempo possuem bloqueios no Quality Gate. Você ainda pode aplicar localmente, mas elas ficarão retidas antes do envio ao servidor até serem corrigidas ou justificadas.`}
+          </span>
+        </div>
+      )}
+
+      {validation.overlapRowIds.size > 0 && (
+        <div
+          role="status"
+          data-testid="day-rebuild-overlap-notice"
+          className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" />
+          <span>
+            {validation.overlapRowIds.size} entradas de tempo possuem horários
+            sobrepostos. Ajuste início ou fim para manter a linha do tempo
+            contínua.
           </span>
         </div>
       )}
@@ -1542,7 +1834,7 @@ export function DayRebuildEditableTable({
                   />
                 </th>
                 <th className="min-w-[230px] px-2 py-2 text-left">Ticket</th>
-                <th className="w-28 px-2 py-2 text-left">Origem</th>
+                <th className="w-36 px-2 py-2 text-left">Origem</th>
                 <th className="w-40 px-2 py-2 text-left">Atividade</th>
                 <th className="min-w-[200px] px-2 py-2 text-left">
                   Comentários
@@ -1605,7 +1897,7 @@ export function DayRebuildEditableTable({
                   isExistingRow &&
                   effectiveOp === 'keep'
                 ) {
-                  originLabel = 'Já apontado'
+                  originLabel = 'Já registrado'
                   originVariant = 'secondary'
                 }
 
@@ -1719,12 +2011,22 @@ export function DayRebuildEditableTable({
                     </td>
 
                     <td className="px-2 py-2 align-middle whitespace-nowrap">
-                      <Badge
-                        variant={originVariant}
-                        className="px-1.5 py-0 text-[10px] font-medium"
-                      >
-                        {originLabel}
-                      </Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant={originVariant}
+                          className="px-1.5 py-0 text-[10px] font-medium"
+                        >
+                          {originLabel}
+                        </Badge>
+                        {row.evidence !== undefined && (
+                          <RowEvidenceProofPopover
+                            rowIndex={index}
+                            rowId={row.id}
+                            reason={row.reason}
+                            evidence={row.evidence}
+                          />
+                        )}
+                      </div>
                     </td>
 
                     <td className="px-2 py-2 align-middle">
@@ -1882,7 +2184,7 @@ export function DayRebuildEditableTable({
                   htmlFor="apply-directly-switch"
                   className="cursor-pointer text-xs font-medium"
                 >
-                  Aplicar diretamente como apontamentos do dia
+                  Aplicar diretamente como entradas de tempo do dia
                 </Label>
                 <span className="text-muted-foreground text-[11px]">
                   Quando desligado, grava apenas como sugestões pendentes para

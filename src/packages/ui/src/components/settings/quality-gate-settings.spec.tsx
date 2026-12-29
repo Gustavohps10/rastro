@@ -304,17 +304,16 @@ describe('QualityGateSettings', () => {
       })
     })
 
-    // Seleciona DataSource com regras próprias -> volta a herdar do espaço de trabalho
+    // Seleciona DataSource com regras próprias -> volta a herdar pelo switch unificado (sem botão duplicado)
     fireEvent.click(
       screen.getByTestId('quality-gate-scope-connection-conn-jira'),
     )
 
-    const removeOverrideBtn = screen.getByTestId(
-      'quality-gate-remove-override-btn',
-    )
-    expect(removeOverrideBtn).toHaveTextContent('Voltar a herdar')
+    expect(screen.queryByTestId('quality-gate-remove-override-btn')).toBeNull()
+    const inheritSwitch = screen.getByTestId('quality-gate-inherit-switch')
+    expect(inheritSwitch).toHaveAttribute('data-state', 'unchecked')
 
-    fireEvent.click(removeOverrideBtn)
+    fireEvent.click(inheritSwitch)
 
     await waitFor(() => {
       expect(removeConnectionPolicyMock).toHaveBeenCalledWith('conn-jira')
@@ -337,10 +336,25 @@ describe('QualityGateSettings', () => {
     )
   })
 
-  it('navega pelas categorias e gerencia isenções com multi-select', () => {
-    mockState.workspaceBlueprint = getBlueprintPresetById(
-      'consulting-tm-moderate',
-    )
+  it('navega pelas categorias e gerencia isenções com multi-select e qualquer regra', () => {
+    const moderate = getBlueprintPresetById('consulting-tm-moderate')
+    mockState.workspaceBlueprint = {
+      ...moderate,
+      overrides: [
+        {
+          id: 'short-meetings-exemption',
+          name: 'Rituais curtos (<= 30 min)',
+          match: {
+            activityNames: ['Reunião'],
+            maxDurationMinutes: 30,
+          },
+          rules: {
+            'min-comment-length': { severity: 'off' },
+            'forbidden-vague-terms': { severity: 'off' },
+          },
+        },
+      ],
+    }
 
     render(<QualityGateSettings />)
 
@@ -407,10 +421,16 @@ describe('QualityGateSettings', () => {
         target: { value: '15' },
       },
     )
+    fireEvent.click(
+      screen.getByTestId('quality-gate-override-rule-require-comment'),
+    )
     fireEvent.click(screen.getByTestId('quality-gate-add-override-btn'))
 
     expect(screen.getByText('Daily da squad')).toBeTruthy()
     expect(screen.getByText('Atividades: Daily, Standup')).toBeTruthy()
+    expect(
+      screen.getByText(/Regras ajustadas:.*Comentário obrigatório/),
+    ).toBeTruthy()
 
     fireEvent.click(
       screen.getByLabelText('Remover isenção Rituais curtos (<= 30 min)'),
@@ -540,11 +560,21 @@ describe('QualityGateSettings', () => {
 
     fireEvent.click(screen.getByTestId('quality-gate-category-simulator'))
 
-    // Entrada padrão do simulador ("Ajustes", 67 min) dispara achados e quick fixes
+    // Entrada padrão do simulador ("Ajustes", 67 min) dispara achados e correções clicáveis (sem jargão Quick-Fix)
     const findingsBox = screen.getByTestId('quality-gate-sim-findings')
     expect(findingsBox.textContent).toContain('Descrição vaga')
     expect(findingsBox.textContent).toContain('Duração fora do incremento')
-    expect(findingsBox.textContent).toContain('Quick-Fix: Arredondar para')
+    expect(findingsBox.textContent).not.toContain('Quick-Fix:')
+
+    const roundFixBtn = screen.getByTestId(
+      'quality-gate-sim-quickfix-round_duration',
+    )
+    fireEvent.click(roundFixBtn)
+    expect(
+      (screen.getByTestId('quality-gate-sim-duration') as HTMLInputElement)
+        .value,
+    ).toBe('75')
+    expect(screen.queryByText(/Duração fora do incremento/)).toBeNull()
 
     // Corrige comentário e duração no simulador -> achados desaparecem
     fireEvent.change(screen.getByTestId('quality-gate-sim-comments'), {
@@ -557,15 +587,42 @@ describe('QualityGateSettings', () => {
       target: { value: '60' },
     })
 
+    // Testa simulação de limite diário, orçamento da tarefa e duplicidade
+    fireEvent.change(screen.getByTestId('quality-gate-sim-existing-hours'), {
+      target: { value: '10' },
+    })
+    expect(
+      screen.getByTestId('quality-gate-sim-findings').textContent,
+    ).toContain('Limite diário')
+
+    fireEvent.change(screen.getByTestId('quality-gate-sim-existing-hours'), {
+      target: { value: '0' },
+    })
+    fireEvent.change(screen.getByTestId('quality-gate-sim-task-spent'), {
+      target: { value: '9.5' },
+    })
+    expect(
+      screen.getByTestId('quality-gate-sim-findings').textContent,
+    ).toContain('Estimativa da tarefa atingida')
+
+    fireEvent.change(screen.getByTestId('quality-gate-sim-task-spent'), {
+      target: { value: '4' },
+    })
+    fireEvent.click(screen.getByTestId('quality-gate-sim-duplicate-switch'))
+    expect(
+      screen.getByTestId('quality-gate-sim-findings').textContent,
+    ).toContain('duplicada')
+    fireEvent.click(screen.getByTestId('quality-gate-sim-duplicate-switch'))
+
     // Seleciona Atividade e Status via MetadataSingleSelect (sem texto solto)
     fireEvent.click(screen.getByTestId('quality-gate-sim-activity'))
     fireEvent.click(screen.getByRole('button', { name: 'Desenvolvimento' }))
 
-    // Clica em Retestar e confirma marcação de execução
+    // Clica em Retestar e confirma marcação de execução (Teste #1 foi ao aplicar correção, Teste #2 ao clicar Retestar)
     fireEvent.click(screen.getByTestId('quality-gate-sim-retest-btn'))
     expect(
       screen.getByTestId('quality-gate-sim-retest-timestamp'),
-    ).toHaveTextContent('Teste #1')
+    ).toHaveTextContent('Teste #2')
 
     expect(screen.queryByText(/Descrição vaga/)).toBeNull()
     expect(screen.queryByText(/Duração fora do incremento/)).toBeNull()
@@ -576,6 +633,64 @@ describe('QualityGateSettings', () => {
       (screen.getByTestId('quality-gate-sim-comments') as HTMLInputElement)
         .value,
     ).toBe('')
+  })
+
+  it('indica quando um modelo do sistema foi modificado pelo usuário', () => {
+    const hygiene = getBlueprintPresetById('personal-hygiene')
+    mockState.workspaceBlueprint = {
+      ...hygiene,
+      rules: {
+        ...hygiene.rules,
+        'require-comment': { severity: 'error', exemptActivities: [] },
+      },
+    }
+
+    render(<QualityGateSettings />)
+
+    expect(
+      screen.getByTestId('quality-gate-model-modified-badge'),
+    ).toHaveTextContent('Modificado')
+  })
+
+  it('gera exemplo com erro compatível quando apenas termos vagos estão ativos (privacidade desligada)', () => {
+    const moderate = getBlueprintPresetById('consulting-tm-moderate')
+    mockState.workspaceBlueprint = {
+      ...moderate,
+      rules: {
+        ...moderate.rules,
+        'privacy-forbidden-patterns': {
+          ...moderate.rules['privacy-forbidden-patterns'],
+          severity: 'off',
+        },
+        'require-comment': {
+          ...moderate.rules['require-comment'],
+          severity: 'off',
+        },
+        'min-comment-length': {
+          ...moderate.rules['min-comment-length'],
+          severity: 'off',
+        },
+        'forbidden-vague-terms': {
+          severity: 'error',
+          exactTerms: ['ajustes', 'suporte'],
+          minContextWords: 3,
+          exemptActivities: [],
+        },
+      },
+    }
+
+    render(<QualityGateSettings />)
+
+    fireEvent.click(screen.getByTestId('quality-gate-category-simulator'))
+    fireEvent.click(screen.getByRole('button', { name: 'Exemplo com erro' }))
+
+    expect(
+      (screen.getByTestId('quality-gate-sim-comments') as HTMLInputElement)
+        .value,
+    ).toBe('ajustes')
+    expect(
+      screen.getByTestId('quality-gate-sim-findings').textContent,
+    ).toContain('Descrição vaga')
   })
 
   it('abre a aba Quality Gate diretamente em WorkspaceSettings quando ?tab=quality-gate está na URL', () => {

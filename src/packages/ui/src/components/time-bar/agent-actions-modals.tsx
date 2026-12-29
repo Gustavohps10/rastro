@@ -12,7 +12,6 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Sparkles,
   SquareTerminal,
   Terminal,
   Trash2,
@@ -157,6 +156,49 @@ export function resolveAgentPreset(command: string): AgentPresetOption {
   return AGENT_PRESET_OPTIONS[4]
 }
 
+const EXECUTE_PROVIDER_NAMES: Readonly<
+  Record<DayCloseAgentKind, string | null>
+> = {
+  codex: 'Codex',
+  claude: 'Claude',
+  agy: 'Antigravity',
+  opencode: 'OpenCode',
+  custom: null,
+}
+
+export function resolveExecuteWithAgentLabel(command: string): string {
+  const kind = resolveAgentKind(command)
+  const providerName = EXECUTE_PROVIDER_NAMES[kind]
+
+  if (providerName !== null) {
+    return `Executar com ${providerName}`
+  }
+
+  return 'Executar comando'
+}
+
+function collectClarificationAnswers(
+  questions: readonly AgentClarificationQuestion[],
+  answersById: Readonly<Record<string, string>>,
+): AgentQuestionAnswer[] {
+  const collected: AgentQuestionAnswer[] = []
+
+  for (const question of questions) {
+    const raw = answersById[question.id]
+    if (!raw) continue
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+
+    collected.push({
+      questionId: question.id,
+      question: question.prompt,
+      answer: trimmed,
+    })
+  }
+
+  return collected
+}
+
 function getPresetOpticalClass(
   kind: DayCloseAgentKind,
   baseClass: string,
@@ -172,14 +214,21 @@ function PresetGlyph({
   preset,
   className,
   opticalNormalize = false,
+  decorative = false,
 }: {
   readonly preset: AgentPresetOption
   readonly className: string
   readonly opticalNormalize?: boolean
+  readonly decorative?: boolean
 }) {
   let sizedClass = className
   if (opticalNormalize) {
     sizedClass = getPresetOpticalClass(preset.kind, className)
+  }
+
+  let imgAlt = preset.label
+  if (decorative) {
+    imgAlt = ''
   }
 
   if (preset.imageSrc && preset.darkImageSrc) {
@@ -187,12 +236,14 @@ function PresetGlyph({
       <>
         <img
           src={preset.imageSrc}
-          alt={preset.label}
+          alt={imgAlt}
+          aria-hidden={decorative}
           className={cn('rounded-xs object-contain dark:hidden', sizedClass)}
         />
         <img
           src={preset.darkImageSrc}
-          alt={preset.label}
+          alt={imgAlt}
+          aria-hidden={decorative}
           className={cn(
             'hidden rounded-xs object-contain dark:block',
             sizedClass,
@@ -206,23 +257,31 @@ function PresetGlyph({
     return (
       <img
         src={preset.imageSrc}
-        alt={preset.label}
+        alt={imgAlt}
+        aria-hidden={decorative}
         className={cn('rounded-xs object-contain', sizedClass)}
       />
     )
   }
 
-  return <SquareTerminal className={cn('text-muted-foreground', sizedClass)} />
+  return (
+    <SquareTerminal
+      aria-hidden={decorative}
+      className={cn('text-muted-foreground', sizedClass)}
+    />
+  )
 }
 
 export function AgentBrandIcon({
   command,
   isSpinning = false,
   size = 'md',
+  decorative = false,
 }: {
   readonly command: string
   readonly isSpinning?: boolean
   readonly size?: 'xs' | 'sm' | 'md'
+  readonly decorative?: boolean
 }) {
   const preset = resolveAgentPreset(command)
   let boxClass = 'size-7'
@@ -255,7 +314,11 @@ export function AgentBrandIcon({
           className="border-primary/25 border-t-primary pointer-events-none absolute inset-0 animate-spin rounded-full border-2"
         />
       )}
-      <PresetGlyph preset={preset} className={imgClass} />
+      <PresetGlyph
+        preset={preset}
+        className={imgClass}
+        decorative={decorative}
+      />
     </span>
   )
 }
@@ -998,7 +1061,12 @@ interface AgentActionResponseDialogProps {
     readonly replacePendingSuggestions?: boolean
     readonly applyDirectly?: boolean
     readonly allowSuggestionOverlaps?: boolean
-  }) => Promise<{ readonly savedCount: number; readonly error: string | null }>
+  }) => Promise<{
+    readonly savedCount: number
+    readonly skippedCount?: number
+    readonly savedDraftIds?: readonly string[]
+    readonly error: string | null
+  }>
   readonly onRerun: (
     actionId: string,
     date: string,
@@ -1344,15 +1412,17 @@ function AgentLiveLogsSection({
 
 function AgentClarificationQuestionsSection({
   questions,
+  answersById,
+  answeredCount,
   busy,
-  onSubmitAnswers,
+  onSelectAnswer,
 }: {
   readonly questions: readonly AgentClarificationQuestion[]
+  readonly answersById: Readonly<Record<string, string>>
+  readonly answeredCount: number
   readonly busy: boolean
-  readonly onSubmitAnswers: (answers: readonly AgentQuestionAnswer[]) => void
+  readonly onSelectAnswer: (questionId: string, value: string) => void
 }) {
-  const [answersById, setAnswersById] = useState<Record<string, string>>({})
-
   const referencedIds = useMemo(() => {
     const texts: string[] = []
 
@@ -1371,25 +1441,6 @@ function AgentClarificationQuestionsSection({
   const { data: tasksByRef = EMPTY_REFERENCED_TASKS_MAP } =
     useReferencedTasksQuery(referencedIds)
 
-  const handleSelectOption = (questionId: string, value: string) => {
-    setAnswersById((previous) => ({ ...previous, [questionId]: value }))
-  }
-
-  const collectedAnswers: AgentQuestionAnswer[] = []
-
-  for (const question of questions) {
-    const raw = answersById[question.id]
-    if (!raw) continue
-    const trimmed = raw.trim()
-    if (!trimmed) continue
-
-    collectedAnswers.push({
-      questionId: question.id,
-      question: question.prompt,
-      answer: trimmed,
-    })
-  }
-
   return (
     <section
       aria-label="Perguntas de esclarecimento da IA"
@@ -1398,12 +1449,18 @@ function AgentClarificationQuestionsSection({
       <div className="flex items-center gap-2 text-xs font-semibold">
         <MessageCircleQuestion className="text-primary size-4 shrink-0" />
         <span>A IA precisa de uma confirmação para fechar melhor o dia</span>
+        {questions.length > 1 && (
+          <span className="text-muted-foreground ml-auto text-[11px] font-normal tabular-nums">
+            {answeredCount}/{questions.length} respondidas
+          </span>
+        )}
       </div>
 
       <div className="flex flex-col gap-3">
         {questions.map((questionItem) => {
           const savedAnswer = answersById[questionItem.id]
           const currentValue = savedAnswer !== undefined ? savedAnswer : ''
+          const isAnswered = currentValue.trim().length > 0
           const selectedPresetOption = questionItem.options.find(
             (option) => option.value === currentValue,
           )
@@ -1421,12 +1478,24 @@ function AgentClarificationQuestionsSection({
           return (
             <div
               key={questionItem.id}
-              className="bg-background/80 flex flex-col gap-2 rounded-md border p-2.5"
+              data-answered={isAnswered ? 'true' : 'false'}
+              className={cn(
+                'bg-background/80 flex flex-col gap-2 rounded-md border p-2.5 transition-colors',
+                isAnswered && 'border-primary/40',
+              )}
             >
               <div className="flex flex-col gap-1">
-                <p className="text-foreground text-xs font-medium">
-                  {questionItem.prompt}
-                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-foreground text-xs font-medium">
+                    {questionItem.prompt}
+                  </p>
+                  {isAnswered && (
+                    <span className="text-primary inline-flex shrink-0 items-center gap-1 text-[11px] font-medium">
+                      <Check className="size-3" />
+                      Respondida
+                    </span>
+                  )}
+                </div>
                 {resolvedPromptTasks.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                     {resolvedPromptTasks.map((task) => (
@@ -1453,15 +1522,17 @@ function AgentClarificationQuestionsSection({
                         size="sm"
                         variant={isSelected ? 'default' : 'outline'}
                         disabled={busy}
-                        className="h-auto min-h-7 flex-wrap gap-1 px-2.5 py-1 text-left text-xs"
+                        className="h-auto min-h-7 justify-start px-2.5 py-1.5 text-left text-xs leading-relaxed whitespace-normal"
                         onClick={() =>
-                          handleSelectOption(questionItem.id, option.value)
+                          onSelectAnswer(questionItem.id, option.value)
                         }
                       >
-                        {renderInlineTextWithTaskChips(
-                          option.label,
-                          tasksByRef,
-                        )}
+                        <span className="leading-relaxed">
+                          {renderInlineTextWithTaskChips(
+                            option.label,
+                            tasksByRef,
+                          )}
+                        </span>
                       </Button>
                     )
                   })}
@@ -1480,7 +1551,7 @@ function AgentClarificationQuestionsSection({
                       : 'Escolha uma opção acima ou digite sua resposta…'
                   }
                   onChange={(event) =>
-                    handleSelectOption(questionItem.id, event.target.value)
+                    onSelectAnswer(questionItem.id, event.target.value)
                   }
                   className="h-7 px-2 text-xs"
                 />
@@ -1488,17 +1559,6 @@ function AgentClarificationQuestionsSection({
             </div>
           )
         })}
-      </div>
-
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy || collectedAnswers.length === 0}
-          onClick={() => onSubmitAnswers(collectedAnswers)}
-        >
-          Responder e reanalisar
-        </Button>
       </div>
     </section>
   )
@@ -1528,6 +1588,10 @@ export function AgentActionResponseDialog({
     useState(true)
   const [applyDirectly, setApplyDirectly] = useState(true)
   const [bypassQuestions, setBypassQuestions] = useState(false)
+  const [questionAnswersState, setQuestionAnswersState] = useState<{
+    readonly runId: string
+    readonly answersById: Readonly<Record<string, string>>
+  }>({ runId: '', answersById: {} })
   const [copied, setCopied] = useState(false)
   const [detailTab, setDetailTab] = useState('resposta')
 
@@ -1625,13 +1689,18 @@ export function AgentActionResponseDialog({
             )}
             <Button
               type="button"
+              variant="outline"
               size="sm"
               className="gap-1.5"
               disabled={busy || saving}
               onClick={() => onRerun(idleAction.id, idleDate)}
             >
-              <Sparkles className="size-3.5" />
-              Executar {idleAction.name}
+              <AgentBrandIcon
+                command={idleAction.command}
+                size="xs"
+                decorative
+              />
+              {resolveExecuteWithAgentLabel(idleAction.command)}
             </Button>
           </div>
 
@@ -1678,10 +1747,39 @@ export function AgentActionResponseDialog({
   const rebuildConfirmedCount = result.confirmedEntries
     ? result.confirmedEntries.length
     : 0
-  const hasPendingQuestions = Boolean(
-    result.questions && result.questions.length > 0,
-  )
+  const pendingQuestions = result.questions ? result.questions : []
+  const hasPendingQuestions = pendingQuestions.length > 0
   const isClarificationStep = hasPendingQuestions && !bypassQuestions
+  let activeClarificationAnswersById: Readonly<Record<string, string>> = {}
+
+  if (questionAnswersState.runId === result.runId) {
+    activeClarificationAnswersById = questionAnswersState.answersById
+  }
+
+  const collectedClarificationAnswers = collectClarificationAnswers(
+    pendingQuestions,
+    activeClarificationAnswersById,
+  )
+  const allClarificationQuestionsAnswered =
+    hasPendingQuestions &&
+    collectedClarificationAnswers.length === pendingQuestions.length
+  const handleSelectClarificationAnswer = (
+    questionId: string,
+    value: string,
+  ) => {
+    setQuestionAnswersState((previous) => {
+      let baseAnswers: Readonly<Record<string, string>> = {}
+
+      if (previous.runId === result.runId) {
+        baseAnswers = previous.answersById
+      }
+
+      return {
+        runId: result.runId,
+        answersById: { ...baseAnswers, [questionId]: value },
+      }
+    })
+  }
   const hasSuggestionsTable =
     result.mode === 'time-suggestions' && !isClarificationStep
   const hasPartialDraftsDuringQuestions =
@@ -1712,7 +1810,27 @@ export function AgentActionResponseDialog({
 
     if (outcome.savedCount === 0) {
       toast.info(
-        'Nenhum lançamento aplicado (conflito com entradas já aceitas no dia).',
+        'Nenhuma entrada de tempo aplicada (conflito com entradas já confirmadas no dia).',
+      )
+      return
+    }
+
+    const skippedCount =
+      outcome.skippedCount !== undefined ? outcome.skippedCount : 0
+
+    if (skippedCount > 0) {
+      const savedSet = new Set(
+        outcome.savedDraftIds !== undefined ? outcome.savedDraftIds : [],
+      )
+
+      if (savedSet.size > 0) {
+        setRebuildRows((previous) =>
+          previous.filter((row) => !savedSet.has(row.id)),
+        )
+      }
+
+      toast.warning(
+        `${outcome.savedCount} entrada(s) aplicada(s), mas ${skippedCount} ficaram pendentes por sobreposição com horários já confirmados. Ajuste os horários restantes antes de aplicar.`,
       )
       return
     }
@@ -1721,8 +1839,8 @@ export function AgentActionResponseDialog({
 
     if (applyDirectly) {
       successLabel = isRebuildMode
-        ? `${outcome.savedCount} apontamento(s) aplicado(s) na reconstrução do dia.`
-        : `${outcome.savedCount} apontamento(s) aplicado(s) no fechamento do dia.`
+        ? `${outcome.savedCount} entrada(s) de tempo aplicada(s) na reconstrução do dia.`
+        : `${outcome.savedCount} entrada(s) de tempo aplicada(s) no fechamento do dia.`
     }
 
     toast.success(successLabel)
@@ -1801,10 +1919,10 @@ export function AgentActionResponseDialog({
               <AgentClarificationQuestionsSection
                 key={`questions-${result.runId}`}
                 questions={result.questions}
+                answersById={activeClarificationAnswersById}
+                answeredCount={collectedClarificationAnswers.length}
                 busy={busy || saving}
-                onSubmitAnswers={(answers) =>
-                  onRerun(result.actionId, result.date, answers)
-                }
+                onSelectAnswer={handleSelectClarificationAnswer}
               />
             )}
             {failure && (
@@ -1840,8 +1958,8 @@ export function AgentActionResponseDialog({
             )}
             {result.mode === 'cancelled' && (
               <p className="text-muted-foreground text-sm">
-                Execução cancelada. Clique em Executar novamente se desejar
-                rodar uma nova análise.
+                Execução cancelada. Utilize o botão abaixo se desejar rodar uma
+                nova análise.
               </p>
             )}
             {hasSuggestionsTable && (
@@ -1971,12 +2089,43 @@ export function AgentActionResponseDialog({
             type="button"
             variant={failure ? 'default' : 'outline'}
             size="sm"
+            className="gap-1.5"
             disabled={busy || saving}
             onClick={() => onRerun(result.actionId, result.date)}
           >
-            <RotateCcw data-icon="inline-start" />
-            {failure && 'Tentar novamente'}
-            {!failure && 'Executar novamente'}
+            {failure && (
+              <>
+                <RotateCcw data-icon="inline-start" />
+                Tentar novamente
+              </>
+            )}
+            {!failure && (
+              <>
+                <AgentBrandIcon
+                  command={result.agentCommand}
+                  size="xs"
+                  decorative
+                />
+                {resolveExecuteWithAgentLabel(result.agentCommand)}
+              </>
+            )}
+          </Button>
+        )}
+
+        {!running && isClarificationStep && (
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || saving || !allClarificationQuestionsAnswered}
+            onClick={() =>
+              onRerun(
+                result.actionId,
+                result.date,
+                collectedClarificationAnswers,
+              )
+            }
+          >
+            Responder e reanalisar
           </Button>
         )}
 

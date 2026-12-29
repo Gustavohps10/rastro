@@ -9,14 +9,26 @@ import { describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { SuggestionRow } from '@/pages/time-entries/lib/time-entries-utils'
 
+vi.mock('@/contexts/DataSourceConnectionsContext', () => ({
+  useDataSourceConnections: () => ({
+    connections: [],
+    dataSourceConnections: [],
+  }),
+}))
+
 import { buildAutoFixUpdatesForEntry } from '../time-entries-page'
 import {
   MAX_OVERRIDE_REASON_LENGTH,
   QualityGateFindingPopover,
 } from './quality-gate-finding-popover'
 import { SyncStatusCell } from './sync-status-cell'
+import { TimeEntriesColumnsProvider } from './time-entries-columns-context'
 import { TimeEntriesDayCard } from './time-entries-day-card'
 import { TimeEntriesHeader } from './time-entries-header'
+import {
+  type CreateColumnsOptions,
+  createTimeEntriesColumns,
+} from './time-entries-table-columns'
 
 function makeEvaluation(
   overrides: Partial<QualityGateEntryEvaluation> = {},
@@ -568,5 +580,86 @@ describe('Quality Gate Integration in SyncStatusCell, DayCard & Header', () => {
     expect(updates?.timeSpent).toBe(0.25)
     expect(updates?.endDate).toBe('2026-12-15T15:15:00.000Z')
     expect(updates?.comments).toBe('#76589 — Deploy em ambiente de homologação')
+  })
+
+  it('never renders green pass shield for suggestion or running rows and hides QG column when disabled', () => {
+    const suggestionRow = makeRow({
+      id: 'sug-1',
+      timeStatus: 'suggestion',
+      isSuggestion: true,
+      timeSpent: 0,
+      comments: '',
+    })
+    const finishedRow = makeRow({
+      id: 'fin-1',
+      timeStatus: 'finished',
+      isSuggestion: false,
+      timeSpent: 1,
+      comments: 'Implementação concluída com testes',
+    })
+
+    const baseOptions: CreateColumnsOptions = {
+      activities: [],
+      editingRows: {},
+      getRowData: () => undefined,
+      setEditingRows: vi.fn(),
+      setTempData: vi.fn(),
+      setRowBeingEdited: vi.fn(),
+      setTaskLookupOpen: vi.fn(),
+      onSaveRow: vi.fn(),
+      onCancelEdit: vi.fn(),
+      onDeleteRow: vi.fn(),
+      onDuplicateRow: vi.fn(),
+      onAcceptSuggestion: vi.fn(),
+      onDismissSuggestion: vi.fn(),
+      qualityGateByEntryId: {
+        'sug-1': makeEvaluation({
+          entryId: 'sug-1',
+          status: 'skipped',
+          isPushBlocked: false,
+          findings: [],
+          activeErrorRuleIds: [],
+          activeWarningRuleIds: [],
+        }),
+        'fin-1': makeEvaluation({
+          entryId: 'fin-1',
+          status: 'pass',
+          isPushBlocked: false,
+          findings: [],
+          activeErrorRuleIds: [],
+          activeWarningRuleIds: [],
+        }),
+      },
+    }
+
+    const hiddenCols = createTimeEntriesColumns({
+      ...baseOptions,
+      showQualityGateColumn: false,
+    })
+    expect(hiddenCols.some((col) => col.id === 'qualityGate')).toBe(false)
+
+    const visibleCols = createTimeEntriesColumns({
+      ...baseOptions,
+      showQualityGateColumn: true,
+    })
+    expect(visibleCols.some((col) => col.id === 'qualityGate')).toBe(true)
+
+    render(
+      <TooltipProvider>
+        <TimeEntriesColumnsProvider value={baseOptions}>
+          <TimeEntriesDayCard
+            day={new Date(2026, 11, 15)}
+            entries={[suggestionRow, finishedRow]}
+            columns={visibleCols}
+            expandedRows={{}}
+            onExpandedChange={vi.fn()}
+            isGrouped={false}
+          />
+        </TimeEntriesColumnsProvider>
+      </TooltipProvider>,
+    )
+
+    expect(screen.getAllByTestId('quality-gate-cell-pass')).toHaveLength(1)
+    expect(screen.getAllByTestId('quality-gate-cell-skipped')).toHaveLength(1)
   })
 })

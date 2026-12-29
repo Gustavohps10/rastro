@@ -1107,4 +1107,65 @@ describe('auto envelope and context interpolation', () => {
       rebuildFromScratch: true,
     })
   })
+
+  it('envia isToday, currentLocalTime, orientação contra botões placebo e nomenclatura de entrada de tempo no prompt', () => {
+    const promptToday = buildAutoAgentPrompt({
+      date: '2026-12-29',
+      instructions: 'Fechar entradas de tempo para {{date}}',
+      dayContext: null,
+      loggedEntries: [],
+      activitiesByConnection: {},
+      now: new Date('2026-12-29T14:00:00'),
+    })
+
+    expect(promptToday).toContain('DIA EM ANDAMENTO')
+    expect(promptToday).toContain('"currentLocalTime": "14:00"')
+    expect(promptToday).toContain('NUNCA gere botões vagos ou placebo')
+    expect(promptToday).toContain('NOMENCLATURA DO PRODUTO')
+    expect(promptToday).toContain('NOMES COMPLETOS exatamente como aparecem')
+    expect(promptToday).toContain('são capturas factuais exatas')
+    expect(promptToday).toContain('"matchReason": "daily_habit"')
+    expect(promptToday).toContain('no máximo 3 perguntas na 1ª rodada')
+    expect(promptToday).toContain(
+      'indique semanticamente início ou retomada de trabalho',
+    )
+
+    const promptWithAnswers = buildAutoAgentPrompt({
+      date: '2026-12-29',
+      instructions: 'Fechar entradas de tempo para {{date}}',
+      dayContext: null,
+      loggedEntries: [],
+      activitiesByConnection: {},
+      userAnswers: [
+        {
+          questionId: 'q1',
+          question: 'Como considerar as batidas?',
+          answer: 'Entrada 08:02 até 14:26',
+        },
+      ],
+      now: new Date('2026-12-29T14:00:00'),
+    })
+    expect(promptWithAnswers).toContain('REGRA ANTI-LOOP OBRIGATÓRIA')
+    expect(promptWithAnswers).toContain('DEVOLVA "questions": []')
+
+    const lastSegmentToday = promptToday.split('\n\n').pop()
+    const parsedToday = JSON.parse(lastSegmentToday ? lastSegmentToday : '{}')
+    expect(parsedToday.isToday).toBe(true)
+    expect(parsedToday.currentLocalTime).toBe('14:00')
+
+    const promptPast = buildAutoAgentPrompt({
+      date: '2026-12-28',
+      instructions: 'Fechar entradas de tempo para {{date}}',
+      dayContext: null,
+      loggedEntries: [],
+      activitiesByConnection: {},
+      now: new Date('2026-12-29T14:00:00'),
+    })
+
+    expect(promptPast).not.toContain('DIA EM ANDAMENTO')
+    const lastSegmentPast = promptPast.split('\n\n').pop()
+    const parsedPast = JSON.parse(lastSegmentPast ? lastSegmentPast : '{}')
+    expect(parsedPast.isToday).toBe(false)
+    expect(parsedPast.currentLocalTime).toBeNull()
+  })
 })

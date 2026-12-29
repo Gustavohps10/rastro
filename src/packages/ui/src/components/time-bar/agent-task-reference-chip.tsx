@@ -93,9 +93,11 @@ function formatReferencePrefix(sourceId: string): string {
 export function AgentTaskReferenceChip({
   task,
   compact = false,
+  idOnly = false,
 }: {
   readonly task: SyncTaskRxDBDTO
   readonly compact?: boolean
+  readonly idOnly?: boolean
 }) {
   const refLabel = formatReferencePrefix(task.sourceId)
   const assigneeName = task.assignedTo?.name ? task.assignedTo.name : null
@@ -108,7 +110,9 @@ export function AgentTaskReferenceChip({
           data-testid={`task-ref-chip-${task.sourceId}`}
           className={cn(
             'border-border/70 bg-background/95 text-foreground inline-flex max-w-full items-center gap-1 rounded border align-middle font-normal shadow-2xs',
-            compact ? 'px-1.5 py-0 text-[11px]' : 'px-1.5 py-0.5 text-[11px]',
+            compact
+              ? 'mx-0.5 px-1.5 py-0 text-[11px]'
+              : 'px-1.5 py-0.5 text-[11px]',
           )}
         >
           <DataSourceLogo
@@ -122,14 +126,16 @@ export function AgentTaskReferenceChip({
           <span className="shrink-0 font-mono text-[10px] font-medium">
             {refLabel}
           </span>
-          <span
-            className={cn(
-              'truncate',
-              compact ? 'max-w-[140px]' : 'max-w-[200px]',
-            )}
-          >
-            {task.title}
-          </span>
+          {!idOnly && (
+            <span
+              className={cn(
+                'truncate',
+                compact ? 'max-w-[140px]' : 'max-w-[200px]',
+              )}
+            >
+              {task.title}
+            </span>
+          )}
         </span>
       </TooltipTrigger>
       <TooltipContent side="top" className="flex max-w-xs flex-col gap-0.5 p-2">
@@ -157,7 +163,21 @@ export function renderInlineTextWithTaskChips(
   const parts = text.split(TASK_REF_TOKEN_REGEX)
   if (parts.length <= 1) return text
 
-  let matchedAny = false
+  let matchedCount = 0
+
+  for (const part of parts) {
+    if (!part) continue
+    if (/^#\d+$/.test(part) || /^[A-Z][A-Z0-9]+-\d+$/.test(part)) {
+      const normalized = normalizeReferenceToken(part)
+      if (tasksByRef.has(normalized)) {
+        matchedCount += 1
+      }
+    }
+  }
+
+  if (matchedCount === 0) return text
+
+  const useIdOnlyChips = matchedCount > 1
 
   const nodes = parts.map((part, index) => {
     if (!part) return null
@@ -167,12 +187,12 @@ export function renderInlineTextWithTaskChips(
       const task = tasksByRef.get(normalized)
 
       if (task) {
-        matchedAny = true
         return (
           <AgentTaskReferenceChip
             key={`${index}-${task.id}`}
             task={task}
             compact
+            idOnly={useIdOnlyChips}
           />
         )
       }
@@ -181,6 +201,5 @@ export function renderInlineTextWithTaskChips(
     return part
   })
 
-  if (!matchedAny) return text
   return nodes
 }

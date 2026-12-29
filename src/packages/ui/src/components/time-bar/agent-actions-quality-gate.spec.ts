@@ -500,7 +500,7 @@ describe('DayRebuildEditableTable Quality Gate Quick-Fixes', () => {
       comment: 'Ajustes',
       startTime: '09:00',
       endTime: '10:00',
-      reason: 'Apontamento já salvo no dia.',
+      reason: 'Entrada de tempo já salva no dia.',
       operation: 'keep',
       originalStartTime: '09:00',
       originalEndTime: '10:00',

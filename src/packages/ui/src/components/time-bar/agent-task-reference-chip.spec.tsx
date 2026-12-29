@@ -112,4 +112,40 @@ describe('agent-task-reference-chip', () => {
       },
     })
   })
+
+  it('compacta chips inline para apenas logo e #ID quando o texto cita múltiplas tarefas', () => {
+    const secondTask: SyncTaskRxDBDTO = {
+      ...sampleTask,
+      id: 'conn-1::81162',
+      sourceId: '81162',
+      title: 'FORÇA DE VENDAS - CLIENTES PRIORITÁRIOS',
+    }
+
+    const map = new Map<string, SyncTaskRxDBDTO>([
+      ['81147', sampleTask],
+      ['81162', secondTask],
+    ])
+
+    render(
+      <TooltipProvider>
+        <div>
+          {renderInlineTextWithTaskChips(
+            'Revisões em #81147 e #81162 concluídas',
+            map,
+          )}
+        </div>
+      </TooltipProvider>,
+    )
+
+    expect(screen.getByTestId('task-ref-chip-81147')).toBeInTheDocument()
+    expect(screen.getByTestId('task-ref-chip-81162')).toBeInTheDocument()
+    expect(screen.getByText('#81147')).toBeInTheDocument()
+    expect(screen.getByText('#81162')).toBeInTheDocument()
+    expect(
+      screen.queryByText('APOIO ENTRE MEMBROS DO TIME'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('FORÇA DE VENDAS - CLIENTES PRIORITÁRIOS'),
+    ).not.toBeInTheDocument()
+  })
 })

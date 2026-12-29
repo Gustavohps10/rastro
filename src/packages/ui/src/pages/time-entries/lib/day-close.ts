@@ -9,9 +9,9 @@ import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import type { DayCloseOperation, DayCloseProposal } from './day-close-command'
 
 export const DEFAULT_DAY_CLOSE_PROMPT =
-  'Prepare o fechamento completo de apontamentos em português para {{date}}. Antes de tudo, confira "dayBalance": se "alreadyMeetsPunchGoal": true (os apontamentos já confirmados em "existingEntries" já atingem a meta do ponto, com diferença <= 5 min), NÃO abra perguntas nem proponha "create"/"extend" — devolva "suggestions": [] e informe em "markdown" que o dia já está fechado. Caso falte tempo real para fechar o dia, primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" se o usuário prefere apontar em uma tarefa sucessora aberta ("possibleSuccessorRefs"), informar outra tarefa, ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere os apontamentos finais somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, feche apenas o tempo faltante ("remainingToPunchGoalSeconds") com horários contínuos ("localStart"/"localEnd") sem sobrescrever horários sintéticos de entradas já sincronizadas e sem ultrapassar "punchGoalSeconds", usando "operation":"extend" apenas quando houver continuação real; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de fechar. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que os apontamentos passem no Quality Gate já na primeira geração.'
+  'Prepare o fechamento completo de entradas de tempo em português para {{date}} (use sempre o termo "entrada de tempo" / "entradas de tempo", nunca "apontamento"). Antes de tudo, confira "dayBalance": se "alreadyMeetsPunchGoal": true (as entradas de tempo já confirmadas em "existingEntries" já atingem a meta do ponto, com diferença <= 5 min), NÃO abra perguntas nem proponha "create"/"extend" — devolva "suggestions": [] e informe em "markdown" que o dia já está fechado. Caso falte tempo real para fechar o dia, primeiro verifique "isToday", "currentLocalTime" e "punchContext" (incluindo "habitAlignment" quando presente): se o dia estiver em andamento ("isToday": true), considere "currentLocalTime" como o horário atual de execução sem exigir batida futura de saída nem estender entradas além desse horário; se ainda não estiver respondido em "userAnswers", pergunte via "questions" como considerar as batidas do dia, trazendo opções concretas e acionáveis em 1 clique com base no histórico habitual (ex.: entrada habitual ausente, intervalo e fechamento até "currentLocalTime"). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" oferecendo como opções clicáveis a tarefa sucessora aberta com #ID (quando presente em "possibleSuccessorRefs" ou "recentStyleExamples") ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". NUNCA crie botões placebo/vagos em "options" como "Informar horários corretos", "Confirmar outros períodos", "Informar outra tarefa" ou "Usar tarefa sucessora" sem citar o #ID. IMPORTANTE: faça no máximo 3 perguntas na 1ª rodada e, quando "userAnswers" já estiver preenchido, NÃO abra uma 2ª rodada de perguntas — devolva "questions": [] e monte imediatamente a tabela final em "suggestions" (estendendo decisões de categoria/apoio a casos análogos do dia e deixando ajustes finos de atividade para a tabela editável). Enquanto houver perguntas pendentes na 1ª rodada, devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown". Depois siga dois caminhos: (1) com evidência suficiente, feche apenas o tempo faltante ("remainingToPunchGoalSeconds" ou até "currentLocalTime" em dia parcial) com horários contínuos ("localStart"/"localEnd") sem sobrescrever horários sintéticos de entradas já sincronizadas e sem ultrapassar "punchGoalSeconds", usando "operation":"extend" apenas quando houver continuação real; (2) com pouca evidência ou lacunas importantes, use "questions" com opções concretas antes de fechar. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite o #ID da tarefa quando útil e, em entradas de tempo de apoio ou alinhamento em que a evidência trouxer explicitamente o nome da pessoa/conversa (ex.: "@Nome Sobrenome" no Discord), cite os NOMES COMPLETOS sem cortar sobrenomes no comentário em vez de uma descrição genérica (use descrição genérica apenas se não houver certeza). Preserve sempre sugestões de "pendingSuggestions" com duração real medida ("isZeroDuration": false, ex.: chamadas do Discord) com seus horários reais. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que as entradas de tempo passem no Quality Gate já na primeira geração.'
 export const DEFAULT_DAY_REBUILD_PROMPT =
-  'Reconstrua do zero todas as entradas de tempo em português para {{date}} usando {{observer}}, {{tasks}} e as marcações de ponto, desconsiderando lançamentos já apontados anteriormente no dia ("rebuildFromScratch": true em "dayBalance"). NUNCA devolva "suggestions": [] apenas porque entradas anteriores já cobriam a meta, e NUNCA emita "operation": "extend" — proponha toda a jornada do dia com "operation": "create". Primeiro verifique "punchContext": se ainda não estiver respondido em "userAnswers", pergunte via "questions" se e como considerar as batidas do dia (usando o histórico habitual para apontar eventuais batidas esquecidas, ímpares ou duplicadas). Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" se o usuário prefere apontar em uma tarefa sucessora aberta ("possibleSuccessorRefs"), informar outra tarefa, ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". IMPORTANTE: enquanto houver perguntas pendentes em "questions", devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown"; gere a reconstrução final completa somente quando não restarem dúvidas ou após receber "userAnswers". Depois siga dois caminhos: (1) com evidência suficiente, reconstrua a jornada integral com horários contínuos ("localStart"/"localEnd") alinhados a "punchGoalSeconds" quando disponível; (2) com pouca evidência ou lacunas importantes, use "questions" com opções objetivas antes de reconstruir. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite no máximo o #ID da tarefa e a entrega funcional. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que os apontamentos passem no Quality Gate já na primeira geração.'
+  'Reconstrua do zero todas as entradas de tempo em português para {{date}} (use sempre o termo "entrada de tempo" / "entradas de tempo", nunca "apontamento") usando {{observer}}, {{tasks}} e as marcações de ponto, desconsiderando entradas de tempo já registradas anteriormente no dia ("rebuildFromScratch": true em "dayBalance"). NUNCA devolva "suggestions": [] apenas porque entradas anteriores já cobriam a meta, e NUNCA emita "operation": "extend" — proponha toda a jornada do dia com "operation": "create". Primeiro verifique "isToday", "currentLocalTime" e "punchContext" (incluindo "habitAlignment" quando presente): se o dia estiver em andamento ("isToday": true), considere "currentLocalTime" como o horário atual de execução sem exigir batida futura de saída nem estender entradas além desse horário; se ainda não estiver respondido em "userAnswers", pergunte via "questions" como considerar as batidas do dia com opções concretas e acionáveis em 1 clique. Avalie autoria e evidência antes de lançar tempo: (a) em tarefa com "isAssignedToCurrentUser": false, NÃO assuma Desenvolvimento automaticamente — lance diretamente apenas quando houver ação explícita do usuário no dia (revisão/merge de MR, nota ou mudança de status, com atividade condizente como Revisão/Análise/Configuração); (b) em tarefa já encerrada/validada/em teste ou sem atualização no dia apoiada apenas em abertura rápida de janela ou palpite "isZeroDuration": true de "pendingSuggestions" (sem commit/MR/edição ativa no dia), não assuma Desenvolvimento direto; (c) se uma tarefa recorrente do histórico ("isRecurringInHistory": true — ex.: Apoio, Daily, Merge) estiver encerrada/concluída ou bloqueada ("blockedByQualityGate": true / "doneRatio": 100) e houver atividade ou chamada real correspondente no dia, NÃO embuta esse tempo dentro de outra tarefa de entrega nem descarte silenciosamente: pergunte via "questions" oferecendo como opções clicáveis a tarefa sucessora aberta com #ID (quando presente em "possibleSuccessorRefs" ou "recentStyleExamples") ou deixar como sugestão pendente sem tarefa ("taskKey": null); (d) agrupe demais tarefas suspeitas em pergunta objetiva em "questions". NUNCA crie botões placebo/vagos em "options" como "Informar horários corretos", "Confirmar outros períodos", "Informar outra tarefa" ou "Usar tarefa sucessora" sem citar o #ID. IMPORTANTE: faça no máximo 3 perguntas na 1ª rodada e, quando "userAnswers" já estiver preenchido, NÃO abra uma 2ª rodada de perguntas — devolva "questions": [] e monte imediatamente a reconstrução final completa em "suggestions" (estendendo decisões de categoria/apoio a casos análogos do dia e deixando ajustes finos de atividade para a tabela editável). Enquanto houver perguntas pendentes na 1ª rodada, devolva "suggestions": [] e apenas o resumo curto do contexto em "markdown". Depois siga dois caminhos: (1) com evidência suficiente, reconstrua a jornada integral com horários contínuos ("localStart"/"localEnd") alinhados a "punchGoalSeconds" (ou até "currentLocalTime" em dia parcial) quando disponível; (2) com pouca evidência ou lacunas importantes, use "questions" com opções concretas antes de reconstruir. Nunca inclua nomes de bancos de dados, tabelas SQL, arquivos, hashes de commit, branches, IDs de MR/PR ou URLs; cite o #ID da tarefa quando útil e, em entradas de tempo de apoio ou alinhamento em que a evidência trouxer explicitamente o nome da pessoa/conversa (ex.: "@Nome Sobrenome" no Discord), cite os NOMES COMPLETOS sem cortar sobrenomes no comentário em vez de uma descrição genérica (use descrição genérica apenas se não houver certeza). Preserve sempre sugestões de "pendingSuggestions" com duração real medida ("isZeroDuration": false, ex.: chamadas do Discord) com seus horários reais. Quando "qualityGatePolicy" estiver presente no JSON de contexto, obedeça estritamente seus limites ativos (duração máxima em "maxEntryMinutes", incremento e política de arredondamento em "roundingIncrementMinutes"/"roundingPolicy", tamanho mínimo de comentário, termos vagos proibidos, filtros de privacidade, status bloqueados de tarefa e formato de referência da tarefa) para que as entradas de tempo passem no Quality Gate já na primeira geração.'
 export const DAY_CLOSE_PROMPT_LIMIT = 6000
 
 export function readDayClosePrompt(workspaceId: string): string {
@@ -66,11 +66,35 @@ export interface PunchDaySummary {
   readonly workedSeconds: number
 }
 
+export interface PunchHabitAlignmentSlot {
+  readonly slotIndex: number
+  readonly expectedKind: 'entry' | 'exit'
+  readonly medianTime: string
+  readonly matchedMarkTime: string | null
+  readonly status: 'matched' | 'missing_past' | 'pending_future'
+}
+
+export interface PunchHabitAlignmentSummary {
+  readonly typicalMarksCount: number
+  readonly slots: readonly PunchHabitAlignmentSlot[]
+  readonly shiftedParityDetected: boolean
+  readonly missingPastSlotTimes: readonly string[]
+  readonly pendingFutureSlotTimes: readonly string[]
+  readonly openShiftUpToCurrentTime: boolean
+}
+
+export interface BuildPunchContextOptions {
+  readonly now?: Date
+}
+
 export interface PunchContextSummary {
   readonly targetDay: PunchDaySummary | null
   readonly recentHabitDays: readonly PunchDaySummary[]
   readonly status: 'ok' | 'none' | 'missing' | 'incoherent'
   readonly incoherenceReason: string | null
+  readonly isToday?: boolean
+  readonly currentLocalTime?: string | null
+  readonly habitAlignment?: PunchHabitAlignmentSummary | null
 }
 
 const CONSOLIDATION_GAP_MS = 180_000
@@ -80,6 +104,7 @@ const MICRO_INTERRUPTION_MAX_SECONDS = 120
 const MAX_CONTEXT_BLOCKS = 200
 const MAX_CONTEXT_EVENTS = 250
 const DUPLICATE_PUNCH_THRESHOLD_MINUTES = 5
+const HABIT_SLOT_MATCH_TOLERANCE_MINUTES = 90
 
 function extractIssueToken(text: string): string | null {
   const hashMatch = /#(\d+)/.exec(text)
@@ -432,10 +457,248 @@ function hasCloseDuplicateMark(marks: readonly PunchMarkSummary[]): boolean {
   return false
 }
 
+function formatLocalDateKeyFromDate(date: Date): string {
+  const year = String(date.getFullYear())
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function formatMinutesToHHmm(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)))
+  const hours = String(Math.floor(clamped / 60)).padStart(2, '0')
+  const minutes = String(clamped % 60).padStart(2, '0')
+  return `${hours}:${minutes}`
+}
+
+function resolveTypicalMarksCount(
+  recentHabitDays: readonly PunchDaySummary[],
+): number {
+  const countFrequency = new Map<number, number>()
+
+  for (const habitDay of recentHabitDays) {
+    const currentCount = countFrequency.get(habitDay.marksCount)
+    let nextCount = 1
+
+    if (currentCount !== undefined) {
+      nextCount = currentCount + 1
+    }
+
+    countFrequency.set(habitDay.marksCount, nextCount)
+  }
+
+  let typicalMarksCount = 0
+  let highestFrequency = 0
+
+  for (const [marksCount, freq] of countFrequency.entries()) {
+    if (freq > highestFrequency) {
+      highestFrequency = freq
+      typicalMarksCount = marksCount
+    }
+  }
+
+  return typicalMarksCount
+}
+
+function computeMedianMinutes(values: readonly number[]): number | null {
+  if (values.length === 0) return null
+
+  const sorted = [...values].sort((first, second) => first - second)
+  const mid = Math.floor(sorted.length / 2)
+
+  if (sorted.length % 2 === 1) {
+    const single = sorted[mid]
+    return single !== undefined ? single : null
+  }
+
+  const left = sorted[mid - 1]
+  const right = sorted[mid]
+  if (left === undefined || right === undefined) return null
+
+  return Math.round((left + right) / 2)
+}
+
+function buildPunchHabitAlignment(
+  targetDay: PunchDaySummary | null,
+  recentHabitDays: readonly PunchDaySummary[],
+  typicalMarksCount: number,
+  isToday: boolean,
+  currentMinutes: number | null,
+): PunchHabitAlignmentSummary | null {
+  if (typicalMarksCount < 2 || recentHabitDays.length === 0) return null
+
+  const matchingHabitDays = recentHabitDays.filter(
+    (day) => day.marksCount === typicalMarksCount,
+  )
+  if (matchingHabitDays.length === 0) return null
+
+  const slotMedians: Array<{
+    readonly slotIndex: number
+    readonly expectedKind: 'entry' | 'exit'
+    readonly medianMinutes: number
+    readonly medianTime: string
+  }> = []
+
+  for (let slotIndex = 0; slotIndex < typicalMarksCount; slotIndex += 1) {
+    const minutesList: number[] = []
+
+    for (const day of matchingHabitDays) {
+      const mark = day.marks[slotIndex]
+      if (!mark) continue
+      const parsed = parseLocalHHmmMinutes(mark.time)
+      if (parsed === null) continue
+      minutesList.push(parsed)
+    }
+
+    const median = computeMedianMinutes(minutesList)
+    if (median === null) return null
+
+    const expectedKind: 'entry' | 'exit' =
+      slotIndex % 2 === 0 ? 'entry' : 'exit'
+
+    slotMedians.push({
+      slotIndex,
+      expectedKind,
+      medianMinutes: median,
+      medianTime: formatMinutesToHHmm(median),
+    })
+  }
+
+  const targetMarks = targetDay ? targetDay.marks : []
+  const matchedSlotByMarkIndex = new Map<number, number>()
+  const matchedMarkTimeBySlot = new Map<number, string>()
+
+  let nextMinSlotIndex = 0
+
+  for (let markIndex = 0; markIndex < targetMarks.length; markIndex += 1) {
+    const mark = targetMarks[markIndex]
+    if (!mark) continue
+    const markMin = parseLocalHHmmMinutes(mark.time)
+    if (markMin === null) continue
+
+    let bestSlotIndex = -1
+    let bestDistance = Number.POSITIVE_INFINITY
+
+    for (
+      let slotIndex = nextMinSlotIndex;
+      slotIndex < slotMedians.length;
+      slotIndex += 1
+    ) {
+      const slot = slotMedians[slotIndex]
+      if (!slot) continue
+      const distance = Math.abs(markMin - slot.medianMinutes)
+
+      if (
+        distance <= HABIT_SLOT_MATCH_TOLERANCE_MINUTES &&
+        distance < bestDistance
+      ) {
+        bestDistance = distance
+        bestSlotIndex = slotIndex
+      }
+    }
+
+    if (bestSlotIndex !== -1) {
+      matchedSlotByMarkIndex.set(markIndex, bestSlotIndex)
+      matchedMarkTimeBySlot.set(bestSlotIndex, mark.time)
+      nextMinSlotIndex = bestSlotIndex + 1
+    }
+  }
+
+  let shiftedParityDetected = false
+
+  for (const [markIndex, slotIndex] of matchedSlotByMarkIndex.entries()) {
+    if (markIndex % 2 !== slotIndex % 2) {
+      shiftedParityDetected = true
+      break
+    }
+  }
+
+  const slots: PunchHabitAlignmentSlot[] = []
+  const missingPastSlotTimes: string[] = []
+  const pendingFutureSlotTimes: string[] = []
+
+  for (const slot of slotMedians) {
+    const matchedMarkTime = matchedMarkTimeBySlot.get(slot.slotIndex)
+
+    if (matchedMarkTime !== undefined) {
+      slots.push({
+        slotIndex: slot.slotIndex,
+        expectedKind: slot.expectedKind,
+        medianTime: slot.medianTime,
+        matchedMarkTime,
+        status: 'matched',
+      })
+      continue
+    }
+
+    const isPendingFuture =
+      isToday && currentMinutes !== null && slot.medianMinutes > currentMinutes
+
+    if (isPendingFuture) {
+      pendingFutureSlotTimes.push(slot.medianTime)
+      slots.push({
+        slotIndex: slot.slotIndex,
+        expectedKind: slot.expectedKind,
+        medianTime: slot.medianTime,
+        matchedMarkTime: null,
+        status: 'pending_future',
+      })
+      continue
+    }
+
+    missingPastSlotTimes.push(slot.medianTime)
+    slots.push({
+      slotIndex: slot.slotIndex,
+      expectedKind: slot.expectedKind,
+      medianTime: slot.medianTime,
+      matchedMarkTime: null,
+      status: 'missing_past',
+    })
+  }
+
+  let lastMatchedSlot: PunchHabitAlignmentSlot | null = null
+
+  for (const slot of slots) {
+    if (slot.status === 'matched') {
+      lastMatchedSlot = slot
+    }
+  }
+
+  const openShiftUpToCurrentTime =
+    isToday &&
+    currentMinutes !== null &&
+    (pendingFutureSlotTimes.length > 0 ||
+      (lastMatchedSlot !== null && lastMatchedSlot.expectedKind === 'entry'))
+
+  return {
+    typicalMarksCount,
+    slots,
+    shiftedParityDetected,
+    missingPastSlotTimes,
+    pendingFutureSlotTimes,
+    openShiftUpToCurrentTime,
+  }
+}
+
 export function buildPunchContextSummary(
   targetDate: string,
   punchDays: readonly CorePunchDay[],
+  options?: BuildPunchContextOptions,
 ): PunchContextSummary {
+  let now = new Date()
+  if (options?.now !== undefined) {
+    now = options.now
+  }
+
+  const todayKey = formatLocalDateKeyFromDate(now)
+  const isToday = targetDate === todayKey
+  const currentMinutes = now.getHours() * 60 + now.getMinutes()
+  let currentLocalTime: string | null = null
+
+  if (isToday) {
+    currentLocalTime = formatMinutesToHHmm(currentMinutes)
+  }
+
   const sorted = [...punchDays].sort((first, second) =>
     second.date.localeCompare(first.date),
   )
@@ -454,12 +717,33 @@ export function buildPunchContextSummary(
     }
   }
 
+  let currentMinutesForAlignment: number | null = null
+  if (isToday) {
+    currentMinutesForAlignment = currentMinutes
+  }
+
+  const typicalMarksCount = resolveTypicalMarksCount(recentHabitDays)
+  const habitAlignment = buildPunchHabitAlignment(
+    targetDay,
+    recentHabitDays,
+    typicalMarksCount,
+    isToday,
+    currentMinutesForAlignment,
+  )
+
+  const temporalFields = {
+    isToday,
+    currentLocalTime,
+    habitAlignment,
+  }
+
   if (targetDay === null && recentHabitDays.length === 0) {
     return {
       targetDay: null,
       recentHabitDays: [],
       status: 'none',
       incoherenceReason: null,
+      ...temporalFields,
     }
   }
 
@@ -469,6 +753,7 @@ export function buildPunchContextSummary(
       recentHabitDays,
       status: 'missing',
       incoherenceReason: 'Nenhuma batida de ponto registrada para esta data.',
+      ...temporalFields,
     }
   }
 
@@ -479,15 +764,60 @@ export function buildPunchContextSummary(
       status: 'incoherent',
       incoherenceReason:
         'Há batidas registradas com poucos minutos de diferença (possível marcação duplicada).',
+      ...temporalFields,
+    }
+  }
+
+  if (
+    habitAlignment !== null &&
+    habitAlignment.shiftedParityDetected &&
+    habitAlignment.missingPastSlotTimes.length > 0
+  ) {
+    const observedTimes = targetDay.marks.map((mark) => mark.time).join(', ')
+    const missingLabel = habitAlignment.missingPastSlotTimes.join(', ')
+
+    if (isToday && currentLocalTime !== null) {
+      return {
+        targetDay,
+        recentHabitDays,
+        status: 'incoherent',
+        incoherenceReason: `Dia em andamento (agora: ${currentLocalTime}): as batidas registradas (${observedTimes}) alinham com posições posteriores do histórico habitual; possível batida ausente perto de ${missingLabel}${habitAlignment.openShiftUpToCurrentTime ? ' e turno atual ainda em aberto' : ''}.`,
+        ...temporalFields,
+      }
+    }
+
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'incoherent',
+      incoherenceReason: `As batidas registradas (${observedTimes}) alinham com posições posteriores do histórico habitual; possível batida ausente perto de ${missingLabel}.`,
+      ...temporalFields,
     }
   }
 
   if (targetDay.marksCount % 2 === 1) {
+    if (
+      isToday &&
+      currentLocalTime !== null &&
+      habitAlignment !== null &&
+      habitAlignment.missingPastSlotTimes.length === 0 &&
+      habitAlignment.openShiftUpToCurrentTime
+    ) {
+      return {
+        targetDay,
+        recentHabitDays,
+        status: 'incoherent',
+        incoherenceReason: `Dia em andamento (agora: ${currentLocalTime}): há ${targetDay.marksCount} batida(s) registradas até o momento, com o turno atual ainda aberto.`,
+        ...temporalFields,
+      }
+    }
+
     return {
       targetDay,
       recentHabitDays,
       status: 'incoherent',
       incoherenceReason: 'Quantidade ímpar de batidas registradas no dia.',
+      ...temporalFields,
     }
   }
 
@@ -497,49 +827,27 @@ export function buildPunchContextSummary(
       recentHabitDays,
       status: 'incoherent',
       incoherenceReason: 'Dia marcado como incompleto no controle de ponto.',
+      ...temporalFields,
     }
   }
 
-  if (recentHabitDays.length > 0) {
-    const countFrequency = new Map<number, number>()
-
-    for (const habitDay of recentHabitDays) {
-      const currentCount = countFrequency.get(habitDay.marksCount)
-      let nextCount = 1
-
-      if (currentCount !== undefined) {
-        nextCount = currentCount + 1
-      }
-
-      countFrequency.set(habitDay.marksCount, nextCount)
+  if (typicalMarksCount > 0 && targetDay.marksCount < typicalMarksCount) {
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'incoherent',
+      incoherenceReason: `Dia possui ${targetDay.marksCount} batida(s), abaixo do hábito recente (${typicalMarksCount} batidas/dia).`,
+      ...temporalFields,
     }
+  }
 
-    let typicalMarksCount = 0
-    let highestFrequency = 0
-
-    for (const [marksCount, freq] of countFrequency.entries()) {
-      if (freq > highestFrequency) {
-        highestFrequency = freq
-        typicalMarksCount = marksCount
-      }
-    }
-
-    if (typicalMarksCount > 0 && targetDay.marksCount < typicalMarksCount) {
-      return {
-        targetDay,
-        recentHabitDays,
-        status: 'incoherent',
-        incoherenceReason: `Dia possui ${targetDay.marksCount} batida(s), abaixo do hábito recente (${typicalMarksCount} batidas/dia).`,
-      }
-    }
-
-    if (typicalMarksCount > 0 && targetDay.marksCount > typicalMarksCount) {
-      return {
-        targetDay,
-        recentHabitDays,
-        status: 'incoherent',
-        incoherenceReason: `Dia possui ${targetDay.marksCount} batida(s), acima do hábito recente (${typicalMarksCount} batidas/dia — possível marcação a mais).`,
-      }
+  if (typicalMarksCount > 0 && targetDay.marksCount > typicalMarksCount) {
+    return {
+      targetDay,
+      recentHabitDays,
+      status: 'incoherent',
+      incoherenceReason: `Dia possui ${targetDay.marksCount} batida(s), acima do hábito recente (${typicalMarksCount} batidas/dia — possível marcação a mais).`,
+      ...temporalFields,
     }
   }
 
@@ -548,12 +856,40 @@ export function buildPunchContextSummary(
     recentHabitDays,
     status: 'ok',
     incoherenceReason: null,
+    ...temporalFields,
   }
 }
 
 export interface DayCloseActivityOption {
   readonly id: string
   readonly name: string
+}
+
+export interface DayCloseEvidenceBlockItem {
+  readonly id: string
+  readonly source: string
+  readonly title: string
+  readonly startTime: string
+  readonly endTime: string
+  readonly seconds: number
+}
+
+export interface DayCloseEvidenceEventItem {
+  readonly source: string
+  readonly title: string
+  readonly time: string
+  readonly key: string | null
+}
+
+export interface DayClosePunchEvidence {
+  readonly status: 'within' | 'outside' | 'partial'
+  readonly matchedWindows: readonly string[]
+}
+
+export interface DayCloseEvidenceProof {
+  readonly blocks: readonly DayCloseEvidenceBlockItem[]
+  readonly events: readonly DayCloseEvidenceEventItem[]
+  readonly punch: DayClosePunchEvidence | null
 }
 
 export interface DayCloseDraft {
@@ -568,6 +904,90 @@ export interface DayCloseDraft {
   originalEnd?: string
   originalSeconds?: number
   suggestionSource?: string
+  evidence?: DayCloseEvidenceProof
+}
+
+export interface LocalMinuteWindow {
+  readonly startMin: number
+  readonly endMin: number
+  readonly startLabel: string
+  readonly endLabel: string
+}
+
+export function formatLocalHHmm(isoString: string | undefined): string | null {
+  if (!isoString) return null
+
+  const parsed = new Date(isoString)
+  if (!Number.isFinite(parsed.getTime())) return null
+
+  const hours = String(parsed.getHours()).padStart(2, '0')
+  const minutes = String(parsed.getMinutes()).padStart(2, '0')
+  return `${hours}:${minutes}`
+}
+
+export function parseHHmmToMinutes(hhmm: string | null): number | null {
+  if (hhmm === null) return null
+
+  const parts = /^(\d{2}):(\d{2})$/.exec(hhmm)
+  if (!parts || !parts[1] || !parts[2]) return null
+
+  const hours = Number(parts[1])
+  const minutes = Number(parts[2])
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null
+
+  return hours * 60 + minutes
+}
+
+export function buildPunchWorkWindows(
+  punchContext: PunchContextSummary | null | undefined,
+): readonly LocalMinuteWindow[] {
+  if (
+    !punchContext ||
+    punchContext.status !== 'ok' ||
+    !punchContext.targetDay
+  ) {
+    return []
+  }
+
+  const marks = punchContext.targetDay.marks
+  if (marks.length < 2 || marks.length % 2 !== 0) {
+    return []
+  }
+
+  const windows: LocalMinuteWindow[] = []
+
+  for (let index = 0; index < marks.length; index += 2) {
+    const startMark = marks[index]
+    const endMark = marks[index + 1]
+    if (!startMark || !endMark) continue
+
+    const startMin = parseHHmmToMinutes(startMark.time)
+    const endMin = parseHHmmToMinutes(endMark.time)
+    if (startMin === null || endMin === null || endMin <= startMin) continue
+
+    windows.push({
+      startMin,
+      endMin,
+      startLabel: startMark.time,
+      endLabel: endMark.time,
+    })
+  }
+
+  return windows
+}
+
+export function isBlockWithinPunchWindows(
+  localStart: string | null,
+  localEnd: string | null,
+  windows: readonly LocalMinuteWindow[],
+): boolean {
+  const startMin = parseHHmmToMinutes(localStart)
+  const endMin = parseHHmmToMinutes(localEnd)
+  if (startMin === null || endMin === null) return false
+
+  return windows.some(
+    (window) => startMin < window.endMin && endMin > window.startMin,
+  )
 }
 
 export interface TaskEvidenceSummary {
@@ -897,6 +1317,58 @@ export function buildDayCloseContext(
     }
   }
 
+  for (const entry of entries) {
+    if (isConfirmedTimeEntry(entry)) continue
+    if (entry.source !== 'addon') continue
+    if (
+      !entry.addonSource?.name ||
+      entry.addonSource.name.trim().length === 0
+    ) {
+      continue
+    }
+    if (entry.timeSpentSeconds <= 0) continue
+    if (!entry.startDate || !entry.endDate) continue
+
+    const parsedStart = Date.parse(entry.startDate)
+    const parsedEnd = Date.parse(entry.endDate)
+    if (!Number.isFinite(parsedStart) || !Number.isFinite(parsedEnd)) continue
+
+    const start = Math.max(dayStart.getTime(), parsedStart)
+    const end = Math.min(dayEnd.getTime(), parsedEnd)
+    const seconds = Math.floor((end - start) / 1000)
+    if (!Number.isFinite(seconds) || seconds <= 0) continue
+
+    const source = entry.addonSource.name.trim()
+
+    let title = source
+    if (entry.comments && entry.comments.trim().length > 0) {
+      title = entry.comments.trim().slice(0, 250)
+    }
+
+    if (title === source && entry.taskId && entry.taskId.trim().length > 0) {
+      title = `#${entry.taskId.trim()} — ${source}`
+    }
+
+    const suggestionBlock: DayCloseBlock = {
+      id: `b${rawBlocks.length + 1}`,
+      title,
+      source,
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+      seconds,
+    }
+
+    if (
+      !ignoreExistingEntries &&
+      blockOverlapsEntries(suggestionBlock, confirmedEntries)
+    ) {
+      covered += 1
+      continue
+    }
+
+    rawBlocks.push(suggestionBlock)
+  }
+
   const consolidatedBlocks = consolidateTimelineBlocks(rawBlocks)
   const blocks = compressBlocksPreservingDay(
     consolidatedBlocks,
@@ -1010,10 +1482,10 @@ export function buildDayClosePrompt(
   ].join('\n\n')
 }
 
-function resolveConsolidatedBlock(
+function resolveMatchedContextBlocks(
   proposal: DayCloseProposal,
   blocks: ReadonlyMap<string, DayCloseBlock>,
-): DayCloseBlock | null {
+): DayCloseBlock[] {
   const requestedIds: readonly string[] =
     proposal.blockIds && proposal.blockIds.length > 0
       ? proposal.blockIds
@@ -1029,12 +1501,17 @@ function resolveConsolidatedBlock(
     if (found) matchedBlocks.push(found)
   }
 
-  if (matchedBlocks.length === 0) return null
-  if (matchedBlocks.length === 1) return matchedBlocks[0]
-
-  const sorted = [...matchedBlocks].sort((first, second) =>
+  return matchedBlocks.sort((first, second) =>
     first.start.localeCompare(second.start),
   )
+}
+
+function consolidateMatchedBlocks(
+  sorted: readonly DayCloseBlock[],
+): DayCloseBlock | null {
+  if (sorted.length === 0) return null
+  if (sorted.length === 1) return sorted[0]
+
   const [firstBlock] = sorted
   let latestEnd = firstBlock.end
   let totalSeconds = 0
@@ -1046,12 +1523,27 @@ function resolveConsolidatedBlock(
     }
   }
 
+  const startMs = Date.parse(firstBlock.start)
+  const latestEndMs = Date.parse(latestEnd)
+  const spanSeconds = Math.floor((latestEndMs - startMs) / 1000)
+  const maxAllowedGapSeconds = 1800
+
+  let resolvedEnd = latestEnd
+  if (
+    Number.isFinite(startMs) &&
+    Number.isFinite(spanSeconds) &&
+    totalSeconds > 0 &&
+    spanSeconds - totalSeconds > maxAllowedGapSeconds
+  ) {
+    resolvedEnd = new Date(startMs + totalSeconds * 1000).toISOString()
+  }
+
   return {
     id: sorted.map((item) => item.id).join('+'),
     title: firstBlock.title,
     source: firstBlock.source,
     start: firstBlock.start,
-    end: latestEnd,
+    end: resolvedEnd,
     seconds: totalSeconds,
   }
 }
@@ -1099,10 +1591,487 @@ function resolveLocalWindowForProposal(
   }
 }
 
+const EVIDENCE_EVENT_WINDOW_MARGIN_MS = 600_000
+const MAX_EVIDENCE_BLOCKS = 8
+const MAX_EVIDENCE_EVENTS = 10
+
+function evaluatePunchEvidence(
+  startIso: string,
+  endIso: string,
+  punchWorkWindows: readonly LocalMinuteWindow[],
+): DayClosePunchEvidence | null {
+  if (punchWorkWindows.length === 0) return null
+
+  const startMin = parseHHmmToMinutes(formatLocalHHmm(startIso))
+  const endMin = parseHHmmToMinutes(formatLocalHHmm(endIso))
+  if (startMin === null || endMin === null || endMin <= startMin) {
+    return null
+  }
+
+  const matched = punchWorkWindows.filter(
+    (window) => startMin < window.endMin && endMin > window.startMin,
+  )
+
+  if (matched.length === 0) {
+    return { status: 'outside', matchedWindows: [] }
+  }
+
+  const sorted = [...matched].sort((a, b) => a.startMin - b.startMin)
+  const merged: Array<{ startMin: number; endMin: number }> = []
+
+  for (const win of sorted) {
+    const previous = merged[merged.length - 1]
+    if (previous && win.startMin <= previous.endMin + 1) {
+      if (win.endMin > previous.endMin) {
+        previous.endMin = win.endMin
+      }
+      continue
+    }
+
+    merged.push({ startMin: win.startMin, endMin: win.endMin })
+  }
+
+  const fullyCovered = merged.some(
+    (win) => win.startMin <= startMin && win.endMin >= endMin,
+  )
+
+  let status: 'within' | 'partial' = 'partial'
+  if (fullyCovered) {
+    status = 'within'
+  }
+
+  return {
+    status,
+    matchedWindows: sorted.map((win) => `${win.startLabel}–${win.endLabel}`),
+  }
+}
+
+function buildDraftEvidenceProof(params: {
+  readonly resolvedBlock: DayCloseBlock
+  readonly matchedBlocks: readonly DayCloseBlock[]
+  readonly contextBlocks: readonly DayCloseBlock[]
+  readonly events: ReturnType<typeof buildDayCloseContext>['events']
+  readonly task: SyncTaskRxDBDTO | null
+  readonly punchWorkWindows: readonly LocalMinuteWindow[]
+}): DayCloseEvidenceProof | undefined {
+  const resolvedStartMs = Date.parse(params.resolvedBlock.start)
+  const resolvedEndMs = Date.parse(params.resolvedBlock.end)
+
+  let sourceBlocks = params.matchedBlocks
+  if (sourceBlocks.length === 0) {
+    sourceBlocks = params.contextBlocks.filter(
+      (block) =>
+        Date.parse(block.start) < resolvedEndMs &&
+        Date.parse(block.end) > resolvedStartMs,
+    )
+  }
+
+  const evidenceBlocks: DayCloseEvidenceBlockItem[] = []
+  const seenBlockIds = new Set<string>()
+
+  for (const block of sourceBlocks) {
+    if (seenBlockIds.has(block.id)) continue
+    seenBlockIds.add(block.id)
+
+    const startLabel = formatLocalHHmm(block.start)
+    const endLabel = formatLocalHHmm(block.end)
+    evidenceBlocks.push({
+      id: block.id,
+      source: block.source,
+      title: block.title,
+      startTime: startLabel !== null ? startLabel : '00:00',
+      endTime: endLabel !== null ? endLabel : '00:00',
+      seconds: block.seconds,
+    })
+
+    if (evidenceBlocks.length >= MAX_EVIDENCE_BLOCKS) break
+  }
+
+  const taskRefLower = params.task ? params.task.sourceId.toLowerCase() : null
+  const evidenceEvents: DayCloseEvidenceEventItem[] = []
+  const seenEventKeys = new Set<string>()
+
+  const sortedEvents = [...params.events].sort((first, second) =>
+    first.at.localeCompare(second.at),
+  )
+
+  for (const eventItem of sortedEvents) {
+    const eventMs = Date.parse(eventItem.at)
+    const withinWindow =
+      Number.isFinite(eventMs) &&
+      eventMs >= resolvedStartMs - EVIDENCE_EVENT_WINDOW_MARGIN_MS &&
+      eventMs <= resolvedEndMs + EVIDENCE_EVENT_WINDOW_MARGIN_MS
+
+    let matchesTaskRef = false
+    if (taskRefLower !== null) {
+      const rawText = eventItem.key
+        ? `${eventItem.title} ${eventItem.key}`
+        : eventItem.title
+      matchesTaskRef =
+        extractReferenceKeysFromText(rawText).includes(taskRefLower)
+    }
+
+    if (!matchesTaskRef && !withinWindow) continue
+
+    const timeLabel = formatLocalHHmm(eventItem.at)
+    const resolvedTime = timeLabel !== null ? timeLabel : '00:00'
+    const dedupKey = `${eventItem.source}|${resolvedTime}|${eventItem.title}`
+    if (seenEventKeys.has(dedupKey)) continue
+    seenEventKeys.add(dedupKey)
+
+    evidenceEvents.push({
+      source: eventItem.source,
+      title: eventItem.title,
+      time: resolvedTime,
+      key: eventItem.key,
+    })
+
+    if (evidenceEvents.length >= MAX_EVIDENCE_EVENTS) break
+  }
+
+  const punch = evaluatePunchEvidence(
+    params.resolvedBlock.start,
+    params.resolvedBlock.end,
+    params.punchWorkWindows,
+  )
+
+  if (
+    evidenceBlocks.length === 0 &&
+    evidenceEvents.length === 0 &&
+    punch === null
+  ) {
+    return undefined
+  }
+
+  return {
+    blocks: evidenceBlocks,
+    events: evidenceEvents,
+    punch,
+  }
+}
+
 export interface ResolveDayCloseOptions {
   readonly date?: string
   readonly existingEntriesById?: ReadonlyMap<string, TimeEntryRecordDTO>
   readonly pendingSuggestionsById?: ReadonlyMap<string, TimeEntryRecordDTO>
+  readonly punchContext?: PunchContextSummary | null
+}
+
+function clampRunawayCrossBreakWindow(
+  explicitWindow: {
+    readonly start: string
+    readonly end: string
+    readonly seconds: number
+  },
+  matchedBlocks: readonly DayCloseBlock[],
+  punchWorkWindows: readonly LocalMinuteWindow[],
+): {
+  readonly start: string
+  readonly end: string
+  readonly seconds: number
+} {
+  if (punchWorkWindows.length < 2 || matchedBlocks.length === 0) {
+    return explicitWindow
+  }
+
+  const startMin = parseHHmmToMinutes(formatLocalHHmm(explicitWindow.start))
+  const endMin = parseHHmmToMinutes(formatLocalHHmm(explicitWindow.end))
+
+  if (startMin === null || endMin === null || endMin <= startMin) {
+    return explicitWindow
+  }
+
+  const sortedWindows = [...punchWorkWindows].sort(
+    (left, right) => left.startMin - right.startMin,
+  )
+  let crossedBreakEndMin: number | null = null
+
+  for (let index = 0; index + 1 < sortedWindows.length; index += 1) {
+    const firstWin = sortedWindows[index]
+    const nextWin = sortedWindows[index + 1]
+
+    if (firstWin === undefined || nextWin === undefined) {
+      continue
+    }
+
+    if (startMin < firstWin.endMin && endMin > nextWin.startMin) {
+      crossedBreakEndMin = firstWin.endMin
+      break
+    }
+  }
+
+  if (crossedBreakEndMin === null) {
+    return explicitWindow
+  }
+
+  let matchedSeconds = 0
+
+  for (const block of matchedBlocks) {
+    matchedSeconds += Math.max(0, block.seconds)
+  }
+
+  if (matchedSeconds <= 0 || matchedSeconds >= explicitWindow.seconds * 0.35) {
+    return explicitWindow
+  }
+
+  const maxSecondsBeforeBreak = Math.max(
+    60,
+    (crossedBreakEndMin - startMin) * 60,
+  )
+  const clampedSeconds = Math.min(
+    Math.max(300, matchedSeconds),
+    maxSecondsBeforeBreak,
+  )
+  const startMs = Date.parse(explicitWindow.start)
+
+  if (!Number.isFinite(startMs)) {
+    return explicitWindow
+  }
+
+  return {
+    start: explicitWindow.start,
+    end: new Date(startMs + clampedSeconds * 1000).toISOString(),
+    seconds: clampedSeconds,
+  }
+}
+
+function deduplicateContainedCreateDrafts(
+  drafts: readonly DayCloseDraft[],
+): DayCloseDraft[] {
+  const result: DayCloseDraft[] = []
+
+  for (let index = 0; index < drafts.length; index += 1) {
+    const candidate = drafts[index]
+
+    if (candidate === undefined) {
+      continue
+    }
+
+    if (candidate.operation === 'extend') {
+      result.push(candidate)
+      continue
+    }
+
+    const candStart = Date.parse(candidate.block.start)
+    const candEnd = Date.parse(candidate.block.end)
+    const candTaskId = candidate.task ? candidate.task.id : null
+    const candActivityId = candidate.activityId ? candidate.activityId : ''
+
+    const isContainedInAnother = drafts.some((other, otherIndex) => {
+      if (otherIndex === index || other.operation === 'extend') {
+        return false
+      }
+
+      const otherTaskId = other.task ? other.task.id : null
+      const otherActivityId = other.activityId ? other.activityId : ''
+
+      if (otherTaskId !== candTaskId || otherActivityId !== candActivityId) {
+        return false
+      }
+
+      const otherStart = Date.parse(other.block.start)
+      const otherEnd = Date.parse(other.block.end)
+      const covers = otherStart <= candStart && otherEnd >= candEnd
+
+      if (!covers) {
+        return false
+      }
+
+      const strictlyLarger = otherEnd - otherStart > candEnd - candStart
+
+      if (strictlyLarger) {
+        return true
+      }
+
+      return otherIndex < index
+    })
+
+    if (!isContainedInAnother) {
+      result.push(candidate)
+    }
+  }
+
+  return result
+}
+
+function computeUnionSpanSeconds(
+  intervals: readonly { readonly startMs: number; readonly endMs: number }[],
+): number {
+  if (intervals.length === 0) {
+    return 0
+  }
+
+  const sorted = [...intervals].sort(
+    (left, right) => left.startMs - right.startMs,
+  )
+  const merged: Array<{ startMs: number; endMs: number }> = []
+
+  for (const current of sorted) {
+    const previous = merged[merged.length - 1]
+
+    if (previous !== undefined && current.startMs <= previous.endMs) {
+      if (current.endMs > previous.endMs) {
+        previous.endMs = current.endMs
+      }
+
+      continue
+    }
+
+    merged.push({ startMs: current.startMs, endMs: current.endMs })
+  }
+
+  let totalMs = 0
+
+  for (const span of merged) {
+    totalMs += Math.max(0, span.endMs - span.startMs)
+  }
+
+  return Math.round(totalMs / 1000)
+}
+
+function carveOverlappingCreateDrafts(
+  drafts: readonly DayCloseDraft[],
+): DayCloseDraft[] {
+  const extendDrafts: DayCloseDraft[] = []
+  const indexedCreates: Array<{
+    readonly draft: DayCloseDraft
+    readonly startMs: number
+    readonly endMs: number
+    readonly originalIndex: number
+  }> = []
+
+  for (let index = 0; index < drafts.length; index += 1) {
+    const draft = drafts[index]
+
+    if (draft === undefined) {
+      continue
+    }
+
+    if (draft.operation === 'extend') {
+      extendDrafts.push(draft)
+      continue
+    }
+
+    indexedCreates.push({
+      draft,
+      startMs: Date.parse(draft.block.start),
+      endMs: Date.parse(draft.block.end),
+      originalIndex: index,
+    })
+  }
+
+  const sortedCreates = [...indexedCreates].sort((left, right) => {
+    if (left.startMs !== right.startMs) {
+      return left.startMs - right.startMs
+    }
+
+    return left.originalIndex - right.originalIndex
+  })
+
+  const clusters: Array<typeof sortedCreates> = []
+
+  for (const item of sortedCreates) {
+    const lastCluster = clusters[clusters.length - 1]
+
+    if (lastCluster === undefined) {
+      clusters.push([item])
+      continue
+    }
+
+    let clusterMaxEnd = 0
+
+    for (const member of lastCluster) {
+      if (member.endMs > clusterMaxEnd) {
+        clusterMaxEnd = member.endMs
+      }
+    }
+
+    if (item.startMs < clusterMaxEnd) {
+      lastCluster.push(item)
+      continue
+    }
+
+    clusters.push([item])
+  }
+
+  const resolvedCreates: DayCloseDraft[] = []
+
+  for (const cluster of clusters) {
+    if (cluster.length <= 1) {
+      const [single] = cluster
+
+      if (single !== undefined) {
+        resolvedCreates.push(single.draft)
+      }
+
+      continue
+    }
+
+    const clusterStartMs = cluster[0] !== undefined ? cluster[0].startMs : 0
+    const unionSeconds = computeUnionSpanSeconds(cluster)
+
+    // Allocate shorter specific drafts first so container blocks absorb the remaining balance
+    const byDurationAsc = [...cluster].sort((left, right) => {
+      if (left.draft.block.seconds !== right.draft.block.seconds) {
+        return left.draft.block.seconds - right.draft.block.seconds
+      }
+
+      return left.originalIndex - right.originalIndex
+    })
+
+    const allocatedSecondsByIndex = new Map<number, number>()
+    let remainingSeconds = unionSeconds
+
+    for (let position = 0; position < byDurationAsc.length; position += 1) {
+      const item = byDurationAsc[position]
+
+      if (item === undefined) {
+        continue
+      }
+
+      const isLast = position === byDurationAsc.length - 1
+
+      if (isLast) {
+        allocatedSecondsByIndex.set(
+          item.originalIndex,
+          Math.max(0, remainingSeconds),
+        )
+        remainingSeconds = 0
+        continue
+      }
+
+      const desired = Math.max(60, Math.round(item.draft.block.seconds))
+      const allocated = Math.min(desired, Math.max(0, remainingSeconds))
+      allocatedSecondsByIndex.set(item.originalIndex, allocated)
+      remainingSeconds = Math.max(0, remainingSeconds - allocated)
+    }
+
+    let cursorMs = clusterStartMs
+
+    for (const item of cluster) {
+      const allocatedSeconds = allocatedSecondsByIndex.get(item.originalIndex)
+
+      if (allocatedSeconds === undefined || allocatedSeconds <= 0) {
+        continue
+      }
+
+      const nextEndMs = cursorMs + allocatedSeconds * 1000
+      resolvedCreates.push({
+        ...item.draft,
+        block: {
+          ...item.draft.block,
+          start: new Date(cursorMs).toISOString(),
+          end: new Date(nextEndMs).toISOString(),
+          seconds: allocatedSeconds,
+        },
+      })
+      cursorMs = nextEndMs
+    }
+  }
+
+  return [...extendDrafts, ...resolvedCreates].sort((first, second) =>
+    first.block.start.localeCompare(second.block.start),
+  )
 }
 
 export function resolveDayCloseDrafts(
@@ -1114,6 +2083,7 @@ export function resolveDayCloseDrafts(
   options?: ResolveDayCloseOptions,
 ) {
   const blocks = new Map(context.blocks.map((block) => [block.id, block]))
+  const punchWorkWindows = buildPunchWorkWindows(options?.punchContext)
   const drafts: DayCloseDraft[] = []
   const claimedTargetEntries = new Set<string>()
   let unknownBlocks = 0
@@ -1156,12 +2126,21 @@ export function resolveDayCloseDrafts(
       continue
     }
 
-    const consolidatedBlock = resolveConsolidatedBlock(proposal, blocks)
-    const explicitWindow = resolveLocalWindowForProposal(
+    const matchedBlocks = resolveMatchedContextBlocks(proposal, blocks)
+    const consolidatedBlock = consolidateMatchedBlocks(matchedBlocks)
+    const rawExplicitWindow = resolveLocalWindowForProposal(
       proposal,
       options?.date,
       consolidatedBlock,
     )
+    const explicitWindow =
+      rawExplicitWindow !== null
+        ? clampRunawayCrossBreakWindow(
+            rawExplicitWindow,
+            matchedBlocks,
+            punchWorkWindows,
+          )
+        : null
 
     let resolvedBlock: DayCloseBlock | null = consolidatedBlock
 
@@ -1226,14 +2205,26 @@ export function resolveDayCloseDrafts(
 
     const resolvedStartMs = Date.parse(resolvedBlock.start)
     const resolvedEndMs = Date.parse(resolvedBlock.end)
+    const resolvedTaskId = task ? task.id : null
 
-    if (
-      drafts.some(
-        (draft) =>
-          Date.parse(draft.block.start) < resolvedEndMs &&
-          Date.parse(draft.block.end) > resolvedStartMs,
-      )
-    ) {
+    const isExactDuplicate = drafts.some((draft) => {
+      const sameWindow =
+        Date.parse(draft.block.start) === resolvedStartMs &&
+        Date.parse(draft.block.end) === resolvedEndMs
+      const draftTaskId = draft.task ? draft.task.id : null
+
+      if (sameWindow && draftTaskId === resolvedTaskId) {
+        return true
+      }
+
+      if (explicitWindow === null && draft.block.id === resolvedBlock.id) {
+        return true
+      }
+
+      return false
+    })
+
+    if (isExactDuplicate) {
       overlaps += 1
       continue
     }
@@ -1278,6 +2269,15 @@ export function resolveDayCloseDrafts(
         : 'Sugestão'
     }
 
+    const evidence = buildDraftEvidenceProof({
+      resolvedBlock,
+      matchedBlocks,
+      contextBlocks: context.blocks,
+      events: context.events,
+      task,
+      punchWorkWindows,
+    })
+
     drafts.push({
       block: resolvedBlock,
       task,
@@ -1292,13 +2292,15 @@ export function resolveDayCloseDrafts(
         originalSeconds: existingEntry.timeSpentSeconds,
       }),
       ...(suggestionSource !== undefined && { suggestionSource }),
+      ...(evidence !== undefined && { evidence }),
     })
   }
 
+  const deduplicatedDrafts = deduplicateContainedCreateDrafts(drafts)
+  const sequentialDrafts = carveOverlappingCreateDrafts(deduplicatedDrafts)
+
   return {
-    drafts: drafts.sort((first, second) =>
-      first.block.start.localeCompare(second.block.start),
-    ),
+    drafts: sequentialDrafts,
     unknownBlocks,
     unknownTasks,
     overlaps,

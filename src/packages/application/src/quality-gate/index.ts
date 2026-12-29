@@ -38,6 +38,7 @@ export {
   normalizeMatchText,
   parseBillingBlueprintJson,
   type PrivacyForbiddenPatternsRuleConfig,
+  type QualityGateAiPolicyOverrideSummary,
   type QualityGateAiPolicySummary,
   type QualityGateDayEvaluation,
   type QualityGateEntryEvaluation,

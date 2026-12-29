@@ -101,6 +101,7 @@ export interface CreateColumnsOptions {
   onOpenConflict?: (row: SuggestionRow) => void
   onConfirmRetryAmbiguousCreation?: (rowId: string) => Promise<void> | void
   onRetrySync?: (rowId: string) => Promise<void> | void
+  showQualityGateColumn?: boolean
   qualityGateByEntryId?: Readonly<Record<string, QualityGateEntryEvaluation>>
   onApplyQualityGateQuickFix?: (
     row: SuggestionRow,
@@ -1106,6 +1107,40 @@ function QualityGateTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const isQualityGateSyncError =
     original.syncStatus === 'error' &&
     original.syncFailure?.messageKey === QUALITY_GATE_BLOCKED_ERROR_KEY
+  const isSuggestionRow =
+    Boolean(original.isSuggestion) || original.timeStatus === 'suggestion'
+  const isActiveTimerRow =
+    original.timeStatus === 'running' || original.timeStatus === 'paused'
+  const isSkippedEvaluation =
+    isSuggestionRow ||
+    isActiveTimerRow ||
+    qualityGateEvaluation?.status === 'skipped'
+
+  if (isSkippedEvaluation && !isQualityGateSyncError) {
+    const skippedTooltip = isSuggestionRow
+      ? 'Avaliado pelo Quality Gate ao aceitar a sugestão'
+      : isActiveTimerRow
+        ? 'Avaliado pelo Quality Gate ao finalizar o timer'
+        : 'Não avaliado pelo Quality Gate'
+
+    return (
+      <div
+        data-testid="quality-gate-cell-skipped"
+        className="flex items-center justify-center"
+      >
+        <LazyTooltip
+          side="top"
+          contentClassName="text-xs"
+          content={<p className="text-[11px] font-medium">{skippedTooltip}</p>}
+        >
+          <span className="text-muted-foreground/45 flex cursor-help items-center justify-center font-mono text-xs select-none">
+            —
+          </span>
+        </LazyTooltip>
+      </div>
+    )
+  }
+
   const hasFindings =
     qualityGateEvaluation !== undefined &&
     qualityGateEvaluation.findings.length > 0
@@ -1994,21 +2029,25 @@ export function createTimeEntriesColumns(
       maxSize: compact ? 105 : 132,
       cell: SyncStatusTableCell,
     },
-    {
-      id: 'qualityGate',
-      header: () => (
-        <div
-          className="text-center text-[10px] font-bold uppercase opacity-70"
-          title="Quality Gate"
-        >
-          QG
-        </div>
-      ),
-      size: compact ? 48 : 62,
-      minSize: compact ? 44 : 56,
-      maxSize: compact ? 60 : 74,
-      cell: QualityGateTableCell,
-    },
+    ...(options.showQualityGateColumn !== false
+      ? [
+          {
+            id: 'qualityGate',
+            header: () => (
+              <div
+                className="text-center text-[10px] font-bold uppercase opacity-70"
+                title="Quality Gate"
+              >
+                QG
+              </div>
+            ),
+            size: compact ? 48 : 62,
+            minSize: compact ? 44 : 56,
+            maxSize: compact ? 60 : 74,
+            cell: QualityGateTableCell,
+          },
+        ]
+      : []),
     {
       id: 'activity',
       header: () => (

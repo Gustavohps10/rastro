@@ -420,7 +420,7 @@ test.describe('E2E Completo - Quality Gate com Fake DataSource', () => {
     await expect(connBtn).toContainText('Própria', { timeout: 5000 })
 
     // Volta a herdar -> deve remover override
-    await page.getByTestId('quality-gate-remove-override-btn').click()
+    await page.getByTestId('quality-gate-inherit-switch').click()
     await expect(connBtn).toContainText('Herda', { timeout: 5000 })
 
     // Ativa require-task-reference como Bloquear envio no Workspace (Moderado) e testa Quick-Fix prefix_task_reference
@@ -555,7 +555,7 @@ test.describe('E2E Completo - Quality Gate com Fake DataSource', () => {
 
     await page.getByTestId('quality-gate-sim-retest-btn').click()
     const findingsBox = page.getByTestId('quality-gate-sim-findings')
-    await expect(findingsBox).toContainText('Possível block billing')
+    await expect(findingsBox).toContainText('Bloco de tempo muito longo')
     await expect(findingsBox).toContainText('Duração fora do incremento')
     await expect(findingsBox).toContainText('Janela retroativa')
     await expect(findingsBox).toContainText('fim de semana')

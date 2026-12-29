@@ -55,7 +55,7 @@ const CONSULTING_TM_MODERATE_BLUEPRINT: BillingBlueprint = {
   id: 'consulting-tm-moderate',
   name: 'Consultoria T&M — Moderado',
   description:
-    'Combate block billing, descrições vagas e vazamento de dados internos antes do envio, com avisos suaves e isenção para rituais curtos.',
+    'Evita blocos longos agrupados, descrições vagas e vazamento de dados internos antes do envio, com avisos claros e reversíveis.',
   enabled: true,
   enforcement: {
     blockPushOnError: true,
@@ -125,20 +125,7 @@ const CONSULTING_TM_MODERATE_BLUEPRINT: BillingBlueprint = {
     'duplicate-entry-detection': { severity: 'warn' },
     'task-budget-threshold': { severity: 'warn', warnPercent: 100 },
   }),
-  overrides: [
-    {
-      id: 'short-meetings-exemption',
-      name: 'Rituais curtos (<= 30 min)',
-      match: {
-        activityNames: ['Reunião', 'Meeting', 'Daily'],
-        maxDurationMinutes: 30,
-      },
-      rules: {
-        'min-comment-length': { severity: 'off' },
-        'forbidden-vague-terms': { severity: 'off' },
-      },
-    },
-  ],
+  overrides: [],
 }
 
 const CONSULTING_TM_STRICT_BLUEPRINT: BillingBlueprint = {
@@ -146,7 +133,7 @@ const CONSULTING_TM_STRICT_BLUEPRINT: BillingBlueprint = {
   id: 'consulting-tm-strict',
   name: 'Consultoria T&M — Rigoroso (Contrato Enterprise)',
   description:
-    'Bloqueia envio remoto de block billing, descrições vagas, incrementos fora de 15 min e vazamento de dados, permitindo envio apenas após correção ou justificativa.',
+    'Bloqueia envio remoto de blocos longos agrupados, descrições vagas, incrementos fora de 15 min e vazamento de dados, permitindo envio apenas após correção ou justificativa.',
   enabled: true,
   enforcement: {
     blockPushOnError: true,
@@ -214,7 +201,7 @@ export const BUILTIN_BLUEPRINT_PRESETS: readonly QualityGatePresetMetadata[] = [
     id: 'consulting-tm-moderate',
     label: 'Consultoria T&M — Moderado',
     summary:
-      'Recomendado: alerta block billing e descrições vagas, bloqueia comentários vazios ou sensíveis.',
+      'Recomendado: alerta blocos muito longos e descrições vagas, bloqueia comentários vazios ou sensíveis.',
     blueprint: CONSULTING_TM_MODERATE_BLUEPRINT,
   },
   {

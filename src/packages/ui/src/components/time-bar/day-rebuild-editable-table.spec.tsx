@@ -8,7 +8,9 @@ import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
 import {
+  buildRebuildQualityGateEntryInputs,
   DayRebuildEditableTable,
+  draftsToEditableRebuildRows,
   type EditableRebuildRow,
   evaluateDayClosePostValidation,
   validateAndBuildRebuildDrafts,
@@ -129,7 +131,7 @@ describe('DayRebuildEditableTable', () => {
         comment: 'Implementação inicial',
         startTime: '08:00',
         endTime: '09:00',
-        reason: 'Apontamento já salvo no dia.',
+        reason: 'Entrada de tempo já salva no dia.',
         operation: 'keep',
         targetEntryId: 'e1',
         originalStartTime: '08:00',
@@ -156,7 +158,7 @@ describe('DayRebuildEditableTable', () => {
     expect(
       screen.queryByRole('button', { name: /Mesclar/i }),
     ).not.toBeInTheDocument()
-    expect(screen.getByText('Já apontado: 1h')).toBeInTheDocument()
+    expect(screen.getByText('Já registrado: 1h')).toBeInTheDocument()
     expect(screen.getByText('Ajustes: +2h')).toBeInTheDocument()
     expect(screen.getByText('Total final: 3h')).toBeInTheDocument()
     expect(screen.getByText('2 de 2 selecionada(s)')).toBeInTheDocument()
@@ -175,7 +177,7 @@ describe('DayRebuildEditableTable', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar linha 1' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText('Já apontado')).toBeInTheDocument()
+    expect(screen.getByText('Já registrado')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar linha' }))
     expect(screen.getByText('3 de 3 selecionada(s)')).toBeInTheDocument()
@@ -223,7 +225,7 @@ describe('DayRebuildEditableTable', () => {
         comment: 'Apoio',
         startTime: '12:00',
         endTime: '12:25',
-        reason: 'Apontamento já salvo no dia.',
+        reason: 'Entrada de tempo já salva no dia.',
         operation: 'keep',
         targetEntryId: 'e1',
         originalStartTime: '12:00',
@@ -241,7 +243,7 @@ describe('DayRebuildEditableTable', () => {
         comment: 'Revisão',
         startTime: '12:00',
         endTime: '13:33',
-        reason: 'Apontamento já salvo no dia.',
+        reason: 'Entrada de tempo já salva no dia.',
         operation: 'keep',
         targetEntryId: 'e2',
         originalStartTime: '12:00',
@@ -324,5 +326,135 @@ describe('DayRebuildEditableTable', () => {
       screen.getByRole('button', { name: 'Salvar como sugestões pendentes' }),
     )
     expect(onChangeApplyDirectly).toHaveBeenCalledWith(false)
+  })
+
+  it('exibe prova factual da entrada (blocos, eventos e faixa do ponto) no popover de evidências', () => {
+    const rowsWithEvidence = draftsToEditableRebuildRows([
+      {
+        block: {
+          id: 'b-ev-1',
+          title: '#81249 - Reunião e codificação',
+          source: 'Discord Presence',
+          start: new Date('2026-12-28T09:00:00').toISOString(),
+          end: new Date('2026-12-28T10:15:00').toISOString(),
+          seconds: 4500,
+        },
+        task: sampleTask,
+        activityId: '9',
+        description: 'Implementação do fluxo de ponto #81249',
+        reason: 'Bloco consolidado com chamada e MR associado.',
+        operation: 'create',
+        evidence: {
+          blocks: [
+            {
+              id: 'b-ev-1',
+              source: 'Discord Presence',
+              title: '#Voz 1 — Alinhamento #81249',
+              startTime: '09:00',
+              endTime: '10:15',
+              seconds: 4500,
+            },
+          ],
+          events: [
+            {
+              source: 'GitLab',
+              title: 'MR !204 Ajustar fluxo do ponto',
+              time: '10:10',
+              key: '81249',
+            },
+          ],
+          punch: {
+            status: 'within',
+            matchedWindows: ['08:05–11:59'],
+          },
+        },
+      },
+    ])
+
+    const testQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={testQueryClient}>
+        <TooltipProvider>
+          <DayRebuildEditableTable
+            date="2026-12-28"
+            rows={rowsWithEvidence}
+            onChangeRows={vi.fn()}
+            activitiesByConnection={{ 'conn-1': [sampleActivity] }}
+            replacePendingSuggestions={true}
+            onChangeReplacePendingSuggestions={vi.fn()}
+            applyDirectly={true}
+            onChangeApplyDirectly={vi.fn()}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    )
+
+    const trigger = screen.getByTestId('rebuild-evidence-trigger-b-ev-1')
+    expect(trigger.textContent).toContain('2')
+
+    fireEvent.click(trigger)
+
+    expect(screen.getByText('Origem factual')).toBeTruthy()
+    expect(screen.getByText('Dentro do ponto')).toBeTruthy()
+    expect(screen.getByText('Faixa: 08:05–11:59')).toBeTruthy()
+    expect(screen.getByText('Discord Presence')).toBeTruthy()
+    expect(screen.getByText('#Voz 1 — Alinhamento #81249')).toBeTruthy()
+    expect(screen.getByText('GitLab')).toBeTruthy()
+    expect(screen.getByText('MR !204 Ajustar fluxo do ponto')).toBeTruthy()
+  })
+
+  it('inclui linhas sem tarefa (task null) no Quality Gate e detecta sobreposições entre blocos acionáveis', () => {
+    const rows: EditableRebuildRow[] = [
+      {
+        id: 'taskless-short',
+        selected: true,
+        task: null,
+        activityId: '',
+        comment: 'https://internal.corp/secret',
+        startTime: '09:00',
+        endTime: '09:02',
+        reason: 'Sem tarefa',
+        operation: 'create',
+      },
+      {
+        id: 'overlap-a',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Bloco A',
+        startTime: '10:00',
+        endTime: '10:30',
+        reason: 'A',
+        operation: 'create',
+      },
+      {
+        id: 'overlap-b',
+        selected: true,
+        task: sampleTask,
+        activityId: '9',
+        comment: 'Bloco B',
+        startTime: '10:15',
+        endTime: '11:00',
+        reason: 'B',
+        operation: 'create',
+      },
+    ]
+
+    const qgInputs = buildRebuildQualityGateEntryInputs('2026-12-28', rows, {
+      'conn-1': [sampleActivity],
+    })
+    expect(qgInputs.map((item) => item.id)).toContain('taskless-short')
+    const tasklessInput = qgInputs.find((item) => item.id === 'taskless-short')
+    expect(tasklessInput?.connectionInstanceId).toBe('')
+    expect(tasklessInput?.taskId).toBe('')
+    expect(tasklessInput?.durationSeconds).toBe(120)
+
+    const validation = validateAndBuildRebuildDrafts('2026-12-28', rows)
+    expect(validation.overlapRowIds.has('overlap-a')).toBe(true)
+    expect(validation.overlapRowIds.has('overlap-b')).toBe(true)
+    expect(validation.overlapRowIds.has('taskless-short')).toBe(false)
   })
 })

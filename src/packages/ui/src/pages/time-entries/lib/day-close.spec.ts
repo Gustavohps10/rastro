@@ -1059,4 +1059,643 @@ describe('day closing context', () => {
     expect(rebuild.covered).toBe(0)
     expect(rebuild.blocks).toHaveLength(2)
   })
+
+  it('attaches factual evidence proof (blocks, associated events, and punch windows) to resolved drafts', () => {
+    const startBlock = new Date('2026-12-09T09:00:00')
+    const endBlock = new Date('2026-12-09T10:00:00')
+    const outsideStart = new Date('2026-12-09T19:00:00')
+    const outsideEnd = new Date('2026-12-09T19:30:00')
+    const eventAt = new Date('2026-12-09T09:45:00')
+
+    const localDayStart = new Date('2026-12-09T00:00:00')
+    const localDayEnd = new Date('2026-12-09T23:59:59')
+
+    const localTimeline: AddonObserverTimelineSnapshot = {
+      rangeStart: localDayStart.toISOString(),
+      rangeEnd: localDayEnd.toISOString(),
+      idleIntervals: [],
+      tracks: [
+        {
+          addonId: 'discord',
+          addonName: 'Discord Presence',
+          items: [
+            {
+              itemId: 'call-1',
+              title: '#Voz 1 — Alinhamento #42',
+              startedAt: startBlock.toISOString(),
+              endedAt: endBlock.toISOString(),
+              durationSeconds: 3600,
+              metadata: { category: 'voice_call', durationMeasured: true },
+            },
+            {
+              itemId: 'work-outside',
+              title: 'Ajuste #42',
+              startedAt: outsideStart.toISOString(),
+              endedAt: outsideEnd.toISOString(),
+              durationSeconds: 1800,
+            },
+          ],
+        },
+        {
+          addonId: 'gitlab',
+          addonName: 'GitLab',
+          items: [
+            {
+              itemId: 'mr-1',
+              title: 'MR !91 relacionado a #42',
+              startedAt: eventAt.toISOString(),
+              referenceKey: '42',
+            },
+          ],
+        },
+      ],
+    }
+
+    const context = buildDayCloseContext(
+      localTimeline,
+      [],
+      { [task.id]: task },
+      localDayStart,
+      localDayEnd,
+    )
+
+    const resolution = resolveDayCloseDrafts(
+      [
+        {
+          blockId: 'b1',
+          taskKey: 't1',
+          activityId: null,
+          description: 'Alinhamento técnico #42',
+          reason: 'Chamada e MR associados no período da manhã.',
+          operation: 'create',
+          targetEntryId: null,
+          localStart: '09:00',
+          localEnd: '10:00',
+        },
+        {
+          blockId: 'b2',
+          taskKey: 't1',
+          activityId: null,
+          description: 'Ajuste complementar #42',
+          reason: 'Trabalho após o expediente.',
+          operation: 'create',
+          targetEntryId: null,
+          localStart: '19:00',
+          localEnd: '19:30',
+        },
+      ],
+      context,
+      undefined,
+      {
+        date: '2026-12-09',
+        punchContext: {
+          status: 'ok',
+          incoherenceReason: null,
+          recentHabitDays: [],
+          targetDay: {
+            date: '2026-12-09',
+            marksCount: 2,
+            workedSeconds: 14400,
+            marks: [
+              { time: '08:05', kind: 'in', source: 'provider' },
+              { time: '12:05', kind: 'out', source: 'provider' },
+            ],
+          },
+        },
+      },
+    )
+
+    expect(resolution.drafts).toHaveLength(2)
+
+    const morningDraft = resolution.drafts[0]
+    expect(morningDraft.evidence).toMatchObject({
+      punch: {
+        status: 'within',
+        matchedWindows: ['08:05–12:05'],
+      },
+    })
+    expect(morningDraft.evidence?.blocks).toEqual([
+      {
+        id: 'b1',
+        source: 'Discord Presence',
+        title: '#Voz 1 — Alinhamento #42',
+        startTime: '09:00',
+        endTime: '10:00',
+        seconds: 3600,
+      },
+    ])
+    expect(morningDraft.evidence?.events).toEqual([
+      {
+        source: 'GitLab',
+        title: 'MR !91 relacionado a #42',
+        time: '09:45',
+        key: null,
+      },
+    ])
+
+    const eveningDraft = resolution.drafts[1]
+    expect(eveningDraft.evidence?.punch).toEqual({
+      status: 'outside',
+      matchedWindows: [],
+    })
+  })
+
+  it('detecta inversão de batidas pelo histórico habitual e turno aberto até o horário atual quando falta a entrada inicial', () => {
+    const habitDay = (date: string): CorePunchDay => ({
+      date,
+      dayStatus: 'normal',
+      workedSeconds: 28800,
+      breakSeconds: 5400,
+      expectedWorkSeconds: 28800,
+      marks: [
+        {
+          id: `${date}-1`,
+          kind: 'entry',
+          timestamp: new Date(`${date}T08:00:00`).toISOString(),
+          source: 'provider',
+        },
+        {
+          id: `${date}-2`,
+          kind: 'exit',
+          timestamp: new Date(`${date}T12:00:00`).toISOString(),
+          source: 'provider',
+        },
+        {
+          id: `${date}-3`,
+          kind: 'entry',
+          timestamp: new Date(`${date}T13:30:00`).toISOString(),
+          source: 'provider',
+        },
+        {
+          id: `${date}-4`,
+          kind: 'exit',
+          timestamp: new Date(`${date}T17:30:00`).toISOString(),
+          source: 'provider',
+        },
+      ],
+    })
+
+    const todayWithForgottenMorningEntry: CorePunchDay = {
+      date: '2026-12-29',
+      dayStatus: 'normal',
+      workedSeconds: 5400,
+      breakSeconds: 0,
+      expectedWorkSeconds: 28800,
+      marks: [
+        {
+          id: 'today-1',
+          kind: 'entry',
+          timestamp: new Date('2026-12-29T12:00:00').toISOString(),
+          source: 'provider',
+        },
+        {
+          id: 'today-2',
+          kind: 'exit',
+          timestamp: new Date('2026-12-29T13:30:00').toISOString(),
+          source: 'provider',
+        },
+      ],
+    }
+
+    const summary = buildPunchContextSummary(
+      '2026-12-29',
+      [
+        todayWithForgottenMorningEntry,
+        habitDay('2026-12-28'),
+        habitDay('2026-12-26'),
+      ],
+      { now: new Date('2026-12-29T14:00:00') },
+    )
+
+    expect(summary.status).toBe('incoherent')
+    expect(summary.isToday).toBe(true)
+    expect(summary.currentLocalTime).toBe('14:00')
+    expect(summary.habitAlignment).toMatchObject({
+      typicalMarksCount: 4,
+      shiftedParityDetected: true,
+      missingPastSlotTimes: ['08:00'],
+      pendingFutureSlotTimes: ['17:30'],
+      openShiftUpToCurrentTime: true,
+    })
+    expect(summary.incoherenceReason).toContain('14:00')
+    expect(summary.incoherenceReason).toContain('08:00')
+
+    const todayInProgressNormally: CorePunchDay = {
+      date: '2026-12-29',
+      dayStatus: 'incomplete',
+      workedSeconds: 14400,
+      breakSeconds: 5400,
+      expectedWorkSeconds: 28800,
+      marks: [
+        {
+          id: 'ok-1',
+          kind: 'entry',
+          timestamp: new Date('2026-12-29T08:00:00').toISOString(),
+          source: 'provider',
+        },
+        {
+          id: 'ok-2',
+          kind: 'exit',
+          timestamp: new Date('2026-12-29T12:00:00').toISOString(),
+          source: 'provider',
+        },
+        {
+          id: 'ok-3',
+          kind: 'entry',
+          timestamp: new Date('2026-12-29T13:30:00').toISOString(),
+          source: 'provider',
+        },
+      ],
+    }
+
+    const normalSummary = buildPunchContextSummary(
+      '2026-12-29',
+      [todayInProgressNormally, habitDay('2026-12-28'), habitDay('2026-12-26')],
+      { now: new Date('2026-12-29T14:00:00') },
+    )
+
+    expect(normalSummary.habitAlignment).toMatchObject({
+      shiftedParityDetected: false,
+      missingPastSlotTimes: [],
+      pendingFutureSlotTimes: ['17:30'],
+      openShiftUpToCurrentTime: true,
+    })
+    expect(normalSummary.incoherenceReason).toContain('14:00')
+  })
+
+  it('promove sugestões pendentes com duração real medida (ex.: Discord Presence) para blocks factuais sem promover palpites de duração zero', () => {
+    const emptySnapshot: AddonObserverTimelineSnapshot = {
+      tracks: [],
+      idleIntervals: [],
+    }
+
+    const entries: TimeEntryRecordDTO[] = [
+      {
+        id: 'discord-voice-1',
+        taskId: '',
+        activityId: '',
+        startDate: '2026-12-09T11:30:34.000Z',
+        endDate: '2026-12-09T11:36:58.000Z',
+        timeSpentSeconds: 384,
+        pauseSeconds: 0,
+        status: 'suggestion',
+        source: 'addon',
+        createdAt: '2026-12-09T11:36:58.000Z',
+        comments: 'Chamada de voz no Discord (6 min)',
+        addonSource: {
+          id: 'rastrokit-discord',
+          name: 'Discord Presence',
+        },
+      },
+      {
+        id: 'auto-suggest-zero-1',
+        taskId: '79961',
+        activityId: '27',
+        startDate: '2026-12-09T12:00:00.000Z',
+        endDate: '2026-12-09T12:00:00.000Z',
+        timeSpentSeconds: 0,
+        pauseSeconds: 0,
+        status: 'suggestion',
+        source: 'addon',
+        createdAt: '2026-12-09T03:00:00.000Z',
+        addonSource: {
+          id: 'rastrokit-auto-suggest',
+          name: 'Auto Suggest',
+        },
+      },
+    ]
+
+    const context = buildDayCloseContext(
+      emptySnapshot,
+      entries,
+      {},
+      dayStart,
+      dayEnd,
+    )
+
+    expect(context.blocks).toHaveLength(1)
+    expect(context.blocks[0]).toMatchObject({
+      source: 'Discord Presence',
+      title: 'Chamada de voz no Discord (6 min)',
+      seconds: 384,
+    })
+  })
+
+  it('preserva chamadas e apoios em horários sobrepostos sem descartá-los silenciosamente no resolveDayCloseDrafts', () => {
+    const devTask: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::76594',
+      sourceId: '76594',
+      title: 'PRE-APROVACAO DE ORCAMENTOS',
+    }
+    const supportTask: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::81746',
+      sourceId: '81746',
+      title: 'APOIO ENTRE MEMBROS DO TIME 368',
+    }
+
+    const context = buildDayCloseContext(
+      {
+        tracks: [
+          {
+            addonId: 'window-watcher',
+            addonName: 'Window Watcher',
+            totalSeconds: 3600,
+            items: [
+              item(
+                'w-dev',
+                new Date('2026-12-29T09:00:00').toISOString(),
+                new Date('2026-12-29T10:00:00').toISOString(),
+                '#76594 - Desenvolvimento',
+              ),
+            ],
+          },
+        ],
+        idleIntervals: [],
+      },
+      [
+        {
+          id: 'discord-voice-1',
+          taskId: '',
+          activityId: '',
+          startDate: new Date('2026-12-29T09:20:00').toISOString(),
+          endDate: new Date('2026-12-29T09:26:00').toISOString(),
+          timeSpentSeconds: 360,
+          pauseSeconds: 0,
+          status: 'suggestion',
+          source: 'addon',
+          createdAt: new Date('2026-12-29T09:26:00').toISOString(),
+          comments: 'Chamada de voz no Discord (6 min)',
+          addonSource: {
+            id: 'rastrokit-discord',
+            name: 'Discord Presence',
+          },
+        },
+      ],
+      {
+        [devTask.id]: devTask,
+        [supportTask.id]: supportTask,
+      },
+      new Date('2026-12-29T00:00:00'),
+      new Date('2026-12-29T23:59:59'),
+    )
+
+    const devKey = Array.from(context.tasks.entries()).find(
+      ([, itemTask]) => itemTask.sourceId === '76594',
+    )?.[0]
+    const supportKey = Array.from(context.tasks.entries()).find(
+      ([, itemTask]) => itemTask.sourceId === '81746',
+    )?.[0]
+
+    expect(devKey).toBeDefined()
+    expect(supportKey).toBeDefined()
+
+    const resolution = resolveDayCloseDrafts(
+      [
+        {
+          blockId: 'window:09:00-10:00',
+          taskKey: devKey ? devKey : null,
+          description: 'Desenvolvimento #76594',
+          reason: 'Bloco principal',
+          localStart: '09:00',
+          localEnd: '10:00',
+        },
+        {
+          blockId: 'window:09:20-09:26',
+          taskKey: supportKey ? supportKey : null,
+          description: 'Apoio técnico com Marcelo de Souza e Gabriel Sona',
+          reason: 'Chamada Discord',
+          localStart: '09:20',
+          localEnd: '09:26',
+        },
+      ],
+      context,
+      undefined,
+      { date: '2026-12-29' },
+    )
+
+    expect(resolution.overlaps).toBe(0)
+    expect(resolution.drafts).toHaveLength(2)
+    expect(resolution.drafts[0]?.task?.sourceId).toBe('76594')
+    expect(resolution.drafts[1]?.task?.sourceId).toBe('81746')
+    expect(Date.parse(resolution.drafts[0]!.block.end)).toBeLessThanOrEqual(
+      Date.parse(resolution.drafts[1]!.block.start),
+    )
+    expect(
+      resolution.drafts.reduce((sum, item) => sum + item.block.seconds, 0),
+    ).toBe(3600)
+  })
+
+  it('recorta blocos container sobrepostos, remove duplicata contida e evita esticar apoio cruzando o almoço', () => {
+    const t76594: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::76594',
+      sourceId: '76594',
+      title: 'PRE-APROVACAO DE ORCAMENTOS',
+    }
+    const t80216: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::80216',
+      sourceId: '80216',
+      title: 'CT-e',
+    }
+    const t79961: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::79961',
+      sourceId: '79961',
+      title: 'DAILY',
+    }
+    const t81746: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::81746',
+      sourceId: '81746',
+      title: 'APOIO',
+    }
+    const t79499: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::79499',
+      sourceId: '79499',
+      title: 'CISP v3.0',
+    }
+    const t79622: SyncTaskRxDBDTO = {
+      ...task,
+      id: 'conn-1::79622',
+      sourceId: '79622',
+      title: 'MAPEAMENTO XML',
+    }
+
+    const context = buildDayCloseContext(
+      {
+        date: '2026-12-29',
+        tracks: [
+          {
+            addonId: 'window-watcher',
+            addonName: 'Window Watcher',
+            totalSeconds: 900,
+            items: [
+              {
+                itemId: 'disc-1',
+                title: 'Discord — @Gabriel Sona',
+                startedAt: new Date('2026-12-29T10:18:00').toISOString(),
+                endedAt: new Date('2026-12-29T10:21:00').toISOString(),
+                durationSeconds: 180,
+                metadata: { durationMeasured: true },
+                availableActions: [],
+              },
+              {
+                itemId: 'disc-2',
+                title: 'Discord — @Sergio Júnior',
+                startedAt: new Date('2026-12-29T15:55:00').toISOString(),
+                endedAt: new Date('2026-12-29T15:58:00').toISOString(),
+                durationSeconds: 180,
+                metadata: { durationMeasured: true },
+                availableActions: [],
+              },
+            ],
+          },
+        ],
+        idleIntervals: [],
+      },
+      [],
+      {
+        [t76594.id]: t76594,
+        [t80216.id]: t80216,
+        [t79961.id]: t79961,
+        [t81746.id]: t81746,
+        [t79499.id]: t79499,
+        [t79622.id]: t79622,
+      },
+      new Date('2026-12-29T00:00:00'),
+      new Date('2026-12-29T23:59:59'),
+    )
+
+    const keyFor = (sourceId: string) =>
+      Array.from(context.tasks.entries()).find(
+        ([, t]) => t.sourceId === sourceId,
+      )?.[0] ?? null
+
+    const blockIds = context.blocks.map((b) => b.id)
+
+    const resolution = resolveDayCloseDrafts(
+      [
+        {
+          blockId: 'morning-fill',
+          taskKey: keyFor('76594'),
+          activityId: '9',
+          description: 'Desenvolvimento (#76594)',
+          reason: 'Manhã',
+          localStart: '08:00',
+          localEnd: '12:00',
+        },
+        {
+          blockId: 'cte-1',
+          taskKey: keyFor('80216'),
+          activityId: '15',
+          description: 'Integração (#80216)',
+          reason: 'Merges',
+          localStart: '08:27',
+          localEnd: '09:06',
+        },
+        {
+          blockId: 'daily-1',
+          taskKey: keyFor('79961'),
+          activityId: '27',
+          description: 'Daily (#79961)',
+          reason: 'Discord',
+          localStart: '08:30',
+          localEnd: '08:36',
+        },
+        {
+          blockId: blockIds[0] ?? 'disc-1',
+          blockIds,
+          taskKey: keyFor('81746'),
+          activityId: '18',
+          description: 'Apoio técnico (#81746)',
+          reason: 'Discord',
+          localStart: '10:18',
+          localEnd: '15:58',
+        },
+        {
+          blockId: 'afternoon-fill',
+          taskKey: keyFor('79499'),
+          activityId: '14',
+          description: 'Revisão CISP (#79499)',
+          reason: 'Tarde',
+          localStart: '13:30',
+          localEnd: '17:59',
+        },
+        {
+          blockId: 'afternoon-dup',
+          taskKey: keyFor('79499'),
+          activityId: '14',
+          description: 'Revisão CISP (#79499)',
+          reason: 'Duplicata contida',
+          localStart: '14:00',
+          localEnd: '17:59',
+        },
+        {
+          blockId: 'xml-1',
+          taskKey: keyFor('79622'),
+          activityId: '14',
+          description: 'Revisão XML (#79622)',
+          reason: 'Code review',
+          localStart: '14:45',
+          localEnd: '15:06',
+        },
+      ],
+      context,
+      undefined,
+      {
+        date: '2026-12-29',
+        punchContext: {
+          status: 'ok',
+          incoherenceReason: null,
+          targetDay: {
+            date: '2026-12-29',
+            dayStatus: 'normal',
+            marksCount: 4,
+            workedSeconds: 30540,
+            marks: [
+              { time: '08:00', kind: 'entry', source: 'provider' },
+              { time: '12:00', kind: 'exit', source: 'provider' },
+              { time: '13:30', kind: 'entry', source: 'provider' },
+              { time: '17:59', kind: 'exit', source: 'provider' },
+            ],
+          },
+          recentHabitDays: [],
+          habitAlignment: null,
+        },
+      },
+    )
+
+    const sourceIds = resolution.drafts.map((d) => d.task?.sourceId)
+    expect(sourceIds).toContain('76594')
+    expect(sourceIds).toContain('80216')
+    expect(sourceIds).toContain('79961')
+    expect(sourceIds).toContain('81746')
+    expect(sourceIds).toContain('79499')
+    expect(sourceIds).toContain('79622')
+    expect(sourceIds.filter((id) => id === '79499')).toHaveLength(1)
+
+    const supportDraft = resolution.drafts.find(
+      (d) => d.task?.sourceId === '81746',
+    )
+    expect(supportDraft?.block.seconds).toBeLessThanOrEqual(900)
+
+    const sorted = [...resolution.drafts].sort(
+      (a, b) => Date.parse(a.block.start) - Date.parse(b.block.start),
+    )
+    for (let i = 0; i + 1 < sorted.length; i += 1) {
+      expect(Date.parse(sorted[i]!.block.end)).toBeLessThanOrEqual(
+        Date.parse(sorted[i + 1]!.block.start),
+      )
+    }
+
+    const totalSeconds = resolution.drafts.reduce(
+      (sum, d) => sum + d.block.seconds,
+      0,
+    )
+    expect(totalSeconds).toBe(509 * 60)
+  })
 })

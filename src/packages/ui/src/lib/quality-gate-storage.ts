@@ -94,6 +94,9 @@ export function toQualityGateEntryInput(
     isDeleted: Boolean(entry._deleted),
     isSuggestion: timeStatus === 'suggestion',
     isDraft: false,
+    isSynced:
+      entry.syncStatus === 'synced' &&
+      Boolean(entry.lastPushedAt || entry.remoteId),
   }
 }
 

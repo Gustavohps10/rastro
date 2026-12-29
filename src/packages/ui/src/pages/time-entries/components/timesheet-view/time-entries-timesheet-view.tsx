@@ -68,12 +68,17 @@ import {
 } from '@/pages/time-entries/components/time-entries-table-columns'
 import { TimeOverlapConfirmationDialog } from '@/pages/time-entries/components/time-overlap-confirmation-dialog'
 import { useTimeEntriesData } from '@/pages/time-entries/hooks/use-time-entries-data'
+import {
+  groupEntriesByLocalDayKey,
+  useTimeEntriesQualityGate,
+} from '@/pages/time-entries/hooks/use-time-entries-quality-gate'
 import { useTimeEntryMutations } from '@/pages/time-entries/hooks/use-time-entry-mutations'
 import {
   cleanTaskId,
   extractPureTaskId,
   formatHours,
   getActivityIcon,
+  getLocalDayKey,
   hasNoTask,
   SuggestionRow,
 } from '@/pages/time-entries/lib/time-entries-utils'
@@ -284,6 +289,7 @@ export function TimeEntriesTimesheetView({
     handleDismissSuggestion,
     handleResolveConflict,
     handleConfirmRetryAmbiguousCreation,
+    handleRetryFailedSync,
     handleOpenConflictResolution,
     pendingOverlapResolution,
     setPendingOverlapResolution,
@@ -294,6 +300,67 @@ export function TimeEntriesTimesheetView({
     React.useState<SelectedTaskFocus | null>(null)
   const [dayDetailsOpen, setDayDetailsOpen] = React.useState(false)
   const [expandedRows, setExpandedRows] = React.useState<ExpandedState>({})
+
+  const entriesByDayRecord = React.useMemo(
+    () => groupEntriesByLocalDayKey(timeEntries),
+    [timeEntries],
+  )
+
+  const draftsByDayRecord = React.useMemo(
+    () => groupEntriesByLocalDayKey(draftEntries),
+    [draftEntries],
+  )
+
+  const selectedDayList = React.useMemo(
+    () => (selectedDay ? [selectedDay] : []),
+    [selectedDay],
+  )
+
+  const tempDataByDayRecord = React.useMemo(() => {
+    if (!selectedDay) {
+      return {}
+    }
+
+    return {
+      [getLocalDayKey(selectedDay)]: tempData,
+    }
+  }, [selectedDay, tempData])
+
+  const {
+    shouldShowQualityGateColumn,
+    dayQualityGateByDayKey,
+    handleSaveRowWithQualityGate,
+    handleDirectUpdateRowWithQualityGate,
+    handleDeleteEntryWithQualityGate,
+    handleAcceptSuggestionWithQualityGate,
+    handleAcceptAllSuggestionsWithQualityGate,
+    handleApplyQualityGateQuickFix,
+    handleApproveQualityGateOverride,
+    handleAutoFixDayQualityGate,
+  } = useTimeEntriesQualityGate({
+    db,
+    days: selectedDayList,
+    entriesByDay: entriesByDayRecord,
+    draftsByDay: draftsByDayRecord,
+    tempDataByDay: tempDataByDayRecord,
+    tasksById,
+    activitiesByConnection,
+    activities,
+    memberIdsByConnection,
+    handleSaveRow,
+    handleDirectUpdateRow,
+    handleDeleteEntry,
+    handleAcceptSuggestion,
+    handleAcceptAllSuggestions,
+    setEditingRows,
+    setTempData,
+    setRowBeingEdited,
+    setTaskLookupOpen,
+  })
+
+  const selectedDayQualityGate = selectedDay
+    ? dayQualityGateByDayKey[getLocalDayKey(selectedDay)]
+    : undefined
 
   const handlePrevWeek = () => setCurrentWeekDate((prev) => subWeeks(prev, 1))
   const handleNextWeek = () => setCurrentWeekDate((prev) => addWeeks(prev, 1))
@@ -610,14 +677,14 @@ export function TimeEntriesTimesheetView({
       tempData,
       setRowBeingEdited,
       setTaskLookupOpen,
-      onSaveRow: handleSaveRow,
-      onDirectUpdateRow: handleDirectUpdateRow,
+      onSaveRow: handleSaveRowWithQualityGate,
+      onDirectUpdateRow: handleDirectUpdateRowWithQualityGate,
       onCancelEdit: handleCancelEdit,
-      onDeleteRow: handleDeleteEntry,
+      onDeleteRow: handleDeleteEntryWithQualityGate,
       onDuplicateRow: handleDuplicateEntry,
-      onAcceptSuggestion: handleAcceptSuggestion,
+      onAcceptSuggestion: handleAcceptSuggestionWithQualityGate,
       onDismissSuggestion: handleDismissSuggestion,
-      onTimeChangeDirect: handleDirectUpdateRow,
+      onTimeChangeDirect: handleDirectUpdateRowWithQualityGate,
       onPauseTimer: handlePauseTimer,
       onResumeTimer: handleResumeTimer,
       onStopTimer: handleStopTimer,
@@ -626,6 +693,11 @@ export function TimeEntriesTimesheetView({
       onResolveConflict: handleResolveConflict,
       onOpenConflict: handleOpenConflictResolution,
       onConfirmRetryAmbiguousCreation: handleConfirmRetryAmbiguousCreation,
+      onRetrySync: handleRetryFailedSync,
+      showQualityGateColumn: shouldShowQualityGateColumn,
+      qualityGateByEntryId: selectedDayQualityGate?.entriesById,
+      onApplyQualityGateQuickFix: handleApplyQualityGateQuickFix,
+      onApproveQualityGateOverride: handleApproveQualityGateOverride,
       compact,
     }
   }, [
@@ -641,12 +713,12 @@ export function TimeEntriesTimesheetView({
     setTempData,
     setRowBeingEdited,
     setTaskLookupOpen,
-    handleSaveRow,
-    handleDirectUpdateRow,
+    handleSaveRowWithQualityGate,
+    handleDirectUpdateRowWithQualityGate,
     handleCancelEdit,
-    handleDeleteEntry,
+    handleDeleteEntryWithQualityGate,
     handleDuplicateEntry,
-    handleAcceptSuggestion,
+    handleAcceptSuggestionWithQualityGate,
     handleDismissSuggestion,
     handlePauseTimer,
     handleResumeTimer,
@@ -654,6 +726,11 @@ export function TimeEntriesTimesheetView({
     handleAddNewEntryInModal,
     handleResolveConflict,
     handleConfirmRetryAmbiguousCreation,
+    handleRetryFailedSync,
+    shouldShowQualityGateColumn,
+    selectedDayQualityGate,
+    handleApplyQualityGateQuickFix,
+    handleApproveQualityGateOverride,
     handleOpenConflictResolution,
   ])
   const columns = React.useMemo(
@@ -1206,10 +1283,14 @@ export function TimeEntriesTimesheetView({
                       expandedRows={expandedRows}
                       onExpandedChange={setExpandedRows}
                       isGrouped={true}
-                      onAcceptAllSuggestions={handleAcceptAllSuggestions}
+                      onAcceptAllSuggestions={
+                        handleAcceptAllSuggestionsWithQualityGate
+                      }
                       onDismissAllSuggestions={handleDismissAllSuggestions}
                       onAddNewEntry={handleAddNewEntryInModal}
                       onRowDoubleClick={handleRowDoubleClick}
+                      qualityGateDayEvaluation={selectedDayQualityGate}
+                      onAutoFixDayQualityGate={handleAutoFixDayQualityGate}
                     />
                   </TimeEntriesColumnsProvider>
                 </div>
@@ -1253,7 +1334,10 @@ export function TimeEntriesTimesheetView({
             conflictToken={pendingOverlapResolution.conflictToken}
             targetInterval={pendingOverlapResolution.targetInterval}
             onConfirm={(token) => {
-              handleAcceptSuggestion(pendingOverlapResolution.row, token)
+              void handleAcceptSuggestionWithQualityGate(
+                pendingOverlapResolution.row,
+                token,
+              )
             }}
             onCancel={() => setPendingOverlapResolution(null)}
           />

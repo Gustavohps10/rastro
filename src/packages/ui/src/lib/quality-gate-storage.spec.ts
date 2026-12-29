@@ -250,6 +250,20 @@ describe('Quality Gate Storage & Non-Destructive Push Gate', () => {
             blockedStatuses: ['Fechada'],
           },
         },
+        overrides: [
+          {
+            id: 'short-meetings-exemption',
+            name: 'Rituais curtos (<= 30 min)',
+            match: {
+              activityNames: ['Reunião'],
+              maxDurationMinutes: 30,
+            },
+            rules: {
+              'min-comment-length': { severity: 'off' },
+              'forbidden-vague-terms': { severity: 'off' },
+            },
+          },
+        ],
       },
     })
 

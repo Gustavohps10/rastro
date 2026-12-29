@@ -19,16 +19,18 @@ import {
   HardDiskStorage,
   KeytarCredentialsVault,
 } from '@rastrokit/adapters/tools'
-import type { IListTasksUseCase } from '@rastrokit/application'
-import {
+import type {
   IAddonAccessService,
   IAddonAuthenticatorRegistry,
   IAddonConnectionProfilesRegistry,
   IConnectAddonConnectionUseCase,
+  IConnectionCredentialsVault,
   IConnectionLifecycleCoordinator,
   ICoreAddonCapabilities,
+  ICredentialsVault,
   IDisconnectAddonConnectionUseCase,
   ILinkConnectionUseCase,
+  IListTasksUseCase,
   IOAuthAttemptCoordinator,
   IUnlinkConnectionUseCase,
 } from '@rastrokit/application'
@@ -582,7 +584,13 @@ if (gotTheLock) {
         'Application startup initialized',
       )
 
-      const credentialsVault = new KeytarCredentialsVault()
+      let credentialsVault: ICredentialsVault & IConnectionCredentialsVault =
+        new KeytarCredentialsVault()
+      if (!app.isPackaged && process.env.PLAYWRIGHT_TEST === '1') {
+        const { PlaywrightFileCredentialsVault } =
+          await import('@/main/testing/PlaywrightFileCredentialsVault')
+        credentialsVault = new PlaywrightFileCredentialsVault(userDataPath)
+      }
       const workspacesRepository = new SQLiteWorkspacesRepository(userDataPath)
       const lifecycleRepository = new SQLiteConnectionLifecycleRepository(
         workspacesRepository.db,

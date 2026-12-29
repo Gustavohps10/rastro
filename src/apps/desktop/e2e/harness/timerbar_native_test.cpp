@@ -1,5 +1,6 @@
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -361,8 +362,6 @@ bool ExtractJsonBool(const std::string& json, const std::string& key, bool defau
 }
 
 void SendSynthesizedMouseMove(int screenX, int screenY) {
-    SetCursorPos(screenX, screenY);
-
     int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
     int vTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
@@ -376,15 +375,13 @@ void SendSynthesizedMouseMove(int screenX, int screenY) {
     INPUT input;
     memset(&input, 0, sizeof(input));
     input.type = INPUT_MOUSE;
-    input.mi.dx = (LONG)normX;
-    input.mi.dy = (LONG)normY;
+    input.mi.dx = (LONG)std::llround(normX);
+    input.mi.dy = (LONG)std::llround(normY);
     input.mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
     SendInput(1, &input, sizeof(INPUT));
 }
 
 UINT SendSynthesizedMouseButton(const std::string& button, bool down, int screenX, int screenY) {
-    SetCursorPos(screenX, screenY);
-
     int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
     int vTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
@@ -398,8 +395,8 @@ UINT SendSynthesizedMouseButton(const std::string& button, bool down, int screen
     INPUT input;
     memset(&input, 0, sizeof(input));
     input.type = INPUT_MOUSE;
-    input.mi.dx = (LONG)normX;
-    input.mi.dy = (LONG)normY;
+    input.mi.dx = (LONG)std::llround(normX);
+    input.mi.dy = (LONG)std::llround(normY);
     DWORD flag = 0;
     if (button == "right") {
         flag = down ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_RIGHTUP;

@@ -220,7 +220,10 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
     .getByRole('button', { name: 'Adicionar ao Workflow', exact: true })
     .click()
   await expect(dialog).not.toBeVisible()
-  await page.getByText('Horas consolidadas', { exact: true }).click()
+  await page.locator('.react-flow__controls-fitview').click()
+  await page
+    .getByText('Horas consolidadas', { exact: true })
+    .dispatchEvent('click')
   await expect(
     dialog.getByRole('tab', { name: 'Edição', selected: true }),
   ).toBeVisible()

@@ -1712,6 +1712,7 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   if (!commentText) {
     return (
       <span
+        data-testid="time-entry-comment-cell"
         className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
         title="Sem comentários"
       >
@@ -1727,6 +1728,7 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       content={<p className="font-medium">{commentText}</p>}
     >
       <span
+        data-testid="time-entry-comment-cell"
         className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
         title={commentText}
       >

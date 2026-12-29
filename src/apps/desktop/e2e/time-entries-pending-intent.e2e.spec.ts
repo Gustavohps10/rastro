@@ -127,7 +127,7 @@ async function connectSecondFakeConnection(page: Page) {
       },
     },
   )
-  expect(connected.isSuccess).toBe(true)
+  expect(connected.isSuccess, JSON.stringify(connected)).toBe(true)
   await page.reload()
   await expectSyncStatus(page, 'synced', { timeout: 60000 })
   return connectionInstanceId

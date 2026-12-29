@@ -153,11 +153,25 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
       contentType: 'application/json',
     })
 
+    const barPhysicalLeft = Math.round(barBox.x * dpr)
+    const barPhysicalRight = Math.round((barBox.x + barBox.width) * dpr)
+    const barPhysicalBottom = Math.round((barBox.y + barBox.height) * dpr)
+    const testWinX = Math.max(
+      0,
+      Math.min(transparentX - 200, barPhysicalLeft - 40),
+    )
+    const testWinY = Math.max(0, transparentY - 80)
+    const testWinWidth = Math.max(
+      400,
+      Math.max(transparentX + 200, barPhysicalRight + 40) - testWinX,
+    )
+    const testWinHeight = Math.max(300, barPhysicalBottom + 10 - testWinY)
+
     const testWin = await harnessClient.createWindow({
-      x: transparentX - 200,
-      y: transparentY - 100,
-      width: 400,
-      height: 300,
+      x: testWinX,
+      y: testWinY,
+      width: testWinWidth,
+      height: testWinHeight,
       title: 'Rastro-Native-Underlay-Target',
       show: true,
     })
@@ -167,10 +181,10 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
     // Posiciona a janela de teste imediatamente atrás da janela secundária do Electron
     await harnessClient.setWindowPos({
       hwnd: testWin.hwnd,
-      x: transparentX - 200,
-      y: transparentY - 100,
-      width: 400,
-      height: 300,
+      x: testWinX,
+      y: testWinY,
+      width: testWinWidth,
+      height: testWinHeight,
       zOrder: 'behind_hwnd',
       targetHwnd: widgetHwnd,
     })
@@ -214,6 +228,13 @@ test.describe('Timerbar Native Win32 Click-Through & Focus Contract', () => {
       x: initialControlPoint.x,
       y: initialControlPoint.y,
     })
+    await expect
+      .poll(() =>
+        harnessClient
+          ?.getWindowAtPoint(initialControlPoint.x, initialControlPoint.y)
+          .then((windowAtPoint) => windowAtPoint.isTestWindow),
+      )
+      .toBe(false)
     await expect
       .poll(() =>
         widget.evaluate(() =>

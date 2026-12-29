@@ -597,6 +597,7 @@ export const UltimateTimeTracker = ({
     if (!isWidgetWindow) return
 
     let isCurrentlyIgnored: boolean | null = null
+    let lastInteractiveTarget: Element | null = null
 
     const setIgnoreState = (shouldIgnore: boolean) => {
       if (shouldIgnore === isCurrentlyIgnored) return
@@ -616,34 +617,83 @@ export const UltimateTimeTracker = ({
       )
     }
 
-    const onGlobalPointerMove = (e: PointerEvent) => {
-      if (isDraggingWidgetRef.current) return
-      const isInteractive = isInteractiveElement(e.target)
-      setIgnoreState(!isInteractive)
-    }
-
-    const onWindowLeaveOrBlur = () => {
-      if (isDraggingWidgetRef.current) return
-      setIgnoreState(true)
-    }
-
-    window.addEventListener('pointermove', onGlobalPointerMove, {
-      passive: true,
-    })
-    window.addEventListener('pointerleave', onWindowLeaveOrBlur)
-    window.addEventListener('blur', onWindowLeaveOrBlur)
-
-    // Monitora portals do Radix UI (Popovers/Tooltips/Dialogs) abertos ou fechados no body
-    const observer = new MutationObserver(() => {
-      const hasOpenOverlays = Boolean(
+    const hasOpenOverlays = (): boolean =>
+      Boolean(
         document.querySelector(
           '[data-radix-popper-content-wrapper], [role="dialog"], [role="menu"]',
         ),
       )
-      const isCardHovered = cardRef.current?.matches(':hover')
-      if (!hasOpenOverlays && !isCardHovered && !isDraggingWidgetRef.current) {
-        setIgnoreState(true)
+
+    const isPointStillInteractive = (
+      clientX: number,
+      clientY: number,
+    ): boolean => {
+      if (typeof document.elementFromPoint !== 'function') return false
+      if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return false
+      if (clientX === 0 && clientY === 0) return false
+
+      const underPointer = document.elementFromPoint(clientX, clientY)
+      return isInteractiveElement(underPointer)
+    }
+
+    const onGlobalPointerMove = (e: PointerEvent) => {
+      if (isDraggingWidgetRef.current) return
+
+      const isInteractive = isInteractiveElement(e.target)
+      lastInteractiveTarget = null
+      if (isInteractive && e.target instanceof Element) {
+        lastInteractiveTarget = e.target
       }
+
+      setIgnoreState(!isInteractive)
+    }
+
+    const onCardPointerLeave = (e: PointerEvent) => {
+      if (isDraggingWidgetRef.current) return
+      if (e.relatedTarget && isInteractiveElement(e.relatedTarget)) return
+      if (isPointStillInteractive(e.clientX, e.clientY)) return
+      if (hasOpenOverlays()) return
+
+      lastInteractiveTarget = null
+      setIgnoreState(true)
+    }
+
+    const onWindowPointerLeave = (e: Event) => {
+      if (isDraggingWidgetRef.current) return
+      if (
+        e instanceof MouseEvent &&
+        isPointStillInteractive(e.clientX, e.clientY)
+      ) {
+        return
+      }
+
+      lastInteractiveTarget = null
+      setIgnoreState(true)
+    }
+
+    const onWindowBlur = () => {
+      if (isDraggingWidgetRef.current) return
+      lastInteractiveTarget = null
+      setIgnoreState(true)
+    }
+
+    const cardEl = cardRef.current
+    cardEl?.addEventListener('pointerleave', onCardPointerLeave)
+    window.addEventListener('pointermove', onGlobalPointerMove, {
+      passive: true,
+    })
+    window.addEventListener('pointerleave', onWindowPointerLeave)
+    window.addEventListener('blur', onWindowBlur)
+
+    // Monitora portals do Radix UI (Popovers/Tooltips/Dialogs) abertos ou fechados no body
+    const observer = new MutationObserver(() => {
+      if (isDraggingWidgetRef.current) return
+      if (hasOpenOverlays()) return
+      if (cardRef.current?.matches(':hover')) return
+      if (lastInteractiveTarget && lastInteractiveTarget.isConnected) return
+
+      lastInteractiveTarget = null
+      setIgnoreState(true)
     })
 
     observer.observe(document.body, { childList: true, subtree: true })
@@ -652,9 +702,10 @@ export const UltimateTimeTracker = ({
     setIgnoreState(true)
 
     return () => {
+      cardEl?.removeEventListener('pointerleave', onCardPointerLeave)
       window.removeEventListener('pointermove', onGlobalPointerMove)
-      window.removeEventListener('pointerleave', onWindowLeaveOrBlur)
-      window.removeEventListener('blur', onWindowLeaveOrBlur)
+      window.removeEventListener('pointerleave', onWindowPointerLeave)
+      window.removeEventListener('blur', onWindowBlur)
       observer.disconnect()
       setIgnoreState(true)
     }

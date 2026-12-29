@@ -54,6 +54,8 @@ export const ALPHA_MEMBER: MemberDTO = {
   customFields: [],
 }
 
+const ALPHA_NOW_MS = Date.now()
+
 export const ALPHA_TASKS: TaskDTO[] = [
   {
     id: 'ALPHA-101',
@@ -67,8 +69,8 @@ export const ALPHA_TASKS: TaskDTO[] = [
       id: String(ALPHA_MEMBER.id),
       name: `${ALPHA_MEMBER.firstname} ${ALPHA_MEMBER.lastname}`,
     },
-    updatedAt: new Date('2026-10-28T10:00:00.000Z'),
-    createdAt: new Date('2026-10-01T10:00:00.000Z'),
+    updatedAt: new Date(ALPHA_NOW_MS - 2 * 3600_000),
+    createdAt: new Date(ALPHA_NOW_MS - 7 * 86_400_000),
     url: 'https://alpha.corp/tasks/ALPHA-101',
   },
   {
@@ -83,8 +85,8 @@ export const ALPHA_TASKS: TaskDTO[] = [
       id: String(ALPHA_MEMBER.id),
       name: `${ALPHA_MEMBER.firstname} ${ALPHA_MEMBER.lastname}`,
     },
-    updatedAt: new Date('2026-10-28T11:00:00.000Z'),
-    createdAt: new Date('2026-10-01T11:00:00.000Z'),
+    updatedAt: new Date(ALPHA_NOW_MS - 3600_000),
+    createdAt: new Date(ALPHA_NOW_MS - 7 * 86_400_000),
     url: 'https://alpha.corp/tasks/ALPHA-102',
   },
 ]

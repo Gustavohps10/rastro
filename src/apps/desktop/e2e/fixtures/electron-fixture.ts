@@ -21,10 +21,13 @@ import {
   SQLiteConnectionReservationRepository,
   SQLiteWorkspacesRepository,
 } from '@rastrokit/adapters/data'
-import { KeytarCredentialsVault } from '@rastrokit/adapters/tools'
 import { CredentialReferenceFactory } from '@rastrokit/application'
 import { Workspace } from '@rastrokit/domain'
 
+import {
+  cleanPlaywrightCredentialsVault,
+  PlaywrightFileCredentialsVault,
+} from '../../src/main/testing/PlaywrightFileCredentialsVault'
 import {
   addonReceiptTestEnvironment,
   writeTestAddonReceipt,
@@ -54,6 +57,7 @@ function cleanTestStorage(userDataPath: string): void {
   rmSync(join(userDataPath, 'analytics'), { recursive: true, force: true })
   const addonSettingsFile = join(userDataPath, 'addon-settings.json')
   if (existsSync(addonSettingsFile)) rmSync(addonSettingsFile)
+  cleanPlaywrightCredentialsVault(userDataPath)
 
   for (const name of ['workspaces.sqlite', 'workspaces.sqlite3']) {
     for (const ext of ['', '-wal', '-shm', '-journal']) {
@@ -83,7 +87,7 @@ async function ensureSeedWorkspaces(
   const reservationRepo = new SQLiteConnectionReservationRepository(
     userDataPath,
   )
-  const vault = new KeytarCredentialsVault()
+  const vault = new PlaywrightFileCredentialsVault(userDataPath)
   for (const rawWs of seedWorkspaces.workspaces) {
     const connections = rawWs.connections.map((c) => ({
       id: c.id,
@@ -482,12 +486,23 @@ async function findMainWindow(
 ): Promise<Page | null> {
   const windows = await electronApp.windows()
   for (const page of windows) {
-    const browserWindow = await electronApp.browserWindow(page)
-    const isMain = await browserWindow.evaluate(
-      (window) => window.windowType === 'main',
-    )
-    await browserWindow.dispose()
-    if (isMain) return page
+    if (page.isClosed()) continue
+    const url = page.url()
+    if (url.includes('#/runtime') || url.includes('/widgets/')) continue
+
+    try {
+      const browserWindow = await electronApp.browserWindow(page)
+      try {
+        const isMain = await browserWindow.evaluate(
+          (window) => window.windowType === 'main',
+        )
+        if (isMain) return page
+      } finally {
+        await browserWindow.dispose().catch(() => undefined)
+      }
+    } catch {
+      // Ignora handle transitoriamente coletado ou fechado sob carga paralela
+    }
   }
   return null
 }

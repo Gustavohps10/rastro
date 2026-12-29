@@ -17,12 +17,23 @@ test('widget stays transparent without centered workspace buttons when no worksp
   expect(widget).toBeDefined()
   if (!widget) return
 
+  await expect(widget.locator('[data-widget-card]')).toBeVisible({
+    timeout: 15000,
+  })
+
   await widget.evaluate(() => {
     localStorage.removeItem('rastro-timer-preferences')
     localStorage.setItem('vite-ui-theme', 'light')
     history.replaceState(null, '', '#/widgets/timer')
   })
-  await widget.reload()
+  await widget.reload({ waitUntil: 'load' })
+  await widget.evaluate(() => {
+    localStorage.removeItem('rastro-timer-preferences')
+    localStorage.setItem('vite-ui-theme', 'light')
+    if (window.location.hash !== '#/widgets/timer') {
+      history.replaceState(null, '', '#/widgets/timer')
+    }
+  })
   await expect(widget.locator('html')).toHaveClass(/light/)
   await expect(widget.locator('body')).toHaveCSS(
     'background-color',

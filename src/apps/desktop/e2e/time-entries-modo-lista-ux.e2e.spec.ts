@@ -24,7 +24,7 @@ test.describe('E2E - Modo Lista UX (Agrupar, + na Linha, Seleção Rápida, Atal
 
     // 2. Clique simples na célula de comentário foca a linha, duplo clique entra em edição
     const firstRow = rows.first()
-    const firstRowCommentCell = firstRow.locator('td').nth(4)
+    const firstRowCommentCell = firstRow.getByTestId('time-entry-comment-cell')
     await firstRowCommentCell.click()
     await expect(firstRow).toHaveAttribute('data-focused', 'true')
 

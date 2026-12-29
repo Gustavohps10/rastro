@@ -135,7 +135,7 @@ test('comentário em edição mantém foco e texto durante atualização de meta
   if (!entry.connectionInstanceId)
     throw new Error('CELL_LIFECYCLE_CONNECTION_MISSING')
   if (!entry.activityId) throw new Error('CELL_LIFECYCLE_ACTIVITY_MISSING')
-  await row.dblclick()
+  await row.getByTestId('time-entry-comment-cell').dblclick()
   const input = row.getByTestId('time-entry-comment-input')
   await expect(input).toBeVisible()
   const draft = 'Draft preservado durante atualização de metadata'

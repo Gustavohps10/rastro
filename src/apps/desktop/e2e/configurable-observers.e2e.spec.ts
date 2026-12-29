@@ -14,6 +14,7 @@ import {
   test,
 } from './fixtures/electron-fixture'
 import seedWorkspaces from './fixtures/seed-workspaces.json' with { type: 'json' }
+import { syncStatusIndicator } from './fixtures/sync-status'
 
 const currentDir = dirname(fileURLToPath(import.meta.url))
 const desktopRoot = resolve(currentDir, '..')
@@ -672,8 +673,11 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     electronApp,
     electronNodeEnv,
   }, testInfo) => {
-    // 0. Inicializar cache do workspace abrindo o workspace
+    // 0. Inicializar cache do workspace abrindo o workspace e aguardando sync das conexões
     await openWorkspace(page)
+    await expect(syncStatusIndicator(page, 'synced')).toBeVisible({
+      timeout: 30000,
+    })
 
     // 1. Abrir diálogo de configurações via AppRail
     const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')

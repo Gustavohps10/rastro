@@ -468,39 +468,37 @@ export function AddonDynamicSelectControl({
 
   useEffect(() => {
     const currentSource = requestContextRef.current.source
-    if (currentSource.kind === 'static') {
-      setOptions(staticMatches)
-      if (staticMatches.length === 0) {
-        setAvailability('empty')
-        setStatusMessage('Nenhuma opção disponível')
-        return
-      }
+    if (currentSource.kind !== 'static') return
 
-      setAvailability('available')
-      setStatusMessage('')
+    setOptions(staticMatches)
+    if (staticMatches.length === 0) {
+      setAvailability('empty')
+      setStatusMessage('Nenhuma opção disponível')
       return
     }
 
-    if (open) {
-      fetchDynamicOptions(searchTerm)
+    setAvailability('available')
+    setStatusMessage('')
+  }, [serializedIdentity, staticMatches])
+
+  useEffect(() => {
+    const currentSource = requestContextRef.current.source
+    if (currentSource.kind !== 'dynamic' || !open) return
+
+    fetchDynamicOptions(searchTerm)
+  }, [serializedIdentity, open, searchTerm, fetchDynamicOptions])
+
+  useEffect(() => {
+    const currentSource = requestContextRef.current.source
+    if (currentSource.kind !== 'dynamic' || open || !hasMissingPresentation) {
       return
     }
 
-    if (hasMissingPresentation) {
-      if (!attemptedResolutionRef.current.has(resolutionKey)) {
-        attemptedResolutionRef.current.add(resolutionKey)
-        fetchDynamicOptions('')
-      }
+    if (!attemptedResolutionRef.current.has(resolutionKey)) {
+      attemptedResolutionRef.current.add(resolutionKey)
+      fetchDynamicOptions('')
     }
-  }, [
-    serializedIdentity,
-    open,
-    searchTerm,
-    fetchDynamicOptions,
-    staticMatches,
-    hasMissingPresentation,
-    resolutionKey,
-  ])
+  }, [open, hasMissingPresentation, resolutionKey, fetchDynamicOptions])
 
   const handleSearchChange = (query: string) => {
     setSearchTerm(query)

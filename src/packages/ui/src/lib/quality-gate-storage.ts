@@ -387,6 +387,8 @@ export async function requeueUnblockedQualityGateEntries(
 
   const policies = await readQualityGatePolicies(db)
   const releasedConnectionIds = new Set<string>()
+  const toRequeue: SyncTimeEntryRxDBDTO[] = []
+  const now = new Date().toISOString()
 
   for (const doc of errorDocs) {
     const raw = doc.toMutableJSON(true)
@@ -412,26 +414,21 @@ export async function requeueUnblockedQualityGateEntries(
       continue
     }
 
-    await doc.incrementalModify((draft) => {
-      if (
-        draft.syncStatus !== 'error' ||
-        draft.syncFailure?.messageKey !== QUALITY_GATE_BLOCKED_ERROR_KEY
-      ) {
-        return draft
-      }
-
-      return {
-        ...draft,
-        syncStatus: 'pending_push',
-        syncError: null,
-        syncFailure: null,
-        updatedAt: new Date().toISOString(),
-      }
+    toRequeue.push({
+      ...raw,
+      syncStatus: 'pending_push',
+      syncError: null,
+      syncFailure: null,
+      updatedAt: now,
     })
 
     if (raw.connectionInstanceId) {
       releasedConnectionIds.add(raw.connectionInstanceId)
     }
+  }
+
+  if (toRequeue.length > 0) {
+    await db.timeEntries.bulkUpsert(toRequeue)
   }
 
   return [...releasedConnectionIds]

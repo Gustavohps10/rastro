@@ -645,4 +645,229 @@ describe('Durable local command receipts with a real RxDB collection', () => {
       finishedEntry.id,
     ])
   })
+
+  it('commits mixed LocalRuntime batch commands in one RxDB bulkUpsert with per-item idempotency', async () => {
+    await database.timeEntries.insert({
+      ...entry('sug-old'),
+      syncStatus: 'local_only',
+      timeStatus: 'suggestion',
+      startDate: '2026-10-08T08:00:00.000Z',
+      endDate: '2026-10-08T08:30:00.000Z',
+      timeSpent: 0.5,
+    })
+    await database.timeEntries.insert({
+      ...entry('existing-1'),
+      syncStatus: 'synced',
+      timeStatus: 'finished',
+      startDate: '2026-10-08T09:00:00.000Z',
+      endDate: '2026-10-08T10:00:00.000Z',
+      timeSpent: 1,
+    })
+
+    const bulkUpsertSpy = vi.spyOn(database.timeEntries, 'bulkUpsert')
+    const insertSpy = vi.spyOn(database.timeEntries, 'insert')
+
+    const batchCommand = {
+      action: 'batch' as const,
+      workspaceId,
+      commandId: 'batch-day-close-1',
+      commands: [
+        {
+          action: 'dismissSuggestion' as const,
+          workspaceId,
+          commandId: 'batch-day-close-1:dismiss',
+          entryId: 'sug-old',
+        },
+        {
+          action: 'update' as const,
+          workspaceId,
+          commandId: 'batch-day-close-1:extend',
+          entryId: 'existing-1',
+          payload: {
+            endDate: '2026-10-08T10:30:00.000Z',
+            timeSpentSeconds: 5400,
+          },
+        },
+        {
+          action: 'create' as const,
+          workspaceId,
+          commandId: 'batch-day-close-1:create-1',
+          entryId: 'new-1',
+          payload: {
+            taskId: 'task-1',
+            userId: 'member',
+            connectionInstanceId: 'connection',
+            dataSourceId: 'source',
+            startDate: '2026-10-08T10:30:00.000Z',
+            endDate: '2026-10-08T12:00:00.000Z',
+            timeSpentSeconds: 5400,
+            comments: 'Desenvolvimento em lote',
+          },
+        },
+      ],
+    }
+
+    const first = await executor.execute(batchCommand)
+    expect(first.isSuccess()).toBe(true)
+    expect(first.success.batchResults).toHaveLength(3)
+    expect(first.success.batchResults?.every((item) => item.ok)).toBe(true)
+    expect(bulkUpsertSpy).toHaveBeenCalledTimes(1)
+    expect(insertSpy).not.toHaveBeenCalled()
+
+    const replay = await executor.execute(batchCommand)
+    expect(replay.isSuccess()).toBe(true)
+    expect(replay.success.replayed).toBe(true)
+    expect(bulkUpsertSpy).toHaveBeenCalledTimes(1)
+
+    const docs = await database.timeEntries.find().exec()
+    const ids = docs.map((doc) => doc.id).sort()
+    expect(ids).toEqual(['existing-1', 'new-1'])
+  })
+
+  it('commits mixed LocalPersistence batch commands in one RxDB bulkUpsert', async () => {
+    await database.timeEntries.insert({
+      ...entry('edit-target'),
+      comments: 'Antes',
+    })
+    await database.timeEntries.insert({
+      ...entry('delete-target'),
+      syncStatus: 'local_only',
+      timeStatus: 'suggestion',
+    })
+
+    const bulkUpsertSpy = vi.spyOn(database.timeEntries, 'bulkUpsert')
+    const insertSpy = vi.spyOn(database.timeEntries, 'insert')
+
+    const response = await executor.requestInternal({
+      action: 'batch',
+      workspaceId,
+      commandId: 'persist-batch-1',
+      commands: [
+        {
+          action: 'insertRecord',
+          workspaceId,
+          commandId: 'persist-batch-1:insert',
+          entryId: 'inserted-1',
+          record: entry('inserted-1'),
+        },
+        {
+          action: 'editRecord',
+          workspaceId,
+          commandId: 'persist-batch-1:edit',
+          entryId: 'edit-target',
+          changes: { comments: 'Depois' },
+        },
+        {
+          action: 'deleteRecord',
+          workspaceId,
+          commandId: 'persist-batch-1:delete',
+          entryId: 'delete-target',
+        },
+      ],
+    })
+
+    expect(response.ok).toBe(true)
+    if (response.ok) {
+      expect(response.batchResults).toHaveLength(3)
+      expect(response.batchResults?.every((item) => item.ok)).toBe(true)
+    }
+    expect(bulkUpsertSpy).toHaveBeenCalledTimes(1)
+    expect(insertSpy).not.toHaveBeenCalled()
+
+    const edited = await database.timeEntries.findOne('edit-target').exec()
+    const inserted = await database.timeEntries.findOne('inserted-1').exec()
+    const deleted = await database.timeEntries.findOne('delete-target').exec()
+    expect(edited?.comments).toBe('Depois')
+    expect(inserted?.id).toBe('inserted-1')
+    expect(deleted).toBeNull()
+  })
+
+  it('handles worst-case 50-item create, update, and delete batches in 1 bulkUpsert each without degradation', async () => {
+    const bulkUpsertSpy = vi.spyOn(database.timeEntries, 'bulkUpsert')
+    const insertSpy = vi.spyOn(database.timeEntries, 'insert')
+    const count = 50
+
+    const creates = Array.from({ length: count }, (_, index) => ({
+      action: 'create' as const,
+      workspaceId,
+      commandId: `stress-batch:create:${index}`,
+      entryId: `stress-entry-${index}`,
+      payload: {
+        taskId: 'task-1',
+        userId: 'member',
+        connectionInstanceId: 'connection',
+        dataSourceId: 'source',
+        startDate: new Date(Date.UTC(2026, 9, 8, 8, index * 5)).toISOString(),
+        endDate: new Date(Date.UTC(2026, 9, 8, 8, index * 5 + 4)).toISOString(),
+        timeSpentSeconds: 240,
+        comments: `Stress batch entry #${index}`,
+      },
+    }))
+
+    const t0 = performance.now()
+    const created = await executor.execute({
+      action: 'batch',
+      workspaceId,
+      commandId: 'stress-batch:create',
+      commands: creates,
+    })
+    const createMs = performance.now() - t0
+
+    expect(created.isSuccess()).toBe(true)
+    expect(created.success.batchResults).toHaveLength(count)
+    expect(created.success.batchResults?.every((item) => item.ok)).toBe(true)
+    expect(bulkUpsertSpy).toHaveBeenCalledTimes(1)
+    expect(insertSpy).not.toHaveBeenCalled()
+    expect(createMs).toBeLessThan(1500)
+
+    const updates = creates.map((cmd, index) => ({
+      action: 'update' as const,
+      workspaceId,
+      commandId: `stress-batch:update:${index}`,
+      entryId: cmd.entryId,
+      payload: {
+        comments: `Updated batch entry #${index}`,
+      },
+    }))
+
+    const t1 = performance.now()
+    const updated = await executor.execute({
+      action: 'batch',
+      workspaceId,
+      commandId: 'stress-batch:update',
+      commands: updates,
+    })
+    const updateMs = performance.now() - t1
+
+    expect(updated.isSuccess()).toBe(true)
+    expect(updated.success.batchResults?.every((item) => item.ok)).toBe(true)
+    expect(bulkUpsertSpy).toHaveBeenCalledTimes(2)
+    expect(updateMs).toBeLessThan(1500)
+
+    const deletes = creates.map((cmd, index) => ({
+      action: 'delete' as const,
+      workspaceId,
+      commandId: `stress-batch:delete:${index}`,
+      entryId: cmd.entryId,
+    }))
+
+    const t2 = performance.now()
+    const deleted = await executor.execute({
+      action: 'batch',
+      workspaceId,
+      commandId: 'stress-batch:delete',
+      commands: deletes,
+    })
+    const deleteMs = performance.now() - t2
+
+    expect(deleted.isSuccess()).toBe(true)
+    expect(
+      deleted.success.batchResults?.every((item) => item.ok && item.deleted),
+    ).toBe(true)
+    expect(bulkUpsertSpy).toHaveBeenCalledTimes(3)
+    expect(deleteMs).toBeLessThan(1500)
+
+    const remaining = await database.timeEntries.find().exec()
+    expect(remaining).toHaveLength(0)
+  })
 })

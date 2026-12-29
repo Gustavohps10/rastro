@@ -72,27 +72,52 @@ export async function reconcileTimeEntries(
   if (remoteIds.size !== items.length)
     return Either.failure(AppError.Internal('SYNC_RECONCILE_INVALID_SNAPSHOT'))
 
-  for (const { document, snapshot } of snapshots) {
+  const missingSnapshots = snapshots.filter(({ snapshot }) => {
     const remoteId = snapshot.remoteId
-    if (!remoteId || remoteIds.has(remoteId)) continue
-    await document.incrementalModify((current) => {
-      // A user edit or another replication response may have arrived during the lookup.
-      if (
-        current.syncStatus !== 'synced' ||
-        current._deleted ||
-        current.remoteId !== remoteId ||
-        current.updatedAt !== snapshot.updatedAt ||
-        current.remoteUpdatedAt !== snapshot.remoteUpdatedAt ||
-        hasBusinessChanges(
-          snapshotDocument(current),
-          snapshotDocument(snapshot),
-        ) ||
-        !inWindow(current)
-      )
-        return current
-      // Cache cleanup acknowledges a remote deletion; it never requests a remote write.
-      return { ...current, _deleted: true, remoteDeleted: true }
-    })
+    if (!remoteId) return false
+    return !remoteIds.has(remoteId)
+  })
+
+  if (missingSnapshots.length === 0) {
+    return Either.success(undefined)
   }
+
+  const freshDocsMap = await collection
+    .findByIds(missingSnapshots.map(({ snapshot }) => snapshot.id))
+    .exec()
+  const toMarkDeleted: SyncTimeEntryRxDBDTO[] = []
+
+  for (const { snapshot } of missingSnapshots) {
+    const remoteId = snapshot.remoteId
+    if (!remoteId) continue
+
+    const freshDoc = freshDocsMap.get(snapshot.id)
+    if (!freshDoc) continue
+
+    const current = freshDoc.toMutableJSON(true)
+    // A user edit or another replication response may have arrived during the lookup.
+    if (
+      current.syncStatus !== 'synced' ||
+      current._deleted ||
+      current.remoteId !== remoteId ||
+      current.updatedAt !== snapshot.updatedAt ||
+      current.remoteUpdatedAt !== snapshot.remoteUpdatedAt ||
+      hasBusinessChanges(
+        snapshotDocument(current),
+        snapshotDocument(snapshot),
+      ) ||
+      !inWindow(current)
+    ) {
+      continue
+    }
+
+    // Cache cleanup acknowledges a remote deletion; it never requests a remote write.
+    toMarkDeleted.push({ ...current, _deleted: true, remoteDeleted: true })
+  }
+
+  if (toMarkDeleted.length > 0) {
+    await collection.bulkUpsert(toMarkDeleted)
+  }
+
   return Either.success(undefined)
 }

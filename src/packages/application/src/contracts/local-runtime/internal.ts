@@ -182,7 +182,7 @@ export interface LocalPersistenceIdentity {
   workspaceId: string
   entryId: string
 }
-export type LocalPersistenceCommand =
+export type LocalPersistenceUnitCommand =
   | (LocalPersistenceIdentity & {
       action: 'insertRecord'
       record: LocalTimeEntrySnapshot
@@ -199,6 +199,32 @@ export type LocalPersistenceCommand =
       expectedServer: TimeEntryRemoteState
       selection: LocalConflictSelection
     })
+
+export type LocalPersistenceBatchCommand = {
+  action: 'batch'
+  commandId: string
+  workspaceId: string
+  commands: readonly LocalPersistenceUnitCommand[]
+}
+
+export type LocalPersistenceCommand =
+  LocalPersistenceUnitCommand | LocalPersistenceBatchCommand
+
+export type LocalPersistenceBatchItemResult =
+  | {
+      readonly commandId: string
+      readonly entryId: string
+      readonly ok: true
+      readonly replayed?: boolean
+      readonly record: LocalTimeEntrySnapshot | null
+    }
+  | {
+      readonly commandId: string
+      readonly entryId: string
+      readonly ok: false
+      readonly error: { messageKey: string; statusCode: number }
+    }
+
 export interface LocalConflictSelection {
   periodAndDuration: 'local' | 'remote'
   comments: 'local' | 'remote'
@@ -206,7 +232,13 @@ export interface LocalConflictSelection {
   activity: 'local' | 'remote'
 }
 export type LocalPersistenceResponse =
-  | { ok: true; record: LocalTimeEntrySnapshot | null; replayed?: boolean }
+  | {
+      ok: true
+      record: LocalTimeEntrySnapshot | null
+      replayed?: boolean
+      records?: readonly (LocalTimeEntrySnapshot | null)[]
+      batchResults?: readonly LocalPersistenceBatchItemResult[]
+    }
   | { ok: false; error: { messageKey: string; statusCode: number } }
 export interface ILocalPersistenceAPI {
   request(command: LocalPersistenceCommand): Promise<LocalPersistenceResponse>

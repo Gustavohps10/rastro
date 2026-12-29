@@ -1,12 +1,13 @@
 import type {
-  LocalPersistenceCommand,
-  LocalRuntimeCommand,
+  LocalPersistenceUnitCommand,
   LocalRuntimeResult,
+  LocalRuntimeUnitCommand,
   LocalTimeEntrySnapshot,
 } from '@rastrokit/application'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
-export type BrowserCommand = LocalRuntimeCommand | LocalPersistenceCommand
+export type BrowserCommand =
+  LocalRuntimeUnitCommand | LocalPersistenceUnitCommand
 export interface CommandReceipt {
   replayed?: boolean
   id: string
@@ -51,6 +52,94 @@ export class BrowserCommandReceipts {
     )
     if (result.isFailure()) return result.forwardFailure()
     return Either.success()
+  }
+
+  async getMany(
+    ids: readonly string[],
+  ): Promise<Either<AppError, Map<string, CommandReceipt>>> {
+    if (ids.length === 0) {
+      return Either.success(new Map())
+    }
+
+    try {
+      const database = await this.database
+      return await new Promise((resolve) => {
+        const transaction = database.transaction('receipts', 'readonly')
+        const store = transaction.objectStore('receipts')
+        const results = new Map<string, CommandReceipt>()
+
+        for (const id of ids) {
+          const request = store.get(id)
+          request.onsuccess = () => {
+            const value = request.result
+
+            if (value !== undefined) {
+              results.set(id, value)
+            }
+          }
+        }
+
+        transaction.oncomplete = () => resolve(Either.success(results))
+        transaction.onabort = () => {
+          const message = transaction.error
+            ? transaction.error.message
+            : 'COMMAND_RECEIPTS_TRANSACTION_ABORTED'
+          resolve(Either.failure(AppError.Internal(message)))
+        }
+        transaction.onerror = () => {
+          const message = transaction.error
+            ? transaction.error.message
+            : 'COMMAND_RECEIPTS_TRANSACTION_FAILED'
+          resolve(Either.failure(AppError.Internal(message)))
+        }
+      })
+    } catch (error) {
+      if (error instanceof Error)
+        return Either.failure(AppError.Internal(error.message))
+      return Either.failure(
+        AppError.Internal('COMMAND_RECEIPTS_STORAGE_FAILURE'),
+      )
+    }
+  }
+
+  async saveMany(
+    receipts: readonly CommandReceipt[],
+  ): Promise<Either<AppError, void>> {
+    if (receipts.length === 0) {
+      return Either.success()
+    }
+
+    try {
+      const database = await this.database
+      return await new Promise((resolve) => {
+        const transaction = database.transaction('receipts', 'readwrite')
+        const store = transaction.objectStore('receipts')
+
+        for (const receipt of receipts) {
+          store.put(receipt)
+        }
+
+        transaction.oncomplete = () => resolve(Either.success())
+        transaction.onabort = () => {
+          const message = transaction.error
+            ? transaction.error.message
+            : 'COMMAND_RECEIPTS_TRANSACTION_ABORTED'
+          resolve(Either.failure(AppError.Internal(message)))
+        }
+        transaction.onerror = () => {
+          const message = transaction.error
+            ? transaction.error.message
+            : 'COMMAND_RECEIPTS_TRANSACTION_FAILED'
+          resolve(Either.failure(AppError.Internal(message)))
+        }
+      })
+    } catch (error) {
+      if (error instanceof Error)
+        return Either.failure(AppError.Internal(error.message))
+      return Either.failure(
+        AppError.Internal('COMMAND_RECEIPTS_STORAGE_FAILURE'),
+      )
+    }
   }
 
   async pending(): Promise<Either<AppError, CommandReceipt[]>> {

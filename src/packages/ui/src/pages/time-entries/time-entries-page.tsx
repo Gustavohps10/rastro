@@ -15,7 +15,10 @@ import { useFieldMappings } from '@/hooks/use-field-mappings'
 import { cn } from '@/lib/utils'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
-import { requestEntryPersistence } from '@/local-runtime/persistence-client'
+import {
+  type EntryPersistenceInput,
+  requestEntryPersistenceBatch,
+} from '@/local-runtime/persistence-client'
 import { TimeEntriesColumnsProvider } from '@/pages/time-entries/components/time-entries-columns-context'
 import { TimeEntriesDayCard } from '@/pages/time-entries/components/time-entries-day-card'
 import { TimeEntriesHeader } from '@/pages/time-entries/components/time-entries-header'
@@ -592,29 +595,31 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     async (suggestions: SuggestionRow[]) => {
       if (!db || suggestions.length === 0) return
       try {
-        for (const sug of suggestions) {
-          const doc = await db.timeEntries.findOne(sug.id).exec()
-          if (doc) {
-            const dismissed = await requestEntryPersistence(bridge, db, {
-              action: 'deleteRecord',
-              entryId: doc.id,
-            })
-            if (dismissed.isFailure()) {
-              toast.error(dismissed.failure.messageKey)
-              return
-            }
-          }
+        const deleteInputs: EntryPersistenceInput[] = suggestions.map(
+          (sug) => ({
+            action: 'deleteRecord',
+            entryId: sug.id,
+          }),
+        )
+        const dismissed = await requestEntryPersistenceBatch(
+          bridge,
+          db,
+          deleteInputs,
+        )
+
+        if (dismissed.isFailure()) {
+          toast.error(dismissed.failure.messageKey)
+          return
         }
-        if (suggestions.length > 0) {
-          const dismissedIds = new Set(suggestions.map((s) => s.id))
-          queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
-            { queryKey: ['time-entries-range'] },
-            (previous) => {
-              if (!previous) return []
-              return previous.filter((item) => !dismissedIds.has(item.id))
-            },
-          )
-        }
+
+        const dismissedIds = new Set(suggestions.map((s) => s.id))
+        queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+          { queryKey: ['time-entries-range'] },
+          (previous) => {
+            if (!previous) return []
+            return previous.filter((item) => !dismissedIds.has(item.id))
+          },
+        )
         toast.info(`${suggestions.length} sugestões descartadas`)
       } catch (err) {
         console.error('Erro ao descartar todas sugestoes:', err)

@@ -35,7 +35,7 @@ export interface LocalCommandIdentity {
   workspaceId: string
   entryId: string
 }
-export type LocalRuntimeCommand =
+export type LocalRuntimeUnitCommand =
   | (LocalCommandIdentity & {
       action: 'create' | 'suggest'
       payload: LocalEntryInput
@@ -56,6 +56,32 @@ export type LocalRuntimeCommand =
         | 'timerResume'
         | 'timerStop'
     })
+
+export type LocalRuntimeBatchCommand = {
+  action: 'batch'
+  commandId: string
+  workspaceId: string
+  commands: readonly LocalRuntimeUnitCommand[]
+}
+
+export type LocalRuntimeCommand =
+  LocalRuntimeUnitCommand | LocalRuntimeBatchCommand
+
+export type LocalRuntimeBatchItemResult =
+  | {
+      readonly commandId: string
+      readonly entryId: string
+      readonly ok: true
+      readonly replayed?: boolean
+      readonly entry: TimeEntryRecordDTO | null
+      readonly deleted: boolean
+    }
+  | {
+      readonly commandId: string
+      readonly entryId: string
+      readonly ok: false
+      readonly error: LocalRuntimeFailure
+    }
 export interface LocalEntryFilter {
   connectionInstanceId?: string
   taskId?: string
@@ -84,6 +110,7 @@ export interface LocalRuntimeResult {
   deleted: boolean
   pendingWrites: boolean
   overlap?: TimeOverlapDetectionResult
+  batchResults?: readonly LocalRuntimeBatchItemResult[]
 }
 export interface LocalRuntimeFailure {
   messageKey: string
@@ -114,8 +141,11 @@ export * from './capabilities'
 export type {
   ILocalPersistenceAPI,
   ILocalSyncAPI,
+  LocalPersistenceBatchCommand,
+  LocalPersistenceBatchItemResult,
   LocalPersistenceCommand,
   LocalPersistenceResponse,
+  LocalPersistenceUnitCommand,
   LocalSyncRequest,
   LocalSyncResponse,
 } from './internal'

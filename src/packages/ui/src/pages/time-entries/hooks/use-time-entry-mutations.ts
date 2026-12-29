@@ -1,4 +1,8 @@
-import type { ConflictingTimeEntry, TimeInterval } from '@rastrokit/application'
+import type {
+  ConflictingTimeEntry,
+  LocalRuntimeUnitCommand,
+  TimeInterval,
+} from '@rastrokit/application'
 import { useQueryClient } from '@tanstack/react-query'
 import { addSeconds, parseISO } from 'date-fns'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -8,8 +12,10 @@ import { useHostBridge } from '@/hooks'
 import { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
 import {
+  type EntryPersistenceInput,
   getDatabaseScope,
   requestEntryPersistence,
+  requestEntryPersistenceBatch,
 } from '@/local-runtime/persistence-client'
 import {
   cleanTaskId,
@@ -908,14 +914,134 @@ export function useTimeEntryMutations(
   const handleAcceptAllSuggestions = useCallback(
     async (suggestions: SuggestionRow[]) => {
       if (!db || suggestions.length === 0) return
-      for (const sug of suggestions) {
-        const accepted = await handleAcceptSuggestion(sug)
-        if (!accepted) {
-          break
+
+      const workspaceScope = getDatabaseScope(db)
+      if (workspaceScope.isFailure()) {
+        toast.error('Workspace scope indisponível')
+        return
+      }
+
+      const workspaceId = workspaceScope.success
+      const batchId = crypto.randomUUID()
+      const commands: LocalRuntimeUnitCommand[] = suggestions.map(
+        (sug, index) => ({
+          action: 'acceptSuggestion',
+          workspaceId,
+          entryId: sug.id,
+          commandId: `accept-all:${batchId}:${index}:${sug.id}`,
+        }),
+      )
+
+      const response = await bridge.localRuntime.request({
+        action: 'batch',
+        workspaceId,
+        commandId: `accept-all:${batchId}`,
+        commands,
+      })
+
+      if (!response.ok) {
+        toast.error(response.error.messageKey)
+        return
+      }
+
+      const results = response.value.batchResults
+        ? response.value.batchResults
+        : []
+      const acceptedIds: string[] = []
+      let firstOverlapRow: SuggestionRow | null = null
+      let firstErrorKey: string | null = null
+
+      for (let index = 0; index < results.length; index += 1) {
+        const item = results[index]
+        const row = suggestions[index]
+
+        if (!item || !row) continue
+
+        if (item.ok) {
+          acceptedIds.push(row.id)
+          continue
+        }
+
+        if (
+          item.error.statusCode === 409 &&
+          item.error.messageKey === 'TIME_ENTRY_OVERLAP_DETECTED' &&
+          firstOverlapRow === null
+        ) {
+          firstOverlapRow = row
+          continue
+        }
+
+        if (firstErrorKey === null) {
+          firstErrorKey = item.error.messageKey
         }
       }
+
+      const editInputs: EntryPersistenceInput[] = []
+
+      for (const acceptedId of acceptedIds) {
+        const edits = tempDataRef.current[acceptedId]
+        if (!edits) continue
+
+        const changesToPersist: Partial<SyncTimeEntryRxDBDTO> = { ...edits }
+        delete changesToPersist.timeStatus
+
+        if (Object.keys(changesToPersist).length > 0) {
+          editInputs.push({
+            action: 'editRecord',
+            entryId: acceptedId,
+            changes: changesToPersist,
+          })
+        }
+      }
+
+      if (editInputs.length > 0) {
+        await requestEntryPersistenceBatch(bridge, db, editInputs)
+      }
+
+      if (acceptedIds.length > 0) {
+        const updatedMap = await db.timeEntries.findByIds(acceptedIds).exec()
+        const updatedById = new Map<string, SyncTimeEntryRxDBDTO>()
+
+        for (const [id, doc] of updatedMap.entries()) {
+          updatedById.set(id, doc.toMutableJSON())
+        }
+
+        queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+          { queryKey: ['time-entries-range'] },
+          (previous) => {
+            if (!previous) return Array.from(updatedById.values())
+            return previous.map((item) => {
+              const updated = updatedById.get(item.id)
+              return updated ? updated : item
+            })
+          },
+        )
+
+        setEditingRows((prev) => {
+          const next = { ...prev }
+          for (const id of acceptedIds) delete next[id]
+          return next
+        })
+        setTempData((prev) => {
+          const next = { ...prev }
+          for (const id of acceptedIds) delete next[id]
+          return next
+        })
+        toast.success(
+          `${acceptedIds.length} sugestão(ões) confirmada(s) com sucesso!`,
+        )
+      }
+
+      if (firstOverlapRow !== null) {
+        await handleAcceptSuggestion(firstOverlapRow)
+        return
+      }
+
+      if (firstErrorKey !== null && acceptedIds.length === 0) {
+        toast.error(firstErrorKey)
+      }
     },
-    [db, handleAcceptSuggestion],
+    [bridge, db, handleAcceptSuggestion, queryClient],
   )
 
   const handleDismissSuggestion = useCallback(

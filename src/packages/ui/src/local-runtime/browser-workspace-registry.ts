@@ -536,12 +536,26 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
   async requestInternal(
     input: LocalPersistenceCommand,
   ): Promise<LocalPersistenceResponse> {
-    if (!isRecord(input) || !isNonEmptyString(input.workspaceId))
+    if (!input || !isNonEmptyString(input.workspaceId))
       return {
         ok: false,
         error: { messageKey: 'WORKSPACE_REQUIRED', statusCode: 422 },
       }
-    if (!isNonEmptyString(input.commandId) || !isNonEmptyString(input.entryId))
+    if (!isNonEmptyString(input.commandId))
+      return {
+        ok: false,
+        error: { messageKey: 'COMMAND_IDENTITY_REQUIRED', statusCode: 422 },
+      }
+
+    if (input.action === 'batch') {
+      if (!Array.isArray(input.commands) || input.commands.length === 0)
+        return {
+          ok: false,
+          error: { messageKey: 'BATCH_COMMANDS_REQUIRED', statusCode: 422 },
+        }
+    }
+
+    if (input.action !== 'batch' && !isNonEmptyString(input.entryId))
       return {
         ok: false,
         error: { messageKey: 'COMMAND_IDENTITY_REQUIRED', statusCode: 422 },
@@ -569,7 +583,7 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
         }
       const db = opened.success.store.getState().db
       let before: LocalTimeEntrySnapshot | null = null
-      if (db !== null) {
+      if (db !== null && input.action !== 'batch') {
         const stored = await db.timeEntries.findOne(input.entryId).exec()
         if (stored !== null) before = stored.toMutableJSON()
       }
@@ -584,11 +598,14 @@ export class BrowserWorkspaceRegistry implements ILocalWorkspaceFactory {
         }
       const response = await opened.success.requestInternal(input)
       if (response.ok && !response.replayed) {
-        await this.publishTimerProjection(
-          input.workspaceId,
-          projectionAction(before, response.record),
-          input.entryId,
-        )
+        if (input.action !== 'batch') {
+          await this.publishTimerProjection(
+            input.workspaceId,
+            projectionAction(before, response.record),
+            input.entryId,
+          )
+        }
+
         this.safeEmit('local-runtime:persistence-committed', {
           workspaceId: input.workspaceId,
           command: input,
@@ -1167,11 +1184,14 @@ export function createBrowserLocalRuntime(
       } catch (error) {
         console.error('[LocalRuntime] Commit observer failed:', error)
       }
-      void registry.publishTimerProjection(
-        command.workspaceId,
-        command.action,
-        command.entryId,
-      )
+
+      if (command.action !== 'batch') {
+        void registry.publishTimerProjection(
+          command.workspaceId,
+          command.action,
+          command.entryId,
+        )
+      }
     },
   })
   registry.setWorkspaceEvictor((workspaceId, dispose) =>

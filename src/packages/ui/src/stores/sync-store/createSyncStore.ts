@@ -276,13 +276,20 @@ export const createSyncStore = (
           .find({ selector: { connectionInstanceId } })
           .exec()
         const taskIds = tasks.map((task) => task.id)
-        await Promise.all(tasks.map((doc) => doc.remove()))
+
+        if (taskIds.length > 0) {
+          await db.tasks.bulkRemove(taskIds)
+        }
 
         if (db.kanbanTaskColumns && taskIds.length > 0) {
           const kanbanDocs = await db.kanbanTaskColumns
             .find({ selector: { taskId: { $in: taskIds } } })
             .exec()
-          await Promise.all(kanbanDocs.map((doc) => doc.remove()))
+          const kanbanIds = kanbanDocs.map((doc) => doc.primary)
+
+          if (kanbanIds.length > 0) {
+            await db.kanbanTaskColumns.bulkRemove(kanbanIds)
+          }
         }
       }
 
@@ -291,13 +298,20 @@ export const createSyncStore = (
           .find({ selector: { connectionInstanceId } })
           .exec()
         const entryIds = entries.map((entry) => entry.id)
-        await Promise.all(entries.map((doc) => doc.remove()))
+
+        if (entryIds.length > 0) {
+          await db.timeEntries.bulkRemove(entryIds)
+        }
 
         if (db.qualityGateOverrides && entryIds.length > 0) {
           const overrideDocs = await db.qualityGateOverrides
             .find({ selector: { entryId: { $in: entryIds } } })
             .exec()
-          await Promise.all(overrideDocs.map((doc) => doc.remove()))
+          const overrideIds = overrideDocs.map((doc) => doc.primary)
+
+          if (overrideIds.length > 0) {
+            await db.qualityGateOverrides.bulkRemove(overrideIds)
+          }
         }
       }
 
@@ -315,7 +329,11 @@ export const createSyncStore = (
         const metadataDocs = await db.metadata
           .find({ selector: { connectionInstanceId } })
           .exec()
-        await Promise.all(metadataDocs.map((doc) => doc.remove()))
+        const metadataIds = metadataDocs.map((doc) => doc.primary)
+
+        if (metadataIds.length > 0) {
+          await db.metadata.bulkRemove(metadataIds)
+        }
       }
     },
 

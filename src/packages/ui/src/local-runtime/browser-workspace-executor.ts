@@ -3,11 +3,15 @@ import type {
   CoreCacheValue,
   CoreTask,
   ILocalWorkspaceExecutor,
+  LocalPersistenceBatchItemResult,
   LocalPersistenceCommand,
   LocalPersistenceResponse,
+  LocalPersistenceUnitCommand,
+  LocalRuntimeBatchItemResult,
   LocalRuntimeCommand,
   LocalRuntimeQuery,
   LocalRuntimeResult,
+  LocalRuntimeUnitCommand,
   LocalTimeEntrySnapshot,
   TimeOverlapDetectionResult,
 } from '@rastrokit/application'
@@ -50,7 +54,7 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
     private readonly receipts: BrowserCommandReceipts,
     private readonly authorize: (
       input: BrowserCommand,
-      before: import('@rastrokit/application').LocalTimeEntrySnapshot | null,
+      before: LocalTimeEntrySnapshot | null,
     ) => Promise<Either<AppError, BrowserCommand>>,
   ) {}
 
@@ -109,25 +113,45 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
           return saveLocalMetadata(db, input.values, input.revision)
 
         if (input.action === 'cacheTasks') {
-          for (const task of input.tasks) {
-            const record = mapTaskViewModelToRxDB(
+          if (input.tasks.length === 0) {
+            return Either.success({ kind: 'cachedTasks' })
+          }
+
+          const mappedRecords = input.tasks.map((task) =>
+            mapTaskViewModelToRxDB(
               task,
               input.connectionInstanceId,
               dataSourceId,
-            )
-            const existing = await db.tasks.findOne(record.id).exec()
+            ),
+          )
+          const existingMap = await db.tasks
+            .findByIds(mappedRecords.map((record) => record.id))
+            .exec()
+          const toUpsert: SyncTaskRxDBDTO[] = []
 
-            if (existing === null) {
-              await db.tasks.insert(record)
+          for (const record of mappedRecords) {
+            const existing = existingMap.get(record.id)
+
+            if (existing === undefined) {
+              toUpsert.push(record)
               continue
             }
 
-            await existing.incrementalModify((current) => {
-              if (current.syncStatus !== 'synced' || current._deleted)
-                return current
-              if (current.updatedAt > record.updatedAt) return current
-              return { ...record, timeEntryIds: current.timeEntryIds }
-            })
+            const current = existing.toMutableJSON(true)
+
+            if (current.syncStatus !== 'synced' || current._deleted) {
+              continue
+            }
+
+            if (current.updatedAt > record.updatedAt) {
+              continue
+            }
+
+            toUpsert.push({ ...record, timeEntryIds: current.timeEntryIds })
+          }
+
+          if (toUpsert.length > 0) {
+            await db.tasks.bulkUpsert(toUpsert)
           }
 
           return Either.success({ kind: 'cachedTasks' })
@@ -290,6 +314,10 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
     input: LocalRuntimeCommand,
   ): Promise<Either<AppError, LocalRuntimeResult>> {
     return this.serial(async () => {
+      if (input.action === 'batch') {
+        return this.executeRuntimeBatch(input.commands)
+      }
+
       const committed = await this.mutate(input)
       if (committed.isFailure()) return committed.forwardFailure()
       return Either.success({
@@ -404,6 +432,21 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
     input: LocalPersistenceCommand,
   ): Promise<LocalPersistenceResponse> {
     return this.serial(async () => {
+      if (input.action === 'batch') {
+        if (
+          !input.commandId.trim() ||
+          input.workspaceId !== this.workspaceId ||
+          input.commands.length === 0
+        ) {
+          return {
+            ok: false,
+            error: { messageKey: 'INVALID_COMMAND_SCOPE', statusCode: 422 },
+          }
+        }
+
+        return this.executePersistenceBatch(input.commands)
+      }
+
       if (
         !input.commandId.trim() ||
         !input.entryId.trim() ||
@@ -464,6 +507,8 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
       prepareQuery(db.timeEntries.schema.jsonSchema, mangoQuery),
     )
 
+    const toRepair: SyncTimeEntryRxDBDTO[] = []
+
     for (const rawDoc of queryResult.documents) {
       if (!rawDoc._deleted) continue
 
@@ -475,24 +520,14 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
         !rawDoc.confirmationState
       if (!isUnlinkedLocal && !isUnpushedSuggestion) continue
 
-      const document = db.timeEntries._docCache.getCachedRxDocument(rawDoc)
-      await document.incrementalModify((draft) => {
-        if (!draft._deleted || draft.syncStatus !== 'pending_push') return draft
-
-        const draftUnlinkedLocal =
-          draft.connectionInstanceId.trim().length === 0
-        const draftUnpushedSuggestion =
-          draft.timeStatus === 'suggestion' &&
-          !draft.remoteId &&
-          !draft.creationState &&
-          !draft.confirmationState
-        if (!draftUnlinkedLocal && !draftUnpushedSuggestion) return draft
-
-        return {
-          ...draft,
-          syncStatus: 'local_only',
-        }
+      toRepair.push({
+        ...rawDoc,
+        syncStatus: 'local_only',
       })
+    }
+
+    if (toRepair.length > 0) {
+      await db.timeEntries.bulkUpsert(toRepair)
     }
   }
 
@@ -516,6 +551,420 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
       () => undefined,
     )
     return result
+  }
+
+  private async executeRuntimeBatch(
+    commands: readonly LocalRuntimeUnitCommand[],
+  ): Promise<Either<AppError, LocalRuntimeResult>> {
+    const outcome = await this.mutateBatch(commands)
+
+    if (outcome.isFailure()) {
+      return outcome.forwardFailure()
+    }
+
+    const batchResults: LocalRuntimeBatchItemResult[] = []
+    const entries: LocalRuntimeResult['entries'] = []
+    let allReplayed = true
+    let pendingWrites = false
+
+    for (const item of outcome.success) {
+      if (!item.ok) {
+        allReplayed = false
+        batchResults.push({
+          commandId: item.commandId,
+          entryId: item.entryId,
+          ok: false,
+          error: {
+            messageKey: item.error.messageKey,
+            statusCode: item.error.statusCode,
+            details: item.error.details,
+          },
+        })
+        continue
+      }
+
+      if (!item.replayed) {
+        allReplayed = false
+      }
+
+      if (item.receipt.result.entry !== null) {
+        entries.push(item.receipt.result.entry)
+      }
+
+      if (item.receipt.result.pendingWrites) {
+        pendingWrites = true
+      }
+
+      batchResults.push({
+        commandId: item.commandId,
+        entryId: item.entryId,
+        ok: true,
+        replayed: item.replayed,
+        entry: item.receipt.result.entry,
+        deleted: item.receipt.result.deleted,
+      })
+    }
+
+    return Either.success({
+      ...emptyResult(),
+      replayed: allReplayed && outcome.success.length > 0,
+      entries,
+      pendingWrites,
+      batchResults,
+    })
+  }
+
+  private async executePersistenceBatch(
+    commands: readonly LocalPersistenceUnitCommand[],
+  ): Promise<LocalPersistenceResponse> {
+    for (const command of commands) {
+      if (
+        !command.commandId.trim() ||
+        !command.entryId.trim() ||
+        command.workspaceId !== this.workspaceId
+      ) {
+        return {
+          ok: false,
+          error: { messageKey: 'INVALID_COMMAND_SCOPE', statusCode: 422 },
+        }
+      }
+    }
+
+    const outcome = await this.mutateBatch(commands)
+
+    if (outcome.isFailure()) {
+      return {
+        ok: false,
+        error: {
+          messageKey: outcome.failure.messageKey,
+          statusCode: outcome.failure.statusCode,
+        },
+      }
+    }
+
+    const records: (LocalTimeEntrySnapshot | null)[] = []
+    const batchResults: LocalPersistenceBatchItemResult[] = []
+    let allReplayed = true
+
+    for (const item of outcome.success) {
+      if (!item.ok) {
+        allReplayed = false
+        records.push(null)
+        batchResults.push({
+          commandId: item.commandId,
+          entryId: item.entryId,
+          ok: false,
+          error: {
+            messageKey: item.error.messageKey,
+            statusCode: item.error.statusCode,
+          },
+        })
+        continue
+      }
+
+      if (!item.replayed) {
+        allReplayed = false
+      }
+
+      const record = item.receipt.after._deleted ? null : item.receipt.after
+      records.push(record)
+      batchResults.push({
+        commandId: item.commandId,
+        entryId: item.entryId,
+        ok: true,
+        replayed: item.replayed,
+        record,
+      })
+    }
+
+    let lastRecord: LocalTimeEntrySnapshot | null = null
+    const tailRecord = records[records.length - 1]
+
+    if (tailRecord !== undefined) {
+      lastRecord = tailRecord
+    }
+
+    return {
+      ok: true,
+      record: lastRecord,
+      records,
+      batchResults,
+      replayed: allReplayed && outcome.success.length > 0,
+    }
+  }
+
+  private async mutateBatch(commands: readonly BrowserCommand[]): Promise<
+    Either<
+      AppError,
+      readonly (
+        | {
+            readonly ok: true
+            readonly commandId: string
+            readonly entryId: string
+            readonly receipt: CommandReceipt
+            readonly replayed: boolean
+          }
+        | {
+            readonly ok: false
+            readonly commandId: string
+            readonly entryId: string
+            readonly error: AppError
+          }
+      )[]
+    >
+  > {
+    try {
+      const recovery = await this.recover()
+      if (recovery.isFailure()) return recovery.forwardFailure()
+
+      const db = this.store.getState().db
+      if (!db) {
+        return Either.failure(
+          AppError.Http(503, 'WORKSPACE_DATABASE_UNAVAILABLE'),
+        )
+      }
+
+      const existingReceiptsResult = await this.receipts.getMany(
+        commands.map((command) => command.commandId),
+      )
+      if (existingReceiptsResult.isFailure()) {
+        return existingReceiptsResult.forwardFailure()
+      }
+
+      const existingReceipts = existingReceiptsResult.success
+      const uniqueEntryIds = Array.from(
+        new Set(commands.map((command) => command.entryId)),
+      )
+      const existingDocsMap = await db.timeEntries
+        .findByIds(uniqueEntryIds)
+        .exec()
+
+      const stagedById = new Map<string, LocalTimeEntrySnapshot | null>()
+
+      for (const id of uniqueEntryIds) {
+        const doc = existingDocsMap.get(id)
+        stagedById.set(id, doc ? doc.toMutableJSON(true) : null)
+      }
+
+      let hasActiveTimer = false
+      const hasTimerStart = commands.some(
+        (command) => command.action === 'timerStart',
+      )
+
+      if (hasTimerStart) {
+        const active = await db.timeEntries
+          .find({ selector: { timeStatus: { $in: ['running', 'paused'] } } })
+          .exec()
+        hasActiveTimer = active.length > 0
+      }
+
+      const outcomes: Array<
+        | {
+            readonly ok: true
+            readonly commandId: string
+            readonly entryId: string
+            readonly receipt: CommandReceipt
+            readonly replayed: boolean
+          }
+        | {
+            readonly ok: false
+            readonly commandId: string
+            readonly entryId: string
+            readonly error: AppError
+          }
+      > = []
+      const preparedReceipts: CommandReceipt[] = []
+      const docsToUpsertById = new Map<string, LocalTimeEntrySnapshot>()
+      const now = new Date().toISOString()
+
+      for (const input of commands) {
+        const fingerprint = commandFingerprint(input)
+        const saved = existingReceipts.get(input.commandId)
+
+        if (saved !== undefined) {
+          if (saved.fingerprint !== fingerprint) {
+            outcomes.push({
+              ok: false,
+              commandId: input.commandId,
+              entryId: input.entryId,
+              error: AppError.Http(409, 'COMMAND_ID_PAYLOAD_MISMATCH'),
+            })
+            continue
+          }
+
+          if (saved.status === 'committed') {
+            outcomes.push({
+              ok: true,
+              commandId: input.commandId,
+              entryId: input.entryId,
+              receipt: saved,
+              replayed: true,
+            })
+            continue
+          }
+
+          if (saved.status === 'rejected') {
+            outcomes.push({
+              ok: false,
+              commandId: input.commandId,
+              entryId: input.entryId,
+              error: AppError.Http(409, 'COMMAND_STATE_CHANGED'),
+            })
+            continue
+          }
+
+          const resumed = await this.commitReceipt(saved)
+
+          if (resumed.isFailure()) {
+            outcomes.push({
+              ok: false,
+              commandId: input.commandId,
+              entryId: input.entryId,
+              error: resumed.failure,
+            })
+            continue
+          }
+
+          outcomes.push({
+            ok: true,
+            commandId: input.commandId,
+            entryId: input.entryId,
+            receipt: resumed.success,
+            replayed: resumed.success.replayed === true,
+          })
+          continue
+        }
+
+        const stagedBefore = stagedById.get(input.entryId)
+        const before = stagedBefore !== undefined ? stagedBefore : null
+        const authorized = await this.authorize(input, before)
+
+        if (authorized.isFailure()) {
+          outcomes.push({
+            ok: false,
+            commandId: input.commandId,
+            entryId: input.entryId,
+            error: authorized.failure,
+          })
+          continue
+        }
+
+        if (input.action === 'acceptSuggestion' && before !== null) {
+          const overlap = await this.detectAcceptanceOverlap(db, before)
+
+          if (overlap.isFailure()) {
+            outcomes.push({
+              ok: false,
+              commandId: input.commandId,
+              entryId: input.entryId,
+              error: overlap.failure,
+            })
+            continue
+          }
+
+          if (overlap.success.hasOverlap) {
+            const token = input.confirmation?.conflictToken
+
+            if (
+              token === undefined ||
+              token !== overlap.success.conflictToken
+            ) {
+              outcomes.push({
+                ok: false,
+                commandId: input.commandId,
+                entryId: input.entryId,
+                error: AppError.Http(409, 'TIME_ENTRY_OVERLAP_DETECTED'),
+              })
+              continue
+            }
+          }
+        }
+
+        const planned = planLocalRuntimeCommand(
+          authorized.success,
+          before,
+          now,
+          hasActiveTimer,
+        )
+
+        if (planned.isFailure()) {
+          outcomes.push({
+            ok: false,
+            commandId: input.commandId,
+            entryId: input.entryId,
+            error: planned.failure,
+          })
+          continue
+        }
+
+        if (input.action === 'timerStart') {
+          hasActiveTimer = true
+        }
+
+        let beforeFp: string | null = null
+
+        if (before !== null) {
+          beforeFp = recordFingerprint(before)
+        }
+
+        const afterSnapshot: LocalTimeEntrySnapshot = {
+          ...planned.success,
+          lastLocalCommandId: input.commandId,
+        }
+        const receipt: CommandReceipt = {
+          id: input.commandId,
+          fingerprint,
+          entryId: input.entryId,
+          before: beforeFp,
+          after: afterSnapshot,
+          status: 'prepared',
+          result: resultFor(afterSnapshot),
+        }
+
+        preparedReceipts.push(receipt)
+        stagedById.set(input.entryId, afterSnapshot)
+
+        const existedInitially = existingDocsMap.has(input.entryId)
+
+        if (existedInitially || !afterSnapshot._deleted) {
+          docsToUpsertById.set(input.entryId, afterSnapshot)
+        }
+
+        outcomes.push({
+          ok: true,
+          commandId: input.commandId,
+          entryId: input.entryId,
+          receipt,
+          replayed: false,
+        })
+      }
+
+      if (preparedReceipts.length > 0) {
+        const prepared = await this.receipts.saveMany(preparedReceipts)
+        if (prepared.isFailure()) return prepared.forwardFailure()
+
+        const docsToUpsert = Array.from(docsToUpsertById.values())
+
+        if (docsToUpsert.length > 0) {
+          await db.timeEntries.bulkUpsert(docsToUpsert)
+        }
+
+        const confirmedReceipts: CommandReceipt[] = preparedReceipts.map(
+          (receipt) => ({
+            ...receipt,
+            status: 'committed',
+          }),
+        )
+        const confirmed = await this.receipts.saveMany(confirmedReceipts)
+        if (confirmed.isFailure()) return confirmed.forwardFailure()
+      }
+
+      return Either.success(outcomes)
+    } catch (error) {
+      if (error instanceof Error)
+        return Either.failure(AppError.Internal(error.message))
+      return Either.failure(AppError.Internal('LOCAL_MUTATION_FAILED'))
+    }
   }
 
   private async mutate(

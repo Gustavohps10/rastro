@@ -1,9 +1,9 @@
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
 import type {
-  LocalPersistenceCommand,
-  LocalRuntimeCommand,
+  LocalPersistenceUnitCommand,
   LocalRuntimeResult,
+  LocalRuntimeUnitCommand,
   LocalTimeEntrySnapshot,
 } from '@/contracts/local-runtime'
 import type { TimeEntryRecordDTO, TimerStateDTO } from '@/dtos'
@@ -15,7 +15,7 @@ import {
   resolveTimeEntryConflict,
 } from './local-time-entry-identity'
 export function planLocalRuntimeCommand(
-  input: LocalRuntimeCommand | LocalPersistenceCommand,
+  input: LocalRuntimeUnitCommand | LocalPersistenceUnitCommand,
   before: LocalTimeEntrySnapshot | null,
   now: string,
   hasActiveTimer: boolean,
@@ -164,7 +164,7 @@ export function planLocalRuntimeCommand(
 
 export function createLocalRuntimeRecord(
   input: Extract<
-    LocalRuntimeCommand,
+    LocalRuntimeUnitCommand,
     { action: 'create' | 'suggest' | 'timerStart' }
   >,
   now: string,
@@ -256,7 +256,7 @@ export function createLocalRuntimeRecord(
 }
 
 export function transitionLocalRuntimeTimer(
-  input: LocalRuntimeCommand,
+  input: LocalRuntimeUnitCommand,
   before: LocalTimeEntrySnapshot,
   now: string,
 ): Either<AppError, LocalTimeEntrySnapshot> {

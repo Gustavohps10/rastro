@@ -1,17 +1,18 @@
 import type {
   IHostBridge,
-  LocalPersistenceCommand,
+  LocalPersistenceBatchItemResult,
+  LocalPersistenceUnitCommand,
 } from '@rastrokit/application'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
 import type { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
 import type { AppDatabase } from '@/stores/sync-store/types'
 
-type UnscopedCommand<T> = T extends LocalPersistenceCommand
+type UnscopedCommand<T> = T extends LocalPersistenceUnitCommand
   ? Omit<T, 'workspaceId' | 'commandId'>
   : never
 
-export type EntryPersistenceInput = UnscopedCommand<LocalPersistenceCommand>
+export type EntryPersistenceInput = UnscopedCommand<LocalPersistenceUnitCommand>
 const databaseScopes = new WeakMap<AppDatabase, string>()
 
 export function registerDatabaseScope(
@@ -41,39 +42,61 @@ export async function requestEntryPersistence(
 ): Promise<Either<AppError, SyncTimeEntryRxDBDTO | null>> {
   const scope = getDatabaseScope(database)
   if (scope.isFailure()) return scope.forwardFailure()
-  console.log(
-    '[PERSISTENCE-CLIENT request]',
-    JSON.stringify({
-      workspaceId: scope.success,
-      commandId,
-      action: input.action,
-      entryId: (input as any).entryId,
-      changes: (input as any).changes,
-    }),
-  )
   const response = await bridge.localPersistence.request({
     ...input,
     workspaceId: scope.success,
     commandId,
   })
-  console.log(
-    '[PERSISTENCE-CLIENT response]',
-    JSON.stringify({
-      commandId,
-      ok: response.ok,
-      error: !response.ok ? response.error : null,
-      record: response.ok
-        ? {
-            id: response.record?.id,
-            syncStatus: response.record?.syncStatus,
-            conn: response.record?.connectionInstanceId,
-          }
-        : null,
-    }),
-  )
   if (!response.ok)
     return Either.failure(
       AppError.Http(response.error.statusCode, response.error.messageKey),
     )
   return Either.success(response.record)
+}
+
+export async function requestEntryPersistenceBatch(
+  bridge: IHostBridge,
+  database: AppDatabase,
+  inputs: readonly (EntryPersistenceInput & { readonly commandId?: string })[],
+  batchCommandId: string = crypto.randomUUID(),
+): Promise<Either<AppError, readonly LocalPersistenceBatchItemResult[]>> {
+  if (inputs.length === 0) {
+    return Either.success([])
+  }
+
+  const scope = getDatabaseScope(database)
+  if (scope.isFailure()) return scope.forwardFailure()
+
+  const workspaceId = scope.success
+  const commands: LocalPersistenceUnitCommand[] = inputs.map((item, index) => {
+    const itemCommandId =
+      item.commandId && item.commandId.trim().length > 0
+        ? item.commandId
+        : `${batchCommandId}:${index}`
+
+    return {
+      ...item,
+      workspaceId,
+      commandId: itemCommandId,
+    }
+  })
+
+  const response = await bridge.localPersistence.request({
+    action: 'batch',
+    workspaceId,
+    commandId: batchCommandId,
+    commands,
+  })
+
+  if (!response.ok) {
+    return Either.failure(
+      AppError.Http(response.error.statusCode, response.error.messageKey),
+    )
+  }
+
+  if (!response.batchResults) {
+    return Either.success([])
+  }
+
+  return Either.success(response.batchResults)
 }

@@ -223,6 +223,7 @@ export function usePunchDaysData({
 
       const todayKey = toLocalDateKey(new Date())
       let flushedCount = 0
+      const mutatedDocs: PunchDayRxDBDTO[] = []
 
       for (const rxDoc of docs) {
         let currentDoc = rxDoc.toMutableJSON()
@@ -262,6 +263,14 @@ export function usePunchDaysData({
           }
 
           if (isOfflineNetworkFailure(res)) {
+            if (docMutated) {
+              mutatedDocs.push(currentDoc)
+            }
+
+            if (mutatedDocs.length > 0) {
+              await db.punchDays.bulkUpsert(mutatedDocs)
+            }
+
             return { flushedCount }
           }
 
@@ -275,8 +284,12 @@ export function usePunchDaysData({
         }
 
         if (docMutated) {
-          await db.punchDays.upsert(currentDoc)
+          mutatedDocs.push(currentDoc)
         }
+      }
+
+      if (mutatedDocs.length > 0) {
+        await db.punchDays.bulkUpsert(mutatedDocs)
       }
 
       return { flushedCount }
@@ -348,8 +361,8 @@ export function usePunchDaysData({
         todayKey: toLocalDateKey(new Date()),
       })
 
-      for (const doc of reconciled) {
-        await db.punchDays.upsert(doc)
+      if (reconciled.length > 0) {
+        await db.punchDays.bulkUpsert(reconciled)
       }
 
       if (db.punchBalances && hostBridge.core.punchGetBalance) {

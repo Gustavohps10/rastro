@@ -11,7 +11,7 @@ import {
   type QualityGateQuickFix,
 } from '@rastrokit/application'
 import { useQueryClient } from '@tanstack/react-query'
-import React, { useCallback, useMemo } from 'react'
+import React, { useCallback, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { useHostBridge } from '@/hooks'
@@ -23,7 +23,10 @@ import {
 import type { SyncMetadataItem } from '@/local-db/schemas/metadata-sync-schema'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import type { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
-import { requestEntryPersistence } from '@/local-runtime/persistence-client'
+import {
+  type EntryPersistenceInput,
+  requestEntryPersistenceBatch,
+} from '@/local-runtime/persistence-client'
 import {
   extractPureTaskId,
   getEntryLocalDayKey,
@@ -265,13 +268,48 @@ export function useTimeEntriesQualityGate({
   const shouldShowQualityGateColumn =
     hasAnyActiveBlueprint || hasAnyQualityGateRetention
 
+  const dayEvaluationCacheRef = useRef<
+    Map<
+      string,
+      {
+        readonly persisted: SyncTimeEntryRxDBDTO[] | undefined
+        readonly drafts: SuggestionRow[] | undefined
+        readonly dayTemp:
+          Record<string, Partial<SyncTimeEntryRxDBDTO>> | undefined
+        readonly tasksById: Record<string, SyncTaskRxDBDTO>
+        readonly activitiesByConnection: Record<string, SyncMetadataItem[]>
+        readonly activities: SyncMetadataItem[]
+        readonly resolveBlueprintForConnection: typeof resolveBlueprintForConnection
+        readonly overridesByEntryId: typeof overridesByEntryId
+        readonly evaluation: QualityGateDayEvaluation | null
+      }
+    >
+  >(new Map())
+
   const dayQualityGateByDayKey = useMemo<
     Readonly<Record<string, QualityGateDayEvaluation>>
   >(() => {
     if (!hasAnyActiveBlueprint) {
+      dayEvaluationCacheRef.current.clear()
       return EMPTY_DAY_QUALITY_GATES
     }
 
+    const previousCache = dayEvaluationCacheRef.current
+    const nextCache = new Map<
+      string,
+      {
+        readonly persisted: SyncTimeEntryRxDBDTO[] | undefined
+        readonly drafts: SuggestionRow[] | undefined
+        readonly dayTemp:
+          Record<string, Partial<SyncTimeEntryRxDBDTO>> | undefined
+        readonly tasksById: Record<string, SyncTaskRxDBDTO>
+        readonly activitiesByConnection: Record<string, SyncMetadataItem[]>
+        readonly activities: SyncMetadataItem[]
+        readonly resolveBlueprintForConnection: typeof resolveBlueprintForConnection
+        readonly overridesByEntryId: typeof overridesByEntryId
+        readonly evaluation: QualityGateDayEvaluation | null
+      }
+    >()
     const evaluations: Record<string, QualityGateDayEvaluation> = {}
 
     for (const day of days) {
@@ -279,6 +317,29 @@ export function useTimeEntriesQualityGate({
       const persisted = entriesByDay[dayKey]
       const drafts = draftsByDay[dayKey]
       const dayTemp = tempDataByDay[dayKey]
+      const cached = previousCache.get(dayKey)
+
+      if (
+        cached !== undefined &&
+        cached.persisted === persisted &&
+        cached.drafts === drafts &&
+        cached.dayTemp === dayTemp &&
+        cached.tasksById === tasksById &&
+        cached.activitiesByConnection === activitiesByConnection &&
+        cached.activities === activities &&
+        cached.resolveBlueprintForConnection ===
+          resolveBlueprintForConnection &&
+        cached.overridesByEntryId === overridesByEntryId
+      ) {
+        nextCache.set(dayKey, cached)
+
+        if (cached.evaluation !== null) {
+          evaluations[dayKey] = cached.evaluation
+        }
+
+        continue
+      }
+
       const inputs: QualityGateEntryInput[] = []
 
       if (persisted) {
@@ -347,16 +408,34 @@ export function useTimeEntriesQualityGate({
         }
       }
 
-      if (inputs.length === 0) continue
+      const evaluation =
+        inputs.length === 0
+          ? null
+          : evaluateDayQualityGate(
+              dayKey,
+              inputs,
+              resolveBlueprintForConnection,
+              overridesByEntryId,
+            )
 
-      evaluations[dayKey] = evaluateDayQualityGate(
-        dayKey,
-        inputs,
+      nextCache.set(dayKey, {
+        persisted,
+        drafts,
+        dayTemp,
+        tasksById,
+        activitiesByConnection,
+        activities,
         resolveBlueprintForConnection,
         overridesByEntryId,
-      )
+        evaluation,
+      })
+
+      if (evaluation !== null) {
+        evaluations[dayKey] = evaluation
+      }
     }
 
+    dayEvaluationCacheRef.current = nextCache
     return evaluations
   }, [
     hasAnyActiveBlueprint,
@@ -605,7 +684,10 @@ export function useTimeEntriesQualityGate({
             connId !== '0' &&
             activityId.trim().length > 0,
           )
-          const createdRecords: SyncTimeEntryRxDBDTO[] = []
+          const batchInsertInputs: (EntryPersistenceInput & {
+            readonly commandId?: string
+          })[] = []
+          const newEntriesById = new Map<string, SyncTimeEntryRxDBDTO>()
 
           for (const part of remainingParts) {
             const now = new Date().toISOString()
@@ -636,25 +718,38 @@ export function useTimeEntriesQualityGate({
               _deleted: false,
             }
 
-            const insertion = await requestEntryPersistence(
-              bridge,
-              db,
-              {
-                action: 'insertRecord',
-                entryId: newEntry.id,
-                record: newEntry,
-              },
-              `${newEntry.id}:create`,
-            )
+            newEntriesById.set(newEntry.id, newEntry)
+            batchInsertInputs.push({
+              action: 'insertRecord',
+              entryId: newEntry.id,
+              record: newEntry,
+              commandId: `${newEntry.id}:create`,
+            })
+          }
 
-            if (insertion.isFailure()) {
-              toast.error(insertion.failure.messageKey)
+          const batchInsertion = await requestEntryPersistenceBatch(
+            bridge,
+            db,
+            batchInsertInputs,
+          )
+
+          if (batchInsertion.isFailure()) {
+            toast.error(batchInsertion.failure.messageKey)
+            return
+          }
+
+          const createdRecords: SyncTimeEntryRxDBDTO[] = []
+
+          for (const item of batchInsertion.success) {
+            if (!item.ok) {
+              toast.error(item.error.messageKey)
               return
             }
 
-            const persistedRecord = insertion.success
-              ? insertion.success
-              : newEntry
+            const fallbackRecord = newEntriesById.get(item.entryId)
+            const persistedRecord = item.record ? item.record : fallbackRecord
+            if (!persistedRecord) continue
+
             createdRecords.push(persistedRecord)
             bridge.events.emit('time-entry:sync', persistedRecord)
           }
@@ -720,17 +815,35 @@ export function useTimeEntriesQualityGate({
     [approveEntryOverride],
   )
 
+  const autoFixContextRef = useRef({
+    dayQualityGateByDayKey,
+    entriesByDay,
+    draftsByDay,
+    tasksById,
+    activitiesByConnection,
+    activities,
+  })
+  autoFixContextRef.current = {
+    dayQualityGateByDayKey,
+    entriesByDay,
+    draftsByDay,
+    tasksById,
+    activitiesByConnection,
+    activities,
+  }
+
   const handleAutoFixDayQualityGate = useCallback(
     async (dayKey: string) => {
-      const dayEvaluation = dayQualityGateByDayKey[dayKey]
+      const ctx = autoFixContextRef.current
+      const dayEvaluation = ctx.dayQualityGateByDayKey[dayKey]
 
       if (!dayEvaluation) return
 
-      const dayPersistedEntries = entriesByDay[dayKey]
-        ? entriesByDay[dayKey]
+      const dayPersistedEntries = ctx.entriesByDay[dayKey]
+        ? ctx.entriesByDay[dayKey]
         : EMPTY_ENTRIES
-      const dayDraftEntries = draftsByDay[dayKey]
-        ? draftsByDay[dayKey]
+      const dayDraftEntries = ctx.draftsByDay[dayKey]
+        ? ctx.draftsByDay[dayKey]
         : EMPTY_DRAFTS
       const rowsById = new Map<string, SuggestionRow>()
 
@@ -745,6 +858,12 @@ export function useTimeEntriesQualityGate({
       let attemptedCount = 0
       let fixedEntriesCount = 0
       const touchedConnectionIds = new Set<string>()
+      const persistedBatchEdits: EntryPersistenceInput[] = []
+      const persistedRowsById = new Map<string, SuggestionRow>()
+      const draftFixes: Array<{
+        readonly row: SuggestionRow
+        readonly updates: Partial<SyncTimeEntryRxDBDTO>
+      }> = []
 
       for (const [entryId, evaluation] of Object.entries(
         dayEvaluation.entriesById,
@@ -757,12 +876,12 @@ export function useTimeEntriesQualityGate({
         const pureTaskId = extractPureTaskId(row.task?.id)
         const task =
           connId && pureTaskId
-            ? tasksById[`${connId}::${pureTaskId}`]
+            ? ctx.tasksById[`${connId}::${pureTaskId}`]
             : undefined
         const activityName = resolveActivityNameForEntry(
           row,
-          activitiesByConnection,
-          activities,
+          ctx.activitiesByConnection,
+          ctx.activities,
         )
         const updates = buildAutoFixUpdatesForEntry(
           row,
@@ -774,14 +893,65 @@ export function useTimeEntriesQualityGate({
         if (updates === null) continue
 
         attemptedCount += 1
-        const updated = await handleDirectUpdateRow(row.id, updates)
 
-        if (!updated) continue
+        if (row.isDraft) {
+          draftFixes.push({ row, updates })
+          continue
+        }
 
-        fixedEntriesCount += 1
+        persistedRowsById.set(row.id, row)
+        persistedBatchEdits.push({
+          action: 'editRecord',
+          entryId: row.id,
+          changes: updates,
+        })
+      }
 
-        if (!row.isDraft && row.connectionInstanceId) {
-          touchedConnectionIds.add(row.connectionInstanceId)
+      for (const draftFix of draftFixes) {
+        const updated = await handleDirectUpdateRow(
+          draftFix.row.id,
+          draftFix.updates,
+        )
+
+        if (updated) {
+          fixedEntriesCount += 1
+        }
+      }
+
+      if (persistedBatchEdits.length > 0 && db) {
+        const batchResult = await requestEntryPersistenceBatch(
+          bridge,
+          db,
+          persistedBatchEdits,
+        )
+
+        if (batchResult.isSuccess()) {
+          const updatedRecords = new Map<string, SyncTimeEntryRxDBDTO>()
+
+          for (const item of batchResult.success) {
+            if (!item.ok || !item.record) continue
+
+            fixedEntriesCount += 1
+            updatedRecords.set(item.entryId, item.record)
+            const sourceRow = persistedRowsById.get(item.entryId)
+
+            if (sourceRow?.connectionInstanceId) {
+              touchedConnectionIds.add(sourceRow.connectionInstanceId)
+            }
+          }
+
+          if (updatedRecords.size > 0) {
+            queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+              { queryKey: ['time-entries-range'] },
+              (previous) => {
+                if (!previous) return Array.from(updatedRecords.values())
+                return previous.map((entry) => {
+                  const updated = updatedRecords.get(entry.id)
+                  return updated ? updated : entry
+                })
+              },
+            )
+          }
         }
       }
 
@@ -807,15 +977,12 @@ export function useTimeEntriesQualityGate({
       }
     },
     [
-      activities,
-      activitiesByConnection,
-      dayQualityGateByDayKey,
-      draftsByDay,
-      entriesByDay,
+      bridge,
+      db,
       forceSync,
       handleDirectUpdateRow,
+      queryClient,
       requeuePeerBlockedEntries,
-      tasksById,
     ],
   )
 

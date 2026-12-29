@@ -528,28 +528,40 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
       })
     })
 
-    const dismissCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
-      (call) => call[0]?.action === 'dismissSuggestion',
+    const batchCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
+      (call) => call[0]?.action === 'batch',
     )
-    const suggestCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
-      (call) => call[0]?.action === 'suggest',
+    expect(batchCalls).toHaveLength(1)
+    const commands = batchCalls[0]?.[0]?.commands ?? []
+    const dismissCommands = commands.filter(
+      (cmd: { action: string }) => cmd.action === 'dismissSuggestion',
+    )
+    const suggestCommands = commands.filter(
+      (cmd: { action: string }) => cmd.action === 'suggest',
     )
 
-    expect(dismissCalls).toHaveLength(1)
-    expect(dismissCalls[0]?.[0]?.entryId).toBe(oldEntryId)
-    expect(dismissCalls[0]?.[0]?.commandId).toMatch(
+    expect(dismissCommands).toHaveLength(1)
+    expect(dismissCommands[0]?.entryId).toBe(oldEntryId)
+    expect(dismissCommands[0]?.commandId).toMatch(
       new RegExp(`^dismiss:${oldEntryId}:.+`),
     )
 
-    expect(suggestCalls).toHaveLength(1)
-    expect(suggestCalls[0]?.[0]?.entryId).toMatch(/^day-rebuild:/)
-    expect(suggestCalls[0]?.[0]?.entryId).not.toBe(oldEntryId)
-    expect(suggestCalls[0]?.[0]?.commandId).toBe(suggestCalls[0]?.[0]?.entryId)
+    expect(suggestCommands).toHaveLength(1)
+    expect(suggestCommands[0]?.entryId).toMatch(/^day-rebuild:/)
+    expect(suggestCommands[0]?.entryId).not.toBe(oldEntryId)
+    expect(suggestCommands[0]?.commandId).toBe(suggestCommands[0]?.entryId)
   })
 
-  it('aplica fechamento direto com update em entrada estendida (excludeEntryId) e create em nova linha', async () => {
+  it('aplica fechamento direto com update em entrada estendida e create em nova linha em um único batch', async () => {
     mockHostBridge.localRuntime.request.mockImplementation(
-      async (req: { readonly action: string }) => {
+      async (req: {
+        readonly action: string
+        readonly commands?: readonly {
+          readonly action: string
+          readonly commandId: string
+          readonly entryId: string
+        }[]
+      }) => {
         if (req.action === 'list') {
           return {
             ok: true,
@@ -582,10 +594,21 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
           }
         }
 
-        if (req.action === 'detectOverlaps') {
+        if (req.action === 'batch' && req.commands) {
           return {
             ok: true,
-            value: { overlap: { hasOverlap: false } },
+            value: {
+              replayed: false,
+              entries: [],
+              batchResults: req.commands.map((cmd) => ({
+                commandId: cmd.commandId,
+                entryId: cmd.entryId,
+                ok: true,
+                replayed: false,
+                entry: null,
+                deleted: cmd.action === 'dismissSuggestion',
+              })),
+            },
           }
         }
 
@@ -676,27 +699,35 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
       })
     })
 
-    const updateCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
-      (call) => call[0]?.action === 'update',
+    const batchCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
+      (call) => call[0]?.action === 'batch',
     )
-    const createCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
-      (call) => call[0]?.action === 'create',
+    expect(batchCalls).toHaveLength(1)
+    const commands = batchCalls[0]?.[0]?.commands ?? []
+    const updateCommands = commands.filter(
+      (cmd: { action: string }) => cmd.action === 'update',
     )
-    const overlapCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
-      (call) => call[0]?.action === 'detectOverlaps',
+    const createCommands = commands.filter(
+      (cmd: { action: string }) => cmd.action === 'create',
     )
 
-    expect(updateCalls).toHaveLength(1)
-    expect(updateCalls[0]?.[0]?.entryId).toBe('confirmed-entry-1')
-    expect(updateCalls[0]?.[0]?.payload?.timeSpentSeconds).toBe(10800)
-    expect(overlapCalls[0]?.[0]?.excludeEntryId).toBe('confirmed-entry-1')
-    expect(createCalls).toHaveLength(1)
-    expect(createCalls[0]?.[0]?.payload?.timeSpentSeconds).toBe(7200)
+    expect(updateCommands).toHaveLength(1)
+    expect(updateCommands[0]?.entryId).toBe('confirmed-entry-1')
+    expect(updateCommands[0]?.payload?.timeSpentSeconds).toBe(10800)
+    expect(createCommands).toHaveLength(1)
+    expect(createCommands[0]?.payload?.timeSpentSeconds).toBe(7200)
   })
 
   it('expõe Reconstruir dia como ação nativa e permite salvar sugestões reconstruídas mesmo sobre entradas confirmadas', async () => {
     mockHostBridge.localRuntime.request.mockImplementation(
-      async (req: { readonly action: string }) => {
+      async (req: {
+        readonly action: string
+        readonly commands?: readonly {
+          readonly action: string
+          readonly commandId: string
+          readonly entryId: string
+        }[]
+      }) => {
         if (req.action === 'list') {
           return {
             ok: true,
@@ -717,10 +748,21 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
           }
         }
 
-        if (req.action === 'detectOverlaps') {
+        if (req.action === 'batch' && req.commands) {
           return {
             ok: true,
-            value: { overlap: { hasOverlap: true } },
+            value: {
+              replayed: false,
+              entries: [],
+              batchResults: req.commands.map((cmd) => ({
+                commandId: cmd.commandId,
+                entryId: cmd.entryId,
+                ok: true,
+                replayed: false,
+                entry: null,
+                deleted: cmd.action === 'dismissSuggestion',
+              })),
+            },
           }
         }
 
@@ -808,85 +850,67 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
     )
 
     expect(outcome?.savedCount).toBe(1)
-    const suggestCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
-      (call) => call[0]?.action === 'suggest',
+    const batchCalls = mockHostBridge.localRuntime.request.mock.calls.filter(
+      (call) => call[0]?.action === 'batch',
     )
-    expect(suggestCalls).toHaveLength(1)
+    expect(batchCalls).toHaveLength(1)
+    const suggestCommands = (batchCalls[0]?.[0]?.commands ?? []).filter(
+      (cmd: { action: string }) => cmd.action === 'suggest',
+    )
+    expect(suggestCommands).toHaveLength(1)
   })
 
   it('não descarta entradas do mesmo lote quando Redmine reescreve startDate para 12:00 durante push e reporta skippedCount para conflitos reais', async () => {
-    const createdIds: string[] = []
+    const batchCalls: Array<{
+      readonly commands: readonly {
+        readonly action: string
+        readonly commandId: string
+        readonly entryId: string
+      }[]
+    }> = []
 
     mockHostBridge.localRuntime.request.mockImplementation(
       async (req: {
         readonly action: string
-        readonly entryId?: string
-        readonly start?: string
+        readonly commands?: readonly {
+          readonly action: string
+          readonly commandId: string
+          readonly entryId: string
+        }[]
       }) => {
         if (req.action === 'list') {
           return {
             ok: true,
-            value: { entries: [] },
+            value: {
+              entries: [
+                {
+                  id: 'pre-existing-entry-999',
+                  status: 'finished',
+                  startDate: '2026-12-29T20:00:00.000Z',
+                  endDate: '2026-12-29T21:00:00.000Z',
+                  timeSpentSeconds: 3600,
+                },
+              ],
+            },
           }
         }
 
-        if (req.action === 'create' && req.entryId) {
-          createdIds.push(req.entryId)
+        if (req.action === 'batch' && req.commands) {
+          batchCalls.push({ commands: req.commands })
           return {
             ok: true,
-            value: { replayed: false, entry: null },
-          }
-        }
-
-        if (req.action === 'detectOverlaps') {
-          // Simula Redmine push movendo a 1ª entrada criada no lote para 12:00-16:00
-          if (
-            req.start === '2026-12-29T16:30:00.000Z' &&
-            createdIds.length > 0
-          ) {
-            return {
-              ok: true,
-              value: {
-                overlap: {
-                  hasOverlap: true,
-                  conflicts: [
-                    {
-                      id: createdIds[0],
-                      timeStatus: 'finished',
-                      startDate: '2026-12-29T15:00:00.000Z',
-                      endDate: '2026-12-29T19:00:00.000Z',
-                      effectiveIntervals: [],
-                    },
-                  ],
-                },
-              },
-            }
-          }
-
-          // Simula conflito real com entrada pré-existente no banco
-          if (req.start === '2026-12-29T20:00:00.000Z') {
-            return {
-              ok: true,
-              value: {
-                overlap: {
-                  hasOverlap: true,
-                  conflicts: [
-                    {
-                      id: 'pre-existing-entry-999',
-                      timeStatus: 'finished',
-                      startDate: '2026-12-29T20:00:00.000Z',
-                      endDate: '2026-12-29T21:00:00.000Z',
-                      effectiveIntervals: [],
-                    },
-                  ],
-                },
-              },
-            }
-          }
-
-          return {
-            ok: true,
-            value: { overlap: { hasOverlap: false, conflicts: [] } },
+            value: {
+              replayed: false,
+              entries: [],
+              batchResults: req.commands.map((cmd) => ({
+                commandId: cmd.commandId,
+                entryId: cmd.entryId,
+                ok: true,
+                replayed: false,
+                entry: null,
+                deleted: cmd.action === 'dismissSuggestion',
+              })),
+            },
           }
         }
 
@@ -997,6 +1021,8 @@ describe('TimeEntriesDayCard AI popover + centered modal', () => {
       }),
     )
 
+    expect(batchCalls).toHaveLength(1)
+    expect(batchCalls[0]?.commands).toHaveLength(2)
     expect(outcome?.savedCount).toBe(2)
     expect(outcome?.skippedCount).toBe(1)
   })

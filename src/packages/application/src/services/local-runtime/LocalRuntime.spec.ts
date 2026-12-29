@@ -53,9 +53,9 @@ class TestExecutor implements ILocalWorkspaceExecutor {
   }
 }
 
-function command(workspaceId: string): LocalRuntimeCommand {
+function command(workspaceId: string) {
   return {
-    action: 'create',
+    action: 'create' as const,
     workspaceId,
     commandId: 'command',
     entryId: 'entry',
@@ -234,5 +234,80 @@ describe('LocalRuntime workspace maintenance', () => {
     expect(open).toHaveBeenCalledTimes(2)
     expect(replacement.calls).toEqual(['query'])
     await runtime.close()
+  })
+})
+
+describe('LocalRuntime batch command validation and execution', () => {
+  it('validates batch commands and rejects empty or cross-workspace batches', () => {
+    const valid = validateLocalRuntimeRequest({
+      action: 'batch',
+      workspaceId: 'ws-1',
+      commandId: 'batch-1',
+      commands: [
+        {
+          action: 'create',
+          workspaceId: 'ws-1',
+          commandId: 'batch-1:0',
+          entryId: 'entry-1',
+          payload: { taskId: 'task-1', timeSpentSeconds: 1800 },
+        },
+        {
+          action: 'dismissSuggestion',
+          workspaceId: 'ws-1',
+          commandId: 'batch-1:1',
+          entryId: 'sug-1',
+        },
+      ],
+    })
+    expect(valid.isSuccess()).toBe(true)
+
+    const empty = validateLocalRuntimeRequest({
+      action: 'batch',
+      workspaceId: 'ws-1',
+      commandId: 'batch-empty',
+      commands: [],
+    })
+    expect(empty.isFailure()).toBe(true)
+
+    const crossWorkspace = validateLocalRuntimeRequest({
+      action: 'batch',
+      workspaceId: 'ws-1',
+      commandId: 'batch-cross',
+      commands: [
+        {
+          action: 'dismissSuggestion',
+          workspaceId: 'ws-2',
+          commandId: 'batch-cross:0',
+          entryId: 'sug-1',
+        },
+      ],
+    })
+    expect(crossWorkspace.isFailure()).toBe(true)
+  })
+
+  it('dispatches valid batch requests to executor and emits committed event once', async () => {
+    const executor = new TestExecutor(false)
+    const events: ILocalRuntimeEvents = { committed: vi.fn() }
+    const runtime = new LocalRuntime(
+      { open: async () => Either.success(executor) },
+      events,
+    )
+    const response = await runtime.request({
+      action: 'batch',
+      workspaceId: 'ws-1',
+      commandId: 'batch-run',
+      commands: [
+        {
+          action: 'create',
+          workspaceId: 'ws-1',
+          commandId: 'batch-run:0',
+          entryId: 'entry-1',
+          payload: { taskId: 'task-1', timeSpentSeconds: 900 },
+        },
+      ],
+    })
+    expect(response.ok).toBe(true)
+    expect(executor.calls).toEqual(['batch'])
+    expect(events.committed).toHaveBeenCalledTimes(1)
   })
 })

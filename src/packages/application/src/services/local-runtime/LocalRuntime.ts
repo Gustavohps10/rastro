@@ -148,6 +148,7 @@ function isLocalCommand(req: LocalRuntimeRequest): req is LocalRuntimeCommand {
     'timerPause',
     'timerResume',
     'timerStop',
+    'batch',
   ]
   return actions.some((act) => act === req.action)
 }
@@ -205,9 +206,30 @@ export function validateLocalRuntimeRequest(
 
   if (!isLocalCommand(input)) return invalid('ACTION_INVALID')
 
-  if (!isNonEmptyString(input.entryId)) return invalid('ENTRY_ID_REQUIRED')
   if (!isNonEmptyString(input.commandId) || input.commandId.length > 200)
     return invalid('COMMAND_ID_REQUIRED')
+
+  if (input.action === 'batch') {
+    if (!Array.isArray(input.commands) || input.commands.length === 0) {
+      return invalid('BATCH_COMMANDS_REQUIRED')
+    }
+
+    for (const subCommand of input.commands) {
+      if (subCommand.workspaceId !== input.workspaceId) {
+        return invalid('BATCH_WORKSPACE_MISMATCH')
+      }
+
+      const subValidation = validateLocalRuntimeRequest(subCommand)
+
+      if (subValidation.isFailure()) {
+        return subValidation
+      }
+    }
+
+    return Either.success()
+  }
+
+  if (!isNonEmptyString(input.entryId)) return invalid('ENTRY_ID_REQUIRED')
 
   if (input.action === 'acceptSuggestion') {
     if (input.confirmation !== undefined) {

@@ -6,6 +6,7 @@ import {
   LOCAL_COMMAND_PROGRESS_CHANNEL,
   type LocalCommandProgress,
   type LocalCommandRequest,
+  type LocalRuntimeUnitCommand,
   type QualityGateAiPolicySummary,
   resolveEffectiveBlueprint,
   type TimeEntryRecordDTO,
@@ -2482,7 +2483,6 @@ export function useAgentActionsRunner(
       let savedCount = 0
       let skippedCount = 0
       const savedDraftIds: string[] = []
-      const createdEntryIdsInBatch = new Set<string>()
 
       try {
         const activitiesByConnection = await loadActivitiesByConnection()
@@ -2504,6 +2504,8 @@ export function useAgentActionsRunner(
         const batchId = crypto.randomUUID()
         const dismissedIds = new Set<string>()
         const extendedTargetIds = new Set<string>()
+        const batchCommands: LocalRuntimeUnitCommand[] = []
+        const draftBlockIdByCommandId = new Map<string, string>()
 
         for (const draft of drafts) {
           if (
@@ -2519,16 +2521,13 @@ export function useAgentActionsRunner(
           for (const entry of existing.value.entries) {
             if (entry.status !== 'suggestion') continue
 
-            const dismissed = await bridge.localRuntime.request({
+            dismissedIds.add(entry.id)
+            batchCommands.push({
               action: 'dismissSuggestion',
               workspaceId,
               entryId: entry.id,
               commandId: `dismiss:${entry.id}:${batchId}`,
             })
-
-            if (dismissed.ok) {
-              dismissedIds.add(entry.id)
-            }
           }
         }
 
@@ -2589,44 +2588,18 @@ export function useAgentActionsRunner(
               continue
             }
 
-            const overlap = await bridge.localRuntime.request({
-              action: 'detectOverlaps',
-              workspaceId,
-              start: draft.block.start,
-              end: draft.block.end,
-              excludeEntryId: draft.targetEntryId,
-            })
-
-            if (!overlap.ok) {
-              return {
-                savedCount,
-                skippedCount,
-                savedDraftIds,
-                error: overlap.error.messageKey,
-              }
+            if (blockOverlapsEntries(draft.block, remainingEntries)) {
+              skippedCount += 1
+              continue
             }
 
-            if (overlap.value.overlap?.hasOverlap) {
-              const conflicts = overlap.value.overlap.conflicts
-              const hasExternalConflict =
-                conflicts === undefined ||
-                conflicts.some(
-                  (conflict) =>
-                    !createdEntryIdsInBatch.has(conflict.id) &&
-                    !extendedTargetIds.has(conflict.id),
-                )
-
-              if (hasExternalConflict) {
-                skippedCount += 1
-                continue
-              }
-            }
-
-            const updated = await bridge.localRuntime.request({
+            const commandId = `extend:${draft.targetEntryId}:${batchId}`
+            draftBlockIdByCommandId.set(commandId, draft.block.id)
+            batchCommands.push({
               action: 'update',
               workspaceId,
               entryId: draft.targetEntryId,
-              commandId: `extend:${draft.targetEntryId}:${batchId}`,
+              commandId,
               payload: {
                 taskId: draftTask.sourceId,
                 connectionInstanceId: draftTask.connectionInstanceId,
@@ -2641,18 +2614,6 @@ export function useAgentActionsRunner(
                 comments: cleanComment,
               },
             })
-
-            if (!updated.ok) {
-              return {
-                savedCount,
-                skippedCount,
-                savedDraftIds,
-                error: updated.error.messageKey,
-              }
-            }
-
-            if (!updated.value.replayed) savedCount += 1
-            savedDraftIds.push(draft.block.id)
             continue
           }
 
@@ -2670,44 +2631,10 @@ export function useAgentActionsRunner(
             ? `day-rebuild:${crypto.randomUUID()}`
             : dayCloseEntryId(draft.block)
           const commandId = entryId
-
-          if (checkOverlaps) {
-            const overlap = await bridge.localRuntime.request({
-              action: 'detectOverlaps',
-              workspaceId,
-              start: draft.block.start,
-              end: draft.block.end,
-              excludeEntryId: entryId,
-            })
-
-            if (!overlap.ok) {
-              return {
-                savedCount,
-                skippedCount,
-                savedDraftIds,
-                error: overlap.error.messageKey,
-              }
-            }
-
-            if (overlap.value.overlap?.hasOverlap) {
-              const conflicts = overlap.value.overlap.conflicts
-              const hasExternalConflict =
-                conflicts === undefined ||
-                conflicts.some(
-                  (conflict) =>
-                    !createdEntryIdsInBatch.has(conflict.id) &&
-                    !extendedTargetIds.has(conflict.id),
-                )
-
-              if (hasExternalConflict) {
-                skippedCount += 1
-                continue
-              }
-            }
-          }
-
           const writeAction = applyDirectly ? 'create' : 'suggest'
-          const created = await bridge.localRuntime.request({
+
+          draftBlockIdByCommandId.set(commandId, draft.block.id)
+          batchCommands.push({
             action: writeAction,
             workspaceId,
             entryId,
@@ -2729,22 +2656,56 @@ export function useAgentActionsRunner(
                 : { source: 'ai_suggestion' }),
             },
           })
-
-          if (!created.ok) {
-            return {
-              savedCount,
-              skippedCount,
-              savedDraftIds,
-              error: created.error.messageKey,
-            }
-          }
-
-          createdEntryIdsInBatch.add(entryId)
-          if (!created.value.replayed) savedCount += 1
-          savedDraftIds.push(draft.block.id)
         }
 
-        return { savedCount, skippedCount, savedDraftIds, error: null }
+        if (batchCommands.length === 0) {
+          return { savedCount: 0, skippedCount, savedDraftIds: [], error: null }
+        }
+
+        const batchResponse = await bridge.localRuntime.request({
+          action: 'batch',
+          workspaceId,
+          commandId: `day-close-batch:${batchId}`,
+          commands: batchCommands,
+        })
+
+        if (!batchResponse.ok) {
+          return {
+            savedCount: 0,
+            skippedCount,
+            savedDraftIds: [],
+            error: batchResponse.error.messageKey,
+          }
+        }
+
+        const batchResults = batchResponse.value.batchResults
+          ? batchResponse.value.batchResults
+          : []
+        let firstError: string | null = null
+
+        for (const item of batchResults) {
+          const draftBlockId = draftBlockIdByCommandId.get(item.commandId)
+
+          if (draftBlockId === undefined) {
+            continue
+          }
+
+          if (!item.ok) {
+            if (firstError === null) {
+              firstError = item.error.messageKey
+            }
+
+            continue
+          }
+
+          if (!item.replayed) {
+            savedCount += 1
+          }
+
+          savedDraftIds.push(draftBlockId)
+        }
+
+        return { savedCount, skippedCount, savedDraftIds, error: firstError }
       } finally {
         setSaving(false)
       }

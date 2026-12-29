@@ -161,16 +161,31 @@ function useReorderColumnsMutation(db: AppDatabase) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (updatedColumns: TColumn[]) => {
-      const promises = updatedColumns.map(async (col, index) => {
-        const doc = await db.kanbanColumns.findOne(col.id).exec()
-        if (doc && doc.order !== index) {
-          return doc.patch({
-            order: index,
-            updatedAt: new Date().toISOString(),
-          })
-        }
-      })
-      await Promise.all(promises)
+      if (updatedColumns.length === 0) return
+
+      const docsMap = await db.kanbanColumns
+        .findByIds(updatedColumns.map((col) => col.id))
+        .exec()
+      const now = new Date().toISOString()
+      const toUpsert = []
+
+      for (let index = 0; index < updatedColumns.length; index += 1) {
+        const col = updatedColumns[index]
+        if (!col) continue
+
+        const doc = docsMap.get(col.id)
+        if (!doc || doc.order === index) continue
+
+        toUpsert.push({
+          ...doc.toMutableJSON(true),
+          order: index,
+          updatedAt: now,
+        })
+      }
+
+      if (toUpsert.length > 0) {
+        await db.kanbanColumns.bulkUpsert(toUpsert)
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['kanbanColumns'] })

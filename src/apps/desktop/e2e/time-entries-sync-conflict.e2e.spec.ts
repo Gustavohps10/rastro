@@ -186,8 +186,11 @@ test.describe('E2E - Resolução de Conflitos Locais vs Remotos (SYNC-03, SYNC-0
     await expect(acceptBtn).toBeVisible({ timeout: 5000 })
     await acceptBtn.click()
 
-    // 8. Valida retorno ao estado Sincronizado e que o comentário local descartado NÃO está na tela
+    // 8. Valida fechamento do modal, retorno ao estado Sincronizado e que o comentário local descartado NÃO está na tela
+    await expect(conflictModal).not.toBeVisible({ timeout: 15000 })
     await expect(syncIndicator).toBeVisible({ timeout: 30000 })
-    await expect(page.locator(`text=${discardedComment}`)).not.toBeVisible()
+    await expect(page.locator(`text=${discardedComment}`)).toHaveCount(0, {
+      timeout: 15000,
+    })
   })
 })

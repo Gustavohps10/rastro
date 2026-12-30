@@ -332,23 +332,43 @@ describe('useTimeEntryMutations - Canonical Suggestion Acceptance and Overlap Is
     )
   })
 
-  it('handleAcceptAllSuggestions pauses queue when a suggestion encounters an overlap', async () => {
-    // 1st suggestion has overlap
-    mockBridge.localRuntime.request.mockResolvedValueOnce({
-      ok: true,
-      value: {
-        entry: null,
-        entries: [],
-        timer: null,
-        deleted: false,
-        pendingWrites: false,
-        overlap: {
-          hasOverlap: true,
-          conflicts: [],
-          conflictToken: 'token-pause-1',
+  it('handleAcceptAllSuggestions sends a single batch and opens overlap resolution for the first conflicting suggestion', async () => {
+    // 1st call: batch command reports 409 overlap on sug-123
+    mockBridge.localRuntime.request
+      .mockResolvedValueOnce({
+        ok: true,
+        value: {
+          entry: null,
+          entries: [],
+          timer: null,
+          deleted: false,
+          pendingWrites: false,
+          batchResults: [
+            {
+              ok: false,
+              error: {
+                statusCode: 409,
+                messageKey: 'TIME_ENTRY_OVERLAP_DETECTED',
+              },
+            },
+          ],
         },
-      },
-    })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        value: {
+          entry: null,
+          entries: [],
+          timer: null,
+          deleted: false,
+          pendingWrites: false,
+          overlap: {
+            hasOverlap: true,
+            conflicts: [],
+            conflictToken: 'token-pause-1',
+          },
+        },
+      })
 
     const sug2: SuggestionRow = {
       ...suggestionRow,
@@ -364,8 +384,24 @@ describe('useTimeEntryMutations - Canonical Suggestion Acceptance and Overlap Is
       await result.current.handleAcceptAllSuggestions([suggestionRow, sug2])
     })
 
-    // Must not have processed sug-456 because sug-123 encountered an overlap
-    expect(mockBridge.localRuntime.request).toHaveBeenCalledTimes(1)
+    // First call must be a single native batch with both suggestions
+    expect(mockBridge.localRuntime.request).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        action: 'batch',
+        commands: [
+          expect.objectContaining({
+            action: 'acceptSuggestion',
+            entryId: 'sug-123',
+          }),
+          expect.objectContaining({
+            action: 'acceptSuggestion',
+            entryId: 'sug-456',
+          }),
+        ],
+      }),
+    )
+    // Overlap resolution must open only for sug-123, never for sug-456
     expect(mockDb.timeEntries.findOne).toHaveBeenCalledWith('sug-123')
     expect(mockDb.timeEntries.findOne).not.toHaveBeenCalledWith('sug-456')
   })

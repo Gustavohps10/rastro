@@ -80,7 +80,9 @@ const {
   const mockMetadataFind = vi.fn().mockReturnValue({
     exec: vi
       .fn()
-      .mockResolvedValue([{ id: 'meta-1', remove: mockRemoveMetadata }]),
+      .mockResolvedValue([
+        { id: 'meta-1', primary: 'meta-1', remove: mockRemoveMetadata },
+      ]),
   })
 
   return {
@@ -96,9 +98,17 @@ const {
 vi.mock('./storage', () => ({
   ensurePlugins: vi.fn().mockResolvedValue(undefined),
   getOrCreateDatabase: vi.fn().mockResolvedValue({
-    timeEntries: { name: 'timeEntries', find: mockTimeEntriesFind },
-    tasks: { name: 'tasks', find: mockTasksFind },
-    metadata: { name: 'metadata', find: mockMetadataFind },
+    timeEntries: {
+      name: 'timeEntries',
+      find: mockTimeEntriesFind,
+      bulkRemove: mockRemoveEntry,
+    },
+    tasks: { name: 'tasks', find: mockTasksFind, bulkRemove: mockRemoveTask },
+    metadata: {
+      name: 'metadata',
+      find: mockMetadataFind,
+      bulkRemove: mockRemoveMetadata,
+    },
     closed: false,
     remove: vi.fn().mockResolvedValue(undefined),
   }),
@@ -243,8 +253,8 @@ describe('createSyncStore deduplication and idempotency', () => {
     await store.getState().purgeConnectionData('conn-1')
 
     expect(mockModuleDestroy).toHaveBeenCalledTimes(3)
-    expect(mockRemoveTask).toHaveBeenCalled()
-    expect(mockRemoveEntry).toHaveBeenCalled()
-    expect(mockRemoveMetadata).toHaveBeenCalled()
+    expect(mockRemoveTask).toHaveBeenCalledWith(['task-1'])
+    expect(mockRemoveEntry).toHaveBeenCalledWith(['entry-1'])
+    expect(mockRemoveMetadata).toHaveBeenCalledWith(['meta-1'])
   })
 })

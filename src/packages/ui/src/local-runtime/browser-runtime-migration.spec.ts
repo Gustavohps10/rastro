@@ -129,7 +129,7 @@ describe('Renderer profile migration to local command markers', () => {
     await migrated.addCollections({
       timeEntries: {
         schema: timeEntriesSyncSchema,
-        migrationStrategies: { 1: (record) => record },
+        migrationStrategies: { 1: (record) => record, 2: (record) => record },
       },
     })
     expect(await migrated.timeEntries.migrationNeeded()).toBe(false)
@@ -161,7 +161,7 @@ describe('Renderer profile migration to local command markers', () => {
     await reopened.addCollections({
       timeEntries: {
         schema: timeEntriesSyncSchema,
-        migrationStrategies: { 1: (record) => record },
+        migrationStrategies: { 1: (record) => record, 2: (record) => record },
       },
     })
     const restored = await reopened.timeEntries.findOne(pending.id).exec()

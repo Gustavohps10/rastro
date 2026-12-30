@@ -47,11 +47,11 @@ const provider: Partial<ITimeEntryProvider> = {
       entry.comments,
       options?.correlationId,
     )
-    // Envie `comment` ao gerenciador remoto e retorne Either<AppError, ...>
+    // Send `comment` to the remote tracker and return Either<AppError, ...>
   },
 
   async findByCorrelation(correlationId, entry) {
-    // Consulte entradas remotas da mesma tarefa/data e compare via
+    // Query remote entries for the same task/date and match via
     // extractCorrelationCodeFromComment(remote.comments) === correlationId
   },
 }

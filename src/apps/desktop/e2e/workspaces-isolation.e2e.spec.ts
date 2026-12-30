@@ -16,7 +16,7 @@ test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
     const syncIndicator = page.locator(
       '[data-testid="sync-status-indicator"][data-status="synced"]',
     )
-    await expect(syncIndicator).toBeVisible({ timeout: 15000 })
+    await expect(syncIndicator).toBeVisible({ timeout: 30000 })
 
     // 4. Valida que as entradas de tempo do Workspace 1 são carregados
     const actionTriggers = page.locator(

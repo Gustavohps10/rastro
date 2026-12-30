@@ -1,15 +1,104 @@
 import {
+  AppWindow,
   ArrowRight,
   CloudOff,
   Database,
+  Fingerprint,
   HardDrive,
   KeyRound,
   RefreshCw,
   Server,
   ShieldCheck,
 } from 'lucide-react'
+import Image from 'next/image'
 import { getTranslations } from 'next-intl/server'
 import * as React from 'react'
+
+interface ArchIconItem {
+  name: string
+  src: string
+  darkInvert?: boolean
+}
+
+const OBSERVER_ICONS: ArchIconItem[] = [
+  { name: 'Git', src: '/ui/temp-plugins-icons/git.png' },
+  { name: 'Discord', src: '/ui/temp-plugins-icons/discord.png' },
+  {
+    name: 'Google Meet',
+    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/google-meet.svg',
+  },
+]
+
+const AI_MCP_ICONS: ArchIconItem[] = [
+  { name: 'MCP', src: '/ui/temp-plugins-icons/mcp.png' },
+  {
+    name: 'OpenAI',
+    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/openai.svg',
+    darkInvert: true,
+  },
+  {
+    name: 'Claude',
+    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/claude-ai.svg',
+  },
+]
+
+const ATTENDANCE_ICONS: ArchIconItem[] = [
+  { name: 'Ahgora', src: '/ui/temp-plugins-icons/ahgora.png' },
+]
+
+const HISTORY_ICONS: ArchIconItem[] = [
+  {
+    name: 'GitLab',
+    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
+  },
+  { name: 'Redmine', src: '/ui/temp-plugins-icons/redmine.png' },
+  { name: 'Jira', src: '/ui/temp-plugins-icons/jira.png' },
+  {
+    name: 'GitHub',
+    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/github.svg',
+    darkInvert: true,
+  },
+]
+
+const TRACKER_ICONS: ArchIconItem[] = [
+  { name: 'Redmine', src: '/ui/temp-plugins-icons/redmine.png' },
+  { name: 'Jira', src: '/ui/temp-plugins-icons/jira.png' },
+  {
+    name: 'GitLab',
+    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
+  },
+]
+
+function MonochromeIconStrip({
+  icons,
+  extraIcon,
+}: {
+  icons: ArchIconItem[]
+  extraIcon?: React.ReactNode
+}) {
+  return (
+    <div className="mt-2 flex items-center gap-1.5">
+      {icons.map((item) => (
+        <span
+          key={item.name}
+          title={item.name}
+          className="border-border/60 bg-muted/40 flex size-5.5 items-center justify-center rounded border"
+        >
+          <Image
+            src={item.src}
+            alt={item.name}
+            width={13}
+            height={13}
+            className={`size-3.5 object-contain opacity-75 grayscale ${
+              item.darkInvert ? 'dark:invert' : ''
+            }`}
+          />
+        </span>
+      ))}
+      {extraIcon}
+    </div>
+  )
+}
 
 export async function OfflineArchitecture() {
   const t = await getTranslations('architecture')
@@ -79,40 +168,64 @@ export async function OfflineArchitecture() {
                 <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.15fr)_auto_minmax(0,1fr)]">
                   {/* Inputs (4 agnostic local context sources) */}
                   <div className="space-y-2">
-                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2">
+                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2.5">
                       <p className="text-foreground font-mono text-[11px] font-medium">
                         {t('nodeObservers')}
                       </p>
                       <p className="text-muted-foreground mt-0.5 text-[11px]">
                         {t('nodeObserversSub')}
                       </p>
+                      <MonochromeIconStrip
+                        icons={OBSERVER_ICONS}
+                        extraIcon={
+                          <span
+                            title="Windows"
+                            className="border-border/60 bg-muted/40 text-muted-foreground flex size-5.5 items-center justify-center rounded border"
+                          >
+                            <AppWindow className="size-3" />
+                          </span>
+                        }
+                      />
                     </div>
 
-                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2">
+                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2.5">
                       <p className="text-foreground font-mono text-[11px] font-medium">
                         {t('nodeMcp')}
                       </p>
                       <p className="text-muted-foreground mt-0.5 text-[11px]">
                         {t('nodeMcpSub')}
                       </p>
+                      <MonochromeIconStrip icons={AI_MCP_ICONS} />
                     </div>
 
-                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2">
+                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2.5">
                       <p className="text-foreground font-mono text-[11px] font-medium">
                         {t('nodeAttendance')}
                       </p>
                       <p className="text-muted-foreground mt-0.5 text-[11px]">
                         {t('nodeAttendanceSub')}
                       </p>
+                      <MonochromeIconStrip
+                        icons={ATTENDANCE_ICONS}
+                        extraIcon={
+                          <span
+                            title="Ponto"
+                            className="border-border/60 bg-muted/40 text-muted-foreground flex size-5.5 items-center justify-center rounded border"
+                          >
+                            <Fingerprint className="size-3" />
+                          </span>
+                        }
+                      />
                     </div>
 
-                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2">
+                    <div className="border-border/70 bg-card rounded-lg border px-3 py-2.5">
                       <p className="text-foreground font-mono text-[11px] font-medium">
                         {t('nodeActivityHistory')}
                       </p>
                       <p className="text-muted-foreground mt-0.5 text-[11px]">
                         {t('nodeActivityHistorySub')}
                       </p>
+                      <MonochromeIconStrip icons={HISTORY_ICONS} />
                     </div>
                   </div>
 
@@ -397,6 +510,7 @@ export async function OfflineArchitecture() {
                   <p className="text-muted-foreground mt-1.5 text-[11px] leading-relaxed">
                     {t('nodeRemoteSub')}
                   </p>
+                  <MonochromeIconStrip icons={TRACKER_ICONS} />
                 </div>
 
                 <div className="border-border/60 text-muted-foreground flex items-center gap-2 border-t pt-3 font-mono text-[10px]">

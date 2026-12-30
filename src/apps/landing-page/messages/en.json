@@ -91,7 +91,10 @@
     "100LocalFirstRxdb": "100% Local-First",
     "0msLatency": "0ms Latency",
     "workflowObservability": "Pre-send Quality Gate",
-    "fullDataPrivacy": "Full Data Privacy"
+    "fullDataPrivacy": "Full Data Privacy",
+    "mockupAlt": "Preview of the Rastro Desktop time entries interface",
+    "interactiveDemo": "Try interactive demo",
+    "interactiveDemoLoading": "Loading interactive demo..."
   },
   "pricing": {
     "badge": "Simple, Transparent Pricing",

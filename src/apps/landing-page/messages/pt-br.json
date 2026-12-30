@@ -91,7 +91,10 @@
     "100LocalFirstRxdb": "100% dados locais",
     "0msLatency": "Latência de 0 ms",
     "workflowObservability": "Quality Gate pré-envio",
-    "fullDataPrivacy": "Privacidade total dos dados"
+    "fullDataPrivacy": "Privacidade total dos dados",
+    "mockupAlt": "Prévia do aplicativo Rastro Desktop com entradas de tempo",
+    "interactiveDemo": "Testar demo interativo",
+    "interactiveDemoLoading": "Carregando demo interativo..."
   },
   "pricing": {
     "badge": "Preços Simples e Transparentes",

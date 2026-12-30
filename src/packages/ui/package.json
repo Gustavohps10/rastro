@@ -266,7 +266,7 @@
       "import": "./dist/lib/utils.js"
     },
     "./local-runtime": {
-      "types": "./src/local-runtime/index.ts",
+      "types": "./dist/local-runtime/index.d.ts",
       "import": "./dist/local-runtime/index.js"
     }
   },

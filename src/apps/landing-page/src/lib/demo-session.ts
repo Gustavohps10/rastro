@@ -1,4 +1,5 @@
 import type { IHostBridge, WorkspaceViewModel } from '@rastrokit/application'
+import { createBrowserLocalRuntime } from '@rastrokit/ui/local-runtime'
 
 export function createDemoWorkspace(
   template: WorkspaceViewModel,
@@ -16,7 +17,8 @@ export function createDemoSession(
     statusCode: 200,
     data: workspace,
   })
-  const sessionBridge: IHostBridge = {
+
+  const baseBridge: IHostBridge = {
     ...bridge,
     workspaces: {
       ...bridge.workspaces,
@@ -35,5 +37,27 @@ export function createDemoSession(
       unlinkDataSource: async () => workspaceResult(),
     },
   }
+
+  const localRuntimeHandle = createBrowserLocalRuntime(
+    baseBridge,
+    { isDevelopment: false, useMemoryStorage: true },
+    { committed: () => {} },
+  )
+
+  void localRuntimeHandle.start()
+
+  const sessionBridge: IHostBridge = {
+    ...baseBridge,
+    localRuntime: {
+      request: (command) => localRuntimeHandle.runtime.request(command),
+    },
+    localPersistence: {
+      request: (command) => localRuntimeHandle.requestInternal(command),
+    },
+    localSync: {
+      request: (request) => localRuntimeHandle.requestSync(request),
+    },
+  }
+
   return { workspace, bridge: sessionBridge }
 }

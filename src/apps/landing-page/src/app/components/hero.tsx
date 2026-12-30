@@ -61,7 +61,7 @@ export async function Hero() {
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button
             asChild
-            className="bg-foreground text-background hover:bg-foreground/90 h-10 gap-2 px-6 text-sm font-semibold shadow-md transition-all hover:scale-105"
+            className="bg-foreground text-background hover:bg-foreground/90 h-10 gap-2 px-6 text-sm font-semibold shadow-sm transition-colors"
           >
             <Link href="/download">
               <Download className="size-4" />

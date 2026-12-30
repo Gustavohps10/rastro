@@ -124,7 +124,7 @@ export function HeroFloatingIntegrations() {
           className="pointer-events-auto absolute z-30"
         >
           {/* Card Glassmorphism Monocromático com Logos Homarr-Labs (max rounded-lg) */}
-          <div className="group border-border/80 bg-card/95 hover:border-foreground/40 relative flex w-60 items-center gap-3 rounded-lg border p-3 shadow-2xl backdrop-blur-xl transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+          <div className="group border-border/80 bg-card/95 hover:border-foreground/40 relative flex w-60 items-center gap-3 rounded-lg border p-3 shadow-2xl backdrop-blur-xl transition-colors duration-200">
             {/* Ambient Monochrome Hover Glow */}
             <div className="from-foreground/10 via-foreground/5 absolute -inset-0.5 rounded-lg bg-gradient-to-r to-transparent opacity-0 blur-md transition-opacity duration-300 group-hover:opacity-100" />
 

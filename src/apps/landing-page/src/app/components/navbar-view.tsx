@@ -80,7 +80,7 @@ export function NavbarView({ stars }: { stars: number | null }) {
             alt="Rastro Kit"
             width={963}
             height={222}
-            className="h-auto w-40 object-contain transition-transform duration-300 group-hover:scale-105 dark:hidden"
+            className="h-auto w-40 object-contain dark:hidden"
             priority
           />
           <Image
@@ -88,7 +88,7 @@ export function NavbarView({ stars }: { stars: number | null }) {
             alt="Rastro Kit"
             width={963}
             height={222}
-            className="hidden h-auto w-40 object-contain transition-transform duration-300 group-hover:scale-105 dark:block"
+            className="hidden h-auto w-40 object-contain dark:block"
             priority
           />
         </Link>
@@ -138,7 +138,7 @@ export function NavbarView({ stars }: { stars: number | null }) {
             <Github className="size-4" />
             <span className="text-foreground/90">GitHub</span>
             <div className="ml-0.5 flex items-center gap-1">
-              <Star className="size-3.5 transition-transform duration-200 group-hover:scale-110" />
+              <Star className="size-3.5" />
               <span className="text-xs tabular-nums opacity-80">
                 {stars !== null ? stars : '—'}
               </span>

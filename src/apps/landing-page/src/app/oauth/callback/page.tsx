@@ -12,8 +12,10 @@ import { getTranslations } from 'next-intl/server'
 import { Footer } from '@/app/components/footer'
 import { Navbar } from '@/app/components/navbar'
 import { createOAuthDesktopCallbackUrl } from '@/lib/desktop-links'
+import { WEB_LICENSE_OAUTH_STATE_PREFIX } from '@/lib/google-web-oauth'
 
 import { OAuthAutoRedirect } from './oauth-auto-redirect'
+import { WebLicenseOAuthCallback } from './web-license-oauth-callback'
 
 async function resolveOAuthLocale(): Promise<'pt-br' | 'en'> {
   const headerList = await headers()
@@ -44,6 +46,20 @@ export default async function OAuthCallbackPage({
   if (typeof params.error_description === 'string') {
     errorDescription = params.error_description
   }
+
+  let code: string | undefined
+  if (typeof params.code === 'string') {
+    code = params.code
+  }
+
+  let state: string | undefined
+  if (typeof params.state === 'string') {
+    state = params.state
+  }
+
+  const isWebLicenseFlow =
+    typeof state === 'string' &&
+    state.startsWith(WEB_LICENSE_OAUTH_STATE_PREFIX)
 
   const urlSearchParams = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
@@ -83,7 +99,16 @@ export default async function OAuthCallbackPage({
       <main className="flex flex-1 items-center justify-center px-6 pt-28 pb-20 sm:pt-32">
         <div className="w-full max-w-lg">
           <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
-            {error && (
+            {isWebLicenseFlow && (
+              <WebLicenseOAuthCallback
+                code={code}
+                state={state}
+                error={error}
+                fallbackLocale={locale}
+              />
+            )}
+
+            {!isWebLicenseFlow && error && (
               <>
                 <div className="p-7 sm:p-8">
                   <div className="border-destructive/30 bg-destructive/10 text-destructive inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">
@@ -116,7 +141,7 @@ export default async function OAuthCallbackPage({
               </>
             )}
 
-            {!error && (
+            {!isWebLicenseFlow && !error && (
               <>
                 <div className="p-7 sm:p-8">
                   <div className="border-border/80 bg-muted/50 text-muted-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">

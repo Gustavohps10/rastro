@@ -32,5 +32,9 @@ export function resolveLicenseErrorMessage(
     return t('errors.alreadySubscribed')
   }
 
+  if (errorCode === 'GOOGLE_EMAIL_NOT_VERIFIED') {
+    return t('googleAuth.emailNotVerified')
+  }
+
   return errorCode
 }

@@ -24,7 +24,9 @@ import {
   verifyEmailVerificationCode,
 } from '@/lib/billing'
 import { createDesktopActivationUrl } from '@/lib/desktop-links'
+import { consumeGoogleVerifiedHandoff } from '@/lib/google-web-oauth'
 
+import { GoogleContinueButton } from '../google-continue-button'
 import { LicenseFlowShell } from '../license-flow-shell'
 import {
   resolveLicenseErrorMessage,
@@ -33,9 +35,13 @@ import {
 
 export interface RotateViewProps {
   navbar: React.ReactNode
+  initialGoogleClientId?: string | null
 }
 
-export default function RotateView({ navbar }: RotateViewProps) {
+export default function RotateView({
+  navbar,
+  initialGoogleClientId,
+}: RotateViewProps) {
   const t = useTranslations('licensePage')
   const tPricing = useTranslations('pricing')
 
@@ -88,6 +94,41 @@ export default function RotateView({ navbar }: RotateViewProps) {
     setStep('code')
   }
 
+  const loadRotatableLicenses = React.useCallback(
+    async (normalizedEmail: string, token: string) => {
+      setVerificationToken(token)
+
+      const recoverResult = await recoverLicensesApi(normalizedEmail, token)
+      setLoading(false)
+
+      if (!recoverResult.ok || !recoverResult.data) {
+        setError(resolveLicenseErrorMessage(recoverResult.error, t))
+        return
+      }
+
+      setLicenses(recoverResult.data.licenses)
+      setStep('select')
+    },
+    [t],
+  )
+
+  React.useEffect(() => {
+    const handoff = consumeGoogleVerifiedHandoff('rotate')
+
+    if (!handoff) return
+
+    if (handoff.error) {
+      setError(resolveLicenseErrorMessage(handoff.error, t))
+      return
+    }
+
+    if (handoff.email && handoff.verificationToken) {
+      setEmail(handoff.email)
+      setLoading(true)
+      void loadRotatableLicenses(handoff.email, handoff.verificationToken)
+    }
+  }, [loadRotatableLicenses, t])
+
   const handleVerifyIdentity = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     setError(null)
@@ -111,21 +152,7 @@ export default function RotateView({ navbar }: RotateViewProps) {
       return
     }
 
-    setVerificationToken(verifyResult.verificationToken)
-
-    const recoverResult = await recoverLicensesApi(
-      normalizedEmail,
-      verifyResult.verificationToken,
-    )
-    setLoading(false)
-
-    if (!recoverResult.ok || !recoverResult.data) {
-      setError(resolveLicenseErrorMessage(recoverResult.error, t))
-      return
-    }
-
-    setLicenses(recoverResult.data.licenses)
-    setStep('select')
+    await loadRotatableLicenses(normalizedEmail, verifyResult.verificationToken)
   }
 
   const handleExecuteRotate = async (licenseId: string) => {
@@ -202,12 +229,19 @@ export default function RotateView({ navbar }: RotateViewProps) {
             <Button
               type="submit"
               disabled={loading || !email.trim()}
-              className="bg-foreground text-background hover:bg-foreground/90 w-full gap-2 text-xs font-medium sm:w-auto"
+              className="bg-foreground text-background hover:bg-foreground/90 w-full gap-2 text-xs font-medium"
             >
               {loading && <Loader2 className="size-3.5 animate-spin" />}
               {t('rotateSection.sendBtn')}
               {!loading && <ArrowRight className="size-3.5" />}
             </Button>
+
+            <GoogleContinueButton
+              flow="rotate"
+              initialGoogleClientId={initialGoogleClientId}
+              disabled={loading}
+              onError={(msg) => setError(msg)}
+            />
           </form>
         )}
 

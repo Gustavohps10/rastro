@@ -446,3 +446,101 @@ export async function createPlusCheckout(input: {
   }
   return { ok: false, error: 'NETWORK_ERROR' }
 }
+
+export interface GoogleAuthPublicConfig {
+  enabled: boolean
+  clientId: string | null
+}
+
+export async function fetchGoogleAuthConfig(): Promise<GoogleAuthPublicConfig> {
+  const candidates = resolveRastroApiCandidateUrls()
+
+  for (const baseUrl of candidates) {
+    try {
+      const response = await fetch(`${baseUrl}/billing/auth/google/config`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      })
+
+      if (!response.ok) continue
+
+      const data: GoogleAuthPublicConfig = await response.json()
+
+      if (data.enabled && data.clientId) {
+        return { enabled: true, clientId: data.clientId }
+      }
+
+      return { enabled: false, clientId: null }
+    } catch {
+      continue
+    }
+  }
+
+  return { enabled: false, clientId: null }
+}
+
+export interface VerifyGoogleEmailResult {
+  ok: boolean
+  email?: string
+  verificationToken?: string
+  error?: string
+}
+
+interface VerifyGoogleEmailResponseBody {
+  email?: string
+  verificationToken?: string
+  code?: string
+  error?: string
+}
+
+export async function verifyGoogleEmailOAuth(input: {
+  code: string
+  codeVerifier: string
+  redirectUri: string
+}): Promise<VerifyGoogleEmailResult> {
+  const candidates = resolveRastroApiCandidateUrls()
+
+  for (const baseUrl of candidates) {
+    try {
+      const response = await fetch(`${baseUrl}/billing/auth/google`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(input),
+      })
+
+      const data: VerifyGoogleEmailResponseBody = await response.json()
+
+      if (!response.ok) {
+        let errorCode = 'GOOGLE_VERIFY_FAILED'
+
+        if (data.code) {
+          errorCode = data.code
+        }
+
+        if (!data.code && data.error) {
+          errorCode = data.error
+        }
+
+        return { ok: false, error: errorCode }
+      }
+
+      if (!data.email || !data.verificationToken) {
+        return { ok: false, error: 'INVALID_GOOGLE_VERIFY_RESPONSE' }
+      }
+
+      return {
+        ok: true,
+        email: data.email,
+        verificationToken: data.verificationToken,
+      }
+    } catch {
+      continue
+    }
+  }
+
+  return { ok: false, error: 'NETWORK_ERROR' }
+}

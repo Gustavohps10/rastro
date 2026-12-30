@@ -24,7 +24,9 @@ import {
   type SupportedBillingCurrency,
   verifyEmailVerificationCode,
 } from '@/lib/billing'
+import { consumeGoogleVerifiedHandoff } from '@/lib/google-web-oauth'
 
+import { GoogleContinueButton } from '../google-continue-button'
 import { LicenseFlowShell } from '../license-flow-shell'
 import {
   resolveLicenseErrorMessage,
@@ -35,12 +37,14 @@ export interface SubscribeViewProps {
   navbar: React.ReactNode
   initialCurrency?: SupportedBillingCurrency
   initialPlan?: PlusPlanCatalogItem | null
+  initialGoogleClientId?: string | null
 }
 
 export default function SubscribeView({
   navbar,
   initialCurrency,
   initialPlan,
+  initialGoogleClientId,
 }: SubscribeViewProps) {
   const t = useTranslations('licensePage')
   const tPricing = useTranslations('pricing')
@@ -124,6 +128,64 @@ export default function SubscribeView({
     setStep('code')
   }
 
+  const proceedToCheckout = React.useCallback(
+    async (verifiedEmail: string, verificationToken: string) => {
+      const origin = window.location.origin
+      let priceIdToUse: string | undefined
+
+      if (stripePlan) {
+        const option = findCurrencyOption(stripePlan, currency)
+
+        if (option) {
+          priceIdToUse = stripePlan.priceId
+        }
+      }
+
+      let successPath = '/billing/success?session_id={CHECKOUT_SESSION_ID}'
+      let cancelPath = '/billing/cancel'
+
+      if (locale === 'pt-br') {
+        successPath = '/pt-br/billing/success?session_id={CHECKOUT_SESSION_ID}'
+        cancelPath = '/pt-br/billing/cancel'
+      }
+
+      const outcome = await createPlusCheckout({
+        priceId: priceIdToUse,
+        currency,
+        email: verifiedEmail,
+        verificationToken,
+        successUrl: `${origin}${successPath}`,
+        cancelUrl: `${origin}${cancelPath}`,
+      })
+
+      if (!outcome.ok || !outcome.url) {
+        setLoading(false)
+        setError(resolveLicenseErrorMessage(outcome.error, t))
+        return
+      }
+
+      window.location.assign(outcome.url)
+    },
+    [currency, locale, stripePlan, t],
+  )
+
+  React.useEffect(() => {
+    const handoff = consumeGoogleVerifiedHandoff('subscribe')
+
+    if (!handoff) return
+
+    if (handoff.error) {
+      setError(resolveLicenseErrorMessage(handoff.error, t))
+      return
+    }
+
+    if (handoff.email && handoff.verificationToken) {
+      setEmail(handoff.email)
+      setLoading(true)
+      void proceedToCheckout(handoff.email, handoff.verificationToken)
+    }
+  }, [proceedToCheckout, t])
+
   const handleVerifyAndCheckout = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     setError(null)
@@ -147,41 +209,7 @@ export default function SubscribeView({
       return
     }
 
-    const origin = window.location.origin
-    let priceIdToUse: string | undefined
-
-    if (stripePlan) {
-      const option = findCurrencyOption(stripePlan, currency)
-
-      if (option) {
-        priceIdToUse = stripePlan.priceId
-      }
-    }
-
-    let successPath = '/billing/success?session_id={CHECKOUT_SESSION_ID}'
-    let cancelPath = '/billing/cancel'
-
-    if (locale === 'pt-br') {
-      successPath = '/pt-br/billing/success?session_id={CHECKOUT_SESSION_ID}'
-      cancelPath = '/pt-br/billing/cancel'
-    }
-
-    const outcome = await createPlusCheckout({
-      priceId: priceIdToUse,
-      currency,
-      email: normalizedEmail,
-      verificationToken: verifyResult.verificationToken,
-      successUrl: `${origin}${successPath}`,
-      cancelUrl: `${origin}${cancelPath}`,
-    })
-
-    if (!outcome.ok || !outcome.url) {
-      setLoading(false)
-      setError(resolveLicenseErrorMessage(outcome.error, t))
-      return
-    }
-
-    window.location.assign(outcome.url)
+    await proceedToCheckout(normalizedEmail, verifyResult.verificationToken)
   }
 
   return (
@@ -266,6 +294,13 @@ export default function SubscribeView({
                   : t('checkout.emailStep.btn')}
                 {!loading && <ArrowRight className="size-3.5" />}
               </Button>
+
+              <GoogleContinueButton
+                flow="subscribe"
+                initialGoogleClientId={initialGoogleClientId}
+                disabled={loading}
+                onError={(msg) => setError(msg)}
+              />
             </form>
           )}
 

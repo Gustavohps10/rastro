@@ -2,6 +2,7 @@ import { headers } from 'next/headers'
 import { getLocale } from 'next-intl/server'
 
 import {
+  fetchGoogleAuthConfig,
   fetchPlusPlansCatalog,
   type PlusPlanCatalogItem,
   resolveServerSideBillingCurrency,
@@ -12,6 +13,7 @@ export interface LicenseServerContext {
   locale: string
   currency: SupportedBillingCurrency
   initialPlan: PlusPlanCatalogItem | null
+  googleClientId: string | null
 }
 
 export async function resolveLicenseServerContext(
@@ -57,7 +59,10 @@ export async function resolveLicenseServerContext(
     locale: finalLocale,
   })
 
-  const catalog = await fetchPlusPlansCatalog()
+  const [catalog, googleConfig] = await Promise.all([
+    fetchPlusPlansCatalog(),
+    fetchGoogleAuthConfig(),
+  ])
   let initialPlan: PlusPlanCatalogItem | null = null
 
   if (catalog) {
@@ -74,5 +79,6 @@ export async function resolveLicenseServerContext(
     locale: finalLocale,
     currency,
     initialPlan,
+    googleClientId: googleConfig.clientId,
   }
 }

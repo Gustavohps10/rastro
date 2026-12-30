@@ -289,6 +289,14 @@
       "copied": "Copied!",
       "activateDesktop": "Activate in Rastro Desktop"
     },
+    "googleAuth": {
+      "orDivider": "or",
+      "continueWithGoogle": "Continue with Google",
+      "redirecting": "Redirecting to Google...",
+      "completingTitle": "Confirming Google account",
+      "completingDesc": "Securely verifying your email and returning to Rastro Plus...",
+      "emailNotVerified": "This Google account email is not verified."
+    },
     "errors": {
       "invalidEmail": "Please provide a valid email address.",
       "invalidCode": "Invalid or expired code. Please try again.",

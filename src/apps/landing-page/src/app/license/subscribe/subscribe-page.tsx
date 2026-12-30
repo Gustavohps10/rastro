@@ -8,15 +8,15 @@ interface SubscribePageProps {
 }
 
 export default async function SubscribePage(props: SubscribePageProps) {
-  const { currency, initialPlan } = await resolveLicenseServerContext(
-    props.params,
-  )
+  const { currency, initialPlan, googleClientId } =
+    await resolveLicenseServerContext(props.params)
 
   return (
     <SubscribeView
       navbar={<Navbar />}
       initialCurrency={currency}
       initialPlan={initialPlan}
+      initialGoogleClientId={googleClientId}
     />
   )
 }

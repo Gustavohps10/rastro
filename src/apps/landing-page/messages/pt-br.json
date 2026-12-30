@@ -289,6 +289,14 @@
       "copied": "Copiada!",
       "activateDesktop": "Ativar no Rastro Desktop"
     },
+    "googleAuth": {
+      "orDivider": "ou",
+      "continueWithGoogle": "Continuar com Google",
+      "redirecting": "Redirecionando para o Google...",
+      "completingTitle": "Confirmando conta Google",
+      "completingDesc": "Validando seu e-mail com segurança e voltando para o Rastro Plus...",
+      "emailNotVerified": "O e-mail desta conta Google não está verificado."
+    },
     "errors": {
       "invalidEmail": "Informe um endereço de e-mail válido.",
       "invalidCode": "Código inválido ou expirado. Tente novamente.",

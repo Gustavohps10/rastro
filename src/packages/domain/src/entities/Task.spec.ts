@@ -145,4 +145,29 @@ describe('Task Entity', () => {
       expect(task.updatedAt).toEqual(updateTime)
     })
   })
+
+  describe('hydrate', () => {
+    it('should reconstitute a persisted task preserving id and timestamps', () => {
+      const createdAt = new Date('2024-03-01T10:00:00Z')
+      const updatedAt = new Date('2024-03-02T12:00:00Z')
+
+      const task = Task.hydrate({
+        id: 'task-persisted-1',
+        title: 'AB',
+        description: '',
+        workspaceId: 'ws-1',
+        isFallback: false,
+        externalId: '81779',
+        externalType: 'redmine',
+        createdAt,
+        updatedAt,
+      })
+
+      expect(task.id).toBe('task-persisted-1')
+      expect(task.title).toBe('AB')
+      expect(task.externalId).toBe('81779')
+      expect(task.createdAt).toEqual(createdAt)
+      expect(task.updatedAt).toEqual(updatedAt)
+    })
+  })
 })

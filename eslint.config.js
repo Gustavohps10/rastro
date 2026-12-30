@@ -100,6 +100,29 @@ export default defineConfig([
           argsIgnorePattern: '^_',
         },
       ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.object.type='Identifier'][callee.object.name=/^[A-Z]/][callee.property.name='hydrate']",
+          message:
+            'Entity.hydrate() is restricted strictly to mappers (packages/application/src/mappers) and repositories (packages/adapters/src/data/repositories).',
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/packages/application/src/mappers/**/*.ts',
+      'src/packages/adapters/src/data/repositories/**/*.ts',
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/e2e/**/*.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
 ])

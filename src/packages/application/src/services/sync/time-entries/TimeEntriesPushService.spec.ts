@@ -1,4 +1,4 @@
-import { Workspace } from '@rastrokit/domain'
+import { MAX_TIME_ENTRY_COMMENT_LENGTH, Workspace } from '@rastrokit/domain'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -931,5 +931,43 @@ describe('TimeEntriesPushService', () => {
     expect(deleted.isSuccess()).toBe(true)
     expect(deleted.success[0]?.originalId).toBe(localUuid)
     expect(deleted.success[0]?.remoteId).toBe('903')
+  })
+
+  it('hydrates remote entry with oversized comment via TimeEntryMapper and succeeds when local update shortens it', async () => {
+    const oversizedRemoteComment = 'x'.repeat(
+      MAX_TIME_ENTRY_COMMENT_LENGTH + 50,
+    )
+    const remoteOversized: TimeEntryDTO = {
+      ...canonical,
+      id: '227383',
+      comments: oversizedRemoteComment,
+    }
+    const updatedCanonical: TimeEntryDTO = {
+      ...canonical,
+      id: '227383',
+      comments: 'Comentário corrigido',
+    }
+
+    findById
+      .mockResolvedValueOnce(Either.success(remoteOversized))
+      .mockResolvedValueOnce(Either.success(updatedCanonical))
+    update.mockResolvedValueOnce(Either.success({ id: '227383' }))
+
+    const result = await push({
+      ...local,
+      id: 'local-oversized',
+      remoteId: '227383',
+      comments: 'Comentário corrigido',
+      assumedMasterState: remoteOversized,
+    })
+
+    expect(result.isSuccess()).toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: '227383',
+        comments: 'Comentário corrigido',
+      }),
+    )
+    expect(result.success[0]?.validationError).toBeUndefined()
   })
 })

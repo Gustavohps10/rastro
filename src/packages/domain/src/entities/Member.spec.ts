@@ -91,4 +91,30 @@ describe('Member Entity', () => {
       expect(member.lastLoginOn).toEqual(updateTime)
     })
   })
+
+  describe('hydrate', () => {
+    it('should reconstitute a persisted member preserving timestamps and custom fields', () => {
+      const createdAt = new Date('2024-01-10T08:00:00Z')
+      const lastLoginOn = new Date('2024-01-11T09:00:00Z')
+
+      const member = Member.hydrate({
+        id: 42,
+        login: 'gustavo',
+        firstname: 'Gustavo',
+        lastname: 'Santos',
+        admin: false,
+        customFields: [{ id: 1, name: 'team', value: 'core' }],
+        createdAt,
+        lastLoginOn,
+      })
+
+      expect(member.id).toBe(42)
+      expect(member.login).toBe('gustavo')
+      expect(member.createdAt).toEqual(createdAt)
+      expect(member.lastLoginOn).toEqual(lastLoginOn)
+      expect(member.customFields).toEqual([
+        { id: 1, name: 'team', value: 'core' },
+      ])
+    })
+  })
 })

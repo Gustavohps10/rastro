@@ -13,6 +13,7 @@ import {
   SyncTimeEntryDTO,
 } from '@/contracts/use-cases'
 import { TimeEntryDTO } from '@/dtos'
+import { TimeEntryMapper } from '@/mappers/TimeEntryMapper'
 
 export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
   constructor(
@@ -436,9 +437,10 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
         conflictData: { server: existing, local: entry },
       }
 
-    const result = TimeEntry.create(existing)
-    if (result.isFailure()) return this.providerFailure(entry, result.failure)
-    const entity = result.success
+    const entity = TimeEntryMapper.toEntity({
+      ...existing,
+      id: existing.id,
+    })
     const hours = entity.updateHours(
       entry.startDate,
       entry.endDate,
@@ -456,20 +458,7 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
     if (comments.isFailure())
       return { ...entry, validationError: comments.failure }
 
-    const payload: TimeEntryDTO = {
-      ...existing,
-      correlationId: existing.correlationId
-        ? existing.correlationId
-        : entry.correlationId,
-      task: entity.task,
-      activity: entity.activity,
-      user: entity.user,
-      startDate: entity.startDate,
-      endDate: entity.endDate,
-      timeSpent: entity.timeSpent,
-      comments: entity.comments,
-      updatedAt: entity.updatedAt,
-    }
+    const payload = TimeEntryMapper.toDto(entity, existing, entry.correlationId)
     const updated = provider.updateConditional
       ? await provider.updateConditional(payload, existing)
       : await provider.update(payload)

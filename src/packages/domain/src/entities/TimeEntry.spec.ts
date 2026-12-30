@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { TimeEntry } from './TimeEntry'
+import { MAX_TIME_ENTRY_COMMENT_LENGTH, TimeEntry } from './TimeEntry'
 
 describe('TimeEntry Entity', () => {
   beforeEach(() => {
@@ -233,14 +233,55 @@ describe('TimeEntry Entity', () => {
       expect(entry.updatedAt).toEqual(updateTime)
     })
 
-    it('should fail if comment exceeds 255 characters', () => {
-      const hugeComment = 'a'.repeat(256)
+    it('should accept comments longer than 255 chars up to domain ceiling', () => {
+      const longComment = 'a'.repeat(500)
+
+      const result = entry.updateComments(longComment)
+
+      expect(result.isSuccess()).toBe(true)
+      expect(entry.comments).toBe(longComment)
+    })
+
+    it('should fail if comment exceeds domain ceiling', () => {
+      const hugeComment = 'a'.repeat(MAX_TIME_ENTRY_COMMENT_LENGTH + 1)
 
       const result = entry.updateComments(hugeComment)
 
       expect(result.isFailure()).toBe(true)
       expect(result.failure.messageKey).toBe('COMENTARIO_INVALIDO')
       expect(result.failure.details?.comments).toBeDefined()
+    })
+  })
+
+  describe('hydrate', () => {
+    it('should reconstitute persisted/remote entry even when remote comment exceeds domain ceiling and allow subsequent valid update', () => {
+      const createdAt = new Date('2026-12-22T15:00:00Z')
+      const updatedAt = new Date('2026-12-22T16:00:00Z')
+      const oversizedRemoteComment = 'x'.repeat(
+        MAX_TIME_ENTRY_COMMENT_LENGTH + 50,
+      )
+
+      const hydrated = TimeEntry.hydrate({
+        id: '227383',
+        task: { id: '81779' },
+        activity: { id: '9', name: 'Desenvolvimento' },
+        user: { id: '1', name: 'Gustavo' },
+        timeSpent: 1.5,
+        createdAt,
+        updatedAt,
+        startDate: createdAt,
+        endDate: updatedAt,
+        comments: oversizedRemoteComment,
+      })
+
+      expect(hydrated.id).toBe('227383')
+      expect(hydrated.comments).toBe(oversizedRemoteComment)
+      expect(hydrated.createdAt).toEqual(createdAt)
+      expect(hydrated.updatedAt).toEqual(updatedAt)
+
+      const updateResult = hydrated.updateComments('Comentário corrigido')
+      expect(updateResult.isSuccess()).toBe(true)
+      expect(hydrated.comments).toBe('Comentário corrigido')
     })
   })
 

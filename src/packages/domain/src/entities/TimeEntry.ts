@@ -3,9 +3,14 @@ import z from 'zod'
 
 import { Entity } from '@/entities/Entity'
 
+export const MAX_TIME_ENTRY_COMMENT_LENGTH = 4096
+
 const CommentSchema = z
   .string()
-  .max(255, 'O comentário não pode ter mais que 255 caracteres')
+  .max(
+    MAX_TIME_ENTRY_COMMENT_LENGTH,
+    `O comentário não pode ter mais que ${MAX_TIME_ENTRY_COMMENT_LENGTH} caracteres`,
+  )
   .nullable()
   .optional()
 

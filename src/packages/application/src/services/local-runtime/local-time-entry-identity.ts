@@ -1,3 +1,5 @@
+import { generateTimeEntryCorrelationCode } from '@rastrokit/domain'
+
 import type {
   LocalConflictSelection,
   LocalTimeEntrySnapshot,
@@ -94,6 +96,7 @@ export function authorizeTimeEntryRecreation(
   if (document.syncStatus !== 'ambiguous' || document._deleted) return document
   return {
     ...resetTimeEntryRemoteIdentity(document),
+    correlationId: generateTimeEntryCorrelationCode(),
     syncStatus: 'pending_push',
     updatedAt,
   }

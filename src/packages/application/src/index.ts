@@ -11,3 +11,12 @@ export {
   validateCoreCacheQuery,
   validateCoreScope,
 } from './utils/validate-core-cache-query'
+export {
+  extractCorrelationCodeFromComment,
+  formatCommentWithCorrelationCode,
+  generateTimeEntryCorrelationCode,
+  isValidTimeEntryCorrelationCode,
+  stripCorrelationCodeFromComment,
+  TIME_ENTRY_CORRELATION_CODE_ALPHABET,
+  TIME_ENTRY_CORRELATION_CODE_LENGTH,
+} from '@rastrokit/domain'

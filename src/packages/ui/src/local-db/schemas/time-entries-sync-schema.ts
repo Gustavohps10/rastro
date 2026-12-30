@@ -14,7 +14,7 @@ export type {
 export type SyncTimeEntryRxDBDTO = LocalTimeEntrySnapshot
 
 export const legacyTimeEntriesSyncSchema: RxJsonSchema<
-  Omit<SyncTimeEntryRxDBDTO, 'lastLocalCommandId'>
+  Omit<SyncTimeEntryRxDBDTO, 'lastLocalCommandId' | 'correlationId'>
 > = {
   title: 'timeEntries schema',
   version: 0,
@@ -187,9 +187,10 @@ export const legacyTimeEntriesSyncSchema: RxJsonSchema<
 
 export const timeEntriesSyncSchema: RxJsonSchema<SyncTimeEntryRxDBDTO> = {
   ...legacyTimeEntriesSyncSchema,
-  version: 1,
+  version: 2,
   properties: {
     ...legacyTimeEntriesSyncSchema.properties,
     lastLocalCommandId: { type: 'string', maxLength: 200 },
+    correlationId: { type: ['string', 'null'], maxLength: 100 },
   },
 }

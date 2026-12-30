@@ -113,6 +113,7 @@ describe('useTimeEntriesQualityGate worst-case performance & referential stabili
     const activities: never[] = []
     const memberIdsByConnection = {}
     const handleSaveRow = vi.fn(async () => undefined)
+    const handleSaveRowsBatch = vi.fn(async () => undefined)
     const handleDirectUpdateRow = vi.fn(async () => true)
     const handleDeleteEntry = vi.fn(async () => undefined)
     const handleAcceptSuggestion = vi.fn(async () => true)
@@ -152,6 +153,7 @@ describe('useTimeEntriesQualityGate worst-case performance & referential stabili
           activities,
           memberIdsByConnection,
           handleSaveRow,
+          handleSaveRowsBatch,
           handleDirectUpdateRow,
           handleDeleteEntry,
           handleAcceptSuggestion,

@@ -774,6 +774,7 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
           }
       > = []
       const preparedReceipts: CommandReceipt[] = []
+      const rejectedReceipts: CommandReceipt[] = []
       const docsToUpsertById = new Map<string, LocalTimeEntrySnapshot>()
       const now = new Date().toISOString()
 
@@ -813,24 +814,58 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
             continue
           }
 
-          const resumed = await this.commitReceipt(saved)
+          const stagedForResume = stagedById.get(input.entryId)
+          const currentForResume =
+            stagedForResume !== undefined ? stagedForResume : null
+          const alreadyApplied =
+            (currentForResume === null && saved.after._deleted) ||
+            (currentForResume !== null &&
+              (currentForResume.lastLocalCommandId === saved.id ||
+                recordFingerprint(currentForResume) ===
+                  recordFingerprint(saved.after)))
 
-          if (resumed.isFailure()) {
+          if (alreadyApplied) {
+            preparedReceipts.push(saved)
+            outcomes.push({
+              ok: true,
+              commandId: input.commandId,
+              entryId: input.entryId,
+              receipt: saved,
+              replayed: false,
+            })
+            continue
+          }
+
+          const matchesBefore =
+            (currentForResume === null && saved.before === null) ||
+            (currentForResume !== null &&
+              saved.before !== null &&
+              recordFingerprint(currentForResume) === saved.before)
+
+          if (!matchesBefore) {
+            rejectedReceipts.push({ ...saved, status: 'rejected' })
             outcomes.push({
               ok: false,
               commandId: input.commandId,
               entryId: input.entryId,
-              error: resumed.failure,
+              error: AppError.Http(409, 'COMMAND_STATE_CHANGED'),
             })
             continue
+          }
+
+          preparedReceipts.push(saved)
+          stagedById.set(input.entryId, saved.after)
+
+          if (existingDocsMap.has(input.entryId) || !saved.after._deleted) {
+            docsToUpsertById.set(input.entryId, saved.after)
           }
 
           outcomes.push({
             ok: true,
             commandId: input.commandId,
             entryId: input.entryId,
-            receipt: resumed.success,
-            replayed: resumed.success.replayed === true,
+            receipt: saved,
+            replayed: false,
           })
           continue
         }
@@ -957,6 +992,11 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
         )
         const confirmed = await this.receipts.saveMany(confirmedReceipts)
         if (confirmed.isFailure()) return confirmed.forwardFailure()
+      }
+
+      if (rejectedReceipts.length > 0) {
+        const rejected = await this.receipts.saveMany(rejectedReceipts)
+        if (rejected.isFailure()) return rejected.forwardFailure()
       }
 
       return Either.success(outcomes)

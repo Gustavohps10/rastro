@@ -67,11 +67,13 @@ export function toPushEntry(
   doc: SyncTimeEntryRxDBDTO,
   creationAttempted: boolean,
 ): SyncTimeEntryDTO {
+  const correlationId = doc.correlationId ? doc.correlationId : undefined
   const entry: SyncTimeEntryDTO = {
     ...toTimeEntryDTO(snapshotDocument(doc)),
     id: doc.remoteId ? doc.remoteId : doc.id,
+    originalId: doc.id,
     remoteId: doc.remoteId,
-    correlationId: doc.id,
+    correlationId,
     creationAttempted,
     confirmationPending: Boolean(doc.confirmationState),
     creationAttemptId: doc.creationAttemptId,
@@ -80,7 +82,7 @@ export function toPushEntry(
   if (doc.creationState)
     entry.creationState = {
       ...toTimeEntryDTO(doc.creationState),
-      correlationId: doc.id,
+      correlationId,
     }
   if (doc.remoteState)
     entry.assumedMasterState = toTimeEntryDTO(doc.remoteState)

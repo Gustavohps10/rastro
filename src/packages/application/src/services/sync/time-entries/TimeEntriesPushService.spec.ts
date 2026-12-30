@@ -857,4 +857,79 @@ describe('TimeEntriesPushService', () => {
       }),
     )
   })
+
+  it('keeps local UUID as originalId while correlating and recovering lost response with 8-char Base32 correlationId', async () => {
+    const localUuid = '550e8400-e29b-41d4-a716-446655440000'
+    const shortCode = 'R7K2M9W4'
+    const remoteEntry = {
+      ...canonical,
+      id: '901',
+      correlationId: shortCode,
+      comments: 'Implementação de login',
+    }
+
+    create.mockResolvedValueOnce(
+      Either.failure(AppError.Http(504, 'GATEWAY_TIMEOUT')),
+    )
+    lookup
+      .mockResolvedValueOnce(Either.success(null))
+      .mockResolvedValueOnce(Either.success(remoteEntry))
+
+    const result = await push({
+      ...local,
+      id: localUuid,
+      originalId: localUuid,
+      correlationId: shortCode,
+      comments: 'Implementação de login',
+    })
+
+    expect(result.isSuccess()).toBe(true)
+    expect(lookup).toHaveBeenCalledWith(
+      shortCode,
+      expect.objectContaining({ correlationId: shortCode }),
+    )
+    expect(result.success[0]?.originalId).toBe(localUuid)
+    expect(result.success[0]?.correlationId).toBe(shortCode)
+    expect(result.success[0]?.remoteId).toBe('901')
+  })
+
+  it('preserves local UUID as originalId in readConfirmedState failure and handleDeleted after recovery', async () => {
+    const localUuid = '550e8400-e29b-41d4-a716-446655440001'
+    const shortCode = 'T4N8P2Q6'
+
+    create.mockResolvedValueOnce(Either.success({ id: '902' }))
+    findById.mockResolvedValueOnce(
+      Either.failure(AppError.Http(503, 'CANONICAL_READ_UNAVAILABLE')),
+    )
+
+    const confirmPending = await push({
+      ...local,
+      id: localUuid,
+      originalId: localUuid,
+      correlationId: shortCode,
+    })
+
+    expect(confirmPending.isSuccess()).toBe(true)
+    expect(confirmPending.success[0]?.originalId).toBe(localUuid)
+    expect(confirmPending.success[0]?.remoteId).toBe('902')
+    expect(confirmPending.success[0]?.confirmationPending).toBe(true)
+
+    lookup.mockResolvedValueOnce(
+      Either.success({ ...canonical, id: '903', correlationId: shortCode }),
+    )
+    remove.mockResolvedValueOnce(Either.success(undefined))
+
+    const deleted = await push({
+      ...local,
+      id: localUuid,
+      originalId: localUuid,
+      correlationId: shortCode,
+      creationAttempted: true,
+      _deleted: true,
+    })
+
+    expect(deleted.isSuccess()).toBe(true)
+    expect(deleted.success[0]?.originalId).toBe(localUuid)
+    expect(deleted.success[0]?.remoteId).toBe('903')
+  })
 })

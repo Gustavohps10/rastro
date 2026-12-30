@@ -280,6 +280,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     taskLookupOpen,
     setTaskLookupOpen,
     handleSaveRow,
+    handleSaveRowsBatch,
     handleDirectUpdateRow,
     handleCancelEdit,
     handleDeleteEntry,
@@ -700,6 +701,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     shouldShowQualityGateColumn,
     dayQualityGateByDayKey,
     handleSaveRowWithQualityGate,
+    handleSaveRowsBatchWithQualityGate,
     handleDirectUpdateRowWithQualityGate,
     handleDeleteEntryWithQualityGate,
     handleAcceptSuggestionWithQualityGate,
@@ -718,6 +720,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     activities,
     memberIdsByConnection,
     handleSaveRow,
+    handleSaveRowsBatch,
     handleDirectUpdateRow,
     handleDeleteEntry,
     handleAcceptSuggestion,
@@ -832,7 +835,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     editingRows,
     focusedRowId,
     daysInRange,
-    handleSaveRow: handleSaveRowWithQualityGate,
+    handleSaveRowsBatch: handleSaveRowsBatchWithQualityGate,
     handleCancelEdit,
     handleDeleteEntry: handleDeleteEntryWithQualityGate,
     handleAddAndFocus,
@@ -842,7 +845,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
     editingRows,
     focusedRowId,
     daysInRange,
-    handleSaveRow: handleSaveRowWithQualityGate,
+    handleSaveRowsBatch: handleSaveRowsBatchWithQualityGate,
     handleCancelEdit,
     handleDeleteEntry: handleDeleteEntryWithQualityGate,
     handleAddAndFocus,
@@ -872,9 +875,7 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
 
         event.preventDefault()
 
-        for (const id of editingIds) {
-          void state.handleSaveRow(id)
-        }
+        void state.handleSaveRowsBatch(editingIds)
 
         return
       }

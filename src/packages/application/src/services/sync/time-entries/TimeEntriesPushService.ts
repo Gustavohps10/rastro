@@ -253,7 +253,7 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
       ...entry,
       id: remoteId,
       remoteId,
-      originalId: entry.correlationId,
+      originalId: this.resolveOriginalId(entry),
       syncedAt: new Date(),
     }
   }
@@ -360,7 +360,7 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
       ...entry,
       id: remoteId,
       remoteId,
-      originalId: entry.correlationId,
+      originalId: this.resolveOriginalId(entry),
       confirmationPending: true,
       creationPending: false,
     }
@@ -378,17 +378,35 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
     return this.confirm(entry, result.success)
   }
 
+  private resolveOriginalId(entry: SyncTimeEntryDTO): string | undefined {
+    if (entry.originalId) {
+      return entry.originalId
+    }
+
+    if (entry.remoteId && entry.id === entry.remoteId && entry.correlationId) {
+      return entry.correlationId
+    }
+
+    return entry.id
+  }
+
   private confirm(
     entry: SyncTimeEntryDTO,
     canonical: TimeEntryDTO,
   ): SyncTimeEntryDTO {
     if (!canonical.id)
       return this.ambiguous(entry, 'REMOTE_TIME_ENTRY_ID_MISSING')
+
+    const resolvedOriginalId = this.resolveOriginalId(entry)
+    const resolvedCorrelationId = canonical.correlationId
+      ? canonical.correlationId
+      : entry.correlationId
+
     return {
       ...entry,
       ...canonical,
-      originalId: entry.correlationId ? entry.correlationId : entry.id,
-      correlationId: entry.correlationId,
+      originalId: resolvedOriginalId,
+      correlationId: resolvedCorrelationId,
       remoteId: canonical.id,
       creationPending: false,
       confirmationPending: false,

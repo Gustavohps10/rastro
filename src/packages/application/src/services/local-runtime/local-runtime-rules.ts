@@ -1,3 +1,4 @@
+import { generateTimeEntryCorrelationCode } from '@rastrokit/domain'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 
 import type {
@@ -33,7 +34,16 @@ export function planLocalRuntimeCommand(
       return Either.failure(AppError.ValidationError('ENTRY_ID_MISMATCH'))
     if (before !== null)
       return Either.failure(AppError.Http(409, 'ENTRY_ALREADY_EXISTS'))
-    return Either.success(input.record)
+    const correlationId =
+      input.record.correlationId !== undefined
+        ? input.record.correlationId
+        : input.record.remoteId
+          ? null
+          : generateTimeEntryCorrelationCode()
+    return Either.success({
+      ...input.record,
+      correlationId,
+    })
   }
   if (
     input.action === 'create' ||
@@ -202,6 +212,7 @@ export function createLocalRuntimeRecord(
   if (status === 'finished' && remoteCandidate) syncStatus = 'pending_push'
   const record: LocalTimeEntrySnapshot = {
     id: input.entryId,
+    correlationId: generateTimeEntryCorrelationCode(),
     connectionInstanceId,
     dataSourceId,
     _deleted: false,

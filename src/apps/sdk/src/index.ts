@@ -54,6 +54,15 @@ export type {
 } from '@rastrokit/application'
 export type { ConnectionProfileDescriptor } from '@rastrokit/domain'
 export {
+  extractCorrelationCodeFromComment,
+  formatCommentWithCorrelationCode,
+  generateTimeEntryCorrelationCode,
+  isValidTimeEntryCorrelationCode,
+  stripCorrelationCodeFromComment,
+  TIME_ENTRY_CORRELATION_CODE_ALPHABET,
+  TIME_ENTRY_CORRELATION_CODE_LENGTH,
+} from '@rastrokit/domain'
+export {
   AppError,
   Either,
   hasProperty,

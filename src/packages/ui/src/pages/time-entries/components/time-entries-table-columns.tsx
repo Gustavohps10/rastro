@@ -1,4 +1,5 @@
 import {
+  isValidTimeEntryCorrelationCode,
   QUALITY_GATE_BLOCKED_ERROR_KEY,
   type QualityGateEntryEvaluation,
   type QualityGateOverrideReceipt,
@@ -1728,47 +1729,120 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     }))
   }
 
+  const shortCode =
+    original.correlationId &&
+    isValidTimeEntryCorrelationCode(original.correlationId)
+      ? original.correlationId
+      : null
+
   if (isEditing) {
     const rowData = rowTempEntry
       ? rowTempEntry
       : resolveRowTempData(rowKey, original.id, undefined, getRowData)
-    const currentVal = rowData.comments ?? original.comments ?? ''
+    let currentVal = ''
+
+    if (rowData.comments !== undefined && rowData.comments !== null) {
+      currentVal = rowData.comments
+    }
+
+    if (
+      (rowData.comments === undefined || rowData.comments === null) &&
+      original.comments
+    ) {
+      currentVal = original.comments
+    }
+
     return (
-      <div className="w-full min-w-0 pr-1">
-        <MemoizedCommentInput
-          initialValue={currentVal}
-          onChange={(val) => updateField({ comments: val })}
-        />
+      <div className="flex w-full min-w-0 items-center gap-1.5 pr-1">
+        <div className="min-w-0 flex-1">
+          <MemoizedCommentInput
+            initialValue={currentVal}
+            onChange={(val) => updateField({ comments: val })}
+          />
+        </div>
+        {shortCode ? (
+          <span
+            data-testid="time-entry-correlation-code"
+            className="text-muted-foreground/80 bg-muted/50 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
+            title={`Código de correlação: ${shortCode}`}
+          >
+            {shortCode}
+          </span>
+        ) : null}
       </div>
     )
   }
 
-  const commentText = original.comments || ''
+  const commentText = original.comments ? original.comments : ''
+  const fullCommentWithCode = shortCode
+    ? commentText
+      ? `${commentText} - ${shortCode}`
+      : shortCode
+    : commentText
+
   if (!commentText) {
+    if (!shortCode) {
+      return (
+        <span
+          data-testid="time-entry-comment-cell"
+          className="text-muted-foreground hover:text-foreground block cursor-default text-xs transition-colors"
+          title="Sem comentários"
+        >
+          —
+        </span>
+      )
+    }
+
     return (
-      <span
-        data-testid="time-entry-comment-cell"
-        className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
-        title="Sem comentários"
+      <LazyTooltip
+        side="top"
+        contentClassName="max-w-md whitespace-pre-wrap break-words text-xs"
+        content={<p className="font-medium">{shortCode}</p>}
       >
-        —
-      </span>
+        <div
+          data-testid="time-entry-comment-cell"
+          className="text-muted-foreground hover:text-foreground flex min-w-0 cursor-default items-center gap-1.5 text-xs transition-colors"
+          title={shortCode}
+        >
+          <span
+            data-testid="time-entry-correlation-code"
+            className="text-muted-foreground/80 bg-muted/50 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
+          >
+            {shortCode}
+          </span>
+        </div>
+      </LazyTooltip>
     )
   }
 
   return (
     <LazyTooltip
       side="top"
-      contentClassName="max-w-xs text-xs"
-      content={<p className="font-medium">{commentText}</p>}
+      contentClassName="max-w-md whitespace-pre-wrap break-words text-xs"
+      content={
+        <p className="font-medium break-words whitespace-pre-wrap">
+          {fullCommentWithCode}
+        </p>
+      }
     >
-      <span
+      <div
         data-testid="time-entry-comment-cell"
-        className="text-muted-foreground hover:text-foreground block max-w-full cursor-default truncate text-xs transition-colors"
-        title={commentText}
+        className="text-muted-foreground hover:text-foreground block min-w-0 cursor-default text-xs break-words whitespace-normal transition-colors"
+        title={fullCommentWithCode}
       >
-        {commentText}
-      </span>
+        <span>{commentText}</span>
+        {shortCode ? (
+          <>
+            <span className="text-muted-foreground/60"> - </span>
+            <span
+              data-testid="time-entry-correlation-code"
+              className="text-muted-foreground/80 bg-muted/50 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
+            >
+              {shortCode}
+            </span>
+          </>
+        ) : null}
+      </div>
     </LazyTooltip>
   )
 }
@@ -2063,9 +2137,9 @@ export function createTimeEntriesColumns(
     {
       id: 'comments',
       accessorKey: 'comments',
-      size: compact ? 130 : 195,
-      minSize: compact ? 105 : 145,
-      maxSize: compact ? 165 : 225,
+      size: compact ? 180 : 320,
+      minSize: compact ? 120 : 180,
+      maxSize: compact ? 360 : 900,
       header: () => (
         <div className="text-[10px] font-bold uppercase opacity-70">
           Comentários

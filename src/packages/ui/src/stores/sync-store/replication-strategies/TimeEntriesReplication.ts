@@ -1,4 +1,5 @@
 import {
+  generateTimeEntryCorrelationCode,
   IHostBridge,
   QUALITY_GATE_BLOCKED_ERROR_KEY,
   type QualityGateEntryEvaluation,
@@ -91,6 +92,27 @@ export class TimeEntriesReplication implements IReplicationStrategy<
     const data = stored.find((item) => item.id === id)
     if (!data) return undefined
     return this.collection._docCache.getCachedRxDocument(data)
+  }
+
+  private async localDocumentByCorrelationId(
+    correlationId: string,
+  ): Promise<RxDocument<SyncTimeEntryRxDBDTO> | undefined> {
+    if (!this.collection) return undefined
+
+    const matched = await this.collection
+      .findOne({
+        selector: {
+          correlationId,
+          connectionInstanceId: this.connectionInstanceId,
+        },
+      })
+      .exec()
+
+    if (matched) {
+      return matched
+    }
+
+    return this.localDocument(correlationId)
   }
 
   private async documentsByRemoteIds(
@@ -374,8 +396,11 @@ export class TimeEntriesReplication implements IReplicationStrategy<
       if (!item.id) continue
       const state = toRemoteState(item, item.id)
       let local = existing.find((doc) => doc.remoteId === item.id)
-      if (!local && item.correlationId)
-        local = await this.localDocument(item.correlationId)
+
+      if (!local && item.correlationId) {
+        local = await this.localDocumentByCorrelationId(item.correlationId)
+      }
+
       if (!local) local = await this.localDocument(item.id)
       if (local && local.connectionInstanceId !== this.connectionInstanceId)
         local = undefined
@@ -543,6 +568,7 @@ export class TimeEntriesReplication implements IReplicationStrategy<
           (await defaultHashSha256(
             JSON.stringify([this.connectionInstanceId, state.id]),
           )),
+        correlationId: item.correlationId ? item.correlationId : null,
         remoteId: state.id,
         remoteState: state,
         remoteUpdatedAt: state.updatedAt,
@@ -727,8 +753,12 @@ export class TimeEntriesReplication implements IReplicationStrategy<
             draft._deleted
           )
             return draft
+          const correlationId = draft.correlationId
+            ? draft.correlationId
+            : generateTimeEntryCorrelationCode()
           return {
             ...draft,
+            correlationId,
             syncStatus: 'creating',
             creationAttemptId: attemptId,
             creationState: snapshotDocument(draft),

@@ -196,6 +196,7 @@ export interface UseTimeEntriesQualityGateParams {
   readonly activities: SyncMetadataItem[]
   readonly memberIdsByConnection: Record<string, string>
   readonly handleSaveRow: (id: string) => Promise<void>
+  readonly handleSaveRowsBatch: (ids: readonly string[]) => Promise<void>
   readonly handleDirectUpdateRow: (
     id: string,
     updates: Partial<SyncTimeEntryRxDBDTO>,
@@ -230,6 +231,7 @@ export function useTimeEntriesQualityGate({
   activities,
   memberIdsByConnection,
   handleSaveRow,
+  handleSaveRowsBatch,
   handleDirectUpdateRow,
   handleDeleteEntry,
   handleAcceptSuggestion,
@@ -468,6 +470,14 @@ export function useTimeEntriesQualityGate({
       await requeuePeerBlockedEntries()
     },
     [handleSaveRow, requeuePeerBlockedEntries],
+  )
+
+  const handleSaveRowsBatchWithQualityGate = useCallback(
+    async (ids: readonly string[]) => {
+      await handleSaveRowsBatch(ids)
+      await requeuePeerBlockedEntries()
+    },
+    [handleSaveRowsBatch, requeuePeerBlockedEntries],
   )
 
   const handleDirectUpdateRowWithQualityGate = useCallback(
@@ -992,6 +1002,7 @@ export function useTimeEntriesQualityGate({
     dayQualityGateByDayKey,
     requeuePeerBlockedEntries,
     handleSaveRowWithQualityGate,
+    handleSaveRowsBatchWithQualityGate,
     handleDirectUpdateRowWithQualityGate,
     handleDeleteEntryWithQualityGate,
     handleAcceptSuggestionWithQualityGate,

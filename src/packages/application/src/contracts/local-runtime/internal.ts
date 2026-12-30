@@ -58,6 +58,8 @@ export interface LocalTimeEntrySnapshot {
   lastLocalCommandId?: string
   // ── Identificadores e integridade ────────────
   id: string
+  /** Short 8-char Base32 correlation code for remote deduplication and visibility. */
+  correlationId?: string | null
   connectionInstanceId: string
   dataSourceId: string
   _deleted: boolean

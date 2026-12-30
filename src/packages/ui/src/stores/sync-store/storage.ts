@@ -252,7 +252,10 @@ export const getOrCreateDatabase = async (
       await db.addCollections({
         timeEntries: {
           schema: timeEntriesSyncSchema,
-          migrationStrategies: { 1: (document) => document },
+          migrationStrategies: {
+            1: (document) => document,
+            2: (document) => document,
+          },
         },
         tasks: {
           schema: tasksSyncSchema,

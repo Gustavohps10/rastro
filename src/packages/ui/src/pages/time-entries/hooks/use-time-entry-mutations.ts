@@ -1403,6 +1403,460 @@ export function useTimeEntryMutations(
     [db, queryClient, bridge, forceSync],
   )
 
+  const handleSaveRowsBatch = useCallback(
+    async (rowUids: readonly string[]) => {
+      if (!db || rowUids.length === 0) return
+
+      const uniqueIds = Array.from(new Set(rowUids)).filter(
+        (id) => !savingRowsRef.current.has(id),
+      )
+
+      if (uniqueIds.length === 0) return
+
+      if (uniqueIds.length === 1) {
+        const [singleId] = uniqueIds
+
+        if (singleId) {
+          await handleSaveRow(singleId)
+        }
+
+        return
+      }
+
+      for (const id of uniqueIds) {
+        savingRowsRef.current.add(id)
+      }
+
+      try {
+        const draftsById = new Map<string, SuggestionRow>()
+
+        for (const draft of draftEntriesRef.current) {
+          draftsById.set(draft.id, draft)
+        }
+
+        const persistedIds = uniqueIds.filter((id) => !draftsById.has(id))
+        const existingDocsMap =
+          persistedIds.length > 0
+            ? await db.timeEntries.findByIds(persistedIds).exec()
+            : new Map()
+
+        const batchInputs: (EntryPersistenceInput & {
+          readonly commandId?: string
+        })[] = []
+        const newDraftsById = new Map<string, SyncTimeEntryRxDBDTO>()
+        const draftRowUidsById = new Map<string, string>()
+        const persistedRowUidsById = new Map<string, string>()
+        const now = new Date().toISOString()
+
+        for (const rowUid of uniqueIds) {
+          const draft = draftsById.get(rowUid)
+
+          if (draft) {
+            let changes: Partial<SyncTimeEntryRxDBDTO> = {}
+
+            if (tempDataRef.current[rowUid]) {
+              changes = tempDataRef.current[rowUid]
+            }
+
+            if (!tempDataRef.current[rowUid] && tempDataRef.current[draft.id]) {
+              changes = tempDataRef.current[draft.id]
+            }
+
+            const resolvedTaskData = changes.taskData
+              ? changes.taskData
+              : draft.taskData
+
+            let connId = ''
+
+            if (changes.connectionInstanceId) {
+              connId = changes.connectionInstanceId
+            }
+
+            if (!connId && resolvedTaskData?.connectionInstanceId) {
+              connId = resolvedTaskData.connectionInstanceId
+            }
+
+            if (!connId && draft.connectionInstanceId) {
+              connId = draft.connectionInstanceId
+            }
+
+            if (!connId) {
+              const availableConnKeys = Object.keys(memberIdsByConnection)
+
+              if (availableConnKeys.length === 1) {
+                const [onlyConn] = availableConnKeys
+
+                if (onlyConn) {
+                  connId = onlyConn
+                }
+              }
+            }
+
+            let dsId = 'default'
+
+            if (changes.dataSourceId) {
+              dsId = changes.dataSourceId
+            }
+
+            if (!changes.dataSourceId && resolvedTaskData?.dataSourceId) {
+              dsId = resolvedTaskData.dataSourceId
+            }
+
+            if (
+              !changes.dataSourceId &&
+              !resolvedTaskData?.dataSourceId &&
+              draft.dataSourceId
+            ) {
+              dsId = draft.dataSourceId
+            }
+
+            let memberId = 'local-user'
+
+            if (connId && memberIdsByConnection[connId]) {
+              memberId = memberIdsByConnection[connId]
+            }
+
+            if ((!connId || !memberIdsByConnection[connId]) && draft.user?.id) {
+              memberId = draft.user.id
+            }
+
+            let rawTaskId = ''
+
+            if (changes.taskData?.sourceId) {
+              rawTaskId = changes.taskData.sourceId
+            }
+
+            if (!rawTaskId && changes.task?.id) {
+              rawTaskId = changes.task.id
+            }
+
+            if (!rawTaskId && draft.taskData?.sourceId) {
+              rawTaskId = draft.taskData.sourceId
+            }
+
+            if (!rawTaskId && draft.task?.id) {
+              rawTaskId = draft.task.id
+            }
+
+            const sanitizedTaskId = cleanTaskId(rawTaskId)
+            let activityId = ''
+            let activityName: string | undefined
+
+            if (changes.activity?.id) {
+              activityId = changes.activity.id
+              activityName = changes.activity.name
+            }
+
+            if (!changes.activity?.id && draft.activity?.id) {
+              activityId = draft.activity.id
+              activityName = draft.activity.name
+            }
+
+            const isRemoteCandidate = Boolean(
+              sanitizedTaskId &&
+              connId &&
+              connId !== '0' &&
+              activityId.trim().length > 0,
+            )
+
+            let resolvedStartDate = now
+
+            if (changes.startDate) {
+              resolvedStartDate = changes.startDate
+            }
+
+            if (!changes.startDate && draft.startDate) {
+              resolvedStartDate = draft.startDate
+            }
+
+            let resolvedTimeSpent = 0
+
+            if (changes.timeSpent !== undefined) {
+              resolvedTimeSpent = changes.timeSpent
+            }
+
+            if (
+              changes.timeSpent === undefined &&
+              draft.timeSpent !== undefined
+            ) {
+              resolvedTimeSpent = draft.timeSpent
+            }
+
+            if (resolvedTimeSpent <= 0) {
+              toast.error('A duração da entrada de tempo deve ser maior que 0')
+              continue
+            }
+
+            let resolvedEndDate = changes.endDate
+              ? changes.endDate
+              : draft.endDate
+            const startDateObj = parseISO(resolvedStartDate)
+
+            if (!resolvedEndDate || resolvedEndDate === resolvedStartDate) {
+              resolvedEndDate = addSeconds(
+                startDateObj,
+                Math.round(resolvedTimeSpent * 3600),
+              ).toISOString()
+            }
+
+            let resolvedComments: string | null = null
+
+            if (changes.comments !== undefined) {
+              resolvedComments = changes.comments
+            }
+
+            if (
+              changes.comments === undefined &&
+              draft.comments !== undefined
+            ) {
+              resolvedComments = draft.comments
+            }
+
+            const newEntry: SyncTimeEntryRxDBDTO = {
+              id: draft.id,
+              dataSourceId: dsId,
+              connectionInstanceId: connId,
+              syncStatus: isRemoteCandidate ? 'pending_push' : 'local_only',
+              syncError: null,
+              remoteId: null,
+              lastPulledAt: null,
+              lastPushedAt: null,
+              task: { id: sanitizedTaskId },
+              taskData: resolvedTaskData,
+              activity: { id: activityId, name: activityName },
+              user: { id: memberId, name: draft.user?.name },
+              startDate: resolvedStartDate,
+              endDate: resolvedEndDate,
+              timeSpent: resolvedTimeSpent,
+              comments: resolvedComments,
+              timeStatus: 'finished',
+              type: 'manual',
+              createdAt: now,
+              updatedAt: now,
+              _deleted: false,
+            }
+
+            newDraftsById.set(newEntry.id, newEntry)
+            draftRowUidsById.set(newEntry.id, rowUid)
+            batchInputs.push({
+              action: 'insertRecord',
+              entryId: newEntry.id,
+              record: newEntry,
+              commandId: `${newEntry.id}:create`,
+            })
+            continue
+          }
+
+          const doc = existingDocsMap.get(rowUid)
+          if (!doc) continue
+
+          const docJson = doc.toMutableJSON()
+          let rawChanges: Partial<SyncTimeEntryRxDBDTO> = {}
+
+          if (tempDataRef.current[rowUid]) {
+            rawChanges = tempDataRef.current[rowUid]
+          }
+
+          if (!tempDataRef.current[rowUid] && tempDataRef.current[docJson.id]) {
+            rawChanges = tempDataRef.current[docJson.id]
+          }
+
+          const changes: Partial<SyncTimeEntryRxDBDTO> = { ...rawChanges }
+
+          if (changes.taskData?.sourceId) {
+            changes.task = {
+              ...changes.task,
+              id: cleanTaskId(changes.taskData.sourceId),
+            }
+          }
+
+          if (!changes.taskData?.sourceId && changes.task?.id !== undefined) {
+            changes.task = {
+              ...changes.task,
+              id: cleanTaskId(changes.task.id),
+            }
+          }
+
+          const finalTimeSpent =
+            changes.timeSpent !== undefined
+              ? changes.timeSpent
+              : docJson.timeSpent
+
+          if (finalTimeSpent <= 0) {
+            toast.error('A duração da entrada de tempo deve ser maior que 0')
+            continue
+          }
+
+          const isSuggestion = docJson.timeStatus === 'suggestion'
+          const nextTimeStatus =
+            !isSuggestion && changes.timeStatus
+              ? changes.timeStatus
+              : docJson.timeStatus
+          const isLinkedToRemote = Boolean(
+            (docJson.remoteId &&
+              docJson.remoteId.trim() !== '' &&
+              !docJson.remoteId.startsWith('local-')) ||
+            docJson.syncStatus === 'synced',
+          )
+
+          if (
+            changes.connectionInstanceId &&
+            changes.connectionInstanceId !== docJson.connectionInstanceId &&
+            Boolean(docJson.confirmationState)
+          ) {
+            toast.error('Confirme a operação remota antes de trocar a conexão')
+            continue
+          }
+
+          if (isLinkedToRemote) {
+            if (
+              changes.task?.id !== undefined &&
+              !cleanTaskId(changes.task.id) &&
+              Boolean(cleanTaskId(docJson.task.id))
+            ) {
+              toast.error('Registros remotos não podem ficar sem tarefa')
+              continue
+            }
+
+            if (
+              changes.activity?.id !== undefined &&
+              !changes.activity.id.trim()
+            ) {
+              toast.error('Registros remotos não podem ficar sem atividade')
+              continue
+            }
+          }
+
+          persistedRowUidsById.set(doc.id, rowUid)
+          batchInputs.push({
+            action: 'editRecord',
+            entryId: doc.id,
+            changes: { ...changes, timeStatus: nextTimeStatus },
+          })
+        }
+
+        if (batchInputs.length === 0) return
+
+        const batchResult = await requestEntryPersistenceBatch(
+          bridge,
+          db,
+          batchInputs,
+        )
+
+        if (batchResult.isFailure()) {
+          toast.error(batchResult.failure.messageKey)
+          return
+        }
+
+        const savedRecords = new Map<string, SyncTimeEntryRxDBDTO>()
+        const savedDraftIds = new Set<string>()
+        const clearedRowIds = new Set<string>()
+        const touchedConnections = new Set<string>()
+        let savedCount = 0
+
+        for (const item of batchResult.success) {
+          if (!item.ok) {
+            toast.error(item.error.messageKey)
+            continue
+          }
+
+          const fallbackDraft = newDraftsById.get(item.entryId)
+          const record = item.record ? item.record : fallbackDraft
+
+          if (!record || record._deleted) continue
+
+          savedCount += 1
+          savedRecords.set(record.id, record)
+
+          const draftRowUid = draftRowUidsById.get(item.entryId)
+
+          if (draftRowUid) {
+            savedDraftIds.add(draftRowUid)
+            clearedRowIds.add(draftRowUid)
+            clearedRowIds.add(record.id)
+            bridge.events.emit('time-entry:sync', record)
+          }
+
+          const persistedRowUid = persistedRowUidsById.get(item.entryId)
+
+          if (persistedRowUid) {
+            clearedRowIds.add(persistedRowUid)
+            clearedRowIds.add(record.id)
+          }
+
+          if (
+            record.connectionInstanceId &&
+            record.syncStatus === 'pending_push'
+          ) {
+            touchedConnections.add(record.connectionInstanceId)
+          }
+        }
+
+        if (savedRecords.size > 0) {
+          queryClient.setQueriesData<SyncTimeEntryRxDBDTO[]>(
+            { queryKey: ['time-entries-range'] },
+            (previous) => {
+              if (!previous) return Array.from(savedRecords.values())
+
+              const seen = new Set<string>()
+              const updatedList = previous.map((item) => {
+                const saved = savedRecords.get(item.id)
+                if (!saved) return item
+                seen.add(saved.id)
+                return selectFresherCachedEntry(item, saved)
+              })
+              const additions: SyncTimeEntryRxDBDTO[] = []
+
+              for (const [id, record] of savedRecords.entries()) {
+                if (!seen.has(id)) {
+                  additions.push(record)
+                }
+              }
+
+              return [...additions, ...updatedList]
+            },
+          )
+        }
+
+        if (savedDraftIds.size > 0) {
+          setDraftEntries((prev) =>
+            prev.filter((draft) => !savedDraftIds.has(draft.id)),
+          )
+        }
+
+        if (clearedRowIds.size > 0) {
+          setEditingRows((prev) => {
+            const next = { ...prev }
+            for (const id of clearedRowIds) delete next[id]
+            return next
+          })
+          setTempData((prev) => {
+            const next = { ...prev }
+            for (const id of clearedRowIds) delete next[id]
+            return next
+          })
+        }
+
+        if (forceSync) {
+          for (const connId of touchedConnections) {
+            forceSync(connId, 'push').catch((err) => {
+              console.error('Erro ao sincronizar entradas em lote:', err)
+            })
+          }
+        }
+
+        if (savedCount > 0) {
+          toast.success(`${savedCount} entradas de tempo salvas com sucesso!`)
+        }
+      } finally {
+        for (const id of uniqueIds) {
+          savingRowsRef.current.delete(id)
+        }
+      }
+    },
+    [bridge, db, forceSync, handleSaveRow, memberIdsByConnection, queryClient],
+  )
+
   const handleResolveConflictAndClose = useCallback(
     async (rowId: string, resolution: 'local' | 'remote') => {
       try {
@@ -1427,6 +1881,7 @@ export function useTimeEntryMutations(
     taskLookupOpen,
     setTaskLookupOpen,
     handleSaveRow,
+    handleSaveRowsBatch,
     handleDirectUpdateRow,
     handleDeleteEntry,
     handleDuplicateEntry,

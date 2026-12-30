@@ -1,5 +1,40 @@
 ﻿# @rastrokit/ui
 
+## 1.24.0
+
+### Minor Changes
+
+- 6852409: Improve AI Day-Close deterministic preprocessing, clarification question parsing, and taskless pending suggestions:
+  - Remove arbitrary Zod character/array `.max(...)` limits in `day-close-command.ts` so valid structured CLI clarification questions and long reasoning never fall back to plain markdown.
+  - Promote duration-measured addon calls (such as Discord voice calls) to `blocks` with actual timestamps instead of zero-duration point `events`, while keeping point events (`GitLab`, `Redmine`, `Antigravity` transcripts) intact.
+  - Enrich AI Day-Close context with deterministic punch-window flags (`withinPunchWindow`, `outsidePunchBlocksCount`, `outsidePunchMinutes`), task evidence summaries (`hasExplicitEventToday`, `observedMinutesInBlocks`), and recurring closed-task metadata (`isRecurringInHistory`, `blockedByQualityGate`, `possibleSuccessorRefs`).
+  - Support `taskKey: null` proposals end-to-end across `day-close-command`, `day-close`, `DayRebuildEditableTable`, and `saveDraftSuggestions` so users can preserve support/ritual entries as pending taskless suggestions (`Selecione uma tarefa (pendente)`) when no replacement issue exists yet.
+  - Add deterministic post-validation summary (`evaluateDayClosePostValidation`) surfacing punch goal balance divergence (> 5 min) and blocking direct push confirmation while selected rows lack a task.
+- b5019a7: Add local-first Quality Gate pre-push linter, dynamic metadata selectors, and agnostic regex rule support:
+  - Pure deterministic domain engine (`@rastrokit/domain/src/quality-gate`) with 15 configurable compliance/hygiene rules, wildcard & metadata exemptions, `/regex/flags` + `custom_regex` patterns guarded by static anti-ReDoS validation (`isSafeUserRegexPattern`), 1-click Quick-Fixes (rounding, sanitization, block splitting, task reference prefixing), content-fingerprinted override receipts, and built-in rule templates.
+  - Local RxDB persistence (`qualityGatePolicies`, `qualityGateOverrides`) with workspace and per-DataSource inheritance resolution, automatic peer re-queueing, and non-destructive Push Gate integration in `TimeEntriesReplication` retaining blocked entries locally without network retries or data loss.
+  - Redesigned 2-column Workspace Settings `Quality Gate` tab with built-in and user custom templates, draft-guard dialogs, dynamic `MetadataMultiSelect` / `MetadataSingleSelect` / `TagListInput` controls, JSON editor & `.json` import/export, and an interactive real-time rule simulator with `Retestar` & date selection.
+  - Dedicated Time Entries `QG` column separated from `Sync`, inline compliance popovers with 1-click Quick-Fixes and justified overrides, day header summary with batch auto-fix, and shift-left rule injection + validation in the AI Day-Close modal.
+- a7102bb: Replace the long `[mc:<UUID>]` comment correlation marker with an 8-character Crockford Base32 short correlation code (`Comment - R7K2M9W4` or standalone `R7K2M9W4`), persist it stably on `LocalTimeEntrySnapshot` / RxDB v2 while keeping the internal UUID as `originalId`, and display it visibly alongside comments in the Rastro UI without incorporating it into editable text.
+
+### Patch Changes
+
+- 29461bf: Attach deterministic factual evidence proof (observed intervals, associated events, and punch windows) to Day Close suggestions and render an inline inspection popover in the review table.
+- 97f9c96: Isolate Playwright E2E credentials storage, stabilize widget click-through pointerleave transitions, and avoid redundant dynamic select fetches when open.
+- 7aeb085: Add native batch command support (`action: 'batch'`) to LocalRuntime and LocalPersistence with single-transaction IndexedDB receipts and RxDB `bulkUpsert`/`bulkRemove`, eliminate 1-by-1 write loops across UI and stores, and add per-day Quality Gate memoization to prevent cross-day re-renders during row edits.
+- 42247d0: Add native "Reconstruir dia" (`day-rebuild`) AI command with dedicated zero-based reconstruction context/prompting and improve command config saving UX:
+  - Restore `day-rebuild` as a builtin command alongside `day-close` and `daily-summary` (including `Restaurar padrão` support), bypassing prior confirmed entry exclusions and `alreadyMeetsPunchGoal` short-circuits while preventing double-counting in the review table and allowing overlap-safe `@ia` suggestion saves.
+  - Require real unsaved changes to enable `Salvar alterações` in `AgentActionsConfigDialog`, displaying a loading spinner and disabling modal save controls while persisting.
+- 29461bf: Overhaul Quality Gate evaluation, AI policy summary, multi-view integration (list, calendar, timesheet), and settings simulator; fix Day Close overlapping container carving, cross-break clamping, and mid-batch overlap race on save.
+- afad7aa: Sync valid time-entry start, end, and duration values live while editing and flush active inputs synchronously on `Ctrl/Cmd+S` so saving immediately after editing from `00:00:00` no longer fails with a zero-duration error.
+- Updated dependencies [d0ede4c]
+- Updated dependencies [7aeb085]
+- Updated dependencies [b5019a7]
+- Updated dependencies [29461bf]
+- Updated dependencies [a7102bb]
+  - @rastrokit/application@2.13.0
+  - @rastrokit/sdk@0.23.0
+
 ## 1.23.0
 
 ### Minor Changes

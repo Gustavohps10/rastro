@@ -1,5 +1,21 @@
 # @rastrokit/domain
 
+## 2.2.0
+
+### Minor Changes
+
+- d0ede4c: Raise the provider-agnostic `TimeEntry` comment ceiling to 4096 characters, centralize `TimeEntry` DTO/entity translation in `TimeEntryMapper` (`toEntity`/`toDto`), remove unused empty `ITimeEntryRepository`/`ITaskRepository` interfaces, and enforce via ESLint that `Entity.hydrate()` is restricted strictly to mappers and repositories.
+- b5019a7: Add local-first Quality Gate pre-push linter, dynamic metadata selectors, and agnostic regex rule support:
+  - Pure deterministic domain engine (`@rastrokit/domain/src/quality-gate`) with 15 configurable compliance/hygiene rules, wildcard & metadata exemptions, `/regex/flags` + `custom_regex` patterns guarded by static anti-ReDoS validation (`isSafeUserRegexPattern`), 1-click Quick-Fixes (rounding, sanitization, block splitting, task reference prefixing), content-fingerprinted override receipts, and built-in rule templates.
+  - Local RxDB persistence (`qualityGatePolicies`, `qualityGateOverrides`) with workspace and per-DataSource inheritance resolution, automatic peer re-queueing, and non-destructive Push Gate integration in `TimeEntriesReplication` retaining blocked entries locally without network retries or data loss.
+  - Redesigned 2-column Workspace Settings `Quality Gate` tab with built-in and user custom templates, draft-guard dialogs, dynamic `MetadataMultiSelect` / `MetadataSingleSelect` / `TagListInput` controls, JSON editor & `.json` import/export, and an interactive real-time rule simulator with `Retestar` & date selection.
+  - Dedicated Time Entries `QG` column separated from `Sync`, inline compliance popovers with 1-click Quick-Fixes and justified overrides, day header summary with batch auto-fix, and shift-left rule injection + validation in the AI Day-Close modal.
+- a7102bb: Replace the long `[mc:<UUID>]` comment correlation marker with an 8-character Crockford Base32 short correlation code (`Comment - R7K2M9W4` or standalone `R7K2M9W4`), persist it stably on `LocalTimeEntrySnapshot` / RxDB v2 while keeping the internal UUID as `originalId`, and display it visibly alongside comments in the Rastro UI without incorporating it into editable text.
+
+### Patch Changes
+
+- 29461bf: Overhaul Quality Gate evaluation, AI policy summary, multi-view integration (list, calendar, timesheet), and settings simulator; fix Day Close overlapping container carving, cross-break clamping, and mid-batch overlap race on save.
+
 ## 2.1.2
 
 ### Patch Changes

@@ -1,5 +1,35 @@
 ﻿# @rastrokit/desktop
 
+## 0.23.1
+
+### Patch Changes
+
+- 6852409: Improve AI Day-Close deterministic preprocessing, clarification question parsing, and taskless pending suggestions:
+  - Remove arbitrary Zod character/array `.max(...)` limits in `day-close-command.ts` so valid structured CLI clarification questions and long reasoning never fall back to plain markdown.
+  - Promote duration-measured addon calls (such as Discord voice calls) to `blocks` with actual timestamps instead of zero-duration point `events`, while keeping point events (`GitLab`, `Redmine`, `Antigravity` transcripts) intact.
+  - Enrich AI Day-Close context with deterministic punch-window flags (`withinPunchWindow`, `outsidePunchBlocksCount`, `outsidePunchMinutes`), task evidence summaries (`hasExplicitEventToday`, `observedMinutesInBlocks`), and recurring closed-task metadata (`isRecurringInHistory`, `blockedByQualityGate`, `possibleSuccessorRefs`).
+  - Support `taskKey: null` proposals end-to-end across `day-close-command`, `day-close`, `DayRebuildEditableTable`, and `saveDraftSuggestions` so users can preserve support/ritual entries as pending taskless suggestions (`Selecione uma tarefa (pendente)`) when no replacement issue exists yet.
+  - Add deterministic post-validation summary (`evaluateDayClosePostValidation`) surfacing punch goal balance divergence (> 5 min) and blocking direct push confirmation while selected rows lack a task.
+- 97f9c96: Isolate Playwright E2E credentials storage, stabilize widget click-through pointerleave transitions, and avoid redundant dynamic select fetches when open.
+- b5019a7: Add local-first Quality Gate pre-push linter, dynamic metadata selectors, and agnostic regex rule support:
+  - Pure deterministic domain engine (`@rastrokit/domain/src/quality-gate`) with 15 configurable compliance/hygiene rules, wildcard & metadata exemptions, `/regex/flags` + `custom_regex` patterns guarded by static anti-ReDoS validation (`isSafeUserRegexPattern`), 1-click Quick-Fixes (rounding, sanitization, block splitting, task reference prefixing), content-fingerprinted override receipts, and built-in rule templates.
+  - Local RxDB persistence (`qualityGatePolicies`, `qualityGateOverrides`) with workspace and per-DataSource inheritance resolution, automatic peer re-queueing, and non-destructive Push Gate integration in `TimeEntriesReplication` retaining blocked entries locally without network retries or data loss.
+  - Redesigned 2-column Workspace Settings `Quality Gate` tab with built-in and user custom templates, draft-guard dialogs, dynamic `MetadataMultiSelect` / `MetadataSingleSelect` / `TagListInput` controls, JSON editor & `.json` import/export, and an interactive real-time rule simulator with `Retestar` & date selection.
+  - Dedicated Time Entries `QG` column separated from `Sync`, inline compliance popovers with 1-click Quick-Fixes and justified overrides, day header summary with batch auto-fix, and shift-left rule injection + validation in the AI Day-Close modal.
+- Updated dependencies [6852409]
+- Updated dependencies [29461bf]
+- Updated dependencies [97f9c96]
+- Updated dependencies [d0ede4c]
+- Updated dependencies [7aeb085]
+- Updated dependencies [42247d0]
+- Updated dependencies [b5019a7]
+- Updated dependencies [29461bf]
+- Updated dependencies [a7102bb]
+- Updated dependencies [afad7aa]
+  - @rastrokit/ui@1.24.0
+  - @rastrokit/application@2.13.0
+  - @rastrokit/adapters@1.6.11
+
 ## 0.23.0
 
 ### Minor Changes

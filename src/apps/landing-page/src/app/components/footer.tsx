@@ -14,9 +14,9 @@ export function Footer() {
     {
       title: t('product'),
       links: [
-        { label: t('whyRastro'), href: '/#positioning' },
+        { label: t('architecture'), href: '/#architecture' },
+        { label: t('useCases'), href: '/#use-cases' },
         { label: t('integrationsSdk'), href: '/#integrations' },
-        { label: t('architecture'), href: '/#offline' },
         { label: 'Rastro Plus', href: '/license' },
       ],
     },
@@ -52,7 +52,7 @@ export function Footer() {
         },
         { label: t('termsOfService'), href: '/terms' },
         { label: t('privacyPolicy'), href: '/privacy' },
-        { label: t('localFirstSecurity'), href: '/#offline' },
+        { label: t('localFirstSecurity'), href: '/#architecture' },
       ],
     },
   ]

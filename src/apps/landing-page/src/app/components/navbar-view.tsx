@@ -9,19 +9,47 @@ import * as React from 'react'
 import { LanguageToggle } from '@/components/language-toggle'
 import { MobileMenu } from '@/components/mobile-menu'
 import { ServerSideModeToggle } from '@/components/mode-toggle'
-import { Link } from '@/i18n/navigation'
+import { Link, usePathname } from '@/i18n/navigation'
 
 export function NavbarView({ stars }: { stars: number | null }) {
   const t = useTranslations('navbar')
+  const pathname = usePathname()
   const [scrolled, setScrolled] = React.useState(false)
 
   const navItems = [
-    { href: '/#positioning', label: t('whyRastro') },
-    { href: '/#integrations', label: t('integrations') },
-    { href: '/#offline', label: t('architecture') },
-    { href: '/license', label: t('license') },
-    { href: '/download', label: t('download') },
+    {
+      href: '/#architecture',
+      sectionId: 'architecture',
+      label: t('architecture'),
+    },
+    { href: '/#use-cases', sectionId: 'use-cases', label: t('useCases') },
+    {
+      href: '/#integrations',
+      sectionId: 'integrations',
+      label: t('integrations'),
+    },
+    { href: '/license', sectionId: null, label: t('license') },
+    { href: '/download', sectionId: null, label: t('download') },
   ]
+
+  const handleSectionClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string | null,
+  ) => {
+    if (!sectionId || pathname !== '/') {
+      return
+    }
+
+    const target = document.getElementById(sectionId)
+
+    if (!target) {
+      return
+    }
+
+    event.preventDefault()
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.history.replaceState(null, '', `#${sectionId}`)
+  }
 
   React.useEffect(() => {
     const handleScroll = () => {
@@ -72,6 +100,7 @@ export function NavbarView({ stars }: { stars: number | null }) {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={(event) => handleSectionClick(event, item.sectionId)}
                 className="text-muted-foreground hover:text-foreground text-sm font-medium whitespace-nowrap transition-colors"
               >
                 {item.label}

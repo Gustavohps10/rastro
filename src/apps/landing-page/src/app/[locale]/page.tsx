@@ -13,9 +13,9 @@ export default function LocaleLandingPage() {
       <Navbar />
       <main className="flex-1">
         <Hero />
+        <OfflineArchitecture />
         <Positioning />
         <Integrations />
-        <OfflineArchitecture />
       </main>
       <Footer />
     </div>

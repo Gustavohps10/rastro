@@ -1,25 +1,15 @@
-'use client'
-
-import {
-  ArrowRight,
-  BookOpenText,
-  Code2,
-  MessageSquarePlus,
-  Terminal,
-} from 'lucide-react'
+import { BookOpenText, Code2, MessageSquarePlus, Terminal } from 'lucide-react'
 import Image from 'next/image'
-import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 import * as React from 'react'
 
 import { Link } from '@/i18n/navigation'
 
 export interface IntegrationItem {
   name: string
+  category: string
   desc: string
-  status: 'live' | 'soon'
-  accentBg: string
-  accentBorder: string
-  darkInvert?: boolean
+  footer: string
   logoUrl: string
 }
 
@@ -59,151 +49,114 @@ const TECH_STACK: TechStackItem[] = [
   },
 ]
 
-export function Integrations() {
-  const t = useTranslations('integrations')
+export async function Integrations() {
+  const t = await getTranslations('integrations')
+
   const INTEGRATIONS: IntegrationItem[] = [
     {
-      name: 'Jira',
-      desc: t('queryTicketsUpdateIssueStatusAnd'),
-      status: 'live',
-      accentBg: 'bg-[#0052CC]/10',
-      accentBorder: 'border-[#0052CC]/25',
-      darkInvert: false,
-      logoUrl:
-        'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jira.svg',
-    },
-    {
       name: 'Redmine',
-      desc: t('fullBiDirectionalSyncForTime'),
-      status: 'live',
-      accentBg: 'bg-red-600/10',
-      accentBorder: 'border-red-600/25',
-      darkInvert: false,
-      logoUrl:
-        'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/redmine.svg',
+      category: t('catTracker'),
+      desc: t('redmineDesc'),
+      footer: t('biDirectionalSync'),
+      logoUrl: '/ui/temp-plugins-icons/redmine.png',
     },
     {
-      name: 'GitHub',
-      desc: t('linkCommitsBranchesAndPullRequests'),
-      status: 'live',
-      accentBg: 'bg-muted/40',
-      accentBorder: 'border-border/60',
-      darkInvert: true,
-      logoUrl:
-        'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/github.svg',
-    },
-    {
-      name: 'YouTrack',
-      desc: t('manageSprintsWorkItemsAndNative'),
-      status: 'live',
-      accentBg: 'bg-amber-500/10',
-      accentBorder: 'border-amber-500/25',
-      darkInvert: false,
-      logoUrl:
-        'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jetbrains-youtrack.svg',
-    },
-    {
-      name: 'Linear',
-      desc: t('instantSyncForCyclesIssuesAnd'),
-      status: 'soon',
-      accentBg: 'bg-violet-500/10',
-      accentBorder: 'border-violet-500/25',
-      darkInvert: true,
-      logoUrl:
-        'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/linear.svg',
+      name: 'Jira',
+      category: t('catTracker'),
+      desc: t('jiraDesc'),
+      footer: t('biDirectionalSync'),
+      logoUrl: '/ui/temp-plugins-icons/jira.png',
     },
     {
       name: 'GitLab',
-      desc: t('trackMergeRequestsPipelinesAndNative'),
-      status: 'soon',
-      accentBg: 'bg-orange-500/10',
-      accentBorder: 'border-orange-500/25',
-      darkInvert: false,
+      category: t('catTracker'),
+      desc: t('gitlabDesc'),
+      footer: t('biDirectionalSync'),
       logoUrl:
         'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
     },
+    {
+      name: 'Discord & Meet',
+      category: t('catContext'),
+      desc: t('discordMeetDesc'),
+      footer: t('localEvidence'),
+      logoUrl: '/ui/temp-plugins-icons/discord.png',
+    },
+    {
+      name: 'Ahgora',
+      category: t('catAttendance'),
+      desc: t('ahgoraDesc'),
+      footer: t('dailyBalance'),
+      logoUrl: '/ui/temp-plugins-icons/ahgora.png',
+    },
+    {
+      name: 'Codex, Antigravity & MCP',
+      category: t('catAi'),
+      desc: t('aiMcpDesc'),
+      footer: t('localProtocol'),
+      logoUrl: '/ui/temp-plugins-icons/mcp.png',
+    },
   ]
+
   return (
     <section
       id="integrations"
-      className="relative overflow-hidden py-24 lg:py-32"
+      className="from-muted/20 via-background to-background border-border/60 relative scroll-mt-16 border-t bg-gradient-to-b py-24 lg:py-32"
     >
-      {/* Background Glow */}
-      <div className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center">
-        <div className="h-[500px] w-[700px] rounded-lg bg-blue-500/5 blur-[140px]" />
-      </div>
-
       <div className="container mx-auto px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="mb-16 text-center">
-          <div className="border-border/60 bg-muted/40 text-muted-foreground mb-3.5 inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1 text-xs font-semibold">
-            <Terminal className="size-3.5" />
-            {t('integrationsExtensibility')}
-          </div>
-
-          <h2 className="text-foreground mx-auto max-w-3xl text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+        {/* Linear-style 2-line Stacked Editorial Header */}
+        <div className="max-w-3xl">
+          <h2 className="text-foreground text-3xl leading-[1.15] font-semibold tracking-[-0.02em] sm:text-4xl">
             {t('plugYourExistingToolsNeverBreak')}
+            <span className="text-muted-foreground block font-normal">
+              {t('connectToTheIssueTrackersAnd')}
+            </span>
           </h2>
-
-          <p className="text-muted-foreground mx-auto mt-4 max-w-xl text-base leading-relaxed sm:text-lg">
-            {t('connectToTheIssueTrackersAnd')}
-          </p>
         </div>
 
-        {/* Integrations Grid */}
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Standardized Linear-style Integrations Grid */}
+        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {INTEGRATIONS.map((item) => (
-            <div
+            <article
               key={item.name}
-              className="border-border/50 bg-card/60 hover:border-border/90 group relative flex flex-col justify-between rounded-lg border p-6 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+              className="border-border/80 bg-card hover:border-foreground/25 flex min-w-0 flex-col justify-between rounded-xl border p-6 transition-colors"
             >
               <div>
-                <div className="mb-4 flex items-center justify-between">
-                  {/* Logo Container */}
-                  <div
-                    className={`flex size-12 items-center justify-center rounded-lg border ${item.accentBorder} ${item.accentBg} p-2.5 transition-transform duration-300 group-hover:scale-105`}
-                  >
+                <div className="mb-5 flex items-center justify-between gap-3">
+                  <div className="border-border/80 bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg border p-2">
                     <Image
                       src={item.logoUrl}
                       alt={item.name}
-                      width={28}
-                      height={28}
-                      className={`h-7 w-7 object-contain ${
-                        item.darkInvert ? 'dark:invert' : ''
-                      }`}
+                      width={24}
+                      height={24}
+                      className="size-6 object-contain"
                     />
                   </div>
 
-                  {/* Status Badge */}
-                  {item.status === 'live' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-500">
-                      <span className="size-1.5 animate-pulse rounded-lg bg-emerald-500" />
-                      {t('available')}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-violet-400">
-                      {t('comingSoon')}
-                    </span>
-                  )}
+                  <span className="border-border/70 bg-muted/40 text-muted-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium uppercase">
+                    {item.category}
+                  </span>
                 </div>
 
-                <h3 className="text-foreground mb-1.5 text-base font-bold">
+                <h3 className="text-foreground text-base font-semibold tracking-tight">
                   {item.name}
                 </h3>
-                <p className="text-muted-foreground text-xs leading-relaxed">
+
+                <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
                   {item.desc}
                 </p>
               </div>
 
-              <div className="border-border/40 mt-5 flex items-center justify-between border-t pt-3">
-                <span className="text-muted-foreground/60 font-mono text-[11px]">
-                  {item.status === 'live'
-                    ? t('biDirectionalSync')
-                    : t('inDevelopment')}
+              <div className="border-border/60 mt-5 flex items-center justify-between border-t pt-3">
+                <span className="text-muted-foreground font-mono text-[11px]">
+                  {item.footer}
                 </span>
-                <ArrowRight className="text-muted-foreground group-hover:text-foreground size-3.5 transition-transform group-hover:translate-x-0.5" />
+                <span className="text-muted-foreground inline-flex items-center gap-1.5 font-mono text-[10px] uppercase">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  {t('available')}
+                </span>
               </div>
-            </div>
+            </article>
           ))}
         </div>
 

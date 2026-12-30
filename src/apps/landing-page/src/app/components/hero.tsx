@@ -1,5 +1,3 @@
-'use client'
-
 import { Button } from '@rastrokit/ui/button'
 import {
   ArrowRight,
@@ -10,17 +8,17 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 import * as React from 'react'
 
 import { Link } from '@/i18n/navigation'
 
-import { DesktopAppMockup } from './desktop-app-mockup'
 import { HeroBackgroundWaves } from './hero/hero-background-waves'
 import { HeroFloatingIntegrations } from './hero/hero-floating-integrations'
+import { HeroMockupLoader } from './hero/hero-mockup-loader'
 
-export function Hero() {
-  const t = useTranslations('hero')
+export async function Hero() {
+  const t = await getTranslations('hero')
 
   return (
     <section
@@ -29,6 +27,12 @@ export function Hero() {
     >
       {/* 1. Twenty.com Generative Digital Raster Wave Background */}
       <HeroBackgroundWaves opacity={0.8} />
+
+      {/* Subtle Linear-style top spotlight for headline depth */}
+      <div
+        aria-hidden="true"
+        className="from-foreground/[0.045] pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-radial-[ellipse_60%_50%_at_50%_0%] via-transparent to-transparent"
+      />
 
       <div className="relative z-10 container mx-auto px-6 text-center lg:px-8">
         {/* Eyebrow Badge */}
@@ -39,17 +43,17 @@ export function Hero() {
           <ArrowRight className="size-3 opacity-60" />
         </div>
 
-        {/* Headline (Strictly 2 Lines with Observability Emphasis) */}
-        <h1 className="text-foreground mx-auto max-w-5xl text-3xl leading-[1.2] font-normal tracking-tight sm:text-4xl md:text-[2.75rem] lg:text-[3.1rem]">
+        {/* Headline (strictly 2 crisp lines with high typographic contrast) */}
+        <h1 className="text-foreground mx-auto max-w-5xl text-3xl leading-[1.15] font-normal tracking-[-0.025em] sm:text-4xl md:text-[2.85rem] lg:text-[3.2rem]">
           {t('titleLine1')}{' '}
-          <span className="decoration-foreground/30 font-bold underline underline-offset-8">
+          <span className="decoration-foreground/35 font-bold underline underline-offset-8">
             {t('titleHighlight')}
-          </span>{' '}
-          {t('titleLine2')}
+          </span>
+          <br className="hidden sm:inline" /> {t('titleLine2')}
         </h1>
 
-        {/* Subtitle (Strictly 2 Lines with Observability) */}
-        <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-xs leading-relaxed sm:text-sm md:text-base">
+        {/* Subtitle */}
+        <p className="text-muted-foreground mx-auto mt-4 max-w-3xl text-xs leading-relaxed sm:text-sm md:text-base">
           {t('subtitle')}
         </p>
 
@@ -106,8 +110,8 @@ export function Hero() {
 
         {/* Mockup Area with Floating Integration Badges */}
         <div className="relative mx-auto mt-12 max-w-5xl">
-          {/* Authentic 16:9 Desktop App Mockup */}
-          <DesktopAppMockup />
+          {/* Authentic 16:9 Desktop App Mockup (code-split for instant Hero SSR) */}
+          <HeroMockupLoader />
 
           {/* Floating Live Integration Badges (Rendered over the edges) */}
           <HeroFloatingIntegrations />

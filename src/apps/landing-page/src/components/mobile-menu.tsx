@@ -12,15 +12,55 @@ import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
 import { ServerSideModeToggle } from '@/components/mode-toggle'
-import { Link } from '@/i18n/navigation'
+import { Link, usePathname } from '@/i18n/navigation'
 
 import { LanguageToggle } from './language-toggle'
 
 export function MobileMenu({ stars }: { stars: number | null }) {
   const t = useTranslations('navbar')
+  const pathname = usePathname()
+  const [open, setOpen] = React.useState(false)
+
+  const navItems = [
+    {
+      href: '/#architecture',
+      sectionId: 'architecture',
+      label: t('architecture'),
+    },
+    { href: '/#use-cases', sectionId: 'use-cases', label: t('useCases') },
+    {
+      href: '/#integrations',
+      sectionId: 'integrations',
+      label: t('integrations'),
+    },
+    { href: '/license', sectionId: null, label: t('license') },
+    { href: '/download', sectionId: null, label: t('download') },
+  ]
+
+  const handleSectionClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string | null,
+  ) => {
+    setOpen(false)
+
+    if (!sectionId || pathname !== '/') {
+      return
+    }
+
+    const target = document.getElementById(sectionId)
+
+    if (!target) {
+      return
+    }
+
+    event.preventDefault()
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.history.replaceState(null, '', `#${sectionId}`)
+  }
+
   return (
     <div className="flex items-center lg:hidden">
-      <Sheet>
+      <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <button
             aria-label={t('menu')}
@@ -35,16 +75,11 @@ export function MobileMenu({ stars }: { stars: number | null }) {
           <div className="mt-6 flex flex-col gap-6">
             {/* Links */}
             <div className="flex flex-col gap-4">
-              {[
-                { href: '/#positioning', label: t('whyRastro') },
-                { href: '/#integrations', label: t('integrations') },
-                { href: '/#offline', label: t('architecture') },
-                { href: '/license', label: t('license') },
-                { href: '/download', label: t('download') },
-              ].map((item) => (
+              {navItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={(event) => handleSectionClick(event, item.sectionId)}
                   className="text-muted-foreground hover:text-foreground text-sm font-medium transition-colors"
                 >
                   {item.label}

@@ -158,6 +158,7 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
     fEnd: string,
     fSpent: string,
     fieldTriggered: 'start' | 'end' | 'spent',
+    formatTriggeredField = true,
   ) => {
     const hasChanged =
       fStart !== toHHMM(startDate) ||
@@ -170,12 +171,16 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
     const isEndValid = isValidHourRange(fEnd)
 
     if (!isStartValid || !isEndValid) {
-      setErrors({ start: !isStartValid, end: !isEndValid, spent: false })
+      if (formatTriggeredField) {
+        setErrors({ start: !isStartValid, end: !isEndValid, spent: false })
+      }
+
       return
     }
 
     if (fieldTriggered === 'spent') {
       const parsed = parseFlexTime(fSpent)
+
       if (parsed === null || parsed <= 0) {
         setErrors((prev) => ({ ...prev, spent: true }))
         return
@@ -191,7 +196,11 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
 
       setLocalStart(format(parseISO(sISO), 'HH:mm'))
       setLocalEnd(format(parseISO(eISO), 'HH:mm'))
-      setLocalSpent(decimalToHMS(decimal))
+
+      if (formatTriggeredField) {
+        setLocalSpent(decimalToHMS(decimal))
+      }
+
       setErrors({ start: false, end: false, spent: false })
       onChange({
         startDate: sISO,
@@ -205,7 +214,14 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
     let eDate = parse(fEnd, 'HH:mm', baseDate)
 
     if (!isValid(sDate) || !isValid(eDate)) {
-      setErrors({ start: !isValid(sDate), end: !isValid(eDate), spent: false })
+      if (formatTriggeredField) {
+        setErrors({
+          start: !isValid(sDate),
+          end: !isValid(eDate),
+          spent: false,
+        })
+      }
+
       return
     }
 
@@ -213,8 +229,12 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
 
     const seconds = differenceInSeconds(eDate, sDate)
     const decimal = Number((seconds / 3600).toFixed(4))
+
     if (decimal <= 0) {
-      setErrors({ start: true, end: true, spent: true })
+      if (formatTriggeredField) {
+        setErrors({ start: true, end: true, spent: true })
+      }
+
       return
     }
 
@@ -232,6 +252,7 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
   const handleTextChange = (val: string, setter: (v: string) => void) => {
     const cleaned = val.replace(/[^0-9:.,]/g, '')
     setter(cleaned)
+    return cleaned
   }
 
   const isSpentInvalid = errors.spent || (!disabled && timeSpent <= 0)
@@ -270,8 +291,9 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
         }}
         onChange={(e) => {
           if (locked) return
-          handleTextChange(e.target.value, setLocalStart)
+          const cleaned = handleTextChange(e.target.value, setLocalStart)
           setErrors((p) => ({ ...p, start: false }))
+          validateAndSync(cleaned, localEnd, localSpent, 'start', false)
         }}
         onBlur={() => {
           if (locked) return
@@ -311,8 +333,9 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
         }}
         onChange={(e) => {
           if (locked) return
-          handleTextChange(e.target.value, setLocalEnd)
+          const cleaned = handleTextChange(e.target.value, setLocalEnd)
           setErrors((p) => ({ ...p, end: false }))
+          validateAndSync(localStart, cleaned, localSpent, 'end', false)
         }}
         onBlur={() => {
           if (locked) return
@@ -351,10 +374,14 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
         }}
         onChange={(e) => {
           if (locked) return
-          handleTextChange(e.target.value, setLocalSpent)
-          const parsed = parseFlexTime(e.target.value)
+          const cleaned = handleTextChange(e.target.value, setLocalSpent)
+          const parsed = parseFlexTime(cleaned)
           const isInvalid = parsed === null || parsed <= 0
           setErrors((p) => ({ ...p, spent: isInvalid }))
+
+          if (!isInvalid) {
+            validateAndSync(localStart, localEnd, cleaned, 'spent', false)
+          }
         }}
         onBlur={() => {
           if (locked) return

@@ -69,7 +69,7 @@ export function useTimeEntryMutations(
   const [editingRows, setEditingRows] = useState<Record<string, boolean>>({})
   const [pendingOverlapResolution, setPendingOverlapResolution] =
     useState<PendingOverlapResolution | null>(null)
-  const [tempData, setTempData] = useState<
+  const [tempData, setTempDataState] = useState<
     Record<string, Partial<SyncTimeEntryRxDBDTO>>
   >({})
   const [rowBeingEdited, setRowBeingEdited] = useState<string | null>(null)
@@ -77,6 +77,22 @@ export function useTimeEntryMutations(
 
   const tempDataRef = useRef(tempData)
   tempDataRef.current = tempData
+
+  const setTempData = useCallback(
+    (
+      updater:
+        | Record<string, Partial<SyncTimeEntryRxDBDTO>>
+        | ((
+            prev: Record<string, Partial<SyncTimeEntryRxDBDTO>>,
+          ) => Record<string, Partial<SyncTimeEntryRxDBDTO>>),
+    ) => {
+      const next =
+        typeof updater === 'function' ? updater(tempDataRef.current) : updater
+      tempDataRef.current = next
+      setTempDataState(next)
+    },
+    [],
+  )
 
   const draftEntriesRef = useRef(draftEntries)
   draftEntriesRef.current = draftEntries

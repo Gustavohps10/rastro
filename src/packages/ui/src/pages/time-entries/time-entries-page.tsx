@@ -875,6 +875,10 @@ export function TimeEntries({ className, compact }: TimeEntriesProps = {}) {
 
         event.preventDefault()
 
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur()
+        }
+
         void state.handleSaveRowsBatch(editingIds)
 
         return

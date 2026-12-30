@@ -4,18 +4,20 @@ description: Choose the features your addon offers and learn how to declare them
 icon: Blocks
 ---
 
-A **capability** describes a feature your addon offers. Rastro reads this information to decide where the addon can be used. For example, a task integration uses `dataSource`, while a visual theme uses `theme`.
+A **capability** describes a feature your addon offers. Rastro reads this declaration to decide where the addon integrates with the desktop UI and host runtime. For example, a task integration uses `dataSource`, while a visual theme uses `theme`.
 
-List the features in `capabilities` in manifest.yaml. The accepted names are `auth`, `dataSource`, `analytics`, `observer`, `calendar`, `punch` and `theme`; use their exact spelling. The list must have at least one value and no duplicates. An addon can offer more than one feature.
+List capabilities in `capabilities` inside `manifest.yaml`. The accepted identifiers are `auth`, `dataSource`, `analytics`, `observer`, `calendar`, `punch`, `codeReview`, and `theme`. Use their exact spelling with no duplicates. General utility addons may declare an empty list (`capabilities: []`); the interactive `rastro init` wizard prompts for at least one capability.
 
-Use `requiredApiVersion` to declare the compatible application API. Menus, commands and settings are registered by the addon code. To connect external accounts, also declare `auth` and register its profiles and authenticators during activation.
+Use `requiredApiVersion` to declare the compatible SDK and desktop API range (for example, `'>=0.23.0'`). Menus, commands, and settings are registered in code during `activate`. To connect external accounts, also declare `auth` and register connection profiles and authenticators.
 
 - [Authentication](/docs/capabilities/auth)
 - [Analytics](/docs/capabilities/analytics)
-- [datasources](/docs/capabilities/datasources)
+- [DataSources](/docs/capabilities/datasources)
 - [Activity watchers](/docs/capabilities/watchers)
-- [calendars](/docs/capabilities/calendars)
-- [themes](/docs/capabilities/themes)
-- [punch](/docs/capabilities/punch)
+- [Calendars](/docs/capabilities/calendars)
+- [Themes](/docs/capabilities/themes)
+- [Punch integrations](/docs/capabilities/punch)
 
-See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce) and [vault and events](/docs/apis/vault-and-events).
+For code review integrations (`codeReview`), register providers through `context.contributions.codeReview`.
+
+See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce), and [vault and events](/docs/apis/vault-and-events).

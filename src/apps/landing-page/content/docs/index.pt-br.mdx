@@ -1,43 +1,45 @@
 ---
 title: "SDK"
-description: Entenda como o SDK permite criar integrações, ações e temas para o Rastro.
+description: Entenda como o SDK permite criar integrações, observadores, ações e temas para o Rastro.
 icon: BookOpen
 ---
 
 > Quer apenas instalar e usar o Rastro no dia a dia? Comece pelo guia de [Primeiros passos no Rastro](/pt-br/docs/getting-started).
 
-O SDK é um conjunto de ferramentas para criar extensões para o Rastro. Com ele, você pode adicionar integrações, ações e personalizações visuais sem precisar alterar o aplicativo.
+O SDK é um conjunto de ferramentas para criar extensões para o Rastro. Com ele, você adiciona integrações, observadores, ações e personalizações visuais sem precisar alterar o aplicativo desktop.
 
-Essas extensões são chamadas de **addons**. Cada addon oferece uma funcionalidade que o usuário pode instalar conforme sua necessidade, como conectar uma ferramenta de trabalho ou sugerir apontamentos após uma reunião.
+Essas extensões são chamadas de **addons**. Cada addon oferece uma capacidade que o usuário instala conforme a necessidade, como sincronizar tarefas com um gerenciador, capturar contexto de reuniões, integrar um provedor de ponto ou personalizar o tema da interface.
+
+Esta documentação cobre o contrato do `@rastrokit/sdk` na linha `0.23.x`.
 
 ## O que você pode estender?
 
-- **Conectar ferramentas de trabalho:** trazer tarefas para o Rastro e enviar apontamentos para o sistema de origem. O addon do Redmine é um exemplo.
-- **Criar observadores de atividade:** detectar chamadas de voz ou outras atividades e oferecer sugestões de apontamento, como faz o addon do Discord.
-- **Adicionar ações e atalhos:** registrar comandos e itens nos menus laterais ou na barra do timer.
-- **Personalizar a interface:** criar temas com suas próprias cores e identidade visual.
-- **Usar o timer e os apontamentos:** consultar informações, controlar o timer e criar registros ou sugestões locais.
+- **Conectar ferramentas de trabalho (`datasource`):** trazer tarefas para o Rastro e enviar entradas de tempo direto para o gerenciador oficial da equipe, como Redmine, Jira ou GitLab.
+- **Criar observadores de atividade (`watcher`):** detectar chamadas, janelas ou atividades locais para alimentar a linha do tempo e enriquecer o Fechar dia.
+- **Integrar sistemas de ponto (`punch`):** consultar batidas e saldo diário ou registrar marcações remotas pela tela nativa de Ponto.
+- **Expor análises e revisão de código (`analytics`, `codeReview`):** enriquecer métricas de projeto e contexto de revisão dentro do workspace.
+- **Adicionar ações e atalhos:** registrar comandos, painéis de configuração e itens nos menus laterais ou na barra do cronômetro.
+- **Personalizar a interface (`theme`):** distribuir temas com sua própria paleta de cores.
+- **Trabalhar com o cronômetro e entradas de tempo:** consultar dados locais, controlar o cronômetro e criar entradas de tempo ou sugestões locais.
 
-Um addon pode combinar essas funcionalidades. Integrações de calendário ou ponto podem usar os mesmos pontos de extensão, mas o SDK não inclui uma integração pronta ou uma tela específica para cada serviço externo.
+Um addon pode combinar várias capacidades no mesmo pacote.
 
 ## Como funciona?
 
-Seu addon descreve as funcionalidades que oferece e as registra no Rastro. O aplicativo disponibiliza suas funções suportadas e cuida da ligação com a interface. Você implementa o comportamento específico da sua integração.
+Seu addon declara as capacidades em `manifest.yaml` e registra seus provedores dentro de `activate(context)`. O Rastro gerencia conexões de conta, persistência local, validações do Quality Gate pré-envio e a interface, enquanto o addon implementa a lógica específica da integração.
 
-O SDK também fornece os contratos para conexão de contas, configurações, armazenamento privado e eventos do aplicativo. Eles ajudam cada addon a usar a conta e o workspace corretos.
-
-Esta documentação descreve o contrato da próxima linha do SDK, 0.11. Para usar `auth`, aguarde a publicação dessa versão e o desktop compatível.
+O SDK também oferece contratos para autenticação de contas (`auth`), configurações com escopo, cofre de credenciais protegido pelo sistema operacional (`vault`) e eventos do aplicativo (`events`).
 
 ## Por onde começar
 
-1. Siga o [guia rápido](/pt-br/docs/quickstart) para criar, compilar e empacotar um addon pequeno.
-2. Escolha suas [capabilities](/pt-br/docs/capabilities), que descrevem as funcionalidades oferecidas.
+1. Siga o [guia rápido](/pt-br/docs/quickstart) para criar, compilar, validar e empacotar seu primeiro addon.
+2. Escolha as [capabilities](/pt-br/docs/capabilities) que descrevem o que o addon oferece.
 3. Se ele conectar uma conta externa, leia [autenticação](/pt-br/docs/capabilities/auth) e [OAuth PKCE](/pt-br/docs/apis/oauth-pkce).
 4. Use [configurações, armazenamento privado e eventos](/pt-br/docs/apis/vault-and-events) conforme necessário.
-5. Para integrar tarefas e apontamentos, consulte [datasources](/pt-br/docs/capabilities/datasources) e [sincronização](/pt-br/docs/sync-engine).
+5. Para integrar tarefas e entradas de tempo, consulte [Fontes de dados](/pt-br/docs/capabilities/datasources) e [sincronização](/pt-br/docs/sync-engine).
 
 ## Desenvolvendo com o SDK
 
-Instale o pacote publicado `@rastrokit/sdk` no seu projeto. Você não precisa dos pacotes privados usados para construir o Rastro. Os guias apresentam os tipos e métodos quando eles forem necessários para a implementação.
+Instale o pacote publicado `@rastrokit/sdk` no seu projeto. Você não precisa dos pacotes privados usados para construir o Rastro.
 
-Addons executam código dentro do aplicativo. Instale extensões de autores em quem você confia: o SDK não isola esse código para impedir ações maliciosas. Salvar um apontamento localmente também não significa que um serviço externo já o aceitou.
+Addons executam código dentro do aplicativo. Instale extensões apenas de autores em quem você confia: o SDK não isola código malicioso em sandbox. Salvar uma entrada de tempo localmente também não significa que o serviço externo já a aceitou.

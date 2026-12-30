@@ -1,33 +1,66 @@
 ---
-title: "Sincronização"
-description: Entenda como tarefas e apontamentos são sincronizados e como lidar com falhas.
+title: "Sincronização e contratos de provedores"
+description: Entenda como tarefas e entradas de tempo sincronizam, como funciona o Quality Gate pré-envio e como evitar duplicações em falhas de rede.
 icon: RefreshCw
 ---
 
-O Rastro mantém os apontamentos no dispositivo e os sincroniza com a ferramenta conectada. O addon fornece o código que lê e grava nesse serviço externo. O aplicativo coordena as alterações pendentes e a recuperação após falhas.
+O Rastro mantém as entradas de tempo no dispositivo e as sincroniza diretamente com a ferramenta conectada. O addon fornece o código que lê e grava nesse serviço externo, enquanto o núcleo do aplicativo coordena validações pré-envio, gravações em lote, alterações pendentes e recuperação após falhas.
 
-O executor local cuida das alterações de timer e apontamentos; a interface lê os dados salvos. `core.tasks.list` e `core.tasks.get` leem o cache local. `core.tasks.search` consulta explicitamente o provedor e persiste os resultados pelo mesmo executor. Informe `workspaceId`, `connectionInstanceId`, `limit` (1–100) e, opcionalmente, `search`. Trate o `Either` retornado; falhas do provedor permanecem visíveis.
+O executor local cuida das alterações de cronômetro e entradas de tempo; a interface lê os dados salvos localmente. `core.tasks.list` e `core.tasks.get` leem o cache local. `core.tasks.search` consulta explicitamente o provedor e persiste os resultados pelo mesmo executor. Informe `workspaceId`, `connectionInstanceId`, `limit` (1 a 100) e, opcionalmente, `search`, tratando o `Either` retornado para manter falhas do provedor visíveis.
 
 A busca compartilha um orçamento de rede entre janelas e addons: intervalo mínimo de 400 ms entre inícios e no máximo três operações concorrentes. Requisições equivalentes em andamento são compartilhadas. Um limite do servidor adia novas consultas conforme `Retry-After`; o host não repete automaticamente uma consulta que falhou. Resultados locais e IDs manuais explícitos continuam disponíveis durante a busca remota.
 
-Escolha a origem antes de confirmar um ID manual. A ausência no cache não impede selecionar a referência ou enviar seu apontamento; isso não garante aceitação pelo provedor. IDs são identificadores opacos do provedor. `core.metadata.getLocal(workspaceId)` consulta os metadados configurados sem conexão externa. Metadados locais não alteram os campos ou IDs aceitos por um provedor remoto.
+Escolha a origem antes de confirmar um ID manual. A ausência no cache não impede selecionar a referência ou enviar sua entrada de tempo, mas não garante que o provedor remoto irá aceitá-la. IDs são identificadores opacos do provedor. `core.metadata.getLocal(workspaceId)` consulta os metadados configurados sem conexão externa e nunca altera os campos ou IDs aceitos por um provedor remoto.
+
+## Quality Gate pré-envio
+
+Antes de enviar entradas de tempo locais para um provedor remoto, o Rastro avalia no próprio dispositivo as regras de **Quality Gate** do workspace e do DataSource. Regras bloqueantes impedem que entradas fora do padrão (como descrições vazias, arredondamentos inválidos ou estouros de orçamento) cheguem ao gerenciador externo até que sejam corrigidas.
 
 ## Recebendo dados (`pull`)
 
-Para tarefas, `pull` retorna `Either<AppError, TaskDTO[]>`. Para apontamentos, retorna `Either<AppError, TimeEntryPullPageDTO>` com `items`, `checkpoint`, `hasMore` e `snapshotId`. Dependendo do serviço externo, a integração pode receber apenas as mudanças ou precisar consultar uma cópia completa dos dados, dividida em páginas.
+Para tarefas, `pull` retorna `Either<AppError, TaskDTO[]>`. Para entradas de tempo, retorna `Either<AppError, TimeEntryPullPageDTO>` com `items`, `checkpoint`, `hasMore` e `snapshotId`. Dependendo do serviço externo, o provedor pode usar feeds incrementais ou snapshots paginados completos.
 
-Valide cada resposta HTTP antes de convertê-la para os tipos do SDK. Não trate uma consulta incompleta ou inconsistente como uma cópia completa dos dados. Preserve os identificadores originais do serviço externo e mantenha os identificadores internos do Rastro dentro do aplicativo.
+Valide cada resposta HTTP antes de convertê-la para os DTOs do SDK. Rejeite snapshots incompletos ou inconsistentes e preserve os identificadores originais do provedor em vez de vazar chaves compostas locais.
 
-## Enviando alterações e recuperando falhas
+## Envio, idempotência e recuperação por correlação
 
-`create` e `update` retornam os identificadores confirmados pelo serviço externo e podem incluir o apontamento salvo em `entry`. Quando esse campo não vier, o aplicativo pode consultar o registro novamente. Se essa consulta falhar após uma atualização confirmada, não repita a atualização apenas por causa da falha de leitura.
+`create` e `update` retornam os identificadores confirmados pelo serviço externo e podem incluir a entrada salva em `entry`. Quando esse campo não vier, o núcleo pode consultar o registro novamente. Se essa leitura falhar após uma atualização confirmada, não repita a atualização apenas por causa da falha de leitura.
 
-Informe se o serviço consegue evitar criações duplicadas ao repetir uma solicitação: `native` quando ele oferece essa garantia, `reconcilable` quando é possível procurar o resultado de uma tentativa incerta, ou `none` quando não há esse suporte. Procurar um registro após uma falha ajuda na recuperação, mas não garante que ele seja criado uma única vez.
+Declare a idempotência de criação como `native`, `reconcilable` ou `none` conforme o backend:
 
-Exponha `updateConditional` somente se o servidor conseguir conferir o estado esperado e salvar a alteração como uma única operação. Detectar um conflito no aplicativo não impede, por si só, que duas alterações concorrentes se sobrescrevam no servidor.
+- `native`: a API remota oferece chave de idempotência ou deduplicação nativa.
+- `reconcilable`: o provedor não tem idempotência nativa, então o addon anexa um **código curto de correlação de 8 caracteres em Base32** ao comentário (por exemplo, `Implementação de login - R7K2M9W4`) e implementa `findByCorrelation(correlationId, entry)` para localizar criações incertas se a resposta se perder no meio da requisição.
+- `none`: o backend não oferece idempotência nativa nem reconciliação confiável.
+
+O `@rastrokit/sdk` exporta `formatCommentWithCorrelationCode`, `extractCorrelationCodeFromComment` e `stripCorrelationCodeFromComment` para padronizar o código curto sem duplicá-lo em edições:
+
+```ts
+import {
+  extractCorrelationCodeFromComment,
+  formatCommentWithCorrelationCode,
+  type ITimeEntryProvider,
+} from '@rastrokit/sdk'
+
+const provider: Partial<ITimeEntryProvider> = {
+  async create(entry, options) {
+    const comment = formatCommentWithCorrelationCode(
+      entry.comments,
+      options?.correlationId,
+    )
+    // Envie `comment` ao gerenciador remoto e retorne Either<AppError, ...>
+  },
+
+  async findByCorrelation(correlationId, entry) {
+    // Consulte entradas remotas da mesma tarefa/data e compare via
+    // extractCorrelationCodeFromComment(remote.comments) === correlationId
+  },
+}
+```
+
+Exponha `updateConditional` somente se o servidor conferir o estado esperado e salvar a alteração de forma atômica; detecção de conflito apenas local não garante segurança contra concorrência remota.
 
 ## Operações locais dos addons
 
-`core.timer` e `core.timeEntries` exigem workspace e identidade de operação explícitos. Reutilize os mesmos IDs de comando/apontamento e conteúdo idêntico ao repetir uma operação. Sucesso local não comprova que o servidor remoto aceitou o apontamento.
+`core.timer` e `core.timeEntries` exigem workspace e identidade de operação explícitos. Reutilize os mesmos IDs de comando ou entrada de tempo e conteúdo idêntico ao repetir uma operação. Sucesso local não comprova que o servidor remoto já aceitou o registro.
 
-Consulte [datasources](/pt-br/docs/capabilities/datasources), [autenticação](/pt-br/docs/capabilities/auth) e [cofre/eventos](/pt-br/docs/apis/vault-and-events).
+Consulte [Fontes de dados](/pt-br/docs/capabilities/datasources), [autenticação](/pt-br/docs/capabilities/auth) e [cofre e eventos](/pt-br/docs/apis/vault-and-events).

@@ -53,12 +53,13 @@ Create each set of providers from its own `DataSourceContext`: scope, configurat
 | Task `pull`                | `TaskDTO[]`                                                                       |
 | Time-entry `pull`          | `TimeEntryPullPageDTO`                                                            |
 | Task/time-entry `findById` | DTO or `null`                                                                     |
+| `findByCorrelation`        | Matching `TimeEntryDTO` or `null` (for `reconcilable` create recovery)            |
 | `create` / `update`        | Result with confirmed remote ID; time-entry results may include canonical `entry` |
 | `delete`                   | `void`                                                                            |
 
 Time-entry pull returns `items`, `checkpoint`, `hasMore` and `snapshotId`; an array is insufficient. `createTimeEntrySnapshotPage` paginates a complete validated snapshot. Detect incomplete/inconsistent remote pagination before reporting success.
 
-Advertise `timeEntryCreateIdempotency` according to backend guarantees: `native`, `reconcilable` or `none`. Expose `updateConditional` only when the server compares the expected state and writes atomically; GET followed by PUT does not provide that guarantee.
+Advertise `timeEntryCreateIdempotency` according to backend guarantees: `native`, `reconcilable`, or `none`. For `reconcilable` providers, use the SDK Base32 short correlation code helpers (`formatCommentWithCorrelationCode`, `extractCorrelationCodeFromComment`, `stripCorrelationCodeFromComment`) and implement `findByCorrelation`. Expose `updateConditional` only when the server compares the expected state and writes atomically; GET followed by PUT does not provide that guarantee.
 
 Every `IHttpClient` request requires `responseValidator`, narrowing `JsonValue` to the external response. JSON parsing and generic type arguments do not validate payloads. Handle legitimate nulls/omitted fields and preserve status codes and server messages. Addons use provider DTOs, not private domain entities.
 

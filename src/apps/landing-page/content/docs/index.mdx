@@ -1,43 +1,45 @@
 ---
 title: "SDK"
-description: Learn how the SDK helps you build integrations, actions and themes for Rastro.
+description: Learn how the SDK helps you build integrations, actions, observers, and themes for Rastro.
 icon: BookOpen
 ---
 
 > Just want to install and use Rastro day to day? Start with the [Getting started guide](/docs/getting-started).
 
-The SDK is a set of tools for creating extensions for Rastro. It lets you add integrations, actions and visual customizations without changing the application itself.
+The SDK is a set of tools for creating extensions for Rastro. It lets you add integrations, observers, actions, and visual customizations without changing the desktop application itself.
 
-These extensions are called **addons**. Each addon brings a feature that users can install according to their needs, such as connecting a work management tool or suggesting time entries after a meeting.
+These extensions are called **addons**. Each addon brings a capability that users can install on demand, such as syncing tasks with an issue tracker, capturing meeting context, connecting an attendance provider, or styling the interface.
 
-This documentation describes the upcoming SDK 0.11 contract. Using `auth` requires that SDK release and a compatible desktop version.
+This documentation targets the `@rastrokit/sdk` `0.23.x` contract.
 
 ## What can you extend?
 
-- **Connect work tools:** bring tasks into Rastro and send time entries to the original system. The Redmine addon is one example.
-- **Create activity observers:** detect voice calls or other activities and offer time-entry suggestions, as the Discord addon does.
-- **Add actions and shortcuts:** register commands and items in the sidebar or timer bar.
-- **Customize the interface:** create themes with your own colors and visual identity.
-- **Work with the timer and time entries:** query information, control the timer and create local entries or suggestions.
+- **Connect work tools (`datasource`):** pull tasks into Rastro and push time entries straight to your team's official tracker, such as Redmine, Jira, or GitLab.
+- **Create activity observers (`watcher`):** detect calls, windows, or local activity to feed the daily timeline and enrich day-close suggestions.
+- **Integrate attendance systems (`punch`):** pull clock-ins and daily balance or record remote punches through the built-in Punch screen.
+- **Expose analytics and code review (`analytics`, `codeReview`):** enrich project metrics and code review context inside the workspace.
+- **Add actions and shortcuts:** register commands, settings panels, and items in the sidebar or timer bar.
+- **Customize the interface (`theme`):** ship custom color tokens and visual themes.
+- **Work with the timer and time entries:** query local data, control the timer, and create local entries or suggestions.
 
-An addon can combine these features. A calendar or attendance integration can use the same extension points, but the SDK does not include a ready-made integration or dedicated screen for every external service.
+An addon can combine multiple capabilities in a single package.
 
 ## How does it work?
 
-Your addon describes the features it offers and registers them with Rastro. The application provides access to its supported functions and handles the connection with the interface. You implement the behavior specific to your integration.
+Your addon declares its capabilities in `manifest.yaml` and registers its providers inside `activate(context)`. Rastro manages account connections, local persistence, pre-send Quality Gate checks, and UI rendering, while your addon implements the provider-specific integration logic.
 
-The SDK also provides the contracts for account connections, settings, private storage and application events. These help each addon use the correct account and workspace.
+The SDK also exposes contracts for account authentication (`auth`), scoped settings, OS-backed credential storage (`vault`), and application events (`events`).
 
 ## Where to start
 
-1. Follow the [quickstart](/docs/quickstart) to create, build and package a small addon.
-2. Choose its [capabilities](/docs/capabilities), which describe the features it offers.
+1. Follow the [quickstart](/docs/quickstart) to create, build, validate, and package your first addon.
+2. Choose its [capabilities](/docs/capabilities), which declare what the addon provides.
 3. If it connects an external account, read [authentication](/docs/capabilities/auth) and [OAuth PKCE](/docs/apis/oauth-pkce).
 4. Use [settings, private storage and events](/docs/apis/vault-and-events) as needed.
-5. For task and time-entry integrations, read [datasources](/docs/capabilities/datasources) and [synchronization](/docs/sync-engine).
+5. For task and time-entry integrations, read [DataSources](/docs/capabilities/datasources) and [synchronization](/docs/sync-engine).
 
 ## Developing with the SDK
 
-Install the published `@rastrokit/sdk` package in your project. You do not need the private packages used to build Rastro. The guides explain the types and methods when they are needed for implementation.
+Install the published `@rastrokit/sdk` package in your project. You do not need the private packages used to build Rastro.
 
-Addons execute code inside the application. Install extensions from authors you trust: the SDK does not provide a sandbox that contains malicious addon code. Saving an entry locally also does not mean an external service has already accepted it.
+Addons execute code inside the application. Install extensions only from authors you trust: the SDK does not sandbox malicious addon code. Saving a time entry locally also does not guarantee that an external service has already accepted it.

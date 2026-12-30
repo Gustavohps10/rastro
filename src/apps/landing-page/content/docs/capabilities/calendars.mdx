@@ -4,20 +4,20 @@ description: Explore the extension points available for calendar integrations.
 icon: CalendarDays
 ---
 
-`calendar` is a canonical capability, not a dedicated provider API or a promise of a built-in calendar/attendance UI.
+`calendar` is a canonical capability for calendar integrations. Unlike `punch` (which exposes `contributions.punch`), `calendar` does not yet provide a dedicated calendar-provider API.
 
 ```yaml
-id: example-addon
-name: Example Addon
+id: example-calendar-addon
+name: Example Calendar Addon
 version: 0.1.0
 author: Example
 shortDescription: SDK example
-description: Example using the published SDK
+description: Example calendar integration using the published SDK
 capabilities:
   - calendar
-requiredApiVersion: '>=0.11.0'
+requiredApiVersion: '>=0.23.0'
 ```
 
-Implement provider-specific HTTP and authentication inside the addon. Existing extension points include connection authenticators, commands, menus, settings and local suggestions. External event/attendance record types belong to the addon. Explicit user decisions and operation identities are required when converting these records to local time entries.
+Implement provider-specific HTTP and authentication inside the addon. Available extension points include connection authenticators, commands, menus, settings, and local suggestions. External calendar event types belong to the addon. Explicit user confirmation and operation identities are required when converting calendar events into local time entries.
 
-See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce) and [vault and events](/docs/apis/vault-and-events).
+See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce), and [vault and events](/docs/apis/vault-and-events).

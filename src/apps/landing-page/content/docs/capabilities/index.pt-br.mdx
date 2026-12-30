@@ -4,18 +4,20 @@ description: Escolha as funcionalidades que seu addon oferece e saiba como decla
 icon: Blocks
 ---
 
-Uma **capability** descreve uma funcionalidade oferecida pelo addon. O Rastro lê essa informação para saber onde ele pode ser usado. Por exemplo, uma integração de tarefas usa `dataSource`, enquanto um tema visual usa `theme`.
+Uma **capability** descreve uma funcionalidade oferecida pelo addon. O Rastro lê essa declaração para decidir onde o addon se integra à interface e ao runtime do aplicativo. Por exemplo, uma integração de tarefas usa `dataSource`, enquanto um tema visual usa `theme`.
 
-Liste as funcionalidades em `capabilities`, no arquivo manifest.yaml. Os nomes aceitos são `auth`, `dataSource`, `analytics`, `observer`, `calendar`, `punch` e `theme`; escreva-os exatamente assim. A lista precisa ter pelo menos um valor e não pode ter repetidos. Um addon pode oferecer mais de uma funcionalidade.
+Liste as funcionalidades em `capabilities`, no arquivo `manifest.yaml`. Os identificadores aceitos são `auth`, `dataSource`, `analytics`, `observer`, `calendar`, `punch`, `codeReview` e `theme`. Use a grafia exata e sem duplicidades. Addons utilitários podem declarar uma lista vazia (`capabilities: []`); o assistente interativo `rastro init` solicita ao menos uma capability.
 
-Use `requiredApiVersion` para informar a API compatível do aplicativo. Menus, comandos e configurações são registrados pelo código do addon. Para conectar contas externas, declare também `auth` e registre seus perfis e autenticadores durante a ativação.
+Use `requiredApiVersion` para informar a faixa compatível da API do SDK e do aplicativo (por exemplo, `'>=0.23.0'`). Menus, comandos e configurações são registrados em código durante `activate`. Para conectar contas externas, declare também `auth` e registre perfis de conexão e autenticadores.
 
 - [Autenticação](/pt-br/docs/capabilities/auth)
-- [Analytics](/pt-br/docs/capabilities/analytics)
-- [datasources](/pt-br/docs/capabilities/datasources)
+- [Análises](/pt-br/docs/capabilities/analytics)
+- [Fontes de dados](/pt-br/docs/capabilities/datasources)
 - [Observadores de atividade](/pt-br/docs/capabilities/watchers)
-- [calendars](/pt-br/docs/capabilities/calendars)
-- [themes](/pt-br/docs/capabilities/themes)
-- [punch](/pt-br/docs/capabilities/punch)
+- [Calendários](/pt-br/docs/capabilities/calendars)
+- [Temas](/pt-br/docs/capabilities/themes)
+- [Integrações de ponto](/pt-br/docs/capabilities/punch)
+
+Para integrações de revisão de código (`codeReview`), registre os provedores por meio de `context.contributions.codeReview`.
 
 Consulte [autenticação](/pt-br/docs/capabilities/auth), [OAuth PKCE](/pt-br/docs/apis/oauth-pkce) e [cofre e eventos](/pt-br/docs/apis/vault-and-events).

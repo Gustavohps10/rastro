@@ -1,35 +1,74 @@
 ---
 title: "Creating your first addon"
-description: Build a theme addon and learn to compile, package and install your first extension.
+description: Build, validate, package, and install your first Rastro theme addon in under 10 minutes.
 icon: Rocket
 ---
 
-In this guide you will create a small theme addon, then build and package it for installation in Rastro. This is a simple way to learn the same project structure used by other integrations. Start in a separate project and install the published SDK:
+This quickstart takes you from an empty folder to a working custom theme running inside Rastro Desktop.
+
+## Prerequisites
+
+- **Node.js 20+** (`node --version`)
+- **Rastro Desktop** installed ([download here](/download))
+
+## 1. Initialize the project and install the SDK
+
+Create a dedicated directory and install `@rastrokit/sdk` along with TypeScript and `tsup`:
 
 ```bash
+mkdir ocean-theme-addon
+cd ocean-theme-addon
 npm init -y
-npm install @rastrokit/sdk@^0.11.0
+npm pkg set type=module
+npm install @rastrokit/sdk@^0.23.0
 npm install -D typescript tsup @types/node
 ```
 
-Configure TypeScript with `strict: true`, `target: ES2022`, `module: ESNext` and `moduleResolution: bundler`; set `type: module` in package.json. Create manifest.yaml and src/index.ts:
+> Tip: You can also scaffold an addon interactively with `npx --package=@rastrokit/sdk rastro init`.
+
+**Expected result:** `package.json` includes `"type": "module"` and `@rastrokit/sdk` in `dependencies`.
+
+**If `npm install` fails:** Confirm your Node.js version is 20 or higher and that your registry allows access to `@rastrokit/sdk`.
+
+## 2. Add `tsconfig.json` and `manifest.yaml`
+
+Create `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}
+```
+
+Create `manifest.yaml` in the project root:
 
 ```yaml
-id: example-addon
-name: Example Addon
+id: ocean-theme-addon
+name: Ocean Theme
 version: 0.1.0
-author: Example
-shortDescription: SDK example
-description: Example using the published SDK
+author: Your Name
+shortDescription: Custom Ocean theme for Rastro
+description: Example theme addon built with the published Rastro SDK
 capabilities:
   - theme
-requiredApiVersion: '>=0.11.0'
+requiredApiVersion: '>=0.23.0'
 ```
+
+## 3. Implement `src/index.ts`
+
+Create `src/index.ts` and register your theme inside `activate`:
 
 ```ts
 import type { AddonContext, AddonTheme, IAddon } from '@rastrokit/sdk'
 
-const theme: AddonTheme = {
+const oceanTheme: AddonTheme = {
   id: 'ocean',
   name: 'Ocean',
   css: ':root { --primary: oklch(0.6 0.15 240); } .dark { --primary: oklch(0.75 0.12 240); }',
@@ -37,21 +76,39 @@ const theme: AddonTheme = {
 
 export default class OceanAddon implements IAddon {
   activate(context: AddonContext): void {
-    context.contributions.themes.register(theme)
+    context.contributions.themes.register(oceanTheme)
   }
 
   deactivate(): void {}
 }
 ```
 
-Register contributions in `activate` and return without waiting for runtime readiness. The host cleans up registered contributions on deactivation; close your own sockets, jobs and clients in `deactivate`.
+Register contributions synchronously in `activate` without blocking on external network calls. Rastro automatically cleans up registered contributions on deactivation; use `deactivate` to close any sockets, timers, or clients your addon created.
+
+## 4. Build, validate, and package the addon
+
+Run the build, manifest validation, and `.tladdon` packaging commands:
 
 ```bash
 npx tsup src/index.ts --format esm,cjs --dts --clean
 npx --package=@rastrokit/sdk rastro validate .
-npx --package=@rastrokit/sdk rastro pack . --download-url https://example.com/releases/example-addon.tladdon
+npx --package=@rastrokit/sdk rastro pack . --download-url https://example.com/releases/ocean-theme-addon.tladdon
 ```
 
-Install the resulting `.tladdon` through the addon manager; a compiled JavaScript file alone is not an installation package. The CLI derives the package API range from its SDK version. Repositories managed by Changesets release through changesets and CI; never manually bump versions or rewrite release history.
+**Expected result:** `dist/` is generated, `rastro validate` reports zero errors, and `ocean-theme-addon.tladdon` is created in the project directory.
 
-See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce) and [vault and events](/docs/apis/vault-and-events).
+**If `rastro validate` fails:** Check that `manifest.yaml` matches your build output and that `capabilities` contains only supported capability IDs.
+
+## 5. Install and verify in Rastro Desktop
+
+1. Open **Rastro Desktop** and click the **Addons (compass)** icon in the left rail.
+2. Import the generated `ocean-theme-addon.tladdon` file (a standalone `.js` file is not an installable package).
+3. Open **Settings** and select the **Ocean** theme.
+
+**Expected result:** Rastro switches its primary accent color to the Ocean palette immediately.
+
+## Next steps
+
+- Learn all available [capabilities](/docs/capabilities).
+- Add account sign-in with [authentication](/docs/capabilities/auth) and [OAuth PKCE](/docs/apis/oauth-pkce).
+- Persist settings and subscribe to host events with [vault and events](/docs/apis/vault-and-events).

@@ -13,7 +13,7 @@
     },
     "data": {
       "title": "Seus dados locais",
-      "body": "Workspaces, tarefas, apontamentos e configurações ficam armazenados localmente no seu dispositivo. Você é responsável pelas cópias de segurança e pelo que escolhe sincronizar com provedores externos."
+      "body": "Workspaces, tarefas, entradas de tempo e configurações ficam armazenados localmente no seu dispositivo. Você é responsável pelas cópias de segurança e pelo que escolhe sincronizar com provedores externos."
     },
     "warranty": {
       "title": "Isenção de garantias",
@@ -34,11 +34,11 @@
     "intro": "Esta política descreve como o Rastro Desktop, o site do Rastro e os serviços de licenciamento tratam dados pessoais.",
     "desktop": {
       "title": "Dados no seu dispositivo",
-      "body": "O Rastro Desktop mantém no seu dispositivo os workspaces, apontamentos, atividades capturadas por observadores habilitados e preferências locais. Credenciais de conexão podem ser armazenadas no cofre do sistema. Se você decidir compartilhar um relatório de diagnóstico com o suporte, revise o conteúdo e retire informações pessoais ou confidenciais antes de enviar."
+      "body": "O Rastro Desktop mantém no seu dispositivo os workspaces, entradas de tempo, atividades capturadas por observadores habilitados e preferências locais. Credenciais de conexão podem ser armazenadas no cofre do sistema. Se você decidir compartilhar um relatório de diagnóstico com o suporte, revise o conteúdo e retire informações pessoais ou confidenciais antes de enviar."
     },
     "integrations": {
       "title": "Integrações e addons",
-      "body": "Ao conectar um serviço como Redmine ou Jira, o Rastro troca com esse provedor os dados necessários aos recursos que você usa, como tarefas, apontamentos, comentários ou credenciais. Um addon habilitado pode tratar os dados necessários às suas funções. Um provedor de ponto, por exemplo, pode receber uma marcação e, quando exigida e autorizada, sua localização. Um cliente externo de IA conectado via MCP pode enviar dados consultados no Rastro ao próprio provedor. Consulte as políticas de privacidade desses serviços e habilite somente as integrações e permissões que deseja usar."
+      "body": "Ao conectar um serviço como Redmine ou Jira, o Rastro troca com esse provedor os dados necessários aos recursos que você usa, como tarefas, entradas de tempo, comentários ou credenciais. Um addon habilitado pode tratar os dados necessários às suas funções. Um provedor de ponto, por exemplo, pode receber uma marcação e, quando exigida e autorizada, sua localização. Um cliente externo de IA conectado via MCP pode enviar dados consultados no Rastro ao próprio provedor. Consulte as políticas de privacidade desses serviços e habilite somente as integrações e permissões que deseja usar."
     },
     "website": {
       "title": "Site, downloads e atualizações",

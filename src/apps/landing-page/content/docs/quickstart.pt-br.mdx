@@ -1,35 +1,74 @@
 ---
 title: "Criando seu primeiro addon"
-description: Crie um addon de tema e aprenda a compilar, empacotar e instalar sua primeira extensão.
+description: Compile, valide, empacote e instale seu primeiro addon de tema no Rastro em menos de 10 minutos.
 icon: Rocket
 ---
 
-Neste guia você vai criar um addon de tema pequeno, depois compilá-lo e gerar um pacote para instalar no Rastro. É uma forma simples de conhecer a mesma estrutura de projeto usada pelas outras integrações. Comece em um projeto separado e instale o SDK publicado:
+Este guia rápido leva você de uma pasta vazia até um tema personalizado funcionando dentro do Rastro Desktop.
+
+## Pré-requisitos
+
+- **Node.js 20+** (`node --version`)
+- **Rastro Desktop** instalado ([faça o download aqui](/pt-br/download))
+
+## 1. Inicialize o projeto e instale o SDK
+
+Crie uma pasta dedicada e instale `@rastrokit/sdk` junto com TypeScript e `tsup`:
 
 ```bash
+mkdir ocean-theme-addon
+cd ocean-theme-addon
 npm init -y
-npm install @rastrokit/sdk@^0.11.0
+npm pkg set type=module
+npm install @rastrokit/sdk@^0.23.0
 npm install -D typescript tsup @types/node
 ```
 
-Configure TypeScript com `strict: true`, `target: ES2022`, `module: ESNext` e `moduleResolution: bundler`; defina `type: module` no package.json. Crie manifest.yaml e src/index.ts:
+> Dica: você também pode gerar a estrutura inicial de forma interativa com `npx --package=@rastrokit/sdk rastro init`.
+
+**Resultado esperado:** `package.json` inclui `"type": "module"` e `@rastrokit/sdk` em `dependencies`.
+
+**Se o `npm install` falhar:** confirme que o Node.js está na versão 20 ou superior e que o registro npm está acessível.
+
+## 2. Crie `tsconfig.json` e `manifest.yaml`
+
+Crie `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}
+```
+
+Crie `manifest.yaml` na raiz do projeto:
 
 ```yaml
-id: example-addon
-name: Example Addon
+id: ocean-theme-addon
+name: Ocean Theme
 version: 0.1.0
-author: Example
-shortDescription: SDK example
-description: Example using the published SDK
+author: Seu Nome
+shortDescription: Tema Ocean personalizado para o Rastro
+description: Exemplo de addon de tema construído com o SDK oficial do Rastro
 capabilities:
   - theme
-requiredApiVersion: '>=0.11.0'
+requiredApiVersion: '>=0.23.0'
 ```
+
+## 3. Implemente `src/index.ts`
+
+Crie `src/index.ts` e registre seu tema dentro de `activate`:
 
 ```ts
 import type { AddonContext, AddonTheme, IAddon } from '@rastrokit/sdk'
 
-const theme: AddonTheme = {
+const oceanTheme: AddonTheme = {
   id: 'ocean',
   name: 'Ocean',
   css: ':root { --primary: oklch(0.6 0.15 240); } .dark { --primary: oklch(0.75 0.12 240); }',
@@ -37,21 +76,39 @@ const theme: AddonTheme = {
 
 export default class OceanAddon implements IAddon {
   activate(context: AddonContext): void {
-    context.contributions.themes.register(theme)
+    context.contributions.themes.register(oceanTheme)
   }
 
   deactivate(): void {}
 }
 ```
 
-Registre as funcionalidades em `activate` e retorne sem esperar que todos os serviços do aplicativo estejam prontos. Ao desativar o addon, o Rastro remove os registros feitos por ele. Use `deactivate` para fechar conexões e encerrar tarefas que o próprio addon iniciou.
+Registre as contribuições em `activate` sem bloquear em chamadas externas de rede. Ao desativar o addon, o Rastro remove automaticamente as contribuições registradas; use `deactivate` para fechar sockets, timers ou clientes abertos pelo próprio addon.
+
+## 4. Compile, valide e empacote o addon
+
+Execute a compilação, validação do manifesto e geração do pacote `.tladdon`:
 
 ```bash
 npx tsup src/index.ts --format esm,cjs --dts --clean
 npx --package=@rastrokit/sdk rastro validate .
-npx --package=@rastrokit/sdk rastro pack . --download-url https://example.com/releases/example-addon.tladdon
+npx --package=@rastrokit/sdk rastro pack . --download-url https://example.com/releases/ocean-theme-addon.tladdon
 ```
 
-Instale o `.tladdon` resultante pelo gerenciador de addons; um JavaScript compilado avulso não é um pacote de instalação. A CLI deriva o intervalo de API do pacote da versão do SDK. Repositórios gerenciados por Changesets fazem releases via changesets e CI; não altere versões nem reescreva histórico manualmente.
+**Resultado esperado:** a pasta `dist/` é gerada, `rastro validate` encerra sem erros e o arquivo `ocean-theme-addon.tladdon` aparece na raiz do projeto.
 
-Consulte [autenticação](/pt-br/docs/capabilities/auth), [OAuth PKCE](/pt-br/docs/apis/oauth-pkce) e [cofre e eventos](/pt-br/docs/apis/vault-and-events).
+**Se `rastro validate` falhar:** confira se o `manifest.yaml` corresponde à saída compilada e se `capabilities` usa apenas identificadores suportados.
+
+## 5. Instale e confirme no Rastro Desktop
+
+1. Abra o **Rastro Desktop** e clique no ícone de **Addons (bússola)** na barra lateral esquerda.
+2. Importe o arquivo `ocean-theme-addon.tladdon` gerado (um `.js` avulso não é um pacote instalável).
+3. Abra **Configurações** e selecione o tema **Ocean**.
+
+**Resultado esperado:** o Rastro aplica imediatamente a paleta Ocean na interface.
+
+## Próximos passos
+
+- Conheça todas as [capabilities](/pt-br/docs/capabilities) disponíveis.
+- Adicione autenticação de contas com [autenticação](/pt-br/docs/capabilities/auth) e [OAuth PKCE](/pt-br/docs/apis/oauth-pkce).
+- Salve configurações e assine eventos do host com [cofre e eventos](/pt-br/docs/apis/vault-and-events).

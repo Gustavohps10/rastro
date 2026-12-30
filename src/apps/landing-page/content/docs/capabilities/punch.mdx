@@ -1,23 +1,55 @@
 ---
 title: "Punch integrations"
-description: Learn how to start integrating attendance tracking services.
+description: Connect attendance systems to pull clock-ins, compute daily balance, and record remote punches.
 icon: Clock
 ---
 
-`punch` is a canonical capability, not a dedicated provider API or a promise of a built-in calendar/attendance UI.
+The `punch` capability connects an external attendance or time-clock provider to Rastro's built-in **Punch** screen and day-close balance reconciliation.
+
+Declare `capabilities: [auth, punch]` (or `[punch]` if no external account connection is required) in `manifest.yaml`:
 
 ```yaml
-id: example-addon
-name: Example Addon
+id: example-punch-addon
+name: Example Punch Addon
 version: 0.1.0
 author: Example
-shortDescription: SDK example
-description: Example using the published SDK
+shortDescription: Attendance integration for Rastro
+description: Pulls clock-ins and daily balance into Rastro
 capabilities:
+  - auth
   - punch
-requiredApiVersion: '>=0.11.0'
+requiredApiVersion: '>=0.23.0'
 ```
 
-Implement provider-specific HTTP and authentication inside the addon. Existing extension points include connection authenticators, commands, menus, settings and local suggestions. External event/attendance record types belong to the addon. Explicit user decisions and operation identities are required when converting these records to local time entries.
+## Registering a punch provider
 
-See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce) and [vault and events](/docs/apis/vault-and-events).
+Register an `IPunchProvider` during `activate(context)` through `context.contributions.punch.register(provider)`.
+
+The provider exposes:
+
+- `capabilities` (`PunchProviderCapabilities`): declares whether remote punch recording, geolocation, or balance lookup are supported.
+- `listDays(input)`: returns attendance marks (`PunchProviderDay[]`) for a date range.
+- `getBalance(input)`: returns worked hours and balance (`PunchProviderBalance`) for a period.
+- `recordRemotePunch(request)` *(optional)*: records a remote clock-in when supported and explicitly triggered by the user.
+
+```ts
+import type { AddonContext, IAddon, IPunchProvider } from '@rastrokit/sdk'
+
+declare class ExamplePunchProvider implements IPunchProvider {}
+
+export default class ExamplePunchAddon implements IAddon {
+  activate(context: AddonContext): void {
+    const provider: IPunchProvider = new ExamplePunchProvider()
+
+    context.contributions.punch.register(provider)
+  }
+
+  deactivate(): void {}
+}
+```
+
+Other addons and local workflows can query synced attendance data through `context.core.punch`.
+
+Explicit user confirmation and operation identities are always required before turning attendance data into local time entries.
+
+See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce), and [vault and events](/docs/apis/vault-and-events).

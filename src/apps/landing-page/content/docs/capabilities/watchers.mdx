@@ -18,7 +18,7 @@ description: Example using the published SDK
 capabilities:
   - auth
   - observer
-requiredApiVersion: '>=0.11.0'
+requiredApiVersion: '>=0.23.0'
 ```
 
 ```ts
@@ -44,6 +44,6 @@ export function suggest(
 
 Choose workspace, source connection, task and activity explicitly. `LocalEntryInput` uses seconds and ISO dates. Allocate operation IDs before the write and reuse them only for retries with identical content. Success means a local suggestion, not remote confirmation.
 
-Guaranteed events: `timer:start`, `timer:pause`, `timer:resume`, `timer:stop`, `timer:update`, `workspace:changed`. No idle subscription API is guaranteed. Register listeners and return from activation; close owned resources in deactivation. Workspace changes do not deactivate the addon.
+Guaranteed events: `timer:start`, `timer:pause`, `timer:resume`, `timer:stop`, `timer:update`, `workspace:changed`, `addon:settings:saved`, `system:idle`, `system:active`. Use `context.core.observer` to query unified timeline signals, and register `observerSnapshotProvider` or `observerTimelineProvider` in `contributions.settings.register` when exposing live observer diagnostics. Register listeners and return from activation; close owned resources in deactivation. Workspace changes do not deactivate the addon.
 
 See [authentication](/docs/capabilities/auth), [OAuth PKCE](/docs/apis/oauth-pkce) and [vault and events](/docs/apis/vault-and-events).

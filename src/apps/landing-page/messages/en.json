@@ -99,7 +99,7 @@
   "pricing": {
     "badge": "Simple, Transparent Pricing",
     "title": "Start free. Upgrade to Rastro Plus anytime.",
-    "subtitle": "Rastro is Open Core. Free forever for local individual use, with Rastro Plus for official addons and multi-device sync.",
+    "subtitle": "Free forever in the open core. Rastro Plus for official addons and advanced workflows.",
     "currency": "Currency",
     "forDevelopers": "For Developers",
     "forTeams": "For Engineering Teams",
@@ -113,15 +113,15 @@
     "freePlan": {
       "name": "Free (Open Core)",
       "period": "/forever",
-      "description": "Everything an individual developer needs for local task execution and time tracking.",
+      "description": "Everything an individual developer needs to track and validate time entries locally.",
       "features": {
         "desktop": "Native Desktop App (macOS, Windows, Linux)",
-        "persistence": "100% Local Persistence (Embedded Local Storage)",
-        "shortcuts": "Global keyboard shortcuts & quick timer bar",
-        "summaries": "Basic daily time & activity summaries",
-        "community": "Community & Open Core integrations",
+        "persistence": "100% local-first on your disk, zero cloud middleman",
+        "shortcuts": "Global keyboard shortcuts and quick timer bar",
+        "summaries": "Local Quality Gate and daily time summaries",
+        "community": "Community and open-source integrations",
         "addonsBlock": "Official Rastro Plus Addons catalog",
-        "teamsBlock": "Team coordination & squad dashboards"
+        "teamsBlock": "Shared quality rules and license management for teams"
       }
     },
     "plusPlan": {
@@ -129,25 +129,25 @@
       "badge": "Popular",
       "features": {
         "addons": "Official Rastro Plus Addons catalog access",
-        "integrations": "Multiple integrations (Redmine, Jira, GitHub, YouTrack)",
+        "integrations": "Multiple integrations (Redmine, Jira, GitLab, Discord)",
         "devices": "Up to 2 simultaneous activated desktop devices",
-        "sync": "Advanced synchronization & effort correlation",
-        "offline": "Signed Ed25519 offline lease & automatic renewal",
+        "sync": "Context-driven day close and batch synchronization",
+        "offline": "Offline license with automatic renewal",
         "delivery": "Instant activation key delivery via email",
-        "enterpriseBlock": "Team squad aggregation (Enterprise)"
+        "enterpriseBlock": "Shared quality rules and license management for teams"
       },
-      "description": "Official Plus addons, advanced synchronization, and activation on up to 2 simultaneous devices."
+      "description": "Official Plus addons, advanced day close, and activation on up to 2 simultaneous devices."
     },
     "included": "What's included",
     "team": {
-      "name": "Team Squads",
-      "description": "Shared visibility, effort allocation, and workflow traceability for engineering teams.",
-      "workspaces": "Unlimited Workspaces & DataSources",
-      "sync": "Automatic bi-directional task sync",
-      "capacity": "Collective hours & capacity dashboard",
-      "reports": "Effort reports by sprint and epic",
-      "metrics": "Aggregated team Deep Work metrics",
-      "roles": "Member role management & team admin",
+      "name": "Teams & Consultancies",
+      "description": "Shared quality rules per project, centralized license management, and real adoption without surveillance.",
+      "workspaces": "Shared Quality Gate rules per project or contract",
+      "sync": "Centralized license management and consolidated billing",
+      "capacity": "Guided pilot rollout in your team's official tracker",
+      "reports": "Zero surveillance: no screenshots and no activity monitoring",
+      "metrics": "Direct sync with your company's Redmine, Jira, or GitLab",
+      "roles": "Priority support for team addons and custom rules",
       "hosting": "Dedicated self-hosted deployment"
     },
     "enterprise": {
@@ -217,7 +217,7 @@
   },
   "licensePage": {
     "title": "Rastro Plus",
-    "subtitle": "Monthly subscription for official addons, advanced sync, and activation on up to 2 simultaneous devices.",
+    "subtitle": "Start free with the open core, upgrade to Rastro Plus, or manage your activation keys.",
     "checkout": {
       "cardTitle": "Subscribe to Rastro Plus",
       "cardDesc": "Receive your activation key immediately upon payment confirmation.",
@@ -225,8 +225,8 @@
       "features": {
         "addons": "Official Plus addons catalog (Discord Presence, etc.)",
         "devices": "Activation on up to 2 simultaneous computers",
-        "sync": "Local-first synchronization and task correlation",
-        "offline": "Signed offline lease with automatic renewal",
+        "sync": "Context-driven day close and batch synchronization",
+        "offline": "Offline license with automatic renewal",
         "cancelAnytime": "Cancel anytime via the customer portal"
       },
       "emailStep": {
@@ -450,7 +450,7 @@
     "notarizationInProgress": "Notarization in progress...",
     "selfHostedEnterprise": "Self-Hosted & Enterprise",
     "selfHostedSyncServer": "Self-Hosted Sync Server",
-    "runYourOwnPrivateReplicationBackend": "Run your own private replication backend for RxDB and encrypted multi-device telemetry synchronization without relying on third-party cloud servers.",
+    "runYourOwnPrivateReplicationBackend": "Run your own private replication backend for encrypted multi-device synchronization without relying on third-party cloud servers.",
     "zeroCloudDependency": "Zero Cloud Dependency",
     "sqlitePostgresqlSupport": "SQLite & PostgreSQL Support",
     "viewServerDocs": "View Server Docs",

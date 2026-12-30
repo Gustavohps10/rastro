@@ -15,7 +15,6 @@ import {
   Mail,
   RotateCcw,
   ShieldAlert,
-  X,
 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
@@ -358,99 +357,80 @@ function LicenseViewInner({
   }
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      {/* Header */}
-      <div className="mb-10 text-center sm:text-left">
-        <h1 className="text-foreground text-3xl font-bold tracking-tight sm:text-4xl">
-          {t('title')}
+    <div className="container mx-auto max-w-6xl px-6 py-6 lg:px-8">
+      {/* Linear-style 2-line Stacked Editorial Header */}
+      <div className="mb-10 max-w-4xl">
+        <h1 className="text-foreground text-2xl leading-[1.18] font-semibold tracking-[-0.02em] sm:text-3xl lg:text-[38px]">
+          {tPricing('title')}
+          <span className="text-muted-foreground mt-1.5 block text-xl font-normal sm:text-2xl">
+            {tPricing('subtitle')}
+          </span>
         </h1>
       </div>
 
-      {/* Plans Comparison Grid */}
-      <div className="mb-12">
-        <div className="mb-6">
-          <h2 className="text-foreground text-lg font-bold">
-            {tPricing('title')}
-          </h2>
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            {tPricing('subtitle')}
-          </p>
-        </div>
-
-        {/* 3 Plans Scheme */}
-        <div className="grid gap-6 md:grid-cols-3">
+      {/* Unified Linear 1px-Hairline 3-Plan Grid */}
+      <div className="border-border/80 bg-card/60 mb-12 overflow-hidden rounded-xl border">
+        <div className="divide-border/70 grid grid-cols-1 divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
           {/* Plan 1: Free Open-Core */}
-          <div className="border-border/60 bg-card/60 flex flex-col justify-between rounded-lg border p-6 backdrop-blur-sm">
+          <div className="bg-card/40 flex flex-col justify-between p-7">
             <div>
-              <div className="mb-4">
-                <span className="border-border/80 bg-muted/60 text-muted-foreground rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase">
+              <div className="mb-5">
+                <span className="border-border/80 bg-muted/50 text-muted-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium uppercase">
                   Open Core
                 </span>
-                <h3 className="text-foreground mt-2 text-base font-bold">
+                <h2 className="text-foreground mt-3 text-lg font-semibold tracking-tight">
                   {tPricing('freePlan.name')}
-                </h3>
-                <p className="text-muted-foreground mt-1 text-xs">
+                </h2>
+                <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
                   {tPricing('freePlan.description')}
                 </p>
               </div>
 
-              <div className="border-border/40 border-t pt-3 pb-4">
+              <div className="border-border/60 border-t py-4">
                 <div className="flex items-baseline gap-1">
-                  <span className="text-foreground text-2xl font-extrabold tracking-tight">
+                  <span className="text-foreground text-3xl font-semibold tracking-tight">
                     {formatFreePrice(currency)}
                   </span>
-                  <span className="text-muted-foreground text-xs font-medium">
+                  <span className="text-muted-foreground text-xs">
                     {tPricing('freePlan.period')}
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground">
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-muted-foreground">
                     {tPricing('freePlan.features.desktop')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-muted-foreground">
                     {tPricing('freePlan.features.persistence')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-muted-foreground">
                     {tPricing('freePlan.features.shortcuts')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-muted-foreground">
                     {tPricing('freePlan.features.community')}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <X className="text-muted-foreground/40 mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-muted-foreground/60 line-through">
-                    {tPricing('freePlan.features.addonsBlock')}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <X className="text-muted-foreground/40 mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-muted-foreground/60 line-through">
-                    {tPricing('freePlan.features.teamsBlock')}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="pt-6">
+            <div className="pt-8">
               <Button
                 asChild
                 variant="outline"
                 size="sm"
-                className="w-full text-xs font-semibold"
+                className="h-9 w-full text-xs font-medium"
               >
                 <Link href="/download">
                   <Download className="mr-1.5 size-3.5" />
@@ -461,70 +441,70 @@ function LicenseViewInner({
           </div>
 
           {/* Plan 2: Rastro Plus (Featured) */}
-          <div className="border-primary/50 bg-card shadow-primary/5 ring-primary/20 relative flex flex-col justify-between rounded-lg border p-6 shadow-md ring-1 backdrop-blur-sm">
+          <div className="bg-card relative flex flex-col justify-between p-7">
             <div>
-              <div className="mb-4">
-                <span className="bg-primary text-primary-foreground rounded-md px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase">
+              <div className="mb-5">
+                <span className="bg-foreground text-background rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold uppercase">
                   {tPricing('plusPlan.badge')}
                 </span>
-                <h3 className="text-foreground mt-2 text-base font-bold">
+                <h2 className="text-foreground mt-3 text-lg font-semibold tracking-tight">
                   Rastro Plus
-                </h3>
-                <p className="text-muted-foreground mt-1 text-xs">
+                </h2>
+                <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
                   {tPricing('plusPlan.description')}
                 </p>
               </div>
 
-              <div className="border-border/40 border-t pt-3 pb-4">
+              <div className="border-border/60 border-t py-4">
                 <div className="flex items-baseline gap-1">
-                  <span className="text-foreground text-2xl font-extrabold tracking-tight">
+                  <span className="text-foreground text-3xl font-semibold tracking-tight">
                     {formattedPrice}
                   </span>
-                  <span className="text-muted-foreground text-xs font-medium">
-                    /mês
+                  <span className="text-muted-foreground text-xs">
+                    {tPricing('plusPlan.period')}
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-foreground">
                     {t('checkout.features.addons')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-foreground">
                     {t('checkout.features.devices')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-foreground">
                     {t('checkout.features.sync')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-foreground">
                     {t('checkout.features.offline')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Check className="text-primary mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
+                <div className="flex items-start gap-2.5">
+                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
+                  <span className="text-foreground">
                     {t('checkout.features.cancelAnytime')}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="pt-6">
+            <div className="pt-8">
               <Button
                 type="button"
                 size="sm"
-                className="w-full text-xs font-semibold"
+                className="bg-foreground text-background hover:bg-foreground/90 h-9 w-full text-xs font-semibold"
                 onClick={() => setIsCheckoutModalOpen(true)}
               >
                 {t('checkout.cardTitle')}
@@ -532,53 +512,53 @@ function LicenseViewInner({
             </div>
           </div>
 
-          {/* Plan 3: Team & Enterprise */}
-          <div className="border-border/60 bg-card/40 flex flex-col justify-between rounded-lg border p-6 opacity-85 backdrop-blur-sm">
+          {/* Plan 3: Team & Consultorias (B2B without surveillance) */}
+          <div className="bg-card/40 flex flex-col justify-between p-7">
             <div>
-              <div className="mb-4">
-                <span className="border-border/80 bg-muted/60 text-muted-foreground rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase">
+              <div className="mb-5">
+                <span className="border-border/80 bg-muted/50 text-muted-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium uppercase">
                   {tPricing('soon')}
                 </span>
-                <h3 className="text-foreground mt-2 text-base font-bold">
+                <h2 className="text-foreground mt-3 text-lg font-semibold tracking-tight">
                   {tPricing('team.name')}
-                </h3>
-                <p className="text-muted-foreground mt-1 text-xs">
+                </h2>
+                <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
                   {tPricing('team.description')}
                 </p>
               </div>
 
-              <div className="border-border/40 border-t pt-3 pb-4">
-                <span className="text-muted-foreground text-sm font-semibold">
+              <div className="border-border/60 border-t py-4">
+                <span className="text-muted-foreground text-sm font-medium">
                   {tPricing('comingSoon')}
                 </span>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="flex items-start gap-2">
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-start gap-2.5">
                   <Check className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
                   <span className="text-muted-foreground">
                     {tPricing('team.workspaces')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <Check className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
                   <span className="text-muted-foreground">
                     {tPricing('team.capacity')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <Check className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
                   <span className="text-muted-foreground">
                     {tPricing('team.reports')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <Check className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
                   <span className="text-muted-foreground">
                     {tPricing('enterprise.infrastructure')}
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <Check className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
                   <span className="text-muted-foreground">
                     {tPricing('enterprise.sso')}
@@ -587,12 +567,12 @@ function LicenseViewInner({
               </div>
             </div>
 
-            <div className="pt-6">
+            <div className="pt-8">
               <Button
                 variant="outline"
                 size="sm"
                 disabled
-                className="w-full text-xs font-semibold opacity-60"
+                className="h-9 w-full text-xs font-medium opacity-60"
               >
                 <Building2 className="mr-1.5 size-3.5" />
                 {tPricing('comingSoon')}
@@ -610,21 +590,18 @@ function LicenseViewInner({
       />
 
       {/* Self-service management sections */}
-      <div className="mt-8 space-y-4">
+      <div className="border-border/80 bg-card/40 divide-border/70 mt-10 divide-y overflow-hidden rounded-xl border">
         {/* Section 1: Key Recovery */}
-        <div
-          id="recover"
-          className="border-border/60 bg-card/60 rounded-lg border p-6 backdrop-blur-sm"
-        >
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="space-y-0.5">
+        <div id="recover" className="p-6 sm:p-7">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <KeyRound className="text-muted-foreground size-4" />
                 <h3 className="text-foreground text-sm font-semibold">
                   {t('recoverSection.title')}
                 </h3>
               </div>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 {t('recoverSection.desc')}
               </p>
             </div>
@@ -634,7 +611,7 @@ function LicenseViewInner({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="shrink-0 text-xs"
+                className="shrink-0 text-xs font-medium"
                 onClick={() => setShowRecover(true)}
               >
                 {t('recoverSection.actionBtn')}
@@ -760,7 +737,9 @@ function LicenseViewInner({
                               Rastro Plus ({item.status.toUpperCase()})
                             </span>
                             <span className="text-muted-foreground">
-                              {item.maxDevices} dispositivos
+                              {tPricing('recoverModal.devicesCount', {
+                                max: item.maxDevices,
+                              })}
                             </span>
                           </div>
 
@@ -814,19 +793,16 @@ function LicenseViewInner({
         </div>
 
         {/* Section 2: Compromised Key / Rotate */}
-        <div
-          id="rotate"
-          className="border-border/60 bg-card/60 rounded-lg border p-6 backdrop-blur-sm"
-        >
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="space-y-0.5">
+        <div id="rotate" className="p-6 sm:p-7">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="text-muted-foreground size-4" />
                 <h3 className="text-foreground text-sm font-semibold">
                   {t('rotateSection.title')}
                 </h3>
               </div>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 {t('rotateSection.desc')}
               </p>
             </div>
@@ -836,7 +812,7 @@ function LicenseViewInner({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="shrink-0 text-xs"
+                className="shrink-0 text-xs font-medium"
                 onClick={() => setShowRotate(true)}
               >
                 {t('rotateSection.actionBtn')}
@@ -957,7 +933,9 @@ function LicenseViewInner({
                               {lic.activationKey}
                             </span>
                             <span className="text-muted-foreground">
-                              {lic.maxDevices} dispositivos
+                              {tPricing('recoverModal.devicesCount', {
+                                max: lic.maxDevices,
+                              })}
                             </span>
                           </div>
 
@@ -1080,9 +1058,13 @@ export default function LicenseView({
   initialPlan,
 }: LicenseViewProps) {
   return (
-    <div className="bg-background text-foreground selection:bg-primary/30 flex min-h-screen flex-col antialiased">
+    <div className="bg-background text-foreground selection:bg-primary/30 relative flex min-h-screen flex-col antialiased">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[360px] bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(120,120,140,0.12),transparent)] dark:bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(180,180,210,0.08),transparent)]"
+      />
       {navbar}
-      <main className="flex-1 pt-24 pb-16">
+      <main className="flex-1 pt-28 pb-20 sm:pt-32">
         <React.Suspense
           fallback={
             <div className="flex min-h-[40vh] items-center justify-center">

@@ -89,44 +89,42 @@ export function DownloadView({
   const portableSha = release?.portable?.sha256
 
   return (
-    <div className="bg-background text-foreground selection:bg-foreground selection:text-background flex min-h-screen flex-col font-mono">
+    <div className="bg-background text-foreground selection:bg-foreground selection:text-background flex min-h-screen flex-col antialiased">
       {navbar}
 
-      <main className="flex-1 pt-28 pb-24">
-        {/* Header Hero Area */}
-        <div className="container mx-auto px-6 text-center lg:px-8">
-          <div className="border-border/80 bg-muted/50 text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-2 rounded-lg border px-3.5 py-1 text-xs font-medium shadow-xs backdrop-blur-md transition-colors">
-            <Sparkles
-              className={`size-3 ${release?.isBeta ? 'text-amber-400' : 'text-emerald-500'}`}
-            />
-            <span>
-              {release?.version
-                ? `${release.isBeta ? t('betaRelease') : t('latestRelease')} · ${release.version}`
-                : t('latestDesktopRelease')}
-            </span>
-          </div>
+      <main className="relative flex-1 pt-28 pb-24">
+        {/* Subtle Linear-style top spotlight */}
+        <div
+          aria-hidden="true"
+          className="from-foreground/[0.04] pointer-events-none absolute inset-x-0 top-0 h-[360px] bg-radial-[ellipse_60%_50%_at_50%_0%] via-transparent to-transparent"
+        />
 
-          <h1 className="text-foreground text-4xl font-normal tracking-tight sm:text-5xl md:text-6xl">
-            {t('download')}
-          </h1>
-          <p className="text-muted-foreground mx-auto mt-3 max-w-xl text-sm leading-relaxed sm:text-base">
-            {t('downloadTheOfficialDesktopApplicationOr')}
-          </p>
+        {/* Header Hero Area */}
+        <div className="relative z-10 container mx-auto max-w-6xl px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <div className="border-border/80 bg-muted/50 text-muted-foreground mb-5 inline-flex items-center gap-2 rounded-lg border px-3 py-1 font-mono text-xs font-medium">
+              <Sparkles
+                className={`size-3 ${release?.isBeta ? 'text-amber-500' : 'text-emerald-500'}`}
+              />
+              <span>
+                {release?.version
+                  ? `${release.isBeta ? t('betaRelease') : t('latestRelease')} · ${release.version}`
+                  : t('latestDesktopRelease')}
+              </span>
+            </div>
+
+            <h1 className="text-foreground text-3xl leading-[1.15] font-semibold tracking-[-0.02em] sm:text-4xl lg:text-5xl">
+              {t('download')}
+            </h1>
+            <p className="text-muted-foreground mt-4 text-sm leading-relaxed sm:text-base">
+              {t('downloadTheOfficialDesktopApplicationOr')}
+            </p>
+          </div>
         </div>
 
-        <div className="container mx-auto mt-12 max-w-6xl px-6 lg:px-8">
-          {/* Section Header: | Latest Builds */}
-          <div className="mb-6 flex items-center gap-2.5">
-            <div className="bg-primary h-6 w-1 rounded-lg" />
-            <h2 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
-              {t('latestBuilds')}
-            </h2>
-          </div>
-
-          {/* 1. Latest Build Banner (Neutral RPCS3 Style) */}
-          <div className="border-border/80 bg-card/80 relative mb-10 overflow-hidden rounded-lg border p-6 shadow-xl backdrop-blur-md sm:p-8">
-            <div className="from-foreground/5 pointer-events-none absolute top-0 right-0 h-full w-1/3 bg-gradient-to-l to-transparent" />
-
+        <div className="relative z-10 container mx-auto mt-12 max-w-6xl px-6 lg:px-8">
+          {/* 1. Latest Build Banner (Clean Linear 1px surface) */}
+          <div className="border-border/80 bg-card relative mb-8 overflow-hidden rounded-xl border p-6 sm:p-7">
             <div className="flex flex-col gap-5">
               {/* Top: App Icon + Build Title + Release Date */}
               <div className="flex items-start gap-4 sm:items-center sm:gap-5">
@@ -354,516 +352,534 @@ export function DownloadView({
             </div>
           </div>
 
-          {/* 2. Platform OS Matrix (Windows, Linux, macOS) */}
-          <div className="grid gap-6 md:grid-cols-3">
-            {/* WINDOWS CARD (ACTIVE) */}
-            <div className="border-border bg-card relative flex flex-col justify-between overflow-hidden rounded-lg border p-6 shadow-xl transition-all">
-              <div className="pointer-events-none absolute top-0 right-0 h-28 w-28 bg-gradient-to-bl from-blue-500/10 to-transparent" />
-
-              <div>
-                {/* Header: OS Icon + Title + Badge */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <FaWindows className="size-6 text-blue-400" />
-                    <h3 className="text-foreground text-lg font-semibold">
-                      {t('windows')}
-                    </h3>
+          {/* 2. Platform OS Matrix (Unified Linear 1px-hairline grid) */}
+          <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
+            <div className="divide-border/70 grid grid-cols-1 divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
+              {/* WINDOWS CARD (ACTIVE) */}
+              <div className="bg-card relative flex flex-col justify-between p-6">
+                <div>
+                  {/* Header: OS Icon + Title + Badge */}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <FaWindows className="text-foreground size-5" />
+                      <h3 className="text-foreground text-base font-semibold tracking-tight">
+                        {t('windows')}
+                      </h3>
+                    </div>
+                    <span className="border-border/80 bg-muted/60 text-foreground inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium">
+                      {t('64Bit')}
+                    </span>
                   </div>
-                  <span className="border-border/80 bg-muted text-foreground inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold">
-                    {t('64Bit')}
-                  </span>
+
+                  <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                    {t('forAWideRangeOfHardware')}
+                  </p>
+
+                  {/* SHA-256 Section */}
+                  {(installerSha || portableSha) && (
+                    <div className="mt-5">
+                      <h4 className="text-muted-foreground font-mono text-[10px] font-semibold tracking-wider uppercase">
+                        {t('sha256')}
+                      </h4>
+
+                      <div className="mt-2 space-y-2">
+                        {/* Row 1: x64 Setup */}
+                        {installerSha && (
+                          <div className="flex items-center gap-2">
+                            <span className="border-border/80 bg-muted/60 text-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium">
+                              x64
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyToClipboard(installerSha, 'win-setup')
+                              }
+                              className="border-border/70 bg-muted/30 hover:bg-muted/60 hover:border-border text-muted-foreground hover:text-foreground group flex min-w-0 flex-1 cursor-pointer items-center justify-between rounded-md border px-2.5 py-1 text-left font-mono text-[10px] transition-colors"
+                              title={t('clickToCopySha256')}
+                            >
+                              <span className="truncate">{installerSha}</span>
+                              {copiedId === 'win-setup' ? (
+                                <Check className="size-3 shrink-0 text-emerald-500" />
+                              ) : (
+                                <Copy className="size-3 shrink-0 opacity-40 group-hover:opacity-100" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Row 2: Portable zip */}
+                        {portableSha && (
+                          <div className="flex items-center gap-2">
+                            <span className="border-border/80 bg-muted/60 text-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium">
+                              {t('zip')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyToClipboard(portableSha, 'win-zip')
+                              }
+                              className="border-border/70 bg-muted/30 hover:bg-muted/60 hover:border-border text-muted-foreground hover:text-foreground group flex min-w-0 flex-1 cursor-pointer items-center justify-between rounded-md border px-2.5 py-1 text-left font-mono text-[10px] transition-colors"
+                              title={t('clickToCopySha256')}
+                            >
+                              <span className="truncate">{portableSha}</span>
+                              {copiedId === 'win-zip' ? (
+                                <Check className="size-3 shrink-0 text-emerald-500" />
+                              ) : (
+                                <Copy className="size-3 shrink-0 opacity-40 group-hover:opacity-100" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-                  {t('forAWideRangeOfHardware')}
-                </p>
+                {/* Download Packages Section */}
+                <div className="mt-6">
+                  <h4 className="text-muted-foreground mb-2 font-mono text-[10px] font-semibold tracking-wider uppercase">
+                    {t('downloadPackages')}
+                  </h4>
 
-                {/* SHA-256 Section */}
-                {(installerSha || portableSha) && (
+                  <div className="flex flex-col gap-2">
+                    {/* Button 1: Download for x64 */}
+                    {release?.installer &&
+                      (release.isBeta ? (
+                        <Popover
+                          open={confirmInstallerOpen}
+                          onOpenChange={setConfirmInstallerOpen}
+                          modal={false}
+                        >
+                          <PopoverTrigger asChild>
+                            <button
+                              type="button"
+                              className="border-border text-foreground group flex w-full cursor-pointer items-center justify-between rounded-lg border bg-amber-500/10 p-2.5 transition-colors hover:border-amber-500/50 hover:bg-amber-500/15"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-500 font-mono text-[10px] font-bold text-black">
+                                  x64
+                                </span>
+                                <div className="flex flex-col text-left">
+                                  <span className="text-xs font-semibold">
+                                    {t('installerVersion', {
+                                      version: release.version,
+                                    })}
+                                  </span>
+                                  <span className="text-muted-foreground font-mono text-[10px]">
+                                    {release.installer.sizeFormatted}
+                                  </span>
+                                </div>
+                              </div>
+                              <Download className="size-4 text-amber-500 transition-colors group-hover:text-amber-400" />
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            align="center"
+                            className="w-[320px] p-4"
+                          >
+                            <div className="flex flex-col gap-3">
+                              <div className="flex items-start gap-2.5">
+                                <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/15 text-amber-500">
+                                  <AlertTriangle className="size-4" />
+                                </div>
+                                <div>
+                                  <h5 className="text-foreground text-xs font-semibold">
+                                    {t('versOBetaExperimental')}
+                                  </h5>
+                                  <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                                    {t('betaWarning', {
+                                      version: release.version,
+                                    })}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="border-border/60 flex items-center justify-end gap-2 border-t pt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmInstallerOpen(false)}
+                                  className="border-border hover:bg-muted/50 text-muted-foreground hover:text-foreground cursor-pointer rounded border px-2.5 py-1 text-[11px] font-medium transition-colors"
+                                >
+                                  {t('cancelar')}
+                                </button>
+                                <a
+                                  href={release.installer.downloadUrl}
+                                  download
+                                  onClick={() => setConfirmInstallerOpen(false)}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-amber-500 px-3 py-1 text-[11px] font-semibold text-black transition-colors hover:bg-amber-400"
+                                >
+                                  <Download className="size-3" />
+                                  <span>{t('prosseguir')}</span>
+                                </a>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      ) : (
+                        <a
+                          href={release.installer.downloadUrl}
+                          download
+                          className="border-border bg-foreground text-background hover:bg-foreground/90 group flex cursor-pointer items-center justify-between rounded-lg border p-2.5 transition-colors"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="bg-background/15 text-background flex size-7 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-bold">
+                              x64
+                            </span>
+                            <div className="flex flex-col text-left">
+                              <span className="text-xs font-semibold">
+                                {t('installerVersion', {
+                                  version: release.version,
+                                })}
+                              </span>
+                              <span className="text-background/70 font-mono text-[10px]">
+                                {release.installer.sizeFormatted}
+                              </span>
+                            </div>
+                          </div>
+                          <Download className="text-background/80 group-hover:text-background size-4 transition-colors" />
+                        </a>
+                      ))}
+
+                    {/* Button 2: Download Portable .zip */}
+                    {release?.portable &&
+                      (release.isBeta ? (
+                        <Popover
+                          open={confirmPortableOpen}
+                          onOpenChange={setConfirmPortableOpen}
+                          modal={false}
+                        >
+                          <PopoverTrigger asChild>
+                            <button
+                              type="button"
+                              className="border-border/80 bg-muted/30 hover:bg-muted/60 text-foreground group flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 transition-colors hover:border-amber-500/40"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="border-border bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold">
+                                  {t('zip')}
+                                </span>
+                                <div className="flex flex-col text-left">
+                                  <span className="text-xs font-semibold">
+                                    {t('portableVersion', {
+                                      version: release.version,
+                                    })}
+                                  </span>
+                                  <span className="text-muted-foreground font-mono text-[10px]">
+                                    {release.portable.sizeFormatted}
+                                  </span>
+                                </div>
+                              </div>
+                              <FolderArchive className="text-muted-foreground group-hover:text-foreground size-4 transition-colors" />
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            align="center"
+                            className="w-[320px] p-4"
+                          >
+                            <div className="flex flex-col gap-3">
+                              <div className="flex items-start gap-2.5">
+                                <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/15 text-amber-500">
+                                  <AlertTriangle className="size-4" />
+                                </div>
+                                <div>
+                                  <h5 className="text-foreground text-xs font-semibold">
+                                    {t('versOBetaExperimental')}
+                                  </h5>
+                                  <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                                    {t('betaWarning', {
+                                      version: release.version,
+                                    })}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="border-border/60 flex items-center justify-end gap-2 border-t pt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmPortableOpen(false)}
+                                  className="border-border hover:bg-muted/50 text-muted-foreground hover:text-foreground cursor-pointer rounded border px-2.5 py-1 text-[11px] font-medium transition-colors"
+                                >
+                                  {t('cancelar')}
+                                </button>
+                                <a
+                                  href={release.portable.downloadUrl}
+                                  download
+                                  onClick={() => setConfirmPortableOpen(false)}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-amber-500 px-3 py-1 text-[11px] font-semibold text-black transition-colors hover:bg-amber-400"
+                                >
+                                  <FolderArchive className="size-3" />
+                                  <span>{t('prosseguir')}</span>
+                                </a>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      ) : (
+                        <a
+                          href={release.portable.downloadUrl}
+                          download
+                          className="border-border bg-muted/30 hover:bg-muted/60 text-foreground group flex cursor-pointer items-center justify-between rounded-lg border p-2.5 transition-colors"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="border-border bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold">
+                              {t('zip')}
+                            </span>
+                            <div className="flex flex-col text-left">
+                              <span className="text-xs font-semibold">
+                                {t('portableVersion', {
+                                  version: release.version,
+                                })}
+                              </span>
+                              <span className="text-muted-foreground font-mono text-[10px]">
+                                {release.portable.sizeFormatted}
+                              </span>
+                            </div>
+                          </div>
+                          <FolderArchive className="text-muted-foreground group-hover:text-foreground size-4 transition-colors" />
+                        </a>
+                      ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* LINUX CARD (Coming Soon) */}
+              <div className="bg-card/40 relative flex flex-col justify-between p-6">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <FaLinux className="text-muted-foreground size-5" />
+                      <h3 className="text-foreground text-base font-semibold tracking-tight">
+                        {t('linux')}
+                      </h3>
+                    </div>
+                    <span className="border-border/70 bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium">
+                      {t('comingSoon')}
+                    </span>
+                  </div>
+
+                  <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                    {t('forAWideRangeOfHardwareDetail')}
+                  </p>
+
+                  {/* SHA-256 Section */}
                   <div className="mt-5">
-                    <h4 className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
+                    <h4 className="text-muted-foreground font-mono text-[10px] font-semibold tracking-wider uppercase">
                       {t('sha256')}
                     </h4>
 
                     <div className="mt-2 space-y-2">
-                      {/* Row 1: x64 Setup */}
-                      {installerSha && (
-                        <div className="flex items-center gap-2">
-                          <span className="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
-                            x64
+                      <div className="flex items-center gap-2">
+                        <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium">
+                          x64
+                        </span>
+                        <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
+                          <span className="truncate">
+                            {t('buildPipelineInProgress')}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyToClipboard(installerSha, 'win-setup')
-                            }
-                            className="border-border/70 bg-muted/40 hover:bg-muted/70 hover:border-border text-muted-foreground hover:text-foreground group flex min-w-0 flex-1 cursor-pointer items-center justify-between rounded-md border px-2.5 py-1 text-left font-mono text-[10px] transition-colors"
-                            title={t('clickToCopySha256')}
-                          >
-                            <span className="truncate">{installerSha}</span>
-                            {copiedId === 'win-setup' ? (
-                              <Check className="size-3 shrink-0 text-emerald-400" />
-                            ) : (
-                              <Copy className="size-3 shrink-0 opacity-40 group-hover:opacity-100" />
-                            )}
-                          </button>
+                          <Clock className="text-muted-foreground/60 size-3 shrink-0" />
                         </div>
-                      )}
+                      </div>
 
-                      {/* Row 2: Portable zip */}
-                      {portableSha && (
-                        <div className="flex items-center gap-2">
-                          <span className="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
-                            {t('zip')}
+                      <div className="flex items-center gap-2">
+                        <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium">
+                          arm
+                        </span>
+                        <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
+                          <span className="truncate">
+                            {t('buildPipelineInProgress')}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              copyToClipboard(portableSha, 'win-zip')
-                            }
-                            className="border-border/70 bg-muted/40 hover:bg-muted/70 hover:border-border text-muted-foreground hover:text-foreground group flex min-w-0 flex-1 cursor-pointer items-center justify-between rounded-md border px-2.5 py-1 text-left font-mono text-[10px] transition-colors"
-                            title={t('clickToCopySha256')}
-                          >
-                            <span className="truncate">{portableSha}</span>
-                            {copiedId === 'win-zip' ? (
-                              <Check className="size-3 shrink-0 text-emerald-400" />
-                            ) : (
-                              <Copy className="size-3 shrink-0 opacity-40 group-hover:opacity-100" />
-                            )}
-                          </button>
+                          <Clock className="text-muted-foreground/60 size-3 shrink-0" />
                         </div>
-                      )}
+                      </div>
                     </div>
                   </div>
-                )}
-              </div>
-
-              {/* Download Packages Section */}
-              <div className="mt-6">
-                <h4 className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wider uppercase">
-                  {t('downloadPackages')}
-                </h4>
-
-                <div className="flex flex-col gap-2">
-                  {/* Button 1: Download for x64 */}
-                  {release?.installer &&
-                    (release.isBeta ? (
-                      <Popover
-                        open={confirmInstallerOpen}
-                        onOpenChange={setConfirmInstallerOpen}
-                        modal={false}
-                      >
-                        <PopoverTrigger asChild>
-                          <button
-                            type="button"
-                            className="border-border text-foreground group flex w-full cursor-pointer items-center justify-between rounded-lg border bg-amber-500/10 p-2.5 shadow-xs transition-all hover:border-amber-500/50 hover:bg-amber-500/15"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-500 text-[10px] font-bold text-black">
-                                x64
-                              </span>
-                              <div className="flex flex-col text-left">
-                                <span className="text-xs font-semibold">
-                                  {t('installerVersion', {
-                                    version: release.version,
-                                  })}
-                                </span>
-                                <span className="text-muted-foreground text-[10px]">
-                                  {release.installer.sizeFormatted}
-                                </span>
-                              </div>
-                            </div>
-                            <Download className="size-4 text-amber-500 transition-colors group-hover:text-amber-400" />
-                          </button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          align="center"
-                          className="w-[320px] p-4 font-mono"
-                        >
-                          <div className="flex flex-col gap-3">
-                            <div className="flex items-start gap-2.5">
-                              <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/15 text-amber-500">
-                                <AlertTriangle className="size-4" />
-                              </div>
-                              <div>
-                                <h5 className="text-foreground text-xs font-semibold">
-                                  {t('versOBetaExperimental')}
-                                </h5>
-                                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                                  {t('betaWarning', {
-                                    version: release.version,
-                                  })}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="border-border/60 flex items-center justify-end gap-2 border-t pt-2">
-                              <button
-                                type="button"
-                                onClick={() => setConfirmInstallerOpen(false)}
-                                className="border-border hover:bg-muted/50 text-muted-foreground hover:text-foreground cursor-pointer rounded border px-2.5 py-1 text-[11px] font-medium transition-colors"
-                              >
-                                {t('cancelar')}
-                              </button>
-                              <a
-                                href={release.installer.downloadUrl}
-                                download
-                                onClick={() => setConfirmInstallerOpen(false)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-amber-500 px-3 py-1 text-[11px] font-semibold text-black shadow-xs transition-colors hover:bg-amber-400"
-                              >
-                                <Download className="size-3" />
-                                <span>{t('prosseguir')}</span>
-                              </a>
-                            </div>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    ) : (
-                      <a
-                        href={release.installer.downloadUrl}
-                        download
-                        className="border-border hover:border-primary/50 bg-primary/10 hover:bg-primary/15 text-foreground group flex cursor-pointer items-center justify-between rounded-lg border p-2.5 shadow-xs transition-all"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold">
-                            x64
-                          </span>
-                          <div className="flex flex-col text-left">
-                            <span className="text-xs font-semibold">
-                              {t('installerVersion', {
-                                version: release.version,
-                              })}
-                            </span>
-                            <span className="text-muted-foreground text-[10px]">
-                              {release.installer.sizeFormatted}
-                            </span>
-                          </div>
-                        </div>
-                        <Download className="text-muted-foreground group-hover:text-foreground size-4 transition-colors" />
-                      </a>
-                    ))}
-
-                  {/* Button 2: Download Portable .zip */}
-                  {release?.portable &&
-                    (release.isBeta ? (
-                      <Popover
-                        open={confirmPortableOpen}
-                        onOpenChange={setConfirmPortableOpen}
-                        modal={false}
-                      >
-                        <PopoverTrigger asChild>
-                          <button
-                            type="button"
-                            className="border-border/80 bg-muted/30 hover:bg-muted/60 text-foreground group flex w-full cursor-pointer items-center justify-between rounded-lg border p-2.5 shadow-xs transition-all hover:border-amber-500/40"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="border-border bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
-                                {t('zip')}
-                              </span>
-                              <div className="flex flex-col text-left">
-                                <span className="text-xs font-semibold">
-                                  {t('portableVersion', {
-                                    version: release.version,
-                                  })}
-                                </span>
-                                <span className="text-muted-foreground text-[10px]">
-                                  {release.portable.sizeFormatted}
-                                </span>
-                              </div>
-                            </div>
-                            <FolderArchive className="text-muted-foreground group-hover:text-foreground size-4 transition-colors" />
-                          </button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          align="center"
-                          className="w-[320px] p-4 font-mono"
-                        >
-                          <div className="flex flex-col gap-3">
-                            <div className="flex items-start gap-2.5">
-                              <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/15 text-amber-500">
-                                <AlertTriangle className="size-4" />
-                              </div>
-                              <div>
-                                <h5 className="text-foreground text-xs font-semibold">
-                                  {t('versOBetaExperimental')}
-                                </h5>
-                                <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
-                                  {t('betaWarning', {
-                                    version: release.version,
-                                  })}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="border-border/60 flex items-center justify-end gap-2 border-t pt-2">
-                              <button
-                                type="button"
-                                onClick={() => setConfirmPortableOpen(false)}
-                                className="border-border hover:bg-muted/50 text-muted-foreground hover:text-foreground cursor-pointer rounded border px-2.5 py-1 text-[11px] font-medium transition-colors"
-                              >
-                                {t('cancelar')}
-                              </button>
-                              <a
-                                href={release.portable.downloadUrl}
-                                download
-                                onClick={() => setConfirmPortableOpen(false)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded bg-amber-500 px-3 py-1 text-[11px] font-semibold text-black shadow-xs transition-colors hover:bg-amber-400"
-                              >
-                                <FolderArchive className="size-3" />
-                                <span>{t('prosseguir')}</span>
-                              </a>
-                            </div>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    ) : (
-                      <a
-                        href={release.portable.downloadUrl}
-                        download
-                        className="border-border hover:border-border/80 bg-muted/30 hover:bg-muted/60 text-foreground group flex cursor-pointer items-center justify-between rounded-lg border p-2.5 shadow-xs transition-all"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="border-border bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
-                            {t('zip')}
-                          </span>
-                          <div className="flex flex-col text-left">
-                            <span className="text-xs font-semibold">
-                              {t('portableVersion', {
-                                version: release.version,
-                              })}
-                            </span>
-                            <span className="text-muted-foreground text-[10px]">
-                              {release.portable.sizeFormatted}
-                            </span>
-                          </div>
-                        </div>
-                        <FolderArchive className="text-muted-foreground group-hover:text-foreground size-4 transition-colors" />
-                      </a>
-                    ))}
-                </div>
-              </div>
-            </div>
-
-            {/* LINUX CARD (Coming Soon) */}
-            <div className="border-border bg-card/60 relative flex flex-col justify-between overflow-hidden rounded-lg border p-6 shadow-md">
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <FaLinux className="size-6 text-[#fcc624]" />
-                    <h3 className="text-foreground text-lg font-semibold">
-                      {t('linux')}
-                    </h3>
-                  </div>
-                  <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
-                    {t('comingSoon')}
-                  </span>
                 </div>
 
-                <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-                  {t('forAWideRangeOfHardwareDetail')}
-                </p>
-
-                {/* SHA-256 Section */}
-                <div className="mt-5">
-                  <h4 className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
-                    {t('sha256')}
+                {/* Download Packages Section */}
+                <div className="mt-6">
+                  <h4 className="text-muted-foreground mb-2 font-mono text-[10px] font-semibold tracking-wider uppercase">
+                    {t('downloadPackages')}
                   </h4>
 
-                  <div className="mt-2 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold">
-                        x64
-                      </span>
-                      <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
-                        <span className="truncate">
-                          {t('buildPipelineInProgress')}
+                  <div className="flex flex-col gap-2">
+                    <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold">
+                          x64
                         </span>
-                        <Clock className="size-3 shrink-0 text-amber-400" />
+                        <div className="flex flex-col text-left">
+                          <span className="text-xs font-semibold">
+                            {t('downloadForX64Detail')}
+                          </span>
+                          <span className="font-mono text-[10px]">
+                            {t('appimage')}
+                          </span>
+                        </div>
                       </div>
+                      <span className="font-mono text-[10px]">
+                        {t('comingSoon')}
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold">
-                        arm
-                      </span>
-                      <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
-                        <span className="truncate">
-                          {t('buildPipelineInProgress')}
+                    <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold">
+                          arm
                         </span>
-                        <Clock className="size-3 shrink-0 text-amber-400" />
+                        <div className="flex flex-col text-left">
+                          <span className="text-xs font-semibold">
+                            {t('downloadForArm64')}
+                          </span>
+                          <span className="font-mono text-[10px]">
+                            {t('flatpak')}
+                          </span>
+                        </div>
                       </div>
+                      <span className="font-mono text-[10px]">
+                        {t('comingSoon')}
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Download Packages Section */}
-              <div className="mt-6">
-                <h4 className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wider uppercase">
-                  {t('downloadPackages')}
-                </h4>
-
-                <div className="flex flex-col gap-2">
-                  <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
+              {/* MACOS CARD (Coming Soon) */}
+              <div className="bg-card/40 relative flex flex-col justify-between p-6">
+                <div>
+                  <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
-                        x64
-                      </span>
-                      <div className="flex flex-col text-left">
-                        <span className="text-xs font-semibold">
-                          {t('downloadForX64Detail')}
-                        </span>
-                        <span className="text-[10px]">{t('appimage')}</span>
-                      </div>
+                      <FaApple className="text-muted-foreground size-5" />
+                      <h3 className="text-foreground text-base font-semibold tracking-tight">
+                        {t('macos')}
+                      </h3>
                     </div>
-                    <span className="font-mono text-[10px]">
+                    <span className="border-border/70 bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium">
                       {t('comingSoon')}
                     </span>
                   </div>
 
-                  <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
-                        arm
-                      </span>
-                      <div className="flex flex-col text-left">
-                        <span className="text-xs font-semibold">
-                          {t('downloadForArm64')}
+                  <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                    {t('forAppleSiliconOrIntelHardware')}
+                  </p>
+
+                  {/* SHA-256 Section */}
+                  <div className="mt-5">
+                    <h4 className="text-muted-foreground font-mono text-[10px] font-semibold tracking-wider uppercase">
+                      {t('sha256')}
+                    </h4>
+
+                    <div className="mt-2 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium">
+                          arm
                         </span>
-                        <span className="text-[10px]">{t('flatpak')}</span>
+                        <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
+                          <span className="truncate">
+                            {t('notarizationInProgress')}
+                          </span>
+                          <Clock className="text-muted-foreground/60 size-3 shrink-0" />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium">
+                          x64
+                        </span>
+                        <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
+                          <span className="truncate">
+                            {t('notarizationInProgress')}
+                          </span>
+                          <Clock className="text-muted-foreground/60 size-3 shrink-0" />
+                        </div>
                       </div>
                     </div>
-                    <span className="font-mono text-[10px]">
-                      {t('comingSoon')}
-                    </span>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* MACOS CARD (Coming Soon) */}
-            <div className="border-border bg-card/60 relative flex flex-col justify-between overflow-hidden rounded-lg border p-6 shadow-md">
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <FaApple className="text-foreground size-6" />
-                    <h3 className="text-foreground text-lg font-semibold">
-                      {t('macos')}
-                    </h3>
-                  </div>
-                  <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
-                    {t('comingSoon')}
-                  </span>
-                </div>
-
-                <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-                  {t('forAppleSiliconOrIntelHardware')}
-                </p>
-
-                {/* SHA-256 Section */}
-                <div className="mt-5">
-                  <h4 className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
-                    {t('sha256')}
+                {/* Download Packages Section */}
+                <div className="mt-6">
+                  <h4 className="text-muted-foreground mb-2 font-mono text-[10px] font-semibold tracking-wider uppercase">
+                    {t('downloadPackages')}
                   </h4>
 
-                  <div className="mt-2 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold">
-                        arm
-                      </span>
-                      <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
-                        <span className="truncate">
-                          {t('notarizationInProgress')}
+                  <div className="flex flex-col gap-2">
+                    <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold">
+                          arm
                         </span>
-                        <Clock className="size-3 shrink-0 text-amber-400" />
+                        <div className="flex flex-col text-left">
+                          <span className="text-xs font-semibold">
+                            {t('downloadForArm64')}
+                          </span>
+                          <span className="font-mono text-[10px]">
+                            Apple Silicon .dmg
+                          </span>
+                        </div>
                       </div>
+                      <span className="font-mono text-[10px]">
+                        {t('comingSoon')}
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="border-border bg-muted text-muted-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold">
-                        x64
-                      </span>
-                      <div className="border-border/50 bg-muted/20 text-muted-foreground/60 flex min-w-0 flex-1 items-center justify-between rounded-md border px-2.5 py-1 font-mono text-[10px]">
-                        <span className="truncate">
-                          {t('notarizationInProgress')}
+                    <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold">
+                          x64
                         </span>
-                        <Clock className="size-3 shrink-0 text-amber-400" />
+                        <div className="flex flex-col text-left">
+                          <span className="text-xs font-semibold">
+                            {t('downloadForX64Detail')}
+                          </span>
+                          <span className="font-mono text-[10px]">
+                            Intel .dmg
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Download Packages Section */}
-              <div className="mt-6">
-                <h4 className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wider uppercase">
-                  {t('downloadPackages')}
-                </h4>
-
-                <div className="flex flex-col gap-2">
-                  <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
-                        arm
+                      <span className="font-mono text-[10px]">
+                        {t('comingSoon')}
                       </span>
-                      <div className="flex flex-col text-left">
-                        <span className="text-xs font-semibold">
-                          {t('downloadForArm64')}
-                        </span>
-                        <span className="text-[10px]">Apple Silicon .dmg</span>
-                      </div>
                     </div>
-                    <span className="font-mono text-[10px]">
-                      {t('comingSoon')}
-                    </span>
-                  </div>
-
-                  <div className="border-border/60 bg-muted/20 text-muted-foreground/60 flex cursor-not-allowed items-center justify-between rounded-lg border p-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="border-border bg-muted/40 text-muted-foreground/60 flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
-                        x64
-                      </span>
-                      <div className="flex flex-col text-left">
-                        <span className="text-xs font-semibold">
-                          {t('downloadForX64Detail')}
-                        </span>
-                        <span className="text-[10px]">Intel .dmg</span>
-                      </div>
-                    </div>
-                    <span className="font-mono text-[10px]">
-                      {t('comingSoon')}
-                    </span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 3. Self-Hosted & Backend Section */}
-          <div className="border-border bg-card mt-14 overflow-hidden rounded-lg border p-6 shadow-xl sm:p-8">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          {/* 3. Self-Hosted & Backend Section (Clean Linear + dot-grid surface) */}
+          <div className="border-border/80 bg-card relative mt-10 overflow-hidden rounded-xl border p-6 sm:p-8">
+            <div
+              aria-hidden="true"
+              className="text-foreground/[0.06] pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage:
+                  'radial-gradient(currentColor 1px, transparent 1px)',
+                backgroundSize: '20px 20px',
+              }}
+            />
+
+            <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="max-w-xl">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <span className="text-primary inline-flex items-center gap-1.5">
-                    <Server className="size-4" />
+                <div className="flex items-center gap-2 font-mono text-xs font-medium">
+                  <span className="text-foreground inline-flex items-center gap-1.5">
+                    <Server className="text-muted-foreground size-3.5" />
                     {t('selfHostedEnterprise')}
                   </span>
-                  <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
+                  <span className="border-border/70 bg-muted/50 text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 text-[10px]">
                     {t('comingSoon')}
                   </span>
                 </div>
-                <h2 className="text-foreground mt-2 text-xl font-normal tracking-tight sm:text-2xl">
+                <h2 className="text-foreground mt-2.5 text-xl font-semibold tracking-tight sm:text-2xl">
                   {t('selfHostedSyncServer')}
                 </h2>
                 <p className="text-muted-foreground mt-2 text-xs leading-relaxed sm:text-sm">
                   {t('runYourOwnPrivateReplicationBackend')}
                 </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
-                  <span className="border-border bg-muted/50 text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]">
-                    <ShieldCheck className="size-3.5 text-emerald-400" />
+                <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="border-border/80 bg-background/80 text-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px]">
+                    <ShieldCheck className="text-muted-foreground size-3.5" />
                     {t('zeroCloudDependency')}
                   </span>
-                  <span className="border-border bg-muted/50 text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]">
-                    <HardDrive className="size-3.5 text-blue-400" />
+                  <span className="border-border/80 bg-background/80 text-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px]">
+                    <HardDrive className="text-muted-foreground size-3.5" />
                     {t('sqlitePostgresqlSupport')}
                   </span>
                 </div>
@@ -871,7 +887,7 @@ export function DownloadView({
 
               <Link
                 href="/docs/sync-engine"
-                className="border-border hover:bg-muted text-foreground inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border px-4 text-xs font-medium transition-colors"
+                className="border-border bg-background hover:bg-muted text-foreground inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-4 text-xs font-medium transition-colors"
               >
                 <Terminal className="size-3.5" />
                 <span>{t('viewServerDocs')}</span>
@@ -879,10 +895,10 @@ export function DownloadView({
               </Link>
             </div>
 
-            {/* Self-Hosted Coming Soon Banner */}
-            <div className="border-border/70 bg-muted/20 mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center">
-              <div className="border-border bg-muted/60 mb-3 flex size-10 items-center justify-center rounded-lg border">
-                <Clock className="size-5 text-amber-400" />
+            {/* Self-Hosted Coming Soon Strip */}
+            <div className="border-border/70 bg-background/70 relative z-10 mt-6 flex flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center">
+              <div className="border-border bg-muted/50 mb-2.5 flex size-9 items-center justify-center rounded-lg border">
+                <Clock className="text-muted-foreground size-4" />
               </div>
               <h3 className="text-foreground text-sm font-semibold">
                 {t('deploymentPackagesComingSoon')}

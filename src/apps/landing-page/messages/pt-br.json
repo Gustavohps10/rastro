@@ -98,8 +98,8 @@
   },
   "pricing": {
     "badge": "Preços Simples e Transparentes",
-    "title": "Comece grátis. Faça upgrade para Rastro Plus quando quiser.",
-    "subtitle": "Rastro é Open Core. Gratuito para sempre para uso individual local, com Rastro Plus para addons oficiais e sincronização multidispositivo.",
+    "title": "Comece grátis. Faça upgrade para o Rastro Plus quando quiser.",
+    "subtitle": "Gratuito para sempre no núcleo aberto. Rastro Plus para addons oficiais e fluxos avançados.",
     "currency": "Moeda",
     "forDevelopers": "Para Desenvolvedores",
     "forTeams": "Para Times de Engenharia",
@@ -113,15 +113,15 @@
     "freePlan": {
       "name": "Gratuito (Open Core)",
       "period": "/para sempre",
-      "description": "Tudo o que um desenvolvedor individual precisa para execução de tarefas locais e apontamento de horas.",
+      "description": "Tudo o que um desenvolvedor individual precisa para registrar e validar entradas de tempo localmente.",
       "features": {
         "desktop": "App Desktop Nativo (macOS, Windows, Linux)",
-        "persistence": "100% Persistência Local (Armazenamento Integrado)",
-        "shortcuts": "Atalhos de teclado globais & barra de timer rápida",
-        "summaries": "Resumos diários básicos de tempo e atividades",
+        "persistence": "100% local-first no seu disco, sem nuvem intermediária",
+        "shortcuts": "Atalhos de teclado globais e barra de timer rápida",
+        "summaries": "Quality Gate local e resumos diários de tempo",
         "community": "Integrações comunitárias e de código aberto",
         "addonsBlock": "Catálogo de addons oficiais Rastro Plus",
-        "teamsBlock": "Coordenação de times e painéis de squads"
+        "teamsBlock": "Regras compartilhadas e gestão de licenças para equipes"
       }
     },
     "plusPlan": {
@@ -129,25 +129,25 @@
       "badge": "Popular",
       "features": {
         "addons": "Acesso ao catálogo oficial de addons Rastro Plus",
-        "integrations": "Múltiplas integrações (Redmine, Jira, GitHub, YouTrack)",
+        "integrations": "Múltiplas integrações (Redmine, Jira, GitLab, Discord)",
         "devices": "Ativação em até 2 dispositivos desktop simultâneos",
-        "sync": "Sincronização avançada & correlação de esforço",
-        "offline": "Lease offline assinado com Ed25519 e renovação automática",
+        "sync": "Fechamento de dia com contexto local e sincronização em lote",
+        "offline": "Licença offline com renovação automática",
         "delivery": "Envio instantâneo da chave de ativação por e-mail",
-        "enterpriseBlock": "Agregação de squads corporativos (Enterprise)"
+        "enterpriseBlock": "Regras compartilhadas e gestão de licenças para equipes"
       },
-      "description": "Addons oficiais Plus, sincronização avançada e ativação em até 2 dispositivos simultâneos."
+      "description": "Addons oficiais Plus, fechamento de dia avançado e ativação em até 2 dispositivos simultâneos."
     },
     "included": "O que está incluído",
     "team": {
-      "name": "Squads de equipe",
-      "description": "Visibilidade compartilhada, alocação de esforço e rastreabilidade do fluxo de trabalho para equipes de engenharia.",
-      "workspaces": "Espaços de trabalho e fontes de dados ilimitados",
-      "sync": "Sincronização bidirecional automática de tarefas",
-      "capacity": "Painel de horas coletivas e capacidade",
-      "reports": "Relatórios de esforço por sprint e épico",
-      "metrics": "Métricas agregadas de trabalho focado da equipe",
-      "roles": "Gestão de funções dos membros e administração da equipe",
+      "name": "Equipes e consultorias",
+      "description": "Regras de qualidade compartilhadas por projeto, gestão centralizada de licenças e adoção real sem vigilância.",
+      "workspaces": "Regras de Quality Gate compartilhadas por projeto ou contrato",
+      "sync": "Gestão centralizada de licenças e cobrança unificada",
+      "capacity": "Implantação piloto assistida no fluxo oficial da equipe",
+      "reports": "Sem vigilância: zero captura de tela e zero monitoramento",
+      "metrics": "Sincronização direta com Redmine, Jira ou GitLab da empresa",
+      "roles": "Suporte prioritário para addons e regras da equipe",
       "hosting": "Implantação dedicada em infraestrutura própria"
     },
     "enterprise": {
@@ -217,7 +217,7 @@
   },
   "licensePage": {
     "title": "Rastro Plus",
-    "subtitle": "Assinatura mensal para addons oficiais, sincronização avançada e ativação em até 2 dispositivos simultâneos.",
+    "subtitle": "Comece grátis no núcleo aberto, faça upgrade para o Rastro Plus ou gerencie suas chaves de ativação.",
     "checkout": {
       "cardTitle": "Assinar Rastro Plus",
       "cardDesc": "Receba sua chave de ativação imediatamente após a confirmação.",
@@ -225,8 +225,8 @@
       "features": {
         "addons": "Catálogo oficial de addons Plus (Discord Presence, etc.)",
         "devices": "Ativação em até 2 computadores simultâneos",
-        "sync": "Sincronização local-first e correlação de esforço",
-        "offline": "Lease offline assinado com renovação automática",
+        "sync": "Fechamento de dia com contexto local e sincronização em lote",
+        "offline": "Licença offline com renovação automática",
         "cancelAnytime": "Cancele a qualquer momento direto pelo portal do cliente"
       },
       "emailStep": {
@@ -450,7 +450,7 @@
     "notarizationInProgress": "Notarização em andamento...",
     "selfHostedEnterprise": "Infraestrutura própria e Enterprise",
     "selfHostedSyncServer": "Servidor de sincronização em infraestrutura própria",
-    "runYourOwnPrivateReplicationBackend": "Execute seu próprio backend privado de replicação para RxDB e sincronização criptografada entre dispositivos, sem depender de servidores de terceiros.",
+    "runYourOwnPrivateReplicationBackend": "Execute seu próprio backend privado de replicação para sincronização criptografada entre dispositivos, sem depender de servidores de terceiros.",
     "zeroCloudDependency": "Sem dependência de nuvem",
     "sqlitePostgresqlSupport": "Suporte a SQLite e PostgreSQL",
     "viewServerDocs": "Ver documentação do servidor",

@@ -1,60 +1,34 @@
-import { headers } from 'next/headers'
-import { getLocale } from 'next-intl/server'
+import { redirect } from 'next/navigation'
 
 import { Navbar } from '@/app/components/navbar'
-import {
-  fetchPlusPlansCatalog,
-  resolveServerSideBillingCurrency,
-} from '@/lib/billing'
 
+import { resolveLicenseServerContext } from './license-server'
 import LicenseView from './license-view'
 
 interface LicensePageProps {
   params?: Promise<{ locale?: string }>
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
 }
 
 export default async function LicensePage(props: LicensePageProps) {
-  let locale: string | null = null
-  if (props.params) {
-    const resolvedParams = await props.params
-    if (resolvedParams.locale) {
-      locale = resolvedParams.locale
+  const { locale, currency, initialPlan } = await resolveLicenseServerContext(
+    props.params,
+  )
+
+  if (props.searchParams) {
+    const resolvedSearch = await props.searchParams
+    const action = resolvedSearch.action
+
+    if (action === 'checkout') {
+      redirect(`/${locale}/license/subscribe`)
     }
-  }
-  if (!locale) {
-    try {
-      locale = await getLocale()
-    } catch {}
-  }
 
-  const headerList = await headers()
-  let countryCode: string | null = null
-  const cfCountry = headerList.get('cf-ipcountry')
-  if (cfCountry) {
-    countryCode = cfCountry
-  }
-  if (!cfCountry) {
-    const vercelCountry = headerList.get('x-vercel-ip-country')
-    if (vercelCountry) {
-      countryCode = vercelCountry
+    if (action === 'recover') {
+      redirect(`/${locale}/license/recover`)
     }
-  }
-  const acceptLanguage = headerList.get('accept-language')
 
-  const currency = resolveServerSideBillingCurrency({
-    countryCode,
-    acceptLanguage,
-    locale,
-  })
-
-  const catalog = await fetchPlusPlansCatalog()
-  let initialPlan = null
-  if (catalog) {
-    const foundPlan = catalog.plans.find(
-      (plan) => plan.interval === 'month' && plan.intervalCount === 1,
-    )
-    if (foundPlan) {
-      initialPlan = foundPlan
+    if (action === 'rotate') {
+      redirect(`/${locale}/license/rotate`)
     }
   }
 

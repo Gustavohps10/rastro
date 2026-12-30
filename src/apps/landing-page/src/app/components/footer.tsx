@@ -28,7 +28,7 @@ export function Footer() {
         { label: t('addonSdk'), href: '/docs/apis/vault-and-events' },
         {
           label: t('recoverLicense'),
-          href: '/license?action=recover',
+          href: '/license/recover',
         },
         {
           label: t('githubRepository'),

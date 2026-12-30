@@ -218,6 +218,7 @@
   "licensePage": {
     "title": "Rastro Plus",
     "subtitle": "Comece grátis no núcleo aberto, faça upgrade para o Rastro Plus ou gerencie suas chaves de ativação.",
+    "backToPlans": "Voltar para Rastro Plus",
     "checkout": {
       "cardTitle": "Assinar Rastro Plus",
       "cardDesc": "Receba sua chave de ativação imediatamente após a confirmação.",
@@ -249,6 +250,7 @@
       }
     },
     "recoverSection": {
+      "badge": "Autoatendimento",
       "title": "Recuperar Chave de Ativação",
       "desc": "Perdeu sua chave? Digite o e-mail cadastrado na compra para consultar suas licenças ativas.",
       "actionBtn": "Recuperar Chaves",
@@ -265,6 +267,7 @@
       "emailSent": "Também enviamos uma cópia para o seu e-mail."
     },
     "rotateSection": {
+      "badge": "Segurança",
       "title": "Chave Comprometida / Trocar Chave",
       "desc": "Sua chave vazou ou você suspeita de acesso indevido? Revogue a chave anterior e desconecte todos os dispositivos ativos.",
       "actionBtn": "Revogar e Gerar Nova Chave",
@@ -273,6 +276,7 @@
       "emailPlaceholder": "seu-email@dominio.com",
       "sendBtn": "Enviar Código",
       "codeDesc": "Digite o código de 6 dígitos enviado para {email}.",
+      "verifyStepBtn": "Validar Código",
       "selectTitle": "Selecione a licença para revogar",
       "confirmBtn": "Confirmar Revogação Imediata",
       "confirmQuestion": "Tem certeza? Todos os dispositivos ativos serão desconectados na hora.",
@@ -289,24 +293,35 @@
       "invalidEmail": "Informe um endereço de e-mail válido.",
       "invalidCode": "Código inválido ou expirado. Tente novamente.",
       "rateLimit": "Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.",
+      "alreadySubscribed": "Este e-mail já possui uma assinatura ativa do Rastro Plus.",
       "generic": "Ocorreu um erro ao processar a solicitação. Tente novamente.",
       "network": "Erro de conexão com o servidor. Tente novamente em instantes."
     }
   },
+  "oauthCallback": {
+    "successBadge": "OAuth · Autorizado",
+    "successTitle": "Autenticação concluída",
+    "successDesc": "Retornando ao aplicativo Rastro Desktop. Se o aplicativo não abrir automaticamente, clique no botão abaixo.",
+    "openDesktop": "Abrir no Rastro Desktop",
+    "errorBadge": "OAuth · Erro",
+    "errorTitle": "Falha na autenticação",
+    "errorFallback": "O provedor recusou ou cancelou o pedido de autorização.",
+    "backHome": "Voltar para a página inicial"
+  },
   "success": {
-    "title": "Bem-vindo ao Rastro Plus! 🎉",
-    "subtitle": "Sua assinatura está ativa. A sua chave de ativação foi gerada e enviada para o seu e-mail de compra.",
+    "title": "Bem-vindo ao Rastro Plus",
+    "subtitle": "Sua assinatura está ativa. A chave de ativação foi gerada e enviada para o seu e-mail de compra.",
     "keyTitle": "Sua Chave de Ativação",
-    "keyHelp": "Também enviamos esta chave para o seu e-mail cadastrado no checkout. Guarde-a em segurança!",
+    "keyHelp": "Também enviamos esta chave para o seu e-mail cadastrado no checkout. Guarde-a em segurança.",
     "copyKey": "Copiar Chave",
     "copied": "Chave copiada para a área de transferência!",
     "activateOneClick": "Ativar no Rastro Desktop",
-    "step1Title": "Download do App",
-    "step1Desc": "Instale a versão estável para seu sistema operacional (Windows, macOS ou Linux).",
+    "step1Title": "Baixe o aplicativo",
+    "step1Desc": "Instale a versão estável para o seu sistema operacional (Windows, macOS ou Linux).",
     "step2Title": "Abra as Configurações",
-    "step2Desc": "No rodapé esquerdo do app, clique no ícone de engrenagem ⚙ e escolha a aba \"License\".",
-    "step3Title": "Cole sua Chave",
-    "step3Desc": "Cole a chave de ativação recebida no e-mail. O Discord Presence e addons Plus são liberados na hora!",
+    "step2Desc": "No menu lateral esquerdo do app, abra Configurações e selecione a aba Licença.",
+    "step3Title": "Cole sua chave",
+    "step3Desc": "Cole a chave de ativação recebida por e-mail. Os addons oficiais do Rastro Plus são liberados na hora.",
     "downloadDesktop": "Download Rastro Desktop",
     "backHome": "Voltar para a Página Inicial",
     "confirmed": "Pagamento Confirmado",

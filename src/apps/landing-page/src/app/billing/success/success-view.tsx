@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@rastrokit/ui/button'
-import { ArrowLeft, CheckCircle2, Download, Sparkles } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
@@ -16,85 +16,76 @@ function SuccessContent() {
   const t = useTranslations('success')
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 py-8 lg:py-12">
-      {/* Header card */}
-      <div className="border-border/60 bg-card/60 relative overflow-hidden rounded-lg border p-8 shadow-xl backdrop-blur-md sm:p-12">
-        <div className="from-primary/10 pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-lg bg-gradient-to-br to-transparent blur-3xl" />
-
-        <div className="border-border/60 bg-muted/40 text-foreground mb-6 inline-flex items-center gap-2 rounded-lg border px-3.5 py-1 text-xs font-semibold">
-          <CheckCircle2 className="text-primary size-4" />
+    <div className="container mx-auto max-w-4xl px-6 py-4 lg:px-8">
+      <div className="mb-8 max-w-2xl">
+        <div className="border-border/80 bg-muted/50 text-muted-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">
+          <CheckCircle2 className="size-3.5 text-emerald-500" />
           {t('confirmed')}
         </div>
 
-        <h1 className="text-foreground text-3xl font-extrabold tracking-tight sm:text-4xl">
+        <h1 className="text-foreground mt-4 text-2xl leading-[1.18] font-semibold tracking-[-0.02em] sm:text-3xl lg:text-[36px]">
           {t('title')}
         </h1>
 
-        <p className="text-muted-foreground mt-3 max-w-2xl text-base leading-relaxed sm:text-lg">
+        <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed sm:text-base">
           {t('subtitle')}
         </p>
+      </div>
 
-        {/* Steps to activate */}
-        <div className="mt-10 space-y-4">
-          <h2 className="text-foreground flex items-center gap-2 text-sm font-semibold tracking-wide uppercase">
-            <Sparkles className="text-primary size-4" />
+      {/* Unified Linear 1px-hairline activation guide */}
+      <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
+        <div className="border-border/70 border-b px-6 py-4">
+          <h2 className="text-muted-foreground font-mono text-[11px] font-medium tracking-wider uppercase">
             {t('activateTitle')}
           </h2>
+        </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="border-border/60 bg-muted/40 flex flex-col justify-between rounded-lg border p-5">
-              <div className="space-y-2">
-                <div className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg text-sm font-bold">
-                  1
-                </div>
-                <h3 className="text-foreground text-sm font-semibold">
-                  {t('step1Title')}
-                </h3>
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  {t('step1Desc')}
-                </p>
-              </div>
-            </div>
+        <div className="divide-border/70 grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="p-6">
+            <span className="border-border/80 bg-muted/50 text-foreground inline-flex size-7 items-center justify-center rounded-md border font-mono text-xs font-semibold">
+              01
+            </span>
+            <h3 className="text-foreground mt-4 text-sm font-semibold">
+              {t('step1Title')}
+            </h3>
+            <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+              {t('step1Desc')}
+            </p>
+          </div>
 
-            <div className="border-border/60 bg-muted/40 flex flex-col justify-between rounded-lg border p-5">
-              <div className="space-y-2">
-                <div className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg text-sm font-bold">
-                  2
-                </div>
-                <h3 className="text-foreground text-sm font-semibold">
-                  {t('step2Title')}
-                </h3>
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  {t('step2Desc')}
-                </p>
-              </div>
-            </div>
+          <div className="p-6">
+            <span className="border-border/80 bg-muted/50 text-foreground inline-flex size-7 items-center justify-center rounded-md border font-mono text-xs font-semibold">
+              02
+            </span>
+            <h3 className="text-foreground mt-4 text-sm font-semibold">
+              {t('step2Title')}
+            </h3>
+            <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+              {t('step2Desc')}
+            </p>
+          </div>
 
-            <div className="border-border/60 bg-muted/40 flex flex-col justify-between rounded-lg border p-5">
-              <div className="space-y-2">
-                <div className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg text-sm font-bold">
-                  3
-                </div>
-                <h3 className="text-foreground text-sm font-semibold">
-                  {t('step3Title')}
-                </h3>
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  {t('step3Desc')}
-                </p>
-              </div>
-            </div>
+          <div className="p-6">
+            <span className="border-border/80 bg-muted/50 text-foreground inline-flex size-7 items-center justify-center rounded-md border font-mono text-xs font-semibold">
+              03
+            </span>
+            <h3 className="text-foreground mt-4 text-sm font-semibold">
+              {t('step3Title')}
+            </h3>
+            <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+              {t('step3Desc')}
+            </p>
           </div>
         </div>
 
-        {/* Action CTAs */}
-        <div className="mt-10 flex flex-col items-center gap-4 border-t pt-8 sm:flex-row sm:justify-between">
+        <div className="border-border/70 bg-card/40 flex flex-col items-center gap-3 border-t px-6 py-5 sm:flex-row sm:justify-between">
           <Button
             asChild
-            size="lg"
-            className="w-full gap-2 font-semibold sm:w-auto"
+            size="sm"
+            className="bg-foreground text-background hover:bg-foreground/90 w-full gap-2 text-xs font-medium sm:w-auto"
           >
             <Link href="/download">
-              <Download className="size-4" />
+              <Download className="size-3.5" />
               {t('downloadDesktop')}
             </Link>
           </Button>
@@ -102,11 +93,11 @@ function SuccessContent() {
           <Button
             asChild
             variant="outline"
-            size="lg"
-            className="w-full gap-2 sm:w-auto"
+            size="sm"
+            className="w-full gap-2 text-xs font-medium sm:w-auto"
           >
             <Link href="/">
-              <ArrowLeft className="size-4" />
+              <ArrowLeft className="size-3.5" />
               {t('backHome')}
             </Link>
           </Button>
@@ -120,9 +111,13 @@ export default function CheckoutSuccessView({
   navbar,
 }: CheckoutSuccessViewProps) {
   return (
-    <div className="bg-background text-foreground selection:bg-primary/30 flex min-h-screen flex-col antialiased">
+    <div className="bg-background text-foreground selection:bg-primary/30 relative flex min-h-screen flex-col antialiased">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[360px] bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(120,120,140,0.12),transparent)] dark:bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(180,180,210,0.08),transparent)]"
+      />
       {navbar}
-      <main className="flex-1 pt-24 pb-16">
+      <main className="flex-1 pt-28 pb-20 sm:pt-32">
         <SuccessContent />
       </main>
       <Footer />

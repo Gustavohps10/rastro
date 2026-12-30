@@ -16,44 +16,43 @@ function CancelContent() {
   const t = useTranslations('cancel')
 
   return (
-    <div className="container mx-auto max-w-4xl px-6 py-8 lg:py-12">
-      <div className="border-border/60 bg-card/60 relative overflow-hidden rounded-lg border p-8 shadow-xl backdrop-blur-md sm:p-12">
-        <div className="from-primary/5 pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-lg bg-gradient-to-br to-transparent blur-3xl" />
-
-        <div className="border-border/60 bg-muted/40 text-muted-foreground mb-6 inline-flex items-center gap-2 rounded-lg border px-3.5 py-1 text-xs font-semibold">
-          <AlertCircle className="text-muted-foreground size-4" />
+    <div className="container mx-auto max-w-2xl px-6 py-4 lg:px-8">
+      <div className="mb-8">
+        <div className="border-border/80 bg-muted/50 text-muted-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">
+          <AlertCircle className="size-3.5" />
           {t('status')}
         </div>
 
-        <h1 className="text-foreground text-3xl font-extrabold tracking-tight sm:text-4xl">
+        <h1 className="text-foreground mt-4 text-2xl leading-[1.18] font-semibold tracking-[-0.02em] sm:text-3xl">
           {t('title')}
         </h1>
 
-        <p className="text-muted-foreground mt-3 max-w-2xl text-base leading-relaxed sm:text-lg">
+        <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">
           {t('subtitle')}
         </p>
+      </div>
 
-        <div className="border-border/50 bg-muted/30 mt-8 space-y-2 rounded-lg border p-6">
+      <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
+        <div className="space-y-2.5 p-6 sm:p-7">
           <h2 className="text-foreground text-sm font-semibold">
             {t('tryAgainTitle')}
           </h2>
           <p className="text-muted-foreground text-xs leading-relaxed">
             {t('tryAgainDesc')}
           </p>
-          <p className="text-muted-foreground/80 border-t pt-2 text-[11px] leading-relaxed">
+          <p className="border-border/60 text-muted-foreground/80 border-t pt-3 text-xs leading-relaxed">
             {t('supportHelp')}
           </p>
         </div>
 
-        {/* Action CTAs */}
-        <div className="mt-10 flex flex-col items-center gap-4 border-t pt-8 sm:flex-row sm:justify-between">
+        <div className="border-border/70 bg-card/40 flex flex-col items-center gap-3 border-t px-6 py-5 sm:flex-row sm:justify-between">
           <Button
             asChild
-            size="lg"
-            className="w-full gap-2 font-semibold sm:w-auto"
+            size="sm"
+            className="bg-foreground text-background hover:bg-foreground/90 w-full gap-2 text-xs font-medium sm:w-auto"
           >
-            <Link href="/license?action=checkout">
-              <RefreshCw className="size-4" />
+            <Link href="/license/subscribe">
+              <RefreshCw className="size-3.5" />
               {t('retryCheckout')}
             </Link>
           </Button>
@@ -61,11 +60,11 @@ function CancelContent() {
           <Button
             asChild
             variant="outline"
-            size="lg"
-            className="w-full gap-2 sm:w-auto"
+            size="sm"
+            className="w-full gap-2 text-xs font-medium sm:w-auto"
           >
             <Link href="/">
-              <ArrowLeft className="size-4" />
+              <ArrowLeft className="size-3.5" />
               {t('backHome')}
             </Link>
           </Button>
@@ -79,9 +78,13 @@ export default function CheckoutCancelView({
   navbar,
 }: CheckoutCancelViewProps) {
   return (
-    <div className="bg-background text-foreground selection:bg-primary/30 flex min-h-screen flex-col antialiased">
+    <div className="bg-background text-foreground selection:bg-primary/30 relative flex min-h-screen flex-col antialiased">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[360px] bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(120,120,140,0.12),transparent)] dark:bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(180,180,210,0.08),transparent)]"
+      />
       {navbar}
-      <main className="flex-1 pt-24 pb-16">
+      <main className="flex-1 pt-28 pb-20 sm:pt-32">
         <CancelContent />
       </main>
       <Footer />

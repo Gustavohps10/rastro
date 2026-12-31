@@ -14,6 +14,35 @@ export interface ValidationResult {
   warnings: string[]
 }
 
+/** Matches UTF-8 text that was decoded as Windows-1252, such as "ção" saved as "Ã§Ã£o". */
+const CORRUPTED_TEXT_PATTERN =
+  /[\u00c2\u00c3][\u0080-\u00ba\u00bc-\u00bf\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2020-\u2022\u2030\u20ac\u2122]|\u00e2\u20ac/
+
+function validateTextEncoding(
+  text: string | undefined,
+  label: string,
+  errors: string[],
+): void {
+  if (text === undefined) return
+  if (!CORRUPTED_TEXT_PATTERN.test(text)) return
+
+  errors.push(
+    `Campo "${label}" tem acentuação corrompida. Salve o manifest.yaml em UTF-8 e corrija o texto.`,
+  )
+}
+
+function validateChangelogEncoding(
+  changelog: string[] | undefined,
+  label: string,
+  errors: string[],
+): void {
+  if (!Array.isArray(changelog)) return
+
+  changelog.forEach((entry, idx) => {
+    validateTextEncoding(entry, `${label}[${idx}]`, errors)
+  })
+}
+
 function extractCapabilities(manifest: AddonConfig): string[] {
   if (!Array.isArray(manifest.capabilities)) return []
   return manifest.capabilities
@@ -141,6 +170,12 @@ export function validateAddon(addonDir: string): ValidationResult {
     )
   }
 
+  validateTextEncoding(manifest.name, 'name', errors)
+  validateTextEncoding(manifest.author, 'author', errors)
+  validateTextEncoding(manifest.shortDescription, 'shortDescription', errors)
+  validateTextEncoding(manifest.description, 'description', errors)
+  validateChangelogEncoding(manifest.changelog, 'changelog', errors)
+
   validateSha256Field(manifest.sha256, 'sha256', errors)
   validateSizeField(manifest.size, 'size', errors)
 
@@ -148,6 +183,11 @@ export function validateAddon(addonDir: string): ValidationResult {
     manifest.packages.forEach((pkgItem, idx) => {
       validateSha256Field(pkgItem.sha256, `packages[${idx}].sha256`, errors)
       validateSizeField(pkgItem.size, `packages[${idx}].size`, errors)
+      validateChangelogEncoding(
+        pkgItem.changelog,
+        `packages[${idx}].changelog`,
+        errors,
+      )
     })
   }
 

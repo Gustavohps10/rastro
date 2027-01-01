@@ -911,8 +911,13 @@ export class TimeEntriesReplication implements IReplicationStrategy<
             sent.document,
             (draft) => {
               if (draft.remoteId && !sent.document.remoteId) return draft
+              // Without permission to check it, the entry may exist on the provider.
+              const isDeletionRefused =
+                sent.document._deleted &&
+                item.validationError?.statusCode === 403
               return {
                 ...draft,
+                _deleted: draft._deleted && !isDeletionRefused,
                 syncStatus: 'ambiguous',
                 remoteId: item.remoteId ? item.remoteId : draft.remoteId,
                 confirmationState: null,
@@ -949,14 +954,51 @@ export class TimeEntriesReplication implements IReplicationStrategy<
           await this.modifyPushFailureDocument(
             local,
             sent.document,
-            (draft) => ({
-              ...draft,
-              syncStatus: 'error',
-              syncError: errorMessage(item.validationError),
-              syncFailure: item.validationError ? item.validationError : null,
-              creationState: null,
-              creationAttemptId: null,
-            }),
+            (draft) => {
+              const refused: SyncTimeEntryRxDBDTO = {
+                ...draft,
+                syncStatus: 'error',
+                syncError: errorMessage(item.validationError),
+                syncFailure: item.validationError ? item.validationError : null,
+                creationState: null,
+                creationAttemptId: null,
+              }
+              const deletedDuringRequest =
+                draft._deleted && !sent.document._deleted
+              const changedDuringRequest = hasBusinessChanges(
+                snapshotDocument(draft),
+                snapshotDocument(sent.document),
+              )
+              // The refusal answers the version that was sent, not the newer one.
+              if (deletedDuringRequest || changedDuringRequest)
+                return {
+                  ...refused,
+                  syncStatus: 'pending_push',
+                  syncError: null,
+                  syncFailure: null,
+                }
+
+              const remoteId = item.remoteId ? item.remoteId : draft.remoteId
+              if (!draft._deleted || !remoteId) return refused
+
+              // A refused deletion leaves the entry on the provider, so it must stay visible here.
+              const restored = { ...refused, remoteId, _deleted: false }
+              if (draft.conflictData)
+                return { ...restored, syncStatus: 'conflict' }
+
+              // The creation payload is the last state known to have reached the provider.
+              if (!draft.remoteState && sent.document.creationState)
+                return {
+                  ...restored,
+                  remoteState: {
+                    ...sent.document.creationState,
+                    id: remoteId,
+                    updatedAt: new Date(0).toISOString(),
+                  },
+                }
+
+              return restored
+            },
           )
           continue
         }

@@ -1,7 +1,6 @@
 import { ChevronsUpDown, icons, SmilePlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { resolveLucideIcon } from '@/components/mapping-config-modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -9,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { resolveLucideIcon } from '@/lib/lucide-icon'
 
 const POPULAR_ANALYTICS_ICON_NAMES: string[] = [
   'Clock',

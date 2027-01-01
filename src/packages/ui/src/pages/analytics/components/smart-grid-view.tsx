@@ -24,7 +24,6 @@ import {
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { resolveLucideIcon } from '@/components/mapping-config-modal'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -48,6 +47,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { resolveLucideIcon } from '@/lib/lucide-icon'
 import { cn } from '@/lib/utils'
 
 import type { AnalyticsSourceRevisions } from '../lib/analytics-plan'

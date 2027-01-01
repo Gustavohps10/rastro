@@ -14,6 +14,14 @@ import React from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 
 import { Button, Label, Skeleton } from '@/components/ui'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useHostBridge } from '@/hooks'
 
 import { AddonFieldRenderer } from './addons-manager/addon-field-renderer'
@@ -445,24 +453,30 @@ function ConnectionFields({
         )}
 
         {authTabs.length > 1 && (
-          <label className="flex flex-col gap-2">
-            <Label>Método de autenticação</Label>
-            <select
-              aria-label="Método de autenticação"
-              data-testid="datasource-auth-type-selector"
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="datasource-auth-type">Método de autenticação</Label>
+            <Select
               value={selectedAuthTabId}
-              onChange={(event) =>
-                setSelectedAuthTabId(event.currentTarget.value)
-              }
+              onValueChange={setSelectedAuthTabId}
             >
-              <option value="">Selecione um método</option>
-              {authTabs.map((tab) => (
-                <option key={tab.id} value={tab.id}>
-                  {tab.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger
+                id="datasource-auth-type"
+                data-testid="datasource-auth-type-selector"
+                className="w-full"
+              >
+                <SelectValue placeholder="Selecione um método" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {authTabs.map((tab) => (
+                    <SelectItem key={tab.id} value={tab.id}>
+                      {tab.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
         )}
 
         {visibleTabs.map((tab) => (

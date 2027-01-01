@@ -3,6 +3,8 @@ export interface TimeEntryRecordDTO {
   taskId?: string
   comments?: string
   activityId?: string
+  /** Nome guardado na entrada, para atividades que saíram da lista. */
+  activityName?: string
   dataSourceId?: string
   connectionInstanceId?: string
   startDate?: string

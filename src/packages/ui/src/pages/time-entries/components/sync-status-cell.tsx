@@ -40,6 +40,10 @@ import {
 import { cn } from '@/lib/utils'
 import { SuggestionRow } from '@/pages/time-entries/lib/time-entries-utils'
 import { useConflictModalStore } from '@/stores/conflictModalStore'
+import {
+  explainReplicationError,
+  ReplicationError,
+} from '@/stores/sync-store/ReplicationError'
 
 export interface SyncStatusCellProps {
   original: SuggestionRow
@@ -306,10 +310,10 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
           content={
             <>
               <p className="text-destructive text-[11px] font-semibold">
-                Envio Retido pelo Quality Gate
+                Envio Retido pelas regras de qualidade
               </p>
               <p className="text-muted-foreground text-[10px]">
-                Resolva ou justifique na coluna QG para sincronizar com o
+                Resolva ou justifique na coluna Regras para sincronizar com o
                 servidor.
               </p>
             </>
@@ -401,6 +405,13 @@ export const SyncStatusCell = React.memo(function SyncStatusCell({
       let detail =
         'Ocorreu um erro ao tentar enviar esta entrada de tempo ao servidor remoto.'
       if (original.syncError) detail = original.syncError
+      if (original.syncFailure?.statusCode === 403)
+        detail = explainReplicationError(
+          new ReplicationError(original.syncFailure.messageKey, [
+            original.syncFailure,
+          ]),
+          'push',
+        ).description
       return {
         title: 'Falha na Sincronização (Push)',
         detail,

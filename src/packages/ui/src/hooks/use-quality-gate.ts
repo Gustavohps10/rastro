@@ -337,6 +337,6 @@ export function useQualityGate() {
     saveCustomPreset,
     deleteCustomPreset,
     approveEntryOverride,
-    isLoading: policiesQuery.isLoading || overridesQuery.isLoading,
+    isLoading: policiesQuery.isPending || overridesQuery.isPending,
   }
 }

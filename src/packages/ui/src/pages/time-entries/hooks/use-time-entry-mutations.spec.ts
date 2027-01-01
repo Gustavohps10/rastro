@@ -463,7 +463,7 @@ describe('useTimeEntryMutations - Canonical Suggestion Acceptance and Overlap Is
     const blockedInCache: SyncTimeEntryRxDBDTO = {
       ...baseEntry,
       syncStatus: 'error',
-      syncError: 'Retido pelo Quality Gate: Dado sensível detectado.',
+      syncError: 'Retido pelas regras de qualidade: Dado sensível detectado.',
       syncFailure: {
         messageKey: 'QUALITY_GATE_BLOCKED',
         statusCode: 422,

@@ -108,10 +108,10 @@ export function buildQualityGateBlockedSummaryMessage(
     .map((item) => item.title)
 
   if (errorTitles.length === 0) {
-    return 'Retido pelo Quality Gate.'
+    return 'Retido pelas regras de qualidade.'
   }
 
-  const fullMessage = `Retido pelo Quality Gate: ${errorTitles.join('; ')}.`
+  const fullMessage = `Retido pelas regras de qualidade: ${errorTitles.join('; ')}.`
 
   if (fullMessage.length <= MAX_SYNC_ERROR_LENGTH) {
     return fullMessage
@@ -229,7 +229,7 @@ async function resolveActivityNameFromMetadata(
   return undefined
 }
 
-function buildLocalDayIsoBounds(
+export function buildLocalDayIsoBounds(
   dayKey: string,
 ): { readonly startIso: string; readonly endIso: string } | null {
   const parts = dayKey.split('-')

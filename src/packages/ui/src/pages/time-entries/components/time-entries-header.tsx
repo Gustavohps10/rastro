@@ -53,8 +53,8 @@ export function TimeEntriesHeader({
           onClick={onOpenQualityGateSettings}
           title={
             hasActiveQualityGate
-              ? 'Quality Gate ativo — configurar regras'
-              : 'Configurar regras do Quality Gate'
+              ? 'Regras de qualidade ativas — configurar'
+              : 'Configurar regras de qualidade'
           }
           className="border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 px-2.5 text-xs font-medium shadow-2xs"
         >
@@ -63,7 +63,7 @@ export function TimeEntriesHeader({
           ) : (
             <Shield className="h-3.5 w-3.5 shrink-0" />
           )}
-          <span>Quality Gate</span>
+          <span>Qualidade</span>
           {hasActiveQualityGate && (
             <span
               className="size-1.5 shrink-0 rounded-full bg-emerald-500"

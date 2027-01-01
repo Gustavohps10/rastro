@@ -491,6 +491,8 @@ export interface AddonViewDescriptor {
   readonly entryUrl: string
   readonly scope: 'workspace' | 'global'
   readonly sidebar?: AddonViewSidebarConfig
+  /** Muda sempre que o addon é carregado de novo. */
+  readonly revision: string
 }
 
 export interface AddonViewRpcPayload {

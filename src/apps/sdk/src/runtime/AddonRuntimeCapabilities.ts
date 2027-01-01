@@ -11,6 +11,8 @@ import type {
   LocalRuntimeResult,
   LocalTimerInput,
   LocalTimerStateDTO,
+  TimeEntryQualityFilter,
+  TimeEntryQualityReview,
   TimeEntryRecordDTO,
 } from '@rastrokit/application/local-runtime'
 import { AppError, Either } from '@rastrokit/shared/helpers'
@@ -55,6 +57,8 @@ export class AddonRuntimeCapabilities {
     this.timeEntries = {
       list: (workspaceId, filter) => this.list(workspaceId, filter),
       getById: (workspaceId, entryId) => this.get(workspaceId, entryId),
+      reviewQuality: (workspaceId, filter) =>
+        this.reviewQuality(workspaceId, filter),
       create: (workspaceId, payload, operation) =>
         this.create(workspaceId, payload, operation, 'create'),
       createSuggestion: (workspaceId, payload, operation) =>
@@ -136,6 +140,22 @@ export class AddonRuntimeCapabilities {
     const result = await this.call({ action: 'get', workspaceId, entryId })
     if (result.isFailure()) return result.forwardFailure()
     return Either.success(result.success.entry)
+  }
+
+  private async reviewQuality(
+    workspaceId: string,
+    filter: TimeEntryQualityFilter,
+  ): Promise<Either<AppError, readonly TimeEntryQualityReview[]>> {
+    const result = await this.call({
+      action: 'reviewQuality',
+      workspaceId,
+      filter,
+    })
+    if (result.isFailure()) return result.forwardFailure()
+    const reviews = result.success.qualityReviews
+    if (reviews === undefined)
+      return Either.failure(AppError.Internal('RUNTIME_QUALITY_RESULT_MISSING'))
+    return Either.success(reviews)
   }
 
   private async getTimer(

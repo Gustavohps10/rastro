@@ -1119,10 +1119,10 @@ function QualityGateTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
 
   if (isSkippedEvaluation && !isQualityGateSyncError) {
     const skippedTooltip = isSuggestionRow
-      ? 'Avaliado pelo Quality Gate ao aceitar a sugestão'
+      ? 'Avaliado pelas regras de qualidade ao aceitar a sugestão'
       : isActiveTimerRow
-        ? 'Avaliado pelo Quality Gate ao finalizar o timer'
-        : 'Não avaliado pelo Quality Gate'
+        ? 'Avaliado pelas regras de qualidade ao finalizar o timer'
+        : 'Não avaliado pelas regras de qualidade'
 
     return (
       <div
@@ -1189,7 +1189,9 @@ function QualityGateTableCell({ row }: { row: TanStackRow<SuggestionRow> }) {
           side="top"
           contentClassName="text-xs"
           content={
-            <p className="text-[11px] font-medium">Aprovado no Quality Gate</p>
+            <p className="text-[11px] font-medium">
+              Dentro das regras de qualidade
+            </p>
           }
         >
           <span className="flex cursor-help items-center justify-center text-emerald-600/75 dark:text-emerald-400/75">
@@ -2110,9 +2112,9 @@ export function createTimeEntriesColumns(
             header: () => (
               <div
                 className="text-center text-[10px] font-bold uppercase opacity-70"
-                title="Quality Gate"
+                title="Qualidade"
               >
-                QG
+                Regras
               </div>
             ),
             size: compact ? 48 : 62,

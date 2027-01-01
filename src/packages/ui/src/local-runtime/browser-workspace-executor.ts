@@ -32,6 +32,8 @@ import {
 } from 'rxdb'
 import type { StoreApi } from 'zustand'
 
+import { reviewEntriesQuality } from '@/lib/quality-gate-review'
+import { requeueUnblockedQualityGateEntries } from '@/lib/quality-gate-storage'
 import { mapTaskViewModelToRxDB } from '@/lib/tasks-enrichment'
 import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 import type { SyncTimeEntryRxDBDTO } from '@/local-db/schemas/time-entries-sync-schema'
@@ -315,16 +317,35 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
   ): Promise<Either<AppError, LocalRuntimeResult>> {
     return this.serial(async () => {
       if (input.action === 'batch') {
-        return this.executeRuntimeBatch(input.commands)
+        const batch = await this.executeRuntimeBatch(input.commands)
+        if (batch.isSuccess()) await this.releaseHeldEntries()
+        return batch
       }
 
       const committed = await this.mutate(input)
       if (committed.isFailure()) return committed.forwardFailure()
+      await this.releaseHeldEntries()
       return Either.success({
         ...committed.success.result,
         replayed: committed.success.replayed === true,
       })
     })
+  }
+
+  /**
+   * Uma regra pode somar o dia inteiro: mudar uma entrada libera as outras que
+   * ela retinha. Nas telas do Rastro, quem chama é a página de Entrada de Tempo.
+   */
+  private async releaseHeldEntries(): Promise<void> {
+    const db = this.store.getState().db
+    if (!db) return
+
+    try {
+      await requeueUnblockedQualityGateEntries(db)
+    } catch (error) {
+      // A mudança da pessoa já foi gravada e não pode voltar como falha.
+      console.error('Falha ao liberar entradas de tempo retidas', error)
+    }
   }
 
   query(
@@ -375,6 +396,10 @@ export class BrowserWorkspaceExecutor implements ILocalWorkspaceExecutor {
             ...emptyResult(),
             overlap: detected.success,
           })
+        }
+        if (input.action === 'reviewQuality') {
+          const qualityReviews = await reviewEntriesQuality(db, input.filter)
+          return Either.success({ ...emptyResult(), qualityReviews })
         }
         if (input.action === 'timerState') {
           const timerDocuments = await db.timeEntries

@@ -6,6 +6,7 @@ import { AlertCircle, CheckCircle2, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -126,13 +127,12 @@ export function CodeReviewTasksDialog({
             <div className="text-foreground font-medium">Padrões rápidos</div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               <label className="border-border/70 bg-card/50 hover:bg-muted/50 flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={draft.enableHashNumber}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setDraft((prev) => ({
                       ...prev,
-                      enableHashNumber: e.target.checked,
+                      enableHashNumber: checked === true,
                     }))
                   }
                 />
@@ -143,13 +143,12 @@ export function CodeReviewTasksDialog({
               </label>
 
               <label className="border-border/70 bg-card/50 hover:bg-muted/50 flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={draft.enableTicketKey}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setDraft((prev) => ({
                       ...prev,
-                      enableTicketKey: e.target.checked,
+                      enableTicketKey: checked === true,
                     }))
                   }
                 />
@@ -160,13 +159,12 @@ export function CodeReviewTasksDialog({
               </label>
 
               <label className="border-border/70 bg-card/50 hover:bg-muted/50 flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 sm:col-span-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={draft.enableDescriptionIssueRef}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setDraft((prev) => ({
                       ...prev,
-                      enableDescriptionIssueRef: e.target.checked,
+                      enableDescriptionIssueRef: checked === true,
                     }))
                   }
                 />

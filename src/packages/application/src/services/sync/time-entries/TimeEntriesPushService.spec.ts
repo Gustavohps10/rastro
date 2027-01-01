@@ -455,6 +455,59 @@ describe('TimeEntriesPushService', () => {
     },
   )
 
+  it.each(['update', 'delete'])(
+    'treats a 403 on %s as a refusal instead of retrying it, and keeps sending the batch',
+    async (operation) => {
+      const forbidden = Either.failure(AppError.Http(403, 'FORBIDDEN'))
+      if (operation === 'update') update.mockResolvedValueOnce(forbidden)
+      if (operation === 'delete') remove.mockResolvedValueOnce(forbidden)
+      const refused: SyncTimeEntryDTO = {
+        ...canonical,
+        id: 'refused',
+        remoteId: '171',
+        comments: 'changed',
+        _deleted: operation === 'delete',
+      }
+      const allowed: SyncTimeEntryDTO = {
+        ...canonical,
+        id: 'allowed',
+        remoteId: canonical.id,
+        comments: 'changed',
+      }
+      const result = await sut.execute({
+        ...input,
+        entries: [refused, allowed],
+      })
+      expect(result.isSuccess()).toBe(true)
+      expect(result.success.at(0)).toMatchObject({
+        syncRetryable: false,
+        validationError: { statusCode: 403, messageKey: 'FORBIDDEN' },
+      })
+      expect(result.success.at(1)?.validationError).toBeUndefined()
+      expect(result.success.at(1)?.syncedAt).toBeDefined()
+    },
+  )
+
+  it('does not keep a new entry pending when the lookup before creation is refused with 403', async () => {
+    lookup.mockResolvedValue(Either.failure(AppError.Http(403, 'FORBIDDEN')))
+    const result = await push(local)
+    expect(create).not.toHaveBeenCalled()
+    expect(result.success.at(0)?.creationPending).not.toBe(true)
+    expect(result.success.at(0)?.syncRetryable).not.toBe(true)
+    expect(result.success.at(0)?.validationError?.statusCode).toBe(403)
+  })
+
+  it('reports an uncertain creation as ambiguous when its recovery lookup is refused with 403', async () => {
+    lookup.mockResolvedValue(Either.failure(AppError.Http(403, 'FORBIDDEN')))
+    const result = await push({ ...local, creationAttempted: true })
+    expect(create).not.toHaveBeenCalled()
+    expect(result.success.at(0)).toMatchObject({
+      creationPending: false,
+      creationAmbiguous: true,
+      validationError: { statusCode: 403 },
+    })
+  })
+
   it('does not automatically retry a permanent provider validation failure', async () => {
     update.mockResolvedValue(
       Either.failure(AppError.Http(422, 'INVALID_HOURS')),

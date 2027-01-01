@@ -197,6 +197,33 @@ describe('LocalRuntime ownership and ordering', () => {
   })
 })
 
+describe('LocalRuntime quality review', () => {
+  it.each([
+    [
+      { startDate: '2026-12-01', endDate: '2026-12-31T00:00:00.000Z' },
+      'START_DATE_INVALID',
+    ],
+    [
+      { startDate: '2026-12-01T00:00:00.000Z', endDate: '' },
+      'END_DATE_INVALID',
+    ],
+    [
+      {
+        startDate: '2026-12-31T00:00:00.000Z',
+        endDate: '2026-12-01T00:00:00.000Z',
+      },
+      'DATE_RANGE_INVALID',
+    ],
+  ])('rejects an invalid period %#', (filter, messageKey) => {
+    const validation = validateLocalRuntimeRequest({
+      action: 'reviewQuality',
+      workspaceId: 'ws',
+      filter,
+    })
+    expect(validation.failure.messageKey).toBe(messageKey)
+  })
+})
+
 describe('LocalRuntime workspace maintenance', () => {
   it('drains pending work, blocks new work and discards the cached executor', async () => {
     const first = new TestExecutor(true)

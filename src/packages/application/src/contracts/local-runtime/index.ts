@@ -6,6 +6,10 @@ import type {
   TimerStateDTO,
 } from '../../dtos'
 import type { TimeOverlapDetectionResult } from '../runtime/ITimeOverlapDetectionAPI'
+import type {
+  TimeEntryQualityFilter,
+  TimeEntryQualityReview,
+} from './quality-review'
 
 export interface LocalEntryInput extends CreateTimeEntryDTO {
   activityName?: string
@@ -100,6 +104,11 @@ export type LocalRuntimeQuery =
       end: string
       excludeEntryId?: string
     }
+  | {
+      action: 'reviewQuality'
+      workspaceId: string
+      filter: TimeEntryQualityFilter
+    }
 export type LocalRuntimeRequest = LocalRuntimeCommand | LocalRuntimeQuery
 export interface LocalRuntimeResult {
   /** A durable replay does not emit a second notification or addon event. */
@@ -110,6 +119,7 @@ export interface LocalRuntimeResult {
   deleted: boolean
   pendingWrites: boolean
   overlap?: TimeOverlapDetectionResult
+  qualityReviews?: readonly TimeEntryQualityReview[]
   batchResults?: readonly LocalRuntimeBatchItemResult[]
 }
 export interface LocalRuntimeFailure {
@@ -164,3 +174,8 @@ export type {
   RecordSyncStatus,
   TimerConfig,
 } from './internal'
+export type {
+  TimeEntryQualityFilter,
+  TimeEntryQualityNotice,
+  TimeEntryQualityReview,
+} from './quality-review'

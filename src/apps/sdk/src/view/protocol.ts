@@ -101,6 +101,8 @@ export const RASTRO_VIEW_THEME_VARIABLES: readonly string[] = [
   '--input',
   '--ring',
   '--radius',
+  '--spacing',
+  '--font-mono',
   '--sidebar',
   '--sidebar-foreground',
   '--sidebar-border',

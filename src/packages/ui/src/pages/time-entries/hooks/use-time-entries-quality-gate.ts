@@ -545,7 +545,7 @@ export function useTimeEntriesQualityGate({
             await requeuePeerBlockedEntries()
           }
 
-          toast.success('Duração ajustada pelo Quality Gate')
+          toast.success('Duração ajustada pelas regras de qualidade')
           return
         }
 
@@ -564,7 +564,7 @@ export function useTimeEntriesQualityGate({
             await requeuePeerBlockedEntries()
           }
 
-          toast.success('Comentário sanitizado pelo Quality Gate')
+          toast.success('Comentário ajustado pelas regras de qualidade')
           return
         }
 
@@ -815,7 +815,7 @@ export function useTimeEntriesQualityGate({
 
       if (!saved) {
         toast.error(
-          'Não foi possível registrar a justificativa do Quality Gate',
+          'Não foi possível registrar a justificativa das regras de qualidade',
         )
         return
       }
@@ -978,7 +978,9 @@ export function useTimeEntriesQualityGate({
           fixedEntriesCount === 1
             ? 'entrada corrigida automaticamente'
             : 'entradas corrigidas automaticamente'
-        toast.success(`${fixedEntriesCount} ${suffix} pelo Quality Gate`)
+        toast.success(
+          `${fixedEntriesCount} ${suffix} pelas regras de qualidade`,
+        )
         return
       }
 

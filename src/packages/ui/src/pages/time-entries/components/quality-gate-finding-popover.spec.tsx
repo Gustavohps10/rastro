@@ -125,7 +125,9 @@ describe('QualityGateFindingPopover', () => {
 
     fireEvent.click(trigger)
 
-    expect(screen.getByText('Retido pelo Quality Gate')).toBeInTheDocument()
+    expect(
+      screen.getByText('Retido pelas regras de qualidade'),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('Duração fora do incremento contratual'),
     ).toBeInTheDocument()
@@ -250,7 +252,7 @@ describe('QualityGateFindingPopover', () => {
 
     fireEvent.click(trigger)
 
-    expect(screen.getByText('Avisos do Quality Gate')).toBeInTheDocument()
+    expect(screen.getByText('Avisos de qualidade')).toBeInTheDocument()
     expect(screen.getByText('Aviso')).toBeInTheDocument()
     expect(
       screen.queryByTestId('quality-gate-override-reason-input'),
@@ -308,7 +310,8 @@ describe('Quality Gate Integration in SyncStatusCell, DayCard & Header', () => {
   it('renders retention indicator in SyncStatusCell without mixing Quality Gate popover when syncFailure is QUALITY_GATE_BLOCKED', () => {
     const blockedRow = makeRow({
       syncStatus: 'error',
-      syncError: 'Retido pelo Quality Gate: Duração fora do incremento.',
+      syncError:
+        'Retido pelas regras de qualidade: Duração fora do incremento.',
       syncFailure: {
         messageKey: QUALITY_GATE_BLOCKED_ERROR_KEY,
         statusCode: 422,
@@ -434,7 +437,7 @@ describe('Quality Gate Integration in SyncStatusCell, DayCard & Header', () => {
 
     const btn = screen.getByTestId('time-entries-quality-gate-btn')
     expect(btn).toBeInTheDocument()
-    expect(btn).toHaveTextContent('Quality Gate')
+    expect(btn).toHaveTextContent('Qualidade')
 
     fireEvent.click(btn)
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
@@ -444,7 +447,7 @@ describe('Quality Gate Integration in SyncStatusCell, DayCard & Header', () => {
     const onRetrySync = vi.fn().mockResolvedValue(undefined)
     const previouslyBlockedRow = makeRow({
       syncStatus: 'error',
-      syncError: 'Retido pelo Quality Gate: Teto diário excedido.',
+      syncError: 'Retido pelas regras de qualidade: Teto diário excedido.',
       syncFailure: {
         messageKey: QUALITY_GATE_BLOCKED_ERROR_KEY,
         statusCode: 422,

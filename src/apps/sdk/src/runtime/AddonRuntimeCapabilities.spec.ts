@@ -85,6 +85,43 @@ describe('AddonRuntimeCapabilities', () => {
     expect(runtime.calls.at(0)).toEqual(runtime.calls.at(1))
   })
 
+  it('asks the workspace rules for a period and returns their reviews', async () => {
+    const review = {
+      entryId: 'stable-entry',
+      isReviewed: true,
+      isSent: false,
+      isSendBlocked: true,
+      contentFingerprint: 'abc',
+      notices: [],
+    }
+    const calls: LocalRuntimeRequest[] = []
+    let reviews: LocalRuntimeResult['qualityReviews'] = [review]
+    const capabilities = new AddonRuntimeCapabilities(
+      {
+        request: async (input) => {
+          calls.push(input)
+          return { ok: true, value: { ...result, qualityReviews: reviews } }
+        },
+      },
+      { id: 'official-addon', name: 'Official' },
+      new AddonTimerControlLock(),
+    )
+    const filter = {
+      startDate: '2026-12-01T03:00:00.000Z',
+      endDate: '2027-01-01T02:59:59.999Z',
+    }
+
+    const reviewed = await capabilities.timeEntries.reviewQuality('ws', filter)
+    expect(reviewed.success).toEqual([review])
+    expect(calls).toEqual([
+      { action: 'reviewQuality', workspaceId: 'ws', filter },
+    ])
+
+    reviews = undefined
+    const missing = await capabilities.timeEntries.reviewQuality('ws', filter)
+    expect(missing.failure.messageKey).toBe('RUNTIME_QUALITY_RESULT_MISSING')
+  })
+
   it('attributes source to the host addon identity instead of trusting payload origin', async () => {
     const runtime = new ReceiptRuntime()
     runtime.loseFirstResponse = false

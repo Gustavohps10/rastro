@@ -519,6 +519,215 @@ describe('TimeEntriesReplication durable creation and canonical state', () => {
     }
   })
 
+  it('the live RxDB cycle brings back an entry whose deletion was refused, with the reason and without resending', async () => {
+    push.mockImplementation(async () => ({
+      isSuccess: true,
+      statusCode: 200,
+      data: [
+        {
+          ...canonical,
+          originalId: docId,
+          remoteId: '500',
+          _deleted: true,
+          syncRetryable: false,
+          validationError: { statusCode: 403, messageKey: 'FORBIDDEN' },
+        },
+      ],
+    }))
+    const document = await db.timeEntries.insert({
+      ...local,
+      remoteId: '500',
+      syncStatus: 'synced',
+    })
+    const replication = replicateRxCollection<
+      SyncTimeEntryRxDBDTO,
+      ReplicationCheckpoint
+    >({
+      collection: db.timeEntries,
+      replicationIdentifier: 'live-refused-delete-test',
+      live: true,
+      waitForLeadership: false,
+      push: { handler: (rows) => strategy.push(rows) },
+    })
+    try {
+      await replication.awaitInSync()
+      await document.incrementalRemove()
+      await replication.awaitInSync()
+      const restored = await db.timeEntries.findOne(docId).exec()
+      expect(restored?.syncStatus).toBe('error')
+      expect(restored?.syncFailure?.statusCode).toBe(403)
+      expect(restored?.remoteId).toBe('500')
+      expect(push).toHaveBeenCalledTimes(1)
+      expect((await strategy.getDocumentError())?.message).toBe('FORBIDDEN')
+    } finally {
+      await replication.cancel()
+    }
+  })
+
+  it.each(['deletion', 'edit'])(
+    'the live RxDB cycle still sends a %s made while the previous update was being refused',
+    async (change) => {
+      const entered = gate()
+      const released = gate()
+      push.mockImplementationOnce(async () => {
+        entered.release()
+        await released.promise
+        return {
+          isSuccess: true,
+          statusCode: 200,
+          data: [
+            {
+              ...canonical,
+              originalId: docId,
+              remoteId: '500',
+              syncRetryable: false,
+              validationError: { statusCode: 403, messageKey: 'FORBIDDEN' },
+            },
+          ],
+        }
+      })
+      const document = await db.timeEntries.insert({
+        ...local,
+        remoteId: '500',
+      })
+      const replication = replicateRxCollection<
+        SyncTimeEntryRxDBDTO,
+        ReplicationCheckpoint
+      >({
+        collection: db.timeEntries,
+        replicationIdentifier: `live-change-during-refusal-${change}`,
+        live: true,
+        waitForLeadership: false,
+        push: { handler: (rows) => strategy.push(rows) },
+      })
+      try {
+        await entered.promise
+        if (change === 'deletion') await document.incrementalRemove()
+        if (change === 'edit')
+          await document.incrementalPatch({ comments: 'edited meanwhile' })
+        released.release()
+        await replication.awaitInSync()
+        expect(push).toHaveBeenCalledTimes(2)
+        const resent = push.mock.calls.at(-1)?.[0].body.entries.at(0)
+        expect(resent?._deleted).toBe(change === 'deletion')
+        if (change === 'edit') expect(resent?.comments).toBe('edited meanwhile')
+      } finally {
+        released.release()
+        await replication.cancel()
+      }
+    },
+  )
+
+  it('brings back a conflict as a conflict when its deletion is refused', async () => {
+    const server = toRemoteState({ ...canonical, comments: 'server' }, '500')
+    const initial: SyncTimeEntryRxDBDTO = {
+      ...local,
+      remoteId: '500',
+      _deleted: true,
+      conflictData: { server, local: snapshotDocument(local) },
+    }
+    await db.timeEntries.insert(initial)
+    push.mockResolvedValueOnce({
+      isSuccess: true,
+      statusCode: 200,
+      data: [
+        {
+          ...canonical,
+          originalId: docId,
+          remoteId: '500',
+          _deleted: true,
+          validationError: { statusCode: 403, messageKey: 'FORBIDDEN' },
+        },
+      ],
+    })
+    await send(initial)
+    const restored = await db.timeEntries.findOne(docId).exec()
+    expect(restored?.syncStatus).toBe('conflict')
+    expect(restored?.conflictData?.server.comments).toBe('server')
+    expect(restored?.syncFailure?.statusCode).toBe(403)
+  })
+
+  it('brings back an entry whose remote ID was only recovered while its deletion was refused', async () => {
+    const initial: SyncTimeEntryRxDBDTO = {
+      ...local,
+      syncStatus: 'creating',
+      creationAttemptId: 'uncertain-attempt',
+      creationState: snapshotDocument(local),
+      _deleted: true,
+    }
+    await db.timeEntries.insert(initial)
+    push.mockResolvedValueOnce({
+      isSuccess: true,
+      statusCode: 200,
+      data: [
+        {
+          ...canonical,
+          originalId: docId,
+          remoteId: '500',
+          _deleted: true,
+          validationError: { statusCode: 403, messageKey: 'FORBIDDEN' },
+        },
+      ],
+    })
+    await send(initial)
+    const restored = await db.timeEntries.findOne(docId).exec()
+    expect(restored?.syncStatus).toBe('error')
+    expect(restored?.remoteId).toBe('500')
+    expect(restored?.remoteState).toMatchObject({
+      id: '500',
+      comments: 'typed',
+    })
+
+    const retried = await restored?.incrementalPatch({
+      syncStatus: 'pending_push',
+    })
+    if (!retried) return
+    push.mockResolvedValueOnce({
+      isSuccess: true,
+      statusCode: 200,
+      data: [
+        {
+          ...canonical,
+          originalId: docId,
+          updatedAt: new Date('2026-09-24T10:59:00Z'),
+        },
+      ],
+    })
+    await send(retried.toMutableJSON())
+    const confirmed = await db.timeEntries.findOne(docId).exec()
+    expect(confirmed?.syncStatus).toBe('synced')
+  })
+
+  it('brings back an uncertain creation when checking it before deletion is refused', async () => {
+    const initial: SyncTimeEntryRxDBDTO = {
+      ...local,
+      syncStatus: 'creating',
+      creationAttemptId: 'uncertain-attempt',
+      creationState: snapshotDocument(local),
+      _deleted: true,
+    }
+    await db.timeEntries.insert(initial)
+    push.mockResolvedValueOnce({
+      isSuccess: true,
+      statusCode: 200,
+      data: [
+        {
+          ...canonical,
+          id: docId,
+          originalId: docId,
+          _deleted: true,
+          creationAmbiguous: true,
+          validationError: { statusCode: 403, messageKey: 'FORBIDDEN' },
+        },
+      ],
+    })
+    await send(initial)
+    const restored = await db.timeEntries.findOne(docId).exec()
+    expect(restored?.syncStatus).toBe('ambiguous')
+    expect(restored?.syncFailure?.statusCode).toBe(403)
+    expect(restored?.creationState).toBeTruthy()
+  })
+
   it('never pushes a tombstone produced by remote reconciliation', async () => {
     const document = await db.timeEntries.insert({
       ...local,

@@ -12,6 +12,7 @@ import {
   BarChart3,
   Check,
   ChevronDown,
+  ChevronRight,
   Code2,
   Columns,
   Database,
@@ -28,6 +29,11 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -3205,26 +3211,34 @@ export function WorkflowNodeConfigDialog({
                   )}
                 {outputSourceNodeId !== '' &&
                   upstreamAvailableColumns.length > 0 && (
-                    <details className="text-xs">
-                      <summary className="cursor-pointer font-medium">
-                        Colunas da entrada ({upstreamAvailableColumns.length})
-                      </summary>
-                      <dl className="mt-2 grid max-h-36 gap-1 overflow-auto">
-                        {upstreamAvailableColumns.map((column) => (
-                          <div
-                            key={column.name}
-                            className="flex justify-between gap-3"
-                          >
-                            <dt className="break-all">
-                              {column.label} ({column.name})
-                            </dt>
-                            <dd className="text-muted-foreground shrink-0">
-                              {column.type}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
+                    <Collapsible className="text-xs">
+                      <CollapsibleTrigger className="group/columns focus-visible:ring-ring flex cursor-pointer items-center gap-1.5 rounded-md font-medium focus-visible:ring-2 focus-visible:outline-none">
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="text-muted-foreground size-3.5 shrink-0 transition-transform group-data-[state=open]/columns:rotate-90 motion-reduce:transition-none"
+                        />
+                        <span>
+                          Colunas da entrada ({upstreamAvailableColumns.length})
+                        </span>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <dl className="mt-2 grid max-h-36 gap-1 overflow-auto">
+                          {upstreamAvailableColumns.map((column) => (
+                            <div
+                              key={column.name}
+                              className="flex justify-between gap-3"
+                            >
+                              <dt className="break-all">
+                                {column.label} ({column.name})
+                              </dt>
+                              <dd className="text-muted-foreground shrink-0">
+                                {column.type}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </CollapsibleContent>
+                    </Collapsible>
                   )}
                 {outputSourceNodeId !== '' && chartIssues.length > 0 && (
                   <ul

@@ -7,6 +7,10 @@ import type {
   LocalEntryInput,
   LocalTimerInput,
 } from './index'
+import type {
+  TimeEntryQualityFilter,
+  TimeEntryQualityReview,
+} from './quality-review'
 
 /** Keep this identity unchanged when retrying an interrupted operation. */
 export interface LocalOperationIdentity {
@@ -26,6 +30,11 @@ export interface ILocalTimeEntriesCapability {
     workspaceId: string,
     id: string,
   ): Promise<Either<AppError, TimeEntryRecordDTO | null>>
+  /** Avalia as entradas do período com as regras configuradas no espaço. */
+  reviewQuality(
+    workspaceId: string,
+    filter: TimeEntryQualityFilter,
+  ): Promise<Either<AppError, readonly TimeEntryQualityReview[]>>
   create(
     workspaceId: string,
     payload: LocalEntryInput,

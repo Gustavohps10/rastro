@@ -172,11 +172,7 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
     return {
       ...entry,
       syncRetryable:
-        status === 401 ||
-        status === 403 ||
-        status === 408 ||
-        status === 429 ||
-        status >= 500,
+        status === 401 || status === 408 || status === 429 || status >= 500,
       validationError: failure,
     }
   }
@@ -217,13 +213,18 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
       entry.correlationId,
       lookupState,
     )
-    if (result.isFailure())
+    if (result.isFailure()) {
+      const isRefused =
+        result.failure.statusCode === 403 || result.failure.statusCode === 422
+
       return {
         ...entry,
-        creationPending: result.failure.statusCode !== 422,
-        creationAmbiguous: result.failure.statusCode === 422,
+        creationPending: !isRefused,
+        creationAmbiguous: isRefused,
         validationError: result.failure,
       }
+    }
+
     if (!result.success)
       return this.ambiguous(
         entry,
@@ -294,6 +295,9 @@ export class TimeEntriesPushService implements ITimeEntriesPushUseCase {
             validationError: existing.failure,
           }
         }
+
+        if (existing.failure.statusCode === 403)
+          return { ...entry, validationError: existing.failure }
 
         return {
           ...entry,

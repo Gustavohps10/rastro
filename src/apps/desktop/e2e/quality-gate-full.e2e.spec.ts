@@ -586,6 +586,8 @@ test.describe('E2E Completo - Quality Gate com Fake DataSource', () => {
     expect(whileBlocked.updateAttempts).toBe(before.updateAttempts)
 
     await blockedCell.getByTestId('quality-gate-blocked-badge').click()
-    await expect(page.getByText('Retido pelo Quality Gate')).toBeVisible()
+    await expect(
+      page.getByText('Retido pelas regras de qualidade'),
+    ).toBeVisible()
   })
 })

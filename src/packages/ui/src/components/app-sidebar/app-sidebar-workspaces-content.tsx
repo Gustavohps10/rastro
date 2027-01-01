@@ -1,25 +1,18 @@
+import type { AddonViewDescriptor } from '@rastrokit/application'
 import type { SidebarMenuItem as AddonSidebarMenuItem } from '@rastrokit/sdk'
 import {
   ChartColumnBig,
   ChevronRight,
-  Code2,
   Eye,
   Fingerprint,
-  FolderGit2,
-  GitMerge,
-  GitPullRequest,
   Hourglass,
-  Layers,
-  Link2,
   ListChecks,
-  ListTodo,
   Lock,
   type LucideIcon,
-  MonitorCog,
   Puzzle as PuzzleIcon,
+  ShieldCheck,
 } from 'lucide-react'
 import * as React from 'react'
-import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useMatch, useParams } from 'react-router-dom'
 
 import {
@@ -53,7 +46,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useHostBridge } from '@/hooks'
+import { useAddonSidebarMenus, useAddonViews } from '@/hooks/use-addon-views'
+import { resolveLucideIcon } from '@/lib/lucide-icon'
 import { cn } from '@/lib/utils'
 
 export interface NavItem {
@@ -93,6 +87,11 @@ const personalItems: NavItem[] = [
     title: 'Análises',
     path: 'analytics',
     icon: ChartColumnBig,
+  },
+  {
+    title: 'Qualidade',
+    path: 'quality',
+    icon: ShieldCheck,
   },
   // {
   //   title: 'Revisão de Código',
@@ -410,23 +409,45 @@ function SidebarSection({ title, children }: SidebarSectionProps) {
   )
 }
 
-const iconMap: Record<string, LucideIcon> = {
-  Layers,
-  Link2,
-  ListTodo,
-  FolderGit2,
-  GitPullRequest,
-  GitMerge,
-  Code2,
-  MonitorCog,
-  Puzzle: PuzzleIcon,
-}
+const DEFAULT_VIEW_ORDER = 100
+const NO_MENUS: readonly AddonSidebarMenuItem[] = []
+const NO_VIEWS: readonly AddonViewDescriptor[] = []
 
 function resolveIcon(name?: string): LucideIcon {
-  if (name && iconMap[name]) {
-    return iconMap[name]
+  const icon = resolveLucideIcon(name)
+  if (icon === undefined) return PuzzleIcon
+  return icon
+}
+
+function getViewOrder(view: AddonViewDescriptor): number {
+  if (view.sidebar?.order === undefined) return DEFAULT_VIEW_ORDER
+  return view.sidebar.order
+}
+
+function mergeAddonMenus(
+  menus: readonly AddonSidebarMenuItem[],
+  views: readonly AddonViewDescriptor[],
+): AddonSidebarMenuItem[] {
+  const merged = [...menus]
+  const sortedViews = [...views].sort(
+    (left, right) => getViewOrder(left) - getViewOrder(right),
+  )
+
+  for (const view of sortedViews) {
+    if (!view.sidebar) continue
+
+    const id = `addon-view:${view.addonId}:${view.viewId}`
+    if (merged.some((item) => item.id === id)) continue
+
+    merged.push({
+      id,
+      label: view.sidebar.label,
+      href: `/addons/${view.addonId}/${view.viewId}`,
+      icon: view.sidebar.icon,
+    })
   }
-  return PuzzleIcon
+
+  return merged
 }
 
 function SidebarAddonSection({
@@ -436,81 +457,9 @@ function SidebarAddonSection({
 }) {
   const { open } = useSidebar()
   const location = useLocation()
-  const bridge = useHostBridge()
-  const [addonMenus, setAddonMenus] = useState<AddonSidebarMenuItem[]>([])
-
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadAddonMenus() {
-      try {
-        const [menusResponse, viewsResponse] = await Promise.all([
-          bridge.addons.getSidebarMenus(),
-          bridge.addons.listViews(),
-        ])
-        if (!isMounted) return
-
-        const merged: AddonSidebarMenuItem[] = []
-        if (menusResponse?.isSuccess && Array.isArray(menusResponse.data)) {
-          merged.push(...menusResponse.data)
-        }
-
-        if (viewsResponse?.isSuccess && Array.isArray(viewsResponse.data)) {
-          const sortedViews = [...viewsResponse.data].sort((a, b) => {
-            let orderA = 100
-            if (a.sidebar?.order !== undefined) {
-              orderA = a.sidebar.order
-            }
-
-            let orderB = 100
-            if (b.sidebar?.order !== undefined) {
-              orderB = b.sidebar.order
-            }
-
-            return orderA - orderB
-          })
-
-          for (const view of sortedViews) {
-            if (!view.sidebar) continue
-            const id = `addon-view:${view.addonId}:${view.viewId}`
-            if (merged.some((item) => item.id === id)) continue
-            merged.push({
-              id,
-              label: view.sidebar.label,
-              href: `/addons/${view.addonId}/${view.viewId}`,
-              icon: view.sidebar.icon,
-            })
-          }
-        }
-
-        setAddonMenus(merged)
-      } catch (err: unknown) {
-        console.error('Erro ao carregar menus dos addons:', err)
-      }
-    }
-
-    void loadAddonMenus()
-
-    const unsubscribeInstalled = bridge.events?.on(
-      'addons:installed-changed',
-      () => {
-        void loadAddonMenus()
-      },
-    )
-
-    const unsubscribeFailures = bridge.events?.on(
-      'addons:load-failures-changed',
-      () => {
-        void loadAddonMenus()
-      },
-    )
-
-    return () => {
-      isMounted = false
-      unsubscribeInstalled?.()
-      unsubscribeFailures?.()
-    }
-  }, [bridge])
+  const { data: menus = NO_MENUS } = useAddonSidebarMenus()
+  const { data: views = NO_VIEWS } = useAddonViews()
+  const addonMenus = mergeAddonMenus(menus, views)
 
   if (addonMenus.length === 0) return null
 

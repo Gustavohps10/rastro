@@ -1,22 +1,13 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import {
-  Briefcase,
-  ImageIcon,
-  Loader2,
-  ShieldCheck,
-  Tags,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { Briefcase, ImageIcon, Loader2, Tags, Trash2, X } from 'lucide-react'
 import React from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
 import { LocalMetadataSettings } from '@/components/settings/local-metadata-settings'
-import { QualityGateSettings } from '@/components/settings/quality-gate-settings'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -254,7 +245,7 @@ function DeleteWorkspaceDialog({
 // WorkspaceSettings
 // ---------------------------------------------------------------------------
 
-type WorkspaceSettingsTab = 'general' | 'local-metadata' | 'quality-gate'
+type WorkspaceSettingsTab = 'general' | 'local-metadata'
 
 function resolveWorkspaceSettingsTab(
   rawTab: string | null,
@@ -262,8 +253,6 @@ function resolveWorkspaceSettingsTab(
   switch (rawTab) {
     case 'local-metadata':
       return 'local-metadata'
-    case 'quality-gate':
-      return 'quality-gate'
     default:
       return 'general'
   }
@@ -377,17 +366,6 @@ export function WorkspaceSettings() {
               <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
             )}
           </TabsTrigger>
-          <TabsTrigger
-            value="quality-gate"
-            data-testid="quality-gate-tab-trigger"
-            className="text-muted-foreground hover:text-foreground data-[state=active]:text-foreground dark:data-[state=active]:text-foreground relative flex-none gap-2 rounded-none border-0 bg-transparent px-3.5 py-2.5 text-sm font-bold tracking-tighter shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent"
-          >
-            <ShieldCheck size={16} />
-            <span>Quality Gate</span>
-            {activeTab === 'quality-gate' && (
-              <span className="bg-primary absolute bottom-0 left-0 h-[3px] w-full rounded-full" />
-            )}
-          </TabsTrigger>
         </TabsList>
         <TabsContent value="local-metadata" className="pt-3">
           {workspace && (
@@ -396,9 +374,6 @@ export function WorkspaceSettings() {
               workspaceId={workspace.id}
             />
           )}
-        </TabsContent>
-        <TabsContent value="quality-gate" className="pt-3">
-          {workspace && <QualityGateSettings key={workspace.id} />}
         </TabsContent>
         <TabsContent value="general" className="space-y-6 pt-3">
           {/* Identidade */}

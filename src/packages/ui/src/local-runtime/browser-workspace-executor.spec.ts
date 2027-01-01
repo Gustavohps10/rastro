@@ -4,10 +4,15 @@ import type {
   LocalPersistenceCommand,
   LocalTimeEntrySnapshot,
 } from '@rastrokit/application'
+import {
+  getBlueprintPresetById,
+  QUALITY_GATE_BLOCKED_ERROR_KEY,
+} from '@rastrokit/application'
 import { AppError, Either } from '@rastrokit/shared/helpers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand'
 
+import { saveQualityGatePolicy } from '@/lib/quality-gate-storage'
 import {
   ensurePlugins,
   getOrCreateDatabase,
@@ -77,6 +82,129 @@ describe('Durable local command receipts with a real RxDB collection', () => {
     await receipts.delete()
     await database.close()
     removeDatabaseFromCache(workspaceId, true)
+  })
+
+  it('drops the stored data of the previous task when the entry moves to another task', async () => {
+    const taskData = {
+      id: 'connection::task',
+      sourceId: 'task',
+      title: 'Tarefa anterior',
+    }
+    await database.timeEntries.insert({ ...entry('moved'), taskData })
+
+    async function update(commandId: string, taskId: string) {
+      const updated = await executor.execute({
+        action: 'update',
+        workspaceId,
+        commandId,
+        entryId: 'moved',
+        payload: { taskId, comments: commandId },
+      })
+      expect(updated.isSuccess()).toBe(true)
+      const stored = await database.timeEntries.findOne('moved').exec()
+      return stored?.toMutableJSON()
+    }
+
+    expect((await update('same', 'task'))?.taskData?.title).toBe(
+      'Tarefa anterior',
+    )
+
+    const moved = await update('other', 'other-task')
+    expect(moved?.task.id).toBe('other-task')
+    expect(moved?.taskData).toBeUndefined()
+  })
+
+  it('applies the same rule to direct record edits, unless they bring the data of the new task', async () => {
+    const taskData = {
+      id: 'connection::task',
+      sourceId: 'task',
+      title: 'Tarefa anterior',
+    }
+    await database.timeEntries.bulkInsert([
+      { ...entry('typed'), taskData },
+      { ...entry('picked'), taskData },
+    ])
+
+    async function editTask(
+      entryId: string,
+      changes: Partial<LocalTimeEntrySnapshot>,
+    ) {
+      const response = await executor.requestInternal({
+        action: 'editRecord',
+        workspaceId,
+        commandId: `edit-${entryId}`,
+        entryId,
+        changes,
+      })
+      expect(response.ok).toBe(true)
+      const stored = await database.timeEntries.findOne(entryId).exec()
+      return stored?.toMutableJSON().taskData
+    }
+
+    expect(
+      await editTask('typed', { task: { id: 'other-task' } }),
+    ).toBeUndefined()
+
+    const picked = {
+      id: 'connection::other-task',
+      sourceId: 'other-task',
+      title: 'Tarefa nova',
+    }
+    expect(
+      await editTask('picked', {
+        task: { id: 'other-task' },
+        taskData: picked,
+      }),
+    ).toMatchObject({ title: 'Tarefa nova' })
+  })
+
+  it('sends again the entry held by the day limit after another entry of the day gets shorter', async () => {
+    const base = getBlueprintPresetById('disabled')
+    const saved = await saveQualityGatePolicy(database, {
+      scope: 'workspace',
+      connectionInstanceId: null,
+      blueprint: {
+        ...base,
+        enabled: true,
+        rules: {
+          ...base.rules,
+          'max-daily-hours': {
+            severity: 'error',
+            maxHours: 8,
+            scope: 'workspace',
+          },
+        },
+      },
+    })
+    expect(saved.isSuccess()).toBe(true)
+    const held = {
+      syncStatus: 'error',
+      timeSpent: 5,
+      syncFailure: {
+        messageKey: QUALITY_GATE_BLOCKED_ERROR_KEY,
+        statusCode: 422,
+      },
+    } as const
+    await database.timeEntries.bulkInsert([
+      { ...entry('shortened'), ...held },
+      { ...entry('peer'), ...held },
+    ])
+
+    async function update(commandId: string, timeSpentSeconds: number) {
+      const updated = await executor.execute({
+        action: 'update',
+        workspaceId,
+        commandId,
+        entryId: 'shortened',
+        payload: { timeSpentSeconds },
+      })
+      expect(updated.isSuccess()).toBe(true)
+      const peer = await database.timeEntries.findOne('peer').exec()
+      return peer?.syncStatus
+    }
+
+    expect(await update('still-long', 4 * 3600)).toBe('error')
+    expect(await update('short', 3 * 3600)).toBe('pending_push')
   })
 
   it('persists local metadata without a remote connection and rejects stale writes and deletion in use', async () => {

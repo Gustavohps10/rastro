@@ -204,7 +204,7 @@ function DayQualityGatePill({
       >
         <div className="border-border flex items-center justify-between border-b px-3 py-2">
           <span className="text-foreground text-xs font-semibold">
-            Quality Gate do dia
+            Qualidade do dia
           </span>
           <span className="text-muted-foreground font-mono text-[10px] tabular-nums">
             {dayKey}

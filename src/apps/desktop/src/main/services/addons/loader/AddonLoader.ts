@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
 import os from 'node:os'
@@ -419,6 +420,7 @@ export class AddonLoader implements IAddonReloader {
       readonly addonId: string
       readonly definition: AddonViewDefinition
       readonly handler: AddonViewRpcHandler
+      readonly revision: string
     }
   >()
   private readonly codeReviewProviders = new Map<
@@ -1637,6 +1639,7 @@ export class AddonLoader implements IAddonReloader {
           addonId,
           definition: { ...definition, id: viewId },
           handler,
+          revision: randomUUID(),
         })
 
         const dispose = (): void => {
@@ -3554,6 +3557,7 @@ export class AddonLoader implements IAddonReloader {
         entryUrl,
         scope,
         sidebar: entry.definition.sidebar,
+        revision: entry.revision,
       })
     }
 

@@ -342,6 +342,7 @@ export function toPublicRecord(
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
+  if (record.activity.name) item.activityName = record.activity.name
   if (record.comments !== null && record.comments !== undefined)
     item.comments = record.comments
   if (record.endDate !== null && record.endDate !== undefined)

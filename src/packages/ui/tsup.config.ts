@@ -42,6 +42,7 @@ export default defineConfig((options) => ({
     'src/pages/not-found.tsx',
     'src/pages/notes.tsx',
     'src/pages/punch/index.ts',
+    'src/pages/quality.tsx',
     'src/pages/time-entries/index.ts',
     'src/pages/widgets/index.ts',
     'src/pages/workspace-entry.tsx',

@@ -66,6 +66,13 @@ import {
 import { ElectronJobEventEmitter } from '@/main/adapters/ElectronJobEventEmitter'
 import { TimerRuntime } from '@/main/adapters/TimerRuntime'
 import {
+  ADDON_VIEW_DOCUMENT_POLICY,
+  createAddonAssetHeaders,
+  injectAddonViewBootstrap,
+  isAddonViewDocument,
+  MISSING_ADDON_VIEW_DOCUMENT,
+} from '@/main/addon-view-document'
+import {
   forwardDevOAuthCallback,
   watchDevOAuthCallbacks,
 } from '@/main/dev-oauth-handoff'
@@ -542,24 +549,51 @@ if (gotTheLock) {
       const parsed = parseRastroAddonAssetRequest(request.url)
       if (!parsed) return new Response(null, { status: 400 })
 
-      const addonDir = globalAddonLoader?.getAddonDirectory(parsed.addonId)
-      if (!addonDir) return new Response(null, { status: 404 })
-
-      const fileUrl = await resolveRastroAddonAssetUrl(addonDir, request.url)
-      if (!fileUrl) return new Response(null, { status: 404 })
-
-      const asset = await net
-        .fetch(fileUrl.href, { method: request.method })
-        .catch(() => undefined)
+      const isDocument = isAddonViewDocument(parsed.relativePath)
+      const asset = await fetchAddonAsset(parsed.addonId, request)
+      if (!asset && isDocument) {
+        return createAddonDocumentResponse(MISSING_ADDON_VIEW_DOCUMENT, 404)
+      }
       if (!asset) return new Response(null, { status: 404 })
 
-      const headers = new Headers(asset.headers)
-      headers.set(
-        'Content-Security-Policy',
-        "default-src 'self' rastro-addon:; style-src 'self' 'unsafe-inline' rastro-addon:; script-src 'self' rastro-addon:; img-src 'self' data: https: rastro-addon:; font-src 'self' data: rastro-addon:; connect-src 'none'",
-      )
-      headers.set('X-Content-Type-Options', 'nosniff')
-      return new Response(asset.body, { status: asset.status, headers })
+      if (isDocument && request.method === 'GET') {
+        return createAddonDocumentResponse(
+          injectAddonViewBootstrap(await asset.text()),
+          asset.status,
+        )
+      }
+
+      return new Response(asset.body, {
+        status: asset.status,
+        headers: createAddonAssetHeaders(asset.headers),
+      })
+    })
+  }
+
+  async function fetchAddonAsset(
+    addonId: string,
+    request: Request,
+  ): Promise<Response | undefined> {
+    const addonDir = globalAddonLoader?.getAddonDirectory(addonId)
+    if (!addonDir) return undefined
+
+    const fileUrl = await resolveRastroAddonAssetUrl(addonDir, request.url)
+    if (!fileUrl) return undefined
+
+    return net
+      .fetch(fileUrl.href, { method: request.method })
+      .catch(() => undefined)
+  }
+
+  function createAddonDocumentResponse(html: string, status: number): Response {
+    return new Response(html, {
+      status,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': ADDON_VIEW_DOCUMENT_POLICY,
+        'X-Content-Type-Options': 'nosniff',
+      },
     })
   }
 

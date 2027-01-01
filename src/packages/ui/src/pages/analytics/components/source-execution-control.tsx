@@ -6,6 +6,7 @@ import type {
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -70,13 +71,12 @@ export function SourceExecutionControl({
           </p>
           <div className="flex flex-wrap gap-3">
             {descriptor.groupByColumns.map((group) => (
-              <label key={group} className="flex gap-2 text-xs">
-                <input
-                  type="checkbox"
+              <label key={group} className="flex items-center gap-2 text-xs">
+                <Checkbox
                   checked={value.groupBy.includes(group)}
-                  onChange={(event) => {
+                  onCheckedChange={(checked) => {
                     let groupBy = value.groupBy.filter((item) => item !== group)
-                    if (event.target.checked) groupBy = [...groupBy, group]
+                    if (checked === true) groupBy = [...groupBy, group]
                     onChange({ ...value, groupBy })
                   }}
                 />

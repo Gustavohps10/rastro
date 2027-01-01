@@ -3292,7 +3292,7 @@ export function QualityGateSettings() {
             <Switch
               checked={currentBlueprint.enabled}
               disabled={isReadOnlyInherited}
-              aria-label="Ativar Quality Gate"
+              aria-label="Ativar regras de qualidade"
               data-testid="quality-gate-enabled-switch"
               onCheckedChange={(enabled) =>
                 updateDraft((previous) => ({ ...previous, enabled }))

@@ -72,6 +72,10 @@
       "types": "./dist/pages/punch/index.d.ts",
       "import": "./dist/pages/punch/index.js"
     },
+    "./pages/quality": {
+      "types": "./dist/pages/quality.d.ts",
+      "import": "./dist/pages/quality.js"
+    },
     "./pages/time-entries": {
       "types": "./dist/pages/time-entries/index.d.ts",
       "import": "./dist/pages/time-entries/index.js"

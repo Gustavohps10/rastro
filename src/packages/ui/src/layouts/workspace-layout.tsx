@@ -6,8 +6,9 @@ import {
   LayoutDashboard,
   ListChecks,
   Puzzle,
+  ShieldCheck,
 } from 'lucide-react'
-import { Outlet, useLocation, useParams } from 'react-router'
+import { Outlet, useLocation, useMatch, useParams } from 'react-router'
 
 import {
   AddonSettingsDialogHost,
@@ -21,18 +22,25 @@ import {
   PageHeaderBreadcrumb,
 } from '@/components'
 import { AppSidebarDefaultHeader } from '@/components/app-sidebar/app-sidebar-default-header'
-import { Footer } from '@/components/footer'
 import { AgentActionsProvider } from '@/components/time-bar/agent-actions-context'
 import { UltimateTimeTracker } from '@/components/time-bar/ultimate-entry-bar'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { useAddonViews } from '@/hooks/use-addon-views'
 import { useCurrentWidgetPosition } from '@/hooks/use-timer-settings'
+import { resolveLucideIcon } from '@/lib/lucide-icon'
 import { PerfProfiler } from '@/lib/perf-telemetry'
+import { cn } from '@/lib/utils'
 import { TimeEntryProvider } from '@/stores/timeEntryStore'
 
 export function WorkspaceLayout() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const [widgetPosition] = useCurrentWidgetPosition()
   const location = useLocation()
+  const addonViewMatch = useMatch(
+    '/workspaces/:workspaceId/addons/:addonId/:viewId',
+  )
+  const { data: addonViews } = useAddonViews()
+  const isAddonView = addonViewMatch !== null
 
   const getBreadcrumbItems = () => {
     const base = [
@@ -42,11 +50,33 @@ export function WorkspaceLayout() {
       },
     ]
 
+    if (addonViewMatch !== null) {
+      const { addonId, viewId } = addonViewMatch.params
+      const view = addonViews?.find(
+        (item) => item.addonId === addonId && item.viewId === viewId,
+      )
+      if (view === undefined) return [...base, { label: 'Extensões' }]
+
+      return [
+        ...base,
+        { label: 'Extensões' },
+        { label: view.title, icon: resolveLucideIcon(view.sidebar?.icon) },
+      ]
+    }
+
     if (location.pathname.includes('analytics')) {
       return [
         ...base,
         { label: 'Pessoal' },
         { label: 'Analytics', icon: ChartColumnBig },
+      ]
+    }
+
+    if (location.pathname.endsWith('/quality')) {
+      return [
+        ...base,
+        { label: 'Pessoal' },
+        { label: 'Qualidade', icon: ShieldCheck },
       ]
     }
 
@@ -176,14 +206,21 @@ export function WorkspaceLayout() {
                     >
                       <div
                         data-slot="workspace-scroll"
-                        className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
+                        className={cn(
+                          'min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto',
+                          isAddonView && 'overflow-y-hidden',
+                        )}
                       >
-                        <section className="w-full min-w-0 px-4 py-3">
+                        <section
+                          className={cn(
+                            'w-full min-w-0 px-4 py-3',
+                            isAddonView && 'h-full p-0',
+                          )}
+                        >
                           <PerfProfiler id="WorkspaceOutlet">
                             <Outlet />
                           </PerfProfiler>
                         </section>
-                        <Footer />
                       </div>
                     </div>
 

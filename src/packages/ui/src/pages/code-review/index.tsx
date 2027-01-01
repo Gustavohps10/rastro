@@ -33,6 +33,14 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useDataSourceConnections } from '@/contexts/DataSourceConnectionsContext'
 import { useHostBridge } from '@/hooks'
 import { useFieldMappings } from '@/hooks/use-field-mappings'
@@ -990,20 +998,30 @@ export function CodeReview() {
             </div>
 
             {connections.length > 1 && (
-              <select
+              <Select
                 value={connectionFilter}
-                onChange={(event) => setConnectionFilter(event.target.value)}
-                className="border-border bg-background text-foreground h-8 w-full rounded-md border px-2 text-xs"
+                onValueChange={setConnectionFilter}
               >
-                <option value="all">
-                  Todas as contas ({connections.length})
-                </option>
-                {connections.map((conn) => (
-                  <option key={conn.id} value={conn.id}>
-                    {conn.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  size="sm"
+                  aria-label="Filtrar por conta"
+                  className="w-full text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="all">
+                      Todas as contas ({connections.length})
+                    </SelectItem>
+                    {connections.map((conn) => (
+                      <SelectItem key={conn.id} value={conn.id}>
+                        {conn.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             )}
           </div>
 

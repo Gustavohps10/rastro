@@ -81,9 +81,9 @@ function resolveVisualStatus(
 function getHeaderTitle(status: ResolvedGateVisualStatus): string {
   switch (status) {
     case 'blocked':
-      return 'Retido pelo Quality Gate'
+      return 'Retido pelas regras de qualidade'
     case 'warn':
-      return 'Avisos do Quality Gate'
+      return 'Avisos de qualidade'
     case 'overridden':
       return 'Liberado com justificativa'
   }
@@ -380,7 +380,7 @@ export const QualityGateFindingPopover = React.memo(
               <div className="space-y-2 px-3 py-2.5">
                 <div className="space-y-1">
                   <p className="text-foreground text-xs font-medium">
-                    Envio retido pelo Quality Gate
+                    Envio retido pelas regras de qualidade
                   </p>
                   <p className="text-muted-foreground text-xs leading-relaxed">
                     {trimmedFallbackMessage}

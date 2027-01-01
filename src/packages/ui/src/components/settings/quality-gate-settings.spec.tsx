@@ -6,7 +6,7 @@ import {
 } from '@rastrokit/application'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AddonConnectionView } from '@/contexts/DataSourceConnectionsContext'
@@ -126,6 +126,7 @@ vi.mock('@/components/settings/local-metadata-settings', () => ({
 import { toast } from 'sonner'
 
 import { QualityGateSettings } from '@/components/settings/quality-gate-settings'
+import { Quality } from '@/pages/quality'
 import { WorkspaceSettings } from '@/pages/workspace-settings'
 
 beforeAll(() => {
@@ -693,16 +694,28 @@ describe('QualityGateSettings', () => {
     ).toContain('Descrição vaga')
   })
 
-  it('abre a aba Quality Gate diretamente em WorkspaceSettings quando ?tab=quality-gate está na URL', () => {
+  it('abre as regras na página Qualidade e não mais nas configurações do espaço', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/workspaces/ws-1/quality']}>
+        <Routes>
+          <Route
+            path="/workspaces/:workspaceId/quality"
+            element={<Quality />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('quality-gate-settings')).toBeTruthy()
+    unmount()
+
     render(
-      <MemoryRouter initialEntries={['/?tab=quality-gate']}>
+      <MemoryRouter>
         <WorkspaceSettings />
       </MemoryRouter>,
     )
-
-    const trigger = screen.getByTestId('quality-gate-tab-trigger')
-    expect(trigger).toHaveAttribute('data-state', 'active')
-    expect(screen.getByTestId('quality-gate-settings')).toBeTruthy()
+    expect(screen.getByText('Metadados locais')).toBeTruthy()
+    expect(screen.queryByTestId('quality-gate-settings')).toBeNull()
+    expect(screen.queryByText('Quality Gate')).toBeNull()
   })
 
   it('pede confirmação antes de descartar rascunho ao trocar de escopo com alterações pendentes', () => {

@@ -52,7 +52,8 @@ export class LocalRuntime implements ILocalRuntimeAPI {
         input.action === 'list' ||
         input.action === 'get' ||
         input.action === 'timerState' ||
-        input.action === 'detectOverlaps'
+        input.action === 'detectOverlaps' ||
+        input.action === 'reviewQuality'
       ) {
         return this.response(await executor.query(input))
       }
@@ -196,6 +197,15 @@ export function validateLocalRuntimeRequest(
       !isNonEmptyString(input.excludeEntryId)
     )
       return invalid('ENTRY_ID_REQUIRED')
+    return Either.success()
+  }
+
+  if (input.action === 'reviewQuality') {
+    if (!isRecord(input.filter)) return invalid('FILTER_INVALID')
+    if (!validDate(input.filter.startDate)) return invalid('START_DATE_INVALID')
+    if (!validDate(input.filter.endDate)) return invalid('END_DATE_INVALID')
+    if (Date.parse(input.filter.endDate) < Date.parse(input.filter.startDate))
+      return invalid('DATE_RANGE_INVALID')
     return Either.success()
   }
 

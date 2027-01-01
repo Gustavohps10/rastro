@@ -2,7 +2,7 @@ import type { AddonSettingsTab } from '@rastrokit/application'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGetConnectionSchema = vi.fn()
 
@@ -21,6 +21,11 @@ import {
   AddonConnectionFormData,
   NewAddonConnectionForm,
 } from '@/components/new-addon-connection-form'
+
+beforeAll(() => {
+  window.HTMLElement.prototype.hasPointerCapture = () => false
+  window.HTMLElement.prototype.scrollIntoView = () => {}
+})
 
 const mockSampleSchema: AddonSettingsTab[] = [
   {
@@ -584,9 +589,11 @@ describe('Unit - NewAddonConnectionForm e AddonFieldRenderer (SDK Schema Dinâmi
       expect(screen.getByTestId('datasource-auth-type-selector')).toBeTruthy()
     })
 
-    fireEvent.change(screen.getByLabelText('Método de autenticação'), {
-      target: { value: 'oauth-auth' },
-    })
+    fireEvent.keyDown(
+      screen.getByRole('combobox', { name: 'Método de autenticação' }),
+      { key: 'ArrowDown' },
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'OAuth 2.0' }))
 
     const submitBtn = screen.getByTestId('datasource-instance-connect-btn')
     expect(submitBtn.textContent).toContain('Autenticar via OAuth e Conectar')

@@ -59,6 +59,41 @@ describe('SyncStatusCell', () => {
     expect(onParentClick).not.toHaveBeenCalled()
   })
 
+  it('explains a permission refusal instead of showing the raw error key', async () => {
+    global.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
+    render(
+      <TooltipProvider delayDuration={0}>
+        <SyncStatusCell
+          original={makeRow({
+            syncError: 'TIME_ENTRY_PERMISSION_DENIED',
+            syncFailure: {
+              statusCode: 403,
+              messageKey: 'TIME_ENTRY_PERMISSION_DENIED',
+            },
+          })}
+          isGroupMaster={false}
+          onRetrySync={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+
+    const indicator = screen.getByTestId('sync-status-error')
+    fireEvent.pointerMove(indicator)
+    fireEvent.mouseEnter(indicator)
+    fireEvent.focus(indicator)
+
+    const explanations = await screen.findAllByText(
+      /servidor remoto negou acesso/,
+    )
+    expect(explanations.length).toBeGreaterThan(0)
+    expect(screen.queryByText('TIME_ENTRY_PERMISSION_DENIED')).toBeNull()
+  })
+
   it('does not render resync button when entry is already synced', () => {
     render(
       <TooltipProvider>

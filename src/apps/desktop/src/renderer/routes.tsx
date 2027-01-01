@@ -54,6 +54,9 @@ const Notes = lazy(() =>
 const Punch = lazy(() =>
   import('@rastrokit/ui/pages/punch').then((m) => ({ default: m.Punch })),
 )
+const Quality = lazy(() =>
+  import('@rastrokit/ui/pages/quality').then((m) => ({ default: m.Quality })),
+)
 const TimeEntriesCalendar = lazy(() =>
   import('@rastrokit/ui/pages/time-entries').then((m) => ({
     default: m.TimeEntriesCalendar,
@@ -256,6 +259,16 @@ export const router = createHashRouter([
                       <RouteSuspense>
                         <PerfProfiler id="Analytics">
                           <Analytics />
+                        </PerfProfiler>
+                      </RouteSuspense>
+                    ),
+                  },
+                  {
+                    path: 'quality',
+                    element: (
+                      <RouteSuspense>
+                        <PerfProfiler id="Quality">
+                          <Quality />
                         </PerfProfiler>
                       </RouteSuspense>
                     ),

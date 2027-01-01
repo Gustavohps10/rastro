@@ -53,7 +53,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -1626,30 +1635,34 @@ function DataSourceInstancesManager({ addonId }: { addonId: string }) {
         </Button>
       </div>
       {connectionProfiles.length > 1 && (
-        <label className="flex max-w-sm flex-col gap-2 text-xs">
-          <span>Perfil de conexão</span>
-          <select
-            aria-label="Perfil de conexão"
+        <div className="flex max-w-sm flex-col gap-2">
+          <Label htmlFor="addon-settings-profile" className="text-xs">
+            Perfil de conexão
+          </Label>
+          <Select
             value={resolveProfileSelectionValue(
               connectionProfiles,
               selectedProfileId,
             )}
-            onChange={(event) =>
-              setSelectedProfileId(event.currentTarget.value)
-            }
-            className="border-border bg-background rounded-md border px-3 py-2"
+            onValueChange={setSelectedProfileId}
           >
-            <option value="">Selecione um perfil</option>
-            {connectionProfiles.map((profile) => (
-              <option
-                key={profile.connectionProfileId}
-                value={profile.connectionProfileId}
-              >
-                {profile.connectionProfileId}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger id="addon-settings-profile" className="w-full">
+              <SelectValue placeholder="Selecione um perfil" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {connectionProfiles.map((profile) => (
+                  <SelectItem
+                    key={profile.connectionProfileId}
+                    value={profile.connectionProfileId}
+                  >
+                    {profile.connectionProfileId}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
       )}
       <div className="space-y-3">
         {myConnections.length > 0 ? (

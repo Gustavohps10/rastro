@@ -75,7 +75,7 @@ function RoutedTimeEntriesHeader({
 
   const handleOpenQualityGateSettings = useCallback(() => {
     if (!workspaceId) return
-    navigate(`/workspaces/${workspaceId}/settings?tab=quality-gate`)
+    navigate(`/workspaces/${workspaceId}/quality`)
   }, [navigate, workspaceId])
 
   return (

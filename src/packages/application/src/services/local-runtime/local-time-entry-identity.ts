@@ -60,6 +60,10 @@ export function applyTimeEntryEdit(
   let baseline = document
   if (connectionChanged) baseline = resetTimeEntryRemoteIdentity(document)
   const updated = { ...baseline, ...changes }
+  const taskChanged =
+    changes.task !== undefined && changes.task.id !== document.task.id
+  // O título e o projeto guardados são da tarefa anterior.
+  if (taskChanged || connectionChanged) updated.taskData = changes.taskData
   const hasRemoteId =
     updated.remoteId !== undefined &&
     updated.remoteId !== null &&

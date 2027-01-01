@@ -7,7 +7,7 @@ export function createDefaultDisabledBlueprint(): BillingBlueprint {
     id: 'disabled',
     name: 'Desativado',
     description:
-      'Nenhuma regra de Quality Gate ativa. Ative um modelo pronto ou importe uma configuração JSON quando desejar validação pré-envio.',
+      'Nenhuma regra de qualidade ativa. Ative um modelo pronto ou importe uma configuração JSON quando desejar validação pré-envio.',
     enabled: false,
     enforcement: {
       blockPushOnError: true,
@@ -187,7 +187,7 @@ export const BUILTIN_BLUEPRINT_PRESETS: readonly QualityGatePresetMetadata[] = [
   {
     id: 'disabled',
     label: 'Desativado',
-    summary: 'Sem validações de Quality Gate ativas neste escopo.',
+    summary: 'Sem regras de qualidade ativas neste escopo.',
     blueprint: createDefaultDisabledBlueprint(),
   },
   {

@@ -43,6 +43,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useHostBridge } from '@/hooks/use-host-bridge'
 import { useSyncStore } from '@/stores/syncStore'
@@ -570,30 +579,40 @@ export function WorkspaceAddonConnectionsManager({
       <div className="h-full w-full overflow-x-hidden overflow-y-auto">
         <div className="w-full space-y-5 px-6 py-5">
           {mode === 'auth' && connectionProfiles.length > 1 && (
-            <label className="flex max-w-sm flex-col gap-2 text-xs">
-              <span>Perfil de conexão</span>
-              <select
-                aria-label="Perfil de conexão"
+            <div className="flex max-w-sm flex-col gap-2">
+              <Label
+                htmlFor="workspace-connections-profile"
+                className="text-xs"
+              >
+                Perfil de conexão
+              </Label>
+              <Select
                 value={resolveProfileSelectValue(
                   selectedConnectionProfileId,
                   connectionProfiles,
                 )}
-                onChange={(event) =>
-                  setSelectedProfileId(event.currentTarget.value)
-                }
-                className="border-border bg-background rounded-md border px-3 py-2"
+                onValueChange={setSelectedProfileId}
               >
-                <option value="">Selecione um perfil</option>
-                {connectionProfiles.map((profile) => (
-                  <option
-                    key={profile.connectionProfileId}
-                    value={profile.connectionProfileId}
-                  >
-                    {profile.connectionProfileId}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger
+                  id="workspace-connections-profile"
+                  className="w-full"
+                >
+                  <SelectValue placeholder="Selecione um perfil" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {connectionProfiles.map((profile) => (
+                      <SelectItem
+                        key={profile.connectionProfileId}
+                        value={profile.connectionProfileId}
+                      >
+                        {profile.connectionProfileId}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
           )}
           {mode === 'auth' &&
             !isLoadingProfiles &&

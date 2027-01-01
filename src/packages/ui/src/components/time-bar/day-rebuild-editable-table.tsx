@@ -915,7 +915,7 @@ function buildQualityGateSummaryLabel(
     )
   }
 
-  return `Quality Gate: ${parts.join(' · ')}`
+  return `Qualidade: ${parts.join(' · ')}`
 }
 
 function RowQualityGatePopover({
@@ -948,11 +948,11 @@ function RowQualityGatePopover({
         <button
           type="button"
           data-testid={`row-quality-gate-trigger-${evaluation.entryId}`}
-          aria-label={`Quality Gate da linha ${rowIndex + 1} (${findingsCount} ${findingsWord})`}
+          aria-label={`Qualidade da linha ${rowIndex + 1} (${findingsCount} ${findingsWord})`}
           title={
             isBlocked
-              ? 'Bloqueio do Quality Gate — clique para ver detalhes e corrigir'
-              : 'Alerta do Quality Gate — clique para ver detalhes e corrigir'
+              ? 'Bloqueio das regras de qualidade — clique para ver detalhes e corrigir'
+              : 'Aviso das regras de qualidade — clique para ver detalhes e corrigir'
           }
           className={cn(
             'inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium tabular-nums transition-colors',
@@ -994,7 +994,7 @@ function RowQualityGatePopover({
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-foreground text-xs font-semibold">
-              Quality Gate
+              Qualidade
             </span>
             <Badge
               variant={isBlocked ? 'destructive' : 'secondary'}
@@ -1446,12 +1446,12 @@ export function DayRebuildEditableTable({
 
     if (nextValidation.overlapRowIds.size > 0) {
       toast.warning(
-        `${label} pelo Quality Gate. Revise os horários marcados com sobreposição.`,
+        `${label} pelas regras de qualidade. Revise os horários marcados com sobreposição.`,
       )
       return
     }
 
-    toast.success(`${label} automaticamente pelo Quality Gate.`)
+    toast.success(`${label} automaticamente pelas regras de qualidade.`)
   }, [date, dayQualityGateEval, onChangeRows, qualityGateInputsById, rows])
 
   const selectedCount = rows.filter((row) => row.selected !== false).length
@@ -1733,8 +1733,8 @@ export function DayRebuildEditableTable({
           <ShieldAlert className="size-3.5 shrink-0" />
           <span>
             {dayQualityGateEval.totalBlocked === 1
-              ? '1 entrada de tempo possui bloqueio no Quality Gate. Você ainda pode aplicar localmente, mas ela ficará retida antes do envio ao servidor até ser corrigida ou justificada.'
-              : `${dayQualityGateEval.totalBlocked} entradas de tempo possuem bloqueios no Quality Gate. Você ainda pode aplicar localmente, mas elas ficarão retidas antes do envio ao servidor até serem corrigidas ou justificadas.`}
+              ? '1 entrada de tempo está bloqueada pelas regras de qualidade. Você ainda pode aplicar localmente, mas ela ficará retida antes do envio ao servidor até ser corrigida ou justificada.'
+              : `${dayQualityGateEval.totalBlocked} entradas de tempo estão bloqueadas pelas regras de qualidade. Você ainda pode aplicar localmente, mas elas ficarão retidas antes do envio ao servidor até serem corrigidas ou justificadas.`}
           </span>
         </div>
       )}

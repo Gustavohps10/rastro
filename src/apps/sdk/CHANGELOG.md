@@ -1,5 +1,16 @@
 # @rastrokit/sdk
 
+## 0.24.0
+
+### Minor Changes
+
+- 6f6b74b: Add `core.timeEntries.reviewQuality`, which returns the workspace quality rule notices for each time entry of a period. Time entries also carry `activityName`.
+
+### Patch Changes
+
+- 032d3df: Reject addon manifests whose name, author, descriptions or changelog contain corrupted UTF-8 text, so broken accents can no longer be packaged.
+- 6f6b74b: Send the app spacing scale and monospace font to addon views.
+
 ## 0.23.0
 
 ### Minor Changes

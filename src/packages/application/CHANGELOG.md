@@ -1,5 +1,19 @@
 # @rastrokit/application
 
+## 2.14.0
+
+### Minor Changes
+
+- 6f6b74b: Let addons ask how the workspace quality rules evaluate the time entries of a period.
+
+### Patch Changes
+
+- 6f6b74b: Expose a load revision on addon view descriptors, so a view reloads only when its own addon changes.
+- 6f6b74b: Treat a time entry request refused with HTTP 403 as a refusal to report, instead of a failure to retry forever.
+- 6f6b74b: Forget the stored title and project of the previous task when a time entry moves to another task or connection.
+- Updated dependencies [6f6b74b]
+  - @rastrokit/domain@2.2.1
+
 ## 2.13.0
 
 ### Minor Changes

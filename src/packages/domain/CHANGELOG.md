@@ -1,5 +1,11 @@
 # @rastrokit/domain
 
+## 2.2.1
+
+### Patch Changes
+
+- 6f6b74b: Use plain wording in the quality rule presets.
+
 ## 2.2.0
 
 ### Minor Changes

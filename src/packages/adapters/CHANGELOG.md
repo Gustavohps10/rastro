@@ -1,5 +1,21 @@
 # @rastrokit/adapters
 
+## 1.6.12
+
+### Patch Changes
+
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [032d3df]
+- Updated dependencies [6f6b74b]
+  - @rastrokit/application@2.14.0
+  - @rastrokit/domain@2.2.1
+  - @rastrokit/sdk@0.24.0
+
 ## 1.6.11
 
 ### Patch Changes

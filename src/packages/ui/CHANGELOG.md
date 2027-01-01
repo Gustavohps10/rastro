@@ -1,5 +1,30 @@
 ﻿# @rastrokit/ui
 
+## 1.25.0
+
+### Minor Changes
+
+- 6f6b74b: Move the quality rules from the workspace settings to their own page in the sidebar, below Analytics, and use plain wording for them.
+- 6f6b74b: Evaluate time entries with the workspace and connection quality rules when an addon asks for it.
+
+### Patch Changes
+
+- 6f6b74b: Show addon views only once they are themed and rendered, report load failures with a retry, give them the full page area with their own title and icon, and remove the template footer from workspace pages.
+- f3ca138: Update desktop settings license links to point directly to dedicated `/license/subscribe`, `/license/recover`, and `/license/rotate` routes.
+- f665a45: Fix `@rastrokit/ui/local-runtime` TypeScript types export path to point to compiled declarations in `dist/local-runtime/index.d.ts`.
+- 6f6b74b: Bring back a time entry whose deletion the provider refused, and keep sending changes made while a refused request was in flight.
+- 6f6b74b: Send held time entries again when an addon changes another entry of the same day, and wait for the workspace rules before showing the quality form.
+- 6f6b74b: Use the shared select, checkbox and collapsible components instead of browser-native controls in connection settings, code review and analytics.
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [032d3df]
+- Updated dependencies [6f6b74b]
+  - @rastrokit/application@2.14.0
+  - @rastrokit/sdk@0.24.0
+
 ## 1.24.0
 
 ### Minor Changes

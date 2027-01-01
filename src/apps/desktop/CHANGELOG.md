@@ -1,5 +1,31 @@
 ﻿# @rastrokit/desktop
 
+## 0.24.0
+
+### Minor Changes
+
+- 6f6b74b: Add the quality rules page route.
+
+### Patch Changes
+
+- 6f6b74b: Theme addon views before their own code runs, so already published addons no longer flash a black background when opened.
+- 6f6b74b: Show the new screen of an addon right after it is updated, without restarting Rastro.
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [f3ca138]
+- Updated dependencies [f665a45]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+- Updated dependencies [6f6b74b]
+  - @rastrokit/application@2.14.0
+  - @rastrokit/ui@1.25.0
+  - @rastrokit/adapters@1.6.12
+
 ## 0.23.1
 
 ### Patch Changes

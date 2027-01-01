@@ -1,5 +1,11 @@
 ﻿# @rastrokit/desktop
 
+## 0.24.1
+
+### Patch Changes
+
+- 980dc59: Add the cat-2027-01 catalog public key to desktop addon verification.
+
 ## 0.24.0
 
 ### Minor Changes

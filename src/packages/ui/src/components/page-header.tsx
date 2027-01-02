@@ -20,6 +20,7 @@ export interface PageHeaderBreadcrumbItem {
   label: string
   href?: string
   icon?: React.ComponentType<{ className?: string }>
+  render?: React.ReactNode
 }
 
 export interface PageHeaderBreadcrumbProps extends React.HTMLAttributes<HTMLElement> {
@@ -53,24 +54,30 @@ export function PageHeaderBreadcrumb({
             )}
 
             <div className="flex items-center gap-1.5">
-              {Icon && <Icon className="size-3.5 shrink-0 opacity-70" />}
-              {item.href && !isLast ? (
-                <Link
-                  to={item.href}
-                  className="hover:text-foreground transition-colors"
-                >
-                  {item.label}
-                </Link>
+              {item.render ? (
+                item.render
               ) : (
-                <span
-                  className={cn(
-                    isLast
-                      ? 'text-foreground font-medium'
-                      : 'text-muted-foreground/80',
+                <>
+                  {Icon && <Icon className="size-3.5 shrink-0 opacity-70" />}
+                  {item.href && !isLast ? (
+                    <Link
+                      to={item.href}
+                      className="hover:text-foreground transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span
+                      className={cn(
+                        isLast
+                          ? 'text-foreground font-medium'
+                          : 'text-muted-foreground/80',
+                      )}
+                    >
+                      {item.label}
+                    </span>
                   )}
-                >
-                  {item.label}
-                </span>
+                </>
               )}
             </div>
           </React.Fragment>

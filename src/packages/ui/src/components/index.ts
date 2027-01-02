@@ -1,7 +1,6 @@
 export * from './addon-settings-panel'
 export * from './addon-theme-bridge'
 export * from './addon-toast-bridge'
-export * from './addons-trail-dock'
 export * from './app-rail'
 export * from './app-sidebar'
 export * from './app-sidebar/app-sidebar-default-header'

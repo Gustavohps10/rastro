@@ -14,17 +14,12 @@ test.describe('E2E - Criação de Instâncias de Data Source com Schema Dinâmic
     await isolatedWorkspaceLink.click()
     await expect(page).toHaveURL(/\/workspaces\/[^/]+/, { timeout: 15000 })
 
-    // 2. Abre o diálogo global de configurações via AppRail
-    const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')
-    await expect(settingsButton.first()).toBeVisible({ timeout: 10000 })
-    await settingsButton.first().click()
-
-    // 3. Clica na aba "Addons Instalados" no menu de configurações
-    const installedTabBtn = page.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+    // 2. Abre o modal de Addons diretamente na aba "Addons Instalados" via AppRail
+    const installedAddonsButton = page.locator(
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-    await installedTabBtn.click()
+    await expect(installedAddonsButton.first()).toBeVisible({ timeout: 10000 })
+    await installedAddonsButton.first().click()
 
     // 4. Clica em "Configurar" no addon fake instalado
     const configureFakeAddonBtn = page.locator(

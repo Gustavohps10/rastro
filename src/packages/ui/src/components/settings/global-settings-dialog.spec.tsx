@@ -212,8 +212,8 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
     ).toBeTruthy()
     expect(screen.getByRole('heading', { name: /configurações/i })).toBeTruthy()
     expect(
-      screen.getByRole('heading', { name: /extensões & addons/i }),
-    ).toBeTruthy()
+      screen.queryByRole('heading', { name: /extensões & addons/i }),
+    ).toBeNull()
     expect(screen.getByRole('heading', { name: /sistema/i })).toBeTruthy()
     expect(screen.getByTestId('settings-nav-tab-about')).toBeTruthy()
     expect(screen.getByTestId('settings-nav-tab-general')).toBeTruthy()
@@ -221,8 +221,8 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
     expect(screen.getByTestId('settings-nav-tab-updates')).toBeTruthy()
     expect(screen.getByTestId('settings-nav-tab-license')).toBeTruthy()
     expect(screen.getByTestId('settings-nav-tab-system-data')).toBeTruthy()
-    expect(screen.getByTestId('settings-nav-tab-addons-browse')).toBeTruthy()
-    expect(screen.getByTestId('settings-nav-tab-addons-installed')).toBeTruthy()
+    expect(screen.queryByTestId('settings-nav-tab-addons-browse')).toBeNull()
+    expect(screen.queryByTestId('settings-nav-tab-addons-installed')).toBeNull()
   })
 
   it('filters navigation items based on search input', () => {
@@ -272,73 +272,6 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
     expect(screen.getByTestId('system-lifecycle-card')).toBeTruthy()
   })
 
-  it('navigates to addons tabs smoothly inside the unified settings dialog', async () => {
-    renderDialog()
-
-    const browseAddonsBtn = screen.getByTestId('settings-nav-tab-addons-browse')
-    fireEvent.click(browseAddonsBtn)
-
-    expect(await screen.findByPlaceholderText('Buscar Addons...')).toBeTruthy()
-  })
-
-  it('opens dedicated AddonSettingsDialog with Dual Sidebar (Autenticação + Capacidades + Workspaces) when clicking configure on an installed addon', async () => {
-    hostBridgeMocks.listInstalled.mockResolvedValue({
-      isSuccess: true,
-      data: [
-        {
-          id: 'addon-redmine',
-          name: 'Redmine Sync',
-          version: '1.2.0',
-          creator: 'Gustavohps10',
-          description: 'Sincronização com o Redmine',
-          capabilities: ['auth', 'dataSource', 'theme'],
-        },
-      ],
-    })
-
-    renderDialog()
-
-    const installedTabBtn = screen.getByTestId(
-      'settings-nav-tab-addons-installed',
-    )
-    fireEvent.click(installedTabBtn)
-
-    const configureBtn = await screen.findByTestId(
-      'addon-configure-btn-addon-redmine',
-    )
-    expect(configureBtn).toBeTruthy()
-    fireEvent.click(configureBtn)
-
-    // Aba Autenticação no topo + Fonte De Dados e Tema Visual nas Capacidades
-    expect(await screen.findByTestId('addon-capability-tab-auth')).toBeTruthy()
-    expect(screen.getByTestId('addon-capability-tab-dataSource')).toBeTruthy()
-    expect(screen.getByTestId('addon-capability-tab-theme')).toBeTruthy()
-
-    // Sub-sidebar de Workspaces presente e workspace selecionado no Outlet
-    expect(await screen.findByTestId('addon-workspaces-sidebar')).toBeTruthy()
-    expect(screen.getByTestId('addon-workspace-tab-ws-1')).toBeTruthy()
-    expect(
-      await screen.findByTestId('workspace-datasource-group-ws-1'),
-    ).toBeTruthy()
-    expect(screen.getByTestId('add-instance-btn-ws-1')).toBeTruthy()
-
-    // Ao alternar para Fonte De Dados: exibe configuração de mapeamento sem botão de adicionar instância de credencial
-    const dataSourceTabBtn = screen.getByTestId(
-      'addon-capability-tab-dataSource',
-    )
-    fireEvent.click(dataSourceTabBtn)
-    expect(await screen.findByTestId('addon-workspaces-sidebar')).toBeTruthy()
-    expect(screen.queryByTestId('add-instance-btn-ws-1')).toBeNull()
-
-    // Ao alternar para Tema Visual: NUNCA deve exibir instâncias de DataSource
-    const themesTabBtn = screen.getByTestId('addon-capability-tab-theme')
-    fireEvent.click(themesTabBtn)
-
-    expect(await screen.findByText('Paleta de Cores do Tema')).toBeTruthy()
-    expect(screen.queryByTestId('workspace-datasource-group-ws-1')).toBeNull()
-    expect(screen.queryByTestId('add-instance-btn-ws-1')).toBeNull()
-  })
-
   it('allows switching and restoring themes via Appearance tab', async () => {
     hostBridgeMocks.listThemes.mockResolvedValue({
       isSuccess: true,
@@ -382,42 +315,5 @@ describe('GlobalSettingsDialog (Obsidian Style)', () => {
     expect(hostBridgeMocks.setActiveTheme).toHaveBeenCalledWith({
       body: { themeId: 'fake-addon:fake-matrix-theme' },
     })
-  })
-
-  it('separates Autenticação (cardinality: single) and Observador in Dual Sidebar without duplicating auth inside watcher tab', async () => {
-    hostBridgeMocks.listInstalled.mockResolvedValue({
-      isSuccess: true,
-      data: [
-        {
-          id: 'rastro-discord',
-          name: 'Discord Presence',
-          version: '0.2.0',
-          creator: 'Rastro',
-          description: 'Captura automática de chamadas de voz.',
-          capabilities: ['auth', 'observer'],
-        },
-      ],
-    })
-
-    renderDialog()
-
-    fireEvent.click(screen.getByTestId('settings-nav-tab-addons-installed'))
-
-    const configureBtn = await screen.findByTestId(
-      'addon-configure-btn-rastro-discord',
-    )
-    fireEvent.click(configureBtn)
-
-    const authCapBtn = await screen.findByTestId('addon-capability-tab-auth')
-    const watcherCapBtn = screen.getByTestId('addon-capability-tab-observer')
-    expect(authCapBtn).toBeTruthy()
-    expect(watcherCapBtn).toBeTruthy()
-    expect(await screen.findByTestId('addon-workspaces-sidebar')).toBeTruthy()
-
-    // alternar para Observador
-    fireEvent.click(watcherCapBtn)
-    expect(
-      screen.queryByTestId('addon-workspace-auth-section-rastro-discord'),
-    ).toBeNull()
   })
 })

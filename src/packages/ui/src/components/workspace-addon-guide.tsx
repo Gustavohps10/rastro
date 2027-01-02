@@ -15,14 +15,14 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useSettingsModalStore } from '@/stores/settingsModalStore'
+import { useAddonsModalStore } from '@/stores/addonsModalStore'
 
 const OFFICIAL_DOCS_URL = 'https://www.rastrokit.dev/docs'
 
 const steps: Step[] = [
   {
     target: '[data-testid="trail-explore-addons-btn"]',
-    placement: 'left',
+    placement: 'right',
     title: 'Conecte seu primeiro addon',
     content:
       'Abra o catálogo para instalar um addon. Depois, abra as configurações dele para conectá-lo a um workspace.',
@@ -64,7 +64,7 @@ function AddonGuideTooltip({
 
 export function HelpGuidePopover() {
   const [isOpen, setIsOpen] = useState(false)
-  const openSettings = useSettingsModalStore((state) => state.openModal)
+  const openAddonsModal = useAddonsModalStore((state) => state.openModal)
   const shouldOpenCatalog = useRef(false)
 
   const { controls, Tour } = useJoyride({
@@ -88,7 +88,7 @@ export function HelpGuidePopover() {
       if (event.type !== EVENTS.TOUR_END || !shouldOpenCatalog.current) return
 
       shouldOpenCatalog.current = false
-      openSettings('addons-browse')
+      openAddonsModal('browse')
     },
   })
 

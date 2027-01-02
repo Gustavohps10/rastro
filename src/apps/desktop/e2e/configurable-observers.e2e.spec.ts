@@ -94,8 +94,7 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       }),
     )
     expect(prepared.data).toEqual({ prepared: true })
-    await page.getByTestId('app-rail-settings-btn').first().click()
-    await page.getByTestId('settings-nav-tab-addons-installed').click()
+    await page.getByTestId('addons-diagnostics-trigger').first().click()
     await page
       .getByTestId('addon-configure-btn-rastro-fake-watcher-for-tests')
       .click()
@@ -155,17 +154,12 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     // 0. Inicializar cache do workspace abrindo o workspace
     await openWorkspace(page)
 
-    // 1. Abrir diálogo de configurações via AppRail
-    const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')
-    await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-    await settingsButton.first().click()
-
-    // 2. Navegar para Addons Instalados
-    const installedTabBtn = page.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+    // 1. Abrir modal de Addons diretamente na aba Addons Instalados via AppRail
+    const installedAddonsButton = page.locator(
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-    await installedTabBtn.click()
+    await expect(installedAddonsButton.first()).toBeVisible({ timeout: 15000 })
+    await installedAddonsButton.first().click()
 
     // 3. Abrir configurações da fixture neutra (rastro-fake-watcher-for-tests)
     const configureBtn = page.locator(
@@ -408,15 +402,11 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     page,
   }) => {
     // 1. Navegar até as configurações da fixture no Workspace TESTE
-    const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')
-    await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-    await settingsButton.first().click()
-
-    const installedTabBtn = page.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+    const installedAddonsButton = page.locator(
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-    await installedTabBtn.click()
+    await expect(installedAddonsButton.first()).toBeVisible({ timeout: 15000 })
+    await installedAddonsButton.first().click()
 
     const configureBtn = page.locator(
       '[data-testid="addon-configure-btn-rastro-fake-watcher-for-tests"]',
@@ -504,15 +494,11 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     page,
   }) => {
     // 1. Navegar até as configurações da fixture no Workspace TESTE
-    const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')
-    await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-    await settingsButton.first().click()
-
-    const installedTabBtn = page.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+    const installedAddonsButton = page.locator(
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-    await installedTabBtn.click()
+    await expect(installedAddonsButton.first()).toBeVisible({ timeout: 15000 })
+    await installedAddonsButton.first().click()
 
     const configureBtn = page.locator(
       '[data-testid="addon-configure-btn-rastro-fake-watcher-for-tests"]',
@@ -679,17 +665,12 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       timeout: 30000,
     })
 
-    // 1. Abrir diálogo de configurações via AppRail
-    const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')
-    await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-    await settingsButton.first().click()
-
-    // 2. Navegar para Addons Instalados -> Fake Watcher -> Observador de Salas
-    const installedTabBtn = page.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+    // 1. Abrir modal de Addons diretamente em Addons Instalados -> Fake Watcher -> Observador de Salas
+    const installedAddonsButton = page.locator(
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-    await installedTabBtn.click()
+    await expect(installedAddonsButton.first()).toBeVisible({ timeout: 15000 })
+    await installedAddonsButton.first().click()
 
     const configureBtn = page.locator(
       '[data-testid="addon-configure-btn-rastro-fake-watcher-for-tests"]',
@@ -805,17 +786,11 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
     await restartedWindow.waitForLoadState('domcontentloaded')
 
     // 6. Assert de Durabilidade Pós-Restart (carregado diretamente do SQLite host)
-    const restartedSettingsBtn = restartedWindow.locator(
-      '[data-testid="app-rail-settings-btn"]',
-    )
-    await expect(restartedSettingsBtn.first()).toBeVisible({ timeout: 15000 })
-    await restartedSettingsBtn.first().click()
-
     const restartedInstalledBtn = restartedWindow.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(restartedInstalledBtn).toBeVisible({ timeout: 10000 })
-    await restartedInstalledBtn.click()
+    await expect(restartedInstalledBtn.first()).toBeVisible({ timeout: 15000 })
+    await restartedInstalledBtn.first().click()
 
     const restartedConfigBtn = restartedWindow.locator(
       '[data-testid="addon-configure-btn-rastro-fake-watcher-for-tests"]',
@@ -942,18 +917,14 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
         })
         .toBeGreaterThanOrEqual(1)
 
-      // 1. Abrir Configurações -> Addons Instalados -> Discord Presence (rastro-discord)
-      const settingsButton = win.locator(
-        '[data-testid="app-rail-settings-btn"]',
+      // 1. Abrir Addons Instalados -> Discord Presence (rastro-discord)
+      const installedAddonsButton = win.locator(
+        '[data-testid="addons-diagnostics-trigger"]',
       )
-      await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-      await settingsButton.first().click()
-
-      const installedTabBtn = win.locator(
-        '[data-testid="settings-nav-tab-addons-installed"]',
-      )
-      await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-      await installedTabBtn.click()
+      await expect(installedAddonsButton.first()).toBeVisible({
+        timeout: 15000,
+      })
+      await installedAddonsButton.first().click()
 
       const configureBtn = win.locator(
         '[data-testid="addon-configure-btn-rastrokit-discord"]',
@@ -1337,18 +1308,14 @@ test.describe('E2E - Observers Configuráveis por Contratos do SDK (Fixture Neut
       await win.reload({ waitUntil: 'domcontentloaded' })
       await openWorkspace(win)
 
-      // 1. Abrir diálogo de configurações com o workspace principal ativo na rota
-      const settingsButton = win.locator(
-        '[data-testid="app-rail-settings-btn"]',
+      // 1. Abrir modal de Addons Instalados com o workspace principal ativo na rota
+      const installedAddonsButton = win.locator(
+        '[data-testid="addons-diagnostics-trigger"]',
       )
-      await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-      await settingsButton.first().click()
-
-      const installedTabBtn = win.locator(
-        '[data-testid="settings-nav-tab-addons-installed"]',
-      )
-      await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-      await installedTabBtn.click()
+      await expect(installedAddonsButton.first()).toBeVisible({
+        timeout: 15000,
+      })
+      await installedAddonsButton.first().click()
 
       const configureBtn = win.locator(
         '[data-testid="addon-configure-btn-rastrokit-discord"]',

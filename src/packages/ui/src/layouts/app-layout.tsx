@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
+import { AddonSettingsDialogHost } from '@/components/addons-trail-dock/addon-settings-dialog-host'
 import { AppRail } from '@/components/app-rail'
 import { DraftWorkspacesPanel } from '@/components/draft-workspace-panel'
 import { Header } from '@/components/header'
@@ -21,6 +22,7 @@ import { PerfProfiler, usePerfRouteTracker } from '@/lib/perf-telemetry'
 import { GlobalConflictResolutionDialog } from '@/pages/time-entries/components/conflict-resolution-dialog'
 import { DataSourceConnectionsProvider } from '@/providers'
 import { useAddonSettingsDialogStore } from '@/stores/addonSettingsDialogStore'
+import { useAddonsModalStore } from '@/stores/addonsModalStore'
 import { usePendingTimeEntryDraftStore } from '@/stores/pendingTimeEntryDraftStore'
 import { useSettingsModalStore } from '@/stores/settingsModalStore'
 import { SyncProvider } from '@/stores/syncStore'
@@ -35,12 +37,24 @@ const GlobalSettingsDialog = lazy(() =>
     default: m.GlobalSettingsDialog,
   })),
 )
+const AddonsManagerModal = lazy(() =>
+  import('@/components/addons-manager/addons-manager-modal').then((m) => ({
+    default: m.AddonsManagerModal,
+  })),
+)
 
 export function AppLayout() {
   const [workspaceDialogIsOpen, setWorkspaceDialogIsOpen] = useState(false)
   const isSettingsOpen = useSettingsModalStore((s) => s.isOpen)
   const openSettings = useSettingsModalStore((s) => s.openModal)
   const closeSettings = useSettingsModalStore((s) => s.closeModal)
+  const isAddonsOpen = useAddonsModalStore((s) => s.isOpen)
+  const addonsActiveSection = useAddonsModalStore((s) => s.activeSection)
+  const focusedFailureAddonId = useAddonsModalStore(
+    (s) => s.focusedFailureAddonId,
+  )
+  const setAddonsActiveSection = useAddonsModalStore((s) => s.setActiveSection)
+  const closeAddons = useAddonsModalStore((s) => s.closeModal)
   const navigate = useNavigate()
   const location = useLocation()
   const bridge = useHostBridge()
@@ -195,12 +209,22 @@ export function AppLayout() {
                     />
                   </Suspense>
                 )}
+                {isAddonsOpen && (
+                  <Suspense fallback={null}>
+                    <AddonsManagerModal
+                      open={isAddonsOpen}
+                      onOpenChange={(open) => {
+                        if (!open) closeAddons()
+                      }}
+                      activeSection={addonsActiveSection}
+                      onSectionChange={setAddonsActiveSection}
+                      focusedFailureAddonId={focusedFailureAddonId}
+                    />
+                  </Suspense>
+                )}
                 <UpdateModal />
                 {/* Sidebar */}
-                <AppRail
-                  onNewWorkspaceClick={openWorkspaceDialog}
-                  onSettingsClick={() => openSettings('about')}
-                />
+                <AppRail onSettingsClick={() => openSettings('about')} />
 
                 {/* Painel de drafts */}
                 <DraftWorkspacesPanel onOpenWorkspace={resumeDraft} />
@@ -209,6 +233,7 @@ export function AppLayout() {
                   <Outlet context={{ openWorkspaceDialog }} />
                 </section>
               </main>
+              <AddonSettingsDialogHost />
               <Toaster />
               <GlobalConflictResolutionDialog />
             </div>

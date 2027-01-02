@@ -5,33 +5,38 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import {
   addonHasCapability,
   AddonsManagerView,
-  OFFICIAL_CAPABILITIES,
-  type OfficialCapabilityItem,
   SafeAddonLogo,
   type SidebarSection,
 } from './addons-manager-view'
 
-export {
-  addonHasCapability,
-  OFFICIAL_CAPABILITIES,
-  type OfficialCapabilityItem,
-  SafeAddonLogo,
-  type SidebarSection,
-}
+export { addonHasCapability, SafeAddonLogo, type SidebarSection }
 
 export interface AddonsManagerModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  activeSection?: SidebarSection
+  onSectionChange?: (section: SidebarSection) => void
+  focusedFailureAddonId?: string | null
 }
 
 export function AddonsManagerModal({
   open,
   onOpenChange,
+  activeSection,
+  onSectionChange,
+  focusedFailureAddonId,
 }: AddonsManagerModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[85vh] w-[90vw] flex-row gap-0 overflow-hidden p-0 sm:max-w-[1200px]">
-        <AddonsManagerView hideSidebar={false} />
+      <DialogContent
+        data-testid="addons-manager-modal"
+        className="flex h-[82vh] max-h-[820px] min-h-[520px] w-[92vw] min-w-0 flex-row gap-0 overflow-hidden rounded-lg border p-0 shadow-2xl sm:max-w-[1080px]"
+      >
+        <AddonsManagerView
+          activeSection={activeSection}
+          onSectionChange={onSectionChange}
+          focusedFailureAddonId={focusedFailureAddonId}
+        />
       </DialogContent>
     </Dialog>
   )

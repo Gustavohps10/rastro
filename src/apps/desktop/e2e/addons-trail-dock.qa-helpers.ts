@@ -58,8 +58,8 @@ export async function openDockWorkspace(page: Page) {
   )
   if (!workspace) throw new Error('QA fixture missing explicit fake workspace')
 
-  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
-  await expect(page.getByTestId('addons-trail-dock')).toBeVisible()
+  await page.locator(`a[href*="/workspaces/${workspace.id}"]`).first().click()
+  await expect(page.getByTestId('app-rail')).toBeVisible()
   return workspace.id
 }
 
@@ -102,11 +102,11 @@ export async function rect(locator: Locator) {
 }
 
 export async function checkDockBounds(page: Page, position: DockPosition) {
-  const dock = await rect(page.getByTestId('addons-trail-dock'))
+  const dock = await rect(page.getByTestId('app-rail'))
   const timer = await rect(page.getByTestId('workspace-timebar'))
   const center = await rect(page.getByTestId('workspace-content'))
   expect(dock.width).toBeGreaterThanOrEqual(35)
-  expect(dock.width).toBeLessThanOrEqual(52)
+  expect(dock.width).toBeLessThanOrEqual(68)
   expect(dock.height).toBeGreaterThan(0)
   expect(center.width).toBeGreaterThan(0)
 
@@ -120,14 +120,9 @@ export async function checkDockBounds(page: Page, position: DockPosition) {
     expect(intersectionWidth <= 0.5 || intersectionHeight <= 0.5).toBe(true)
   }
 
-  expect(dock.x).toBeGreaterThan(center.x)
-  if (position === 'right') expect(timer.x + timer.width).toBeCloseTo(dock.x, 0)
+  expect(dock.x).toBeLessThan(center.x)
   if (position === 'left')
     expect(timer.x + timer.width).toBeLessThanOrEqual(center.x + 0.5)
-  if (position === 'top')
-    expect(timer.x + timer.width).toBeLessThanOrEqual(dock.x + 0.5)
-  if (position === 'bottom')
-    expect(timer.x + timer.width).toBeLessThanOrEqual(dock.x + 0.5)
 }
 
 export async function checkedTestProfile(

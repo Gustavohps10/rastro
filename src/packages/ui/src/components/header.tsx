@@ -29,12 +29,12 @@ export function Header({ className }: HeaderProps = {}) {
     <div
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       className={cn(
-        'border-border/40 bg-muted/30 hover:bg-muted/50 pointer-events-auto flex h-6 items-center justify-between gap-2 rounded px-2 shadow-xs backdrop-blur-md transition-colors select-none',
+        'border-border/40 bg-muted/30 hover:bg-muted/50 pointer-events-auto flex h-6 items-center justify-between gap-2 rounded-md px-2 shadow-xs backdrop-blur-md transition-colors select-none',
         className,
       )}
     >
       <div className="flex items-center gap-1.5">
-        <Avatar className="ring-border/40 size-3.5 rounded-xs shadow-2xs ring-1">
+        <Avatar className="ring-border/40 size-3.5 rounded-sm shadow-2xs ring-1">
           <AvatarImage
             src={workspace?.avatarUrl || undefined}
             alt={workspace?.name}
@@ -62,7 +62,7 @@ export function Header({ className }: HeaderProps = {}) {
                 size="sm"
                 variant="ghost"
                 onClick={() => openConflictModal()}
-                className="h-5 gap-1 rounded-xs border border-amber-500/40 bg-amber-500/15 px-1.5 text-amber-600 hover:bg-amber-500/25 hover:text-amber-500 dark:text-amber-400"
+                className="h-5 gap-1 rounded-sm border border-amber-500/40 bg-amber-500/15 px-1.5 text-amber-600 hover:bg-amber-500/25 hover:text-amber-500 dark:text-amber-400"
               >
                 <AlertTriangle size={11} className="text-amber-500" />
                 <span className="text-[10px] font-bold">{conflictCount}</span>

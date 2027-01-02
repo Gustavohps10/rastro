@@ -269,7 +269,7 @@ export const TimeEntryInputs = memo(function TimeEntryInputs({
         onDoubleClick?.()
       }}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded border transition-all',
+        'inline-flex items-center gap-0.5 rounded-md border transition-all',
         compact ? 'px-0.5 py-0' : 'px-1 py-0.5',
         isBlocked
           ? 'border-transparent bg-transparent'

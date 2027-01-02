@@ -186,7 +186,7 @@ export const TimeEntryRowActions = memo(function TimeEntryRowActions({
           >
             <Square
               className={cn(
-                'rounded-[1px] fill-current',
+                'rounded-none fill-current',
                 compact ? 'h-2.5 w-2.5' : 'h-3 w-3',
               )}
             />
@@ -249,7 +249,7 @@ export const TimeEntryRowActions = memo(function TimeEntryRowActions({
           >
             <Square
               className={cn(
-                'rounded-[1px] fill-current',
+                'rounded-none fill-current',
                 compact ? 'h-2.5 w-2.5' : 'h-3 w-3',
               )}
             />
@@ -260,7 +260,7 @@ export const TimeEntryRowActions = memo(function TimeEntryRowActions({
   }
 
   return (
-    <div className="flex items-center justify-end gap-0.5">
+    <div className="flex items-center justify-end gap-1">
       <TimerHistory
         entry={row}
         trigger={

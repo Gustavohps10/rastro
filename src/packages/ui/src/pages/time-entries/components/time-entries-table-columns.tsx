@@ -351,7 +351,7 @@ function ExpandCell({ row }: { row: TanStackRow<SuggestionRow> }) {
       aria-label="Adicionar outra entrada de tempo nesta tarefa"
       title="Adicionar outra entrada de tempo nesta tarefa"
       className={cn(
-        'border-border/60 bg-background text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center rounded border opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100',
+        'border-border/60 bg-background text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center rounded-sm border opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100',
         compact ? 'size-4' : 'size-5',
       )}
     >
@@ -890,7 +890,7 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
     if (!cleanId) {
       return (
         <div className="flex w-full justify-start pl-1">
-          <span className="text-muted-foreground/80 border-border/70 inline-flex items-center gap-1 rounded border border-dashed px-2 py-0.5 font-sans text-[11px] font-medium">
+          <span className="text-muted-foreground/80 border-border/70 inline-flex items-center gap-1 rounded-sm border border-dashed px-2 py-0.5 font-sans text-[11px] font-medium">
             Sem tarefa
           </span>
         </div>
@@ -957,7 +957,7 @@ function TaskCell({ row }: { row: TanStackRow<SuggestionRow> }) {
             setIsTaskPopoverOpen(true)
             setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
           }}
-          className="hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-dashed px-2 font-sans text-[11px] font-medium transition-all"
+          className="hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-dashed px-2 font-sans text-[11px] font-medium transition-all"
         >
           <Plus className="h-3 w-3" />
           <span>Selecionar</span>
@@ -1610,7 +1610,7 @@ function ActivityCell({ row }: { row: TanStackRow<SuggestionRow> }) {
             setEditingRows((prev) => ({ ...prev, [rowKey]: true }))
           }}
           className={cn(
-            'hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 max-w-full cursor-pointer items-center gap-1 truncate rounded border border-dashed font-sans transition-all',
+            'hover:border-primary text-muted-foreground hover:text-primary bg-muted/20 hover:bg-primary/10 border-muted-foreground/40 inline-flex h-6 max-w-full cursor-pointer items-center gap-1 truncate rounded-sm border border-dashed font-sans transition-all',
             (!hasSelectedTask || rowActivities.length === 0) &&
               'hover:border-muted-foreground/40 hover:text-muted-foreground cursor-not-allowed opacity-50 hover:bg-transparent',
             compact ? 'px-1.5 text-[10px]' : 'px-2 text-[11px] font-medium',
@@ -1765,7 +1765,7 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
         {shortCode ? (
           <span
             data-testid="time-entry-correlation-code"
-            className="text-muted-foreground/80 bg-muted/50 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
+            className="text-muted-foreground/80 bg-muted/50 shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
             title={`Código de correlação: ${shortCode}`}
           >
             {shortCode}
@@ -1808,7 +1808,7 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
         >
           <span
             data-testid="time-entry-correlation-code"
-            className="text-muted-foreground/80 bg-muted/50 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
+            className="text-muted-foreground/80 bg-muted/50 shrink-0 rounded-sm px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
           >
             {shortCode}
           </span>
@@ -1838,7 +1838,7 @@ function CommentsCell({ row }: { row: TanStackRow<SuggestionRow> }) {
             <span className="text-muted-foreground/60"> - </span>
             <span
               data-testid="time-entry-correlation-code"
-              className="text-muted-foreground/80 bg-muted/50 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
+              className="text-muted-foreground/80 bg-muted/50 inline-block rounded-sm px-1.5 py-0.5 font-mono text-[10px] tracking-wider select-all"
             >
               {shortCode}
             </span>
@@ -1931,7 +1931,7 @@ function HoursCell({ row }: { row: TanStackRow<SuggestionRow> }) {
   const mergedRow = { ...original, ...rowData }
   const resolvedEndDate = mergedRow.endDate
   return (
-    <div className="flex shrink-0 items-center justify-end whitespace-nowrap">
+    <div className="flex shrink-0 items-center justify-end pr-2 whitespace-nowrap">
       <TimeEntryInputs
         startDate={mergedRow.startDate}
         endDate={
@@ -2151,11 +2151,11 @@ export function createTimeEntriesColumns(
     },
     {
       id: 'hours',
-      size: compact ? 195 : 215,
-      minSize: compact ? 185 : 205,
-      maxSize: compact ? 210 : 235,
+      size: compact ? 205 : 225,
+      minSize: compact ? 195 : 215,
+      maxSize: compact ? 220 : 245,
       header: () => (
-        <div className="text-right text-[10px] font-bold uppercase opacity-70">
+        <div className="pr-2 text-right text-[10px] font-bold uppercase opacity-70">
           Tempo
         </div>
       ),
@@ -2164,9 +2164,9 @@ export function createTimeEntriesColumns(
     {
       id: 'actions',
       header: '',
-      size: compact ? 90 : 100,
-      minSize: compact ? 85 : 95,
-      maxSize: compact ? 105 : 110,
+      size: compact ? 112 : 124,
+      minSize: compact ? 108 : 118,
+      maxSize: compact ? 128 : 140,
       cell: ActionsCell,
     },
   ]

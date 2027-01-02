@@ -1,546 +1,246 @@
-export type SupportedBillingCurrency = 'brl' | 'usd'
+import { AppError, Either } from '@rastrokit/shared/helpers'
+import { z } from 'zod'
 
-export interface PlusPlanPriceOption {
-  currency: string
-  unitAmount: number
-}
-
-export interface PlusPlanCatalogItem {
-  priceId: string
-  productId: string
-  name: string
-  description: string | null
-  interval: 'day' | 'week' | 'month' | 'year'
-  intervalCount: number
-  defaultCurrency: string
-  currencyOptions: PlusPlanPriceOption[]
-}
-
-export interface BillingPlansCatalogResponse {
-  recommendedCurrency: string
-  countryCode: string | null
-  plans: PlusPlanCatalogItem[]
-}
-
-export interface CreateCheckoutSessionResponse {
-  sessionId: string
-  url: string
-}
+import type { SiteLocale } from '@/i18n/routing'
 
 const DEFAULT_RASTRO_API_URL = 'https://rastro-api.rastrokit.workers.dev'
+const REQUEST_TIMEOUT_MS = 15_000
+const CATALOG_CACHE_SECONDS = 300
+const NO_ACTIVE_LICENSES = 'NO_ACTIVE_LICENSES_FOUND'
 
-export function resolveRastroApiCandidateUrls(): string[] {
-  const configured = process.env.NEXT_PUBLIC_RASTRO_API_URL
-  if (configured) {
-    const trimmed = configured.trim()
-    if (trimmed.length > 0) return [trimmed.replace(/\/+$/, '')]
-  }
-  return [DEFAULT_RASTRO_API_URL]
-}
+const apiErrorSchema = z.object({
+  code: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
+})
 
-export function normalizeSupportedCurrency(
-  currency: string | undefined,
-): SupportedBillingCurrency {
-  if (!currency) return 'usd'
-  const normalized = currency.trim().toLowerCase()
-  if (normalized === 'brl') return 'brl'
-  return 'usd'
-}
+const plusPlanPriceOptionSchema = z.object({
+  currency: z.string(),
+  unitAmount: z.number().int().nonnegative(),
+})
 
-export interface ResolveBillingCurrencyInput {
-  countryCode?: string | null
-  acceptLanguage?: string | null
-  locale?: string | null
-}
+const plusPlanSchema = z.object({
+  priceId: z.string().min(1),
+  name: z.string(),
+  interval: z.enum(['day', 'week', 'month', 'year']),
+  intervalCount: z.number().int().positive(),
+  currencyOptions: z.array(plusPlanPriceOptionSchema),
+})
 
-export function resolveServerSideBillingCurrency(
-  input: ResolveBillingCurrencyInput,
-): SupportedBillingCurrency {
-  if (input.countryCode) {
-    const code = input.countryCode.trim().toUpperCase()
-    if (code === 'BR') {
-      return 'brl'
-    }
-  }
-  if (input.locale) {
-    const loc = input.locale.trim().toLowerCase()
-    if (loc === 'pt-br' || loc === 'pt') {
-      return 'brl'
-    }
-  }
-  if (input.acceptLanguage) {
-    const lang = input.acceptLanguage.toLowerCase()
-    if (lang.includes('pt-br')) {
-      return 'brl'
-    }
-  }
-  return 'usd'
-}
+const plusPlansCatalogSchema = z.object({
+  trialDays: z.number().int().nonnegative(),
+  plans: z.array(plusPlanSchema),
+})
 
-export function detectBrowserPreferredCurrency(): SupportedBillingCurrency {
-  if (typeof window === 'undefined') return 'usd'
-  try {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (timeZone) {
-      const normalizedTz = timeZone.toLowerCase()
-      if (
-        normalizedTz.includes('sao_paulo') ||
-        normalizedTz.includes('fortaleza') ||
-        normalizedTz.includes('recife') ||
-        normalizedTz.includes('belem') ||
-        normalizedTz.includes('manaus') ||
-        normalizedTz.includes('cuiaba') ||
-        normalizedTz.includes('porto_velho') ||
-        normalizedTz.includes('boa_vista') ||
-        normalizedTz.includes('rio_branco') ||
-        normalizedTz.includes('maceio') ||
-        normalizedTz.includes('bahia') ||
-        normalizedTz.includes('araguaina') ||
-        normalizedTz.includes('noronha')
-      ) {
-        return 'brl'
-      }
-    }
-    const language = window.navigator.language
-    if (language) {
-      if (language.toLowerCase().startsWith('pt-br')) return 'brl'
-    }
-  } catch {
-    return 'usd'
-  }
-  return 'usd'
-}
+const verificationSentSchema = z.object({ status: z.literal('sent') })
 
-export function formatFreePrice(currency: SupportedBillingCurrency): string {
-  if (currency === 'brl') return 'R$ 0'
-  return '$0'
-}
+const verifiedCodeSchema = z.object({
+  verificationToken: z.string().min(1),
+})
 
-export function formatUnitAmount(
-  unitAmount: number,
-  currency: SupportedBillingCurrency,
-): string {
-  const majorUnits = unitAmount / 100
-  if (currency === 'brl') {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(majorUnits)
-  }
-  const hasCents = unitAmount % 100 !== 0
-  if (hasCents) {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(majorUnits)
-  }
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(majorUnits)
-}
+const googleConfigSchema = z.object({
+  enabled: z.boolean(),
+  clientId: z.string().nullable(),
+})
 
-export function formatPlanInterval(
-  interval: PlusPlanCatalogItem['interval'],
-  intervalCount: number,
-): string {
-  if (intervalCount === 1) return `/${interval}`
-  return `/${intervalCount} ${interval}s`
-}
+const verifiedGoogleEmailSchema = z.object({
+  email: z.email(),
+  verificationToken: z.string().min(1),
+})
 
-export function findCurrencyOption(
-  plan: PlusPlanCatalogItem,
-  currency: SupportedBillingCurrency,
-): PlusPlanPriceOption | null {
-  const match = plan.currencyOptions.find(
-    (option) => option.currency.toLowerCase() === currency,
-  )
-  if (match) return match
-  return null
-}
+const recoveredLicenseSchema = z.object({
+  licenseId: z.string().min(1),
+  /** Null when the API cannot read the stored key; it can only be replaced. */
+  activationKey: z.string().min(1).nullable(),
+  status: z.string(),
+})
 
-export async function fetchPlusPlansCatalog(): Promise<BillingPlansCatalogResponse | null> {
-  const candidates = resolveRastroApiCandidateUrls()
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/plans`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-        },
-        cache: 'no-store',
-      })
-      if (!response.ok) continue
-      const data: BillingPlansCatalogResponse = await response.json()
-      if (!Array.isArray(data.plans)) continue
-      return data
-    } catch {
-      continue
-    }
-  }
-  return null
-}
+const recoveredLicensesSchema = z.object({
+  emailDispatched: z.boolean(),
+  verificationToken: z.string().min(1),
+  licenses: z.array(recoveredLicenseSchema),
+})
 
-export interface SendVerificationCodeResponse {
-  sent: boolean
-  expiresInSeconds: number
-}
+const rotatedLicenseSchema = z.object({
+  newActivationKey: z.string().min(1),
+  revokedDevicesCount: z.number().int().nonnegative(),
+})
 
-export interface VerifyCodeResponse {
-  verified: boolean
-  verificationToken?: string
-  error?: string
-}
+const checkoutSessionSchema = z.object({
+  // A different host means a compromised or misconfigured API: never open it.
+  url: z.url({ protocol: /^https$/, hostname: /^checkout\.stripe\.com$/ }),
+  trialDays: z.number().int().positive().nullable(),
+})
 
-export interface RecoveredLicenseItem {
-  id: string
-  licenseId: string
-  activationKey: string
-  status: string
-  maxDevices: number
-  tier?: string
-  expiresAt?: string | null
-  paidThrough?: number
-}
+export type PlusPlanCatalogItem = z.infer<typeof plusPlanSchema>
+export type PlusPlanPriceOption = z.infer<typeof plusPlanPriceOptionSchema>
+export type PlusPlansCatalog = z.infer<typeof plusPlansCatalogSchema>
+export type GoogleAuthPublicConfig = z.infer<typeof googleConfigSchema>
+export type VerifiedGoogleEmail = z.infer<typeof verifiedGoogleEmailSchema>
+export type RecoveredLicenseItem = z.infer<typeof recoveredLicenseSchema>
+export type RotatedLicense = z.infer<typeof rotatedLicenseSchema>
+export type CheckoutSession = z.infer<typeof checkoutSessionSchema>
 
-export interface RecoverLicensesResponse {
-  recoveredCount: number
-  emailDispatched: boolean
+export interface RecoveredLicenses {
   licenses: RecoveredLicenseItem[]
+  emailDispatched: boolean
+  /** Single-use token for the next operation; absent when nothing was found. */
+  verificationToken: string | null
+}
+
+export interface CreatePlusCheckoutInput {
+  priceId: string
+  currency: 'brl' | 'usd'
+  locale: SiteLocale
+  email: string
+  verificationToken: string
+}
+
+export function resolveRastroApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_RASTRO_API_URL?.trim()
+  if (!configured) return DEFAULT_RASTRO_API_URL
+  return configured.replace(/\/+$/, '')
+}
+
+async function readBody<Body>(
+  response: Response,
+  schema: z.ZodType<Body>,
+): Promise<Either<AppError, Body>> {
+  try {
+    const parsed = schema.safeParse(await response.json())
+    if (parsed.success) return Either.success(parsed.data)
+  } catch {
+    return Either.failure(AppError.Http(502, 'INVALID_API_RESPONSE'))
+  }
+
+  return Either.failure(AppError.Http(502, 'INVALID_API_RESPONSE'))
+}
+
+/** Single entry point for the licensing API: transport, status and schema. */
+async function requestRastroApi<Body>(
+  path: string,
+  schema: z.ZodType<Body>,
+  init: RequestInit,
+): Promise<Either<AppError, Body>> {
+  let response: Response
+
+  try {
+    response = await fetch(`${resolveRastroApiUrl()}${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+  } catch {
+    return Either.failure(AppError.Http(503, 'NETWORK_ERROR'))
+  }
+
+  if (response.ok) return readBody(response, schema)
+
+  const reported = await readBody(response, apiErrorSchema)
+  if (reported.isFailure()) return reported.forwardFailure()
+
+  return Either.failure(AppError.Http(response.status, reported.success.code))
+}
+
+function getJson<Body>(
+  path: string,
+  schema: z.ZodType<Body>,
+): Promise<Either<AppError, Body>> {
+  return requestRastroApi(path, schema, {
+    headers: { Accept: 'application/json' },
+    next: { revalidate: CATALOG_CACHE_SECONDS },
+  })
+}
+
+function postJson<Body>(
+  path: string,
+  schema: z.ZodType<Body>,
+  payload: object,
+): Promise<Either<AppError, Body>> {
+  return requestRastroApi(path, schema, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function fetchPlusPlansCatalog(): Promise<
+  Either<AppError, PlusPlansCatalog>
+> {
+  return getJson('/billing/plans', plusPlansCatalogSchema)
+}
+
+export function fetchGoogleAuthConfig(): Promise<
+  Either<AppError, GoogleAuthPublicConfig>
+> {
+  return getJson('/billing/auth/google/config', googleConfigSchema)
 }
 
 export async function sendEmailVerificationCode(
   email: string,
-): Promise<{ ok: boolean; error?: string }> {
-  const candidates = resolveRastroApiCandidateUrls()
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/auth/send-code`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({ email }),
-      })
-      if (!response.ok) {
-        let errMessage = 'REQUEST_FAILED'
-        try {
-          const body = (await response.json()) as { error?: string }
-          if (body.error) errMessage = body.error
-        } catch {}
-        return { ok: false, error: errMessage }
-      }
-      return { ok: true }
-    } catch {
-      continue
-    }
-  }
-  return { ok: false, error: 'NETWORK_ERROR' }
+): Promise<Either<AppError, void>> {
+  const sent = await postJson(
+    '/billing/auth/send-code',
+    verificationSentSchema,
+    { email },
+  )
+  if (sent.isFailure()) return sent.forwardFailure()
+  return Either.success()
 }
 
 export async function verifyEmailVerificationCode(
   email: string,
   code: string,
-): Promise<{ ok: boolean; verificationToken?: string; error?: string }> {
-  const candidates = resolveRastroApiCandidateUrls()
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/auth/verify-code`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({ email, code }),
-      })
-      if (!response.ok) {
-        let errMessage = 'INVALID_CODE'
-        try {
-          const body = (await response.json()) as { error?: string }
-          if (body.error) errMessage = body.error
-        } catch {}
-        return { ok: false, error: errMessage }
-      }
-      const data = (await response.json()) as VerifyCodeResponse
-      if (data.verificationToken) {
-        return { ok: true, verificationToken: data.verificationToken }
-      }
-      return { ok: false, error: 'INVALID_CODE' }
-    } catch {
-      continue
-    }
-  }
-  return { ok: false, error: 'NETWORK_ERROR' }
+): Promise<Either<AppError, string>> {
+  const verified = await postJson(
+    '/billing/auth/verify-code',
+    verifiedCodeSchema,
+    { email, code },
+  )
+  return verified.map((body) => body.verificationToken)
+}
+
+export function verifyGoogleEmailOAuth(input: {
+  code: string
+  codeVerifier: string
+  redirectUri: string
+}): Promise<Either<AppError, VerifiedGoogleEmail>> {
+  return postJson('/billing/auth/google', verifiedGoogleEmailSchema, input)
 }
 
 export async function recoverLicensesApi(
   email: string,
   verificationToken: string,
-): Promise<{ ok: boolean; data?: RecoverLicensesResponse; error?: string }> {
-  const candidates = resolveRastroApiCandidateUrls()
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/licenses/recover`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({ email, verificationToken }),
-      })
-      if (!response.ok) {
-        let errMessage = 'RECOVERY_FAILED'
-        try {
-          const body = (await response.json()) as { error?: string }
-          if (body.error) errMessage = body.error
-        } catch {}
-        return { ok: false, error: errMessage }
-      }
-      const rawData = (await response.json()) as {
-        recoveredCount?: number
-        emailDispatched?: boolean
-        licenses?: Array<{
-          id?: string
-          licenseId?: string
-          activationKey: string
-          status: string
-          maxDevices?: number
-          tier?: string
-          expiresAt?: string | null
-          paidThrough?: number
-        }>
-      }
-      const rawList = Array.isArray(rawData.licenses) ? rawData.licenses : []
-      const licenses: RecoveredLicenseItem[] = rawList.map((lic) => {
-        let uniqueId = lic.licenseId
-        if (!uniqueId) uniqueId = lic.id
-        if (!uniqueId) uniqueId = lic.activationKey
-        let devices = 2
-        if (lic.maxDevices !== undefined && lic.maxDevices > 0) {
-          devices = lic.maxDevices
-        }
-        return {
-          id: uniqueId,
-          licenseId: uniqueId,
-          activationKey: lic.activationKey,
-          status: lic.status,
-          maxDevices: devices,
-          tier: lic.tier,
-          expiresAt: lic.expiresAt,
-          paidThrough: lic.paidThrough,
-        }
-      })
-      const count =
-        rawData.recoveredCount !== undefined
-          ? rawData.recoveredCount
-          : licenses.length
-      const data: RecoverLicensesResponse = {
-        recoveredCount: count,
-        emailDispatched: Boolean(rawData.emailDispatched),
-        licenses,
-      }
-      return { ok: true, data }
-    } catch {
-      continue
-    }
-  }
-  return { ok: false, error: 'NETWORK_ERROR' }
+): Promise<Either<AppError, RecoveredLicenses>> {
+  const recovered = await postJson(
+    '/billing/licenses/recover',
+    recoveredLicensesSchema,
+    { email, verificationToken },
+  )
+  if (recovered.isSuccess()) return Either.success(recovered.success)
+
+  // For this screen, having no active license is an empty list, not a failure.
+  if (recovered.failure.messageKey === NO_ACTIVE_LICENSES)
+    return Either.success({
+      licenses: [],
+      emailDispatched: false,
+      verificationToken: null,
+    })
+
+  return recovered.forwardFailure()
 }
 
-export interface RotateLicenseKeyResponse {
-  licenseId: string
-  newActivationKey: string
-  paidThrough: number
-  status: string
-  revokedDevicesCount: number
-}
-
-export async function rotateLicenseKeyApi(
+export function rotateLicenseKeyApi(
   email: string,
   licenseId: string,
   verificationToken: string,
-): Promise<{ ok: boolean; data?: RotateLicenseKeyResponse; error?: string }> {
-  const candidates = resolveRastroApiCandidateUrls()
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/licenses/rotate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({ email, licenseId, verificationToken }),
-      })
-      if (!response.ok) {
-        let errMessage = 'ROTATE_FAILED'
-        try {
-          const body = (await response.json()) as { error?: string }
-          if (body.error) errMessage = body.error
-        } catch {}
-        return { ok: false, error: errMessage }
-      }
-      const data = (await response.json()) as RotateLicenseKeyResponse
-      return { ok: true, data }
-    } catch {
-      continue
-    }
-  }
-  return { ok: false, error: 'NETWORK_ERROR' }
+): Promise<Either<AppError, RotatedLicense>> {
+  return postJson('/billing/licenses/rotate', rotatedLicenseSchema, {
+    email,
+    licenseId,
+    verificationToken,
+  })
 }
 
-export interface CreatePlusCheckoutResult {
-  ok: boolean
-  url?: string
-  sessionId?: string
-  error?: string
-}
-
-export async function createPlusCheckout(input: {
-  priceId?: string
-  currency: SupportedBillingCurrency
-  email: string
-  verificationToken: string
-  successUrl: string
-  cancelUrl: string
-}): Promise<CreatePlusCheckoutResult> {
-  const candidates = resolveRastroApiCandidateUrls()
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/checkout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(input),
-      })
-      if (!response.ok) {
-        let errMessage = 'CHECKOUT_CREATION_FAILED'
-        try {
-          const body = (await response.json()) as {
-            code?: string
-            error?: string
-          }
-          if (body.code) {
-            errMessage = body.code
-          }
-          if (!body.code && body.error) {
-            errMessage = body.error
-          }
-        } catch {}
-        return { ok: false, error: errMessage }
-      }
-      const data: CreateCheckoutSessionResponse = await response.json()
-      if (!data.url) return { ok: false, error: 'INVALID_CHECKOUT_SESSION' }
-      return { ok: true, url: data.url, sessionId: data.sessionId }
-    } catch {
-      continue
-    }
-  }
-  return { ok: false, error: 'NETWORK_ERROR' }
-}
-
-export interface GoogleAuthPublicConfig {
-  enabled: boolean
-  clientId: string | null
-}
-
-export async function fetchGoogleAuthConfig(): Promise<GoogleAuthPublicConfig> {
-  const candidates = resolveRastroApiCandidateUrls()
-
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/auth/google/config`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-      })
-
-      if (!response.ok) continue
-
-      const data: GoogleAuthPublicConfig = await response.json()
-
-      if (data.enabled && data.clientId) {
-        return { enabled: true, clientId: data.clientId }
-      }
-
-      return { enabled: false, clientId: null }
-    } catch {
-      continue
-    }
-  }
-
-  return { enabled: false, clientId: null }
-}
-
-export interface VerifyGoogleEmailResult {
-  ok: boolean
-  email?: string
-  verificationToken?: string
-  error?: string
-}
-
-interface VerifyGoogleEmailResponseBody {
-  email?: string
-  verificationToken?: string
-  code?: string
-  error?: string
-}
-
-export async function verifyGoogleEmailOAuth(input: {
-  code: string
-  codeVerifier: string
-  redirectUri: string
-}): Promise<VerifyGoogleEmailResult> {
-  const candidates = resolveRastroApiCandidateUrls()
-
-  for (const baseUrl of candidates) {
-    try {
-      const response = await fetch(`${baseUrl}/billing/auth/google`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(input),
-      })
-
-      const data: VerifyGoogleEmailResponseBody = await response.json()
-
-      if (!response.ok) {
-        let errorCode = 'GOOGLE_VERIFY_FAILED'
-
-        if (data.code) {
-          errorCode = data.code
-        }
-
-        if (!data.code && data.error) {
-          errorCode = data.error
-        }
-
-        return { ok: false, error: errorCode }
-      }
-
-      if (!data.email || !data.verificationToken) {
-        return { ok: false, error: 'INVALID_GOOGLE_VERIFY_RESPONSE' }
-      }
-
-      return {
-        ok: true,
-        email: data.email,
-        verificationToken: data.verificationToken,
-      }
-    } catch {
-      continue
-    }
-  }
-
-  return { ok: false, error: 'NETWORK_ERROR' }
+export function createPlusCheckout(
+  input: CreatePlusCheckoutInput,
+): Promise<Either<AppError, CheckoutSession>> {
+  return postJson('/billing/checkout', checkoutSessionSchema, input)
 }

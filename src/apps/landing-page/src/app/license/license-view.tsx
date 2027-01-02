@@ -5,90 +5,46 @@ import {
   ArrowRight,
   Building2,
   Check,
+  CreditCard,
   Download,
   KeyRound,
   ShieldAlert,
 } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
 import { Footer } from '@/app/components/footer'
+import { ManageSubscriptionLink } from '@/app/components/manage-subscription-link'
 import { Link } from '@/i18n/navigation'
+import type { PlusPlansCatalog } from '@/lib/billing'
 import {
-  fetchPlusPlansCatalog,
-  findCurrencyOption,
-  formatFreePrice,
   formatUnitAmount,
-  type PlusPlanCatalogItem,
   type SupportedBillingCurrency,
-} from '@/lib/billing'
+} from '@/lib/plus-pricing'
+import { getBillingPortalUrl } from '@/lib/site-config'
+
+import { PlusFeatures } from './plus-features'
+import { PlusPlanPicker } from './plus-plan-picker'
+import { usePlusOffers } from './use-plus-offers'
 
 export interface LicenseViewProps {
   navbar: React.ReactNode
-  initialCurrency?: SupportedBillingCurrency
-  initialPlan?: PlusPlanCatalogItem | null
+  currency: SupportedBillingCurrency
+  initialCatalog: PlusPlansCatalog | null
 }
 
 function LicenseViewInner({
-  initialCurrency,
-  initialPlan,
-}: {
-  initialCurrency?: SupportedBillingCurrency
-  initialPlan?: PlusPlanCatalogItem | null
-}) {
+  currency,
+  initialCatalog,
+}: Omit<LicenseViewProps, 'navbar'>) {
   const t = useTranslations('licensePage')
   const tPricing = useTranslations('pricing')
-  const locale = useLocale()
-
-  let currency: SupportedBillingCurrency = 'usd'
-
-  if (initialCurrency) {
-    currency = initialCurrency
-  }
-
-  if (!initialCurrency && locale === 'pt-br') {
-    currency = 'brl'
-  }
-
-  const [stripePlan, setStripePlan] =
-    React.useState<PlusPlanCatalogItem | null>(() => {
-      if (initialPlan) return initialPlan
-      return null
-    })
-
-  React.useEffect(() => {
-    if (stripePlan) return
-    let isMounted = true
-
-    fetchPlusPlansCatalog().then((catalog) => {
-      if (!isMounted || !catalog) return
-      const firstPlan = catalog.plans.find(
-        (plan) => plan.interval === 'month' && plan.intervalCount === 1,
-      )
-
-      if (firstPlan) {
-        setStripePlan(firstPlan)
-      }
-    })
-
-    return () => {
-      isMounted = false
-    }
-  }, [stripePlan])
-
-  let formattedPrice = '$7'
-
-  if (currency === 'brl') {
-    formattedPrice = 'R$ 19,90'
-  }
-
-  if (stripePlan) {
-    const opt = findCurrencyOption(stripePlan, currency)
-
-    if (opt) {
-      formattedPrice = formatUnitAmount(opt.unitAmount, currency)
-    }
-  }
+  const plans = usePlusOffers({
+    initialCatalog,
+    initialInterval: 'month',
+    currency,
+  })
+  const portalUrl = getBillingPortalUrl()
 
   return (
     <div className="container mx-auto max-w-6xl px-6 py-6 lg:px-8">
@@ -103,7 +59,7 @@ function LicenseViewInner({
       </div>
 
       {/* Unified Linear 1px-Hairline 3-Plan Grid */}
-      <div className="border-border/80 bg-card/60 mb-10 overflow-hidden rounded-xl border">
+      <div className="border-border/80 bg-card/60 mb-10 overflow-hidden rounded-lg border">
         <div className="divide-border/70 grid grid-cols-1 divide-y md:grid-cols-3 md:divide-x md:divide-y-0">
           {/* Plan 1: Free Open-Core */}
           <div className="bg-card/40 flex flex-col justify-between p-7">
@@ -123,7 +79,7 @@ function LicenseViewInner({
               <div className="border-border/60 border-t py-4">
                 <div className="flex items-baseline gap-1">
                   <span className="text-foreground text-3xl font-semibold tracking-tight">
-                    {formatFreePrice(currency)}
+                    {formatUnitAmount(0, currency)}
                   </span>
                   <span className="text-muted-foreground text-xs">
                     {tPricing('freePlan.period')}
@@ -190,61 +146,40 @@ function LicenseViewInner({
               </div>
 
               <div className="border-border/60 border-t py-4">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-foreground text-3xl font-semibold tracking-tight">
-                    {formattedPrice}
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    {tPricing('plusPlan.period')}
-                  </span>
-                </div>
+                <PlusPlanPicker
+                  plans={plans}
+                  currency={currency}
+                  disabled={false}
+                />
               </div>
 
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-start gap-2.5">
-                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
-                    {t('checkout.features.addons')}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
-                    {t('checkout.features.devices')}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
-                    {t('checkout.features.sync')}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
-                    {t('checkout.features.offline')}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Check className="text-foreground mt-0.5 size-3.5 shrink-0" />
-                  <span className="text-foreground font-medium">
-                    {t('checkout.features.cancelAnytime')}
-                  </span>
-                </div>
-              </div>
+              <PlusFeatures />
             </div>
 
-            <div className="mt-8">
-              <Button
-                asChild
-                size="sm"
-                className="bg-foreground text-background hover:bg-foreground/90 w-full gap-1.5 text-xs font-medium"
-              >
-                <Link href="/license/subscribe">
-                  {t('checkout.cardTitle')}
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </Button>
+            <div className="mt-8 space-y-2.5">
+              {plans.selected && (
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-foreground text-background hover:bg-foreground/90 w-full gap-1.5 text-xs font-medium"
+                >
+                  <Link
+                    href={`/license/subscribe?interval=${plans.selected.interval}`}
+                  >
+                    {plans.trialDays > 0 &&
+                      t('plans.startTrial', { days: plans.trialDays })}
+                    {plans.trialDays === 0 && t('checkout.cardTitle')}
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </Button>
+              )}
+
+              {plans.selected && plans.trialDays > 0 && (
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {portalUrl && t('plans.trialNoteCancelAnytime')}
+                  {!portalUrl && t('plans.trialNote')}
+                </p>
+              )}
             </div>
           </div>
 
@@ -321,7 +256,32 @@ function LicenseViewInner({
       </div>
 
       {/* Self-service links to dedicated pages */}
-      <div className="border-border/80 bg-card/40 divide-border/70 divide-y overflow-hidden rounded-xl border">
+      <div className="border-border/80 bg-card/40 divide-border/70 divide-y overflow-hidden rounded-lg border">
+        {portalUrl && (
+          <div className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-7">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <CreditCard className="text-muted-foreground size-4" />
+                <h3 className="text-foreground text-sm font-semibold">
+                  {t('manageSection.title')}
+                </h3>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                {t('manageSection.desc')}
+              </p>
+            </div>
+
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="shrink-0 text-xs font-medium"
+            >
+              <ManageSubscriptionLink className="" />
+            </Button>
+          </div>
+        )}
+
         <div className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-7">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -380,8 +340,8 @@ function LicenseViewInner({
 
 export default function LicenseView({
   navbar,
-  initialCurrency,
-  initialPlan,
+  currency,
+  initialCatalog,
 }: LicenseViewProps) {
   return (
     <div className="bg-background text-foreground selection:bg-primary/30 relative flex min-h-screen flex-col antialiased">
@@ -391,10 +351,7 @@ export default function LicenseView({
       />
       {navbar}
       <main className="flex-1 pt-28 pb-20 sm:pt-32">
-        <LicenseViewInner
-          initialCurrency={initialCurrency}
-          initialPlan={initialPlan}
-        />
+        <LicenseViewInner currency={currency} initialCatalog={initialCatalog} />
       </main>
       <Footer />
     </div>

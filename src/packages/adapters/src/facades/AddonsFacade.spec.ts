@@ -19,6 +19,7 @@ function createMockLicensingFacade(): ILicensingFacade {
         entitlements: ['plus_addons', 'plus_updates'],
       }),
     ),
+    previewActivation: vi.fn(),
     activateLicense: vi.fn(),
     refreshLicense: vi.fn(),
     deactivateLicense: vi.fn(),

@@ -1,5 +1,29 @@
+import { ViewModel } from './ViewModel'
+
 export type LicensingStatusStateViewModel =
-  'inactive' | 'active' | 'past_due_grace' | 'expired' | 'revoked'
+  'inactive' | 'active' | 'expired' | 'revoked' | 'clock_invalid'
+
+/** Resultado da última tentativa de renovar a licença com o servidor. */
+export type LicenseRefreshOutcome =
+  | 'renewed'
+  | 'offline'
+  | 'unavailable'
+  | 'expired'
+  | 'revoked'
+  | 'key_not_recognized'
+  | 'device_removed'
+
+/** Motivo pelo qual uma chave não pôde ser ativada. */
+export type LicenseActivationFailureReason =
+  | 'offline'
+  | 'unavailable'
+  | 'expired'
+  | 'revoked'
+  | 'key_not_recognized'
+  | 'device_removed'
+  | 'invalid_key'
+  | 'invalid_authorization'
+  | 'local_storage'
 
 export interface LicensingStatusViewModel {
   state: LicensingStatusStateViewModel
@@ -9,8 +33,14 @@ export interface LicensingStatusViewModel {
   activationId?: string
   subscriptionStatus?: string
   currentPeriodEnd?: string
-  graceUntil?: string
   offlineVerifyUntil?: string
   lastVerifiedAt?: string
+  lastRefreshOutcome?: LicenseRefreshOutcome
+  /** Presente apenas na resposta da desativação. */
+  deviceReleaseConfirmed?: boolean
   entitlements: string[]
+}
+
+export interface LicenseActivationViewModel extends ViewModel<LicensingStatusViewModel> {
+  activationFailureReason?: LicenseActivationFailureReason
 }

@@ -2,6 +2,8 @@ import { createMDX } from 'fumadocs-mdx/next'
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 
+import { securityHeaderRules } from './src/lib/security-headers'
+
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 const withMDX = createMDX()
 
@@ -15,6 +17,10 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
 
   transpilePackages: ['@rastrokit/ui', '@rastrokit/application'],
+
+  async headers() {
+    return securityHeaderRules
+  },
 
   async rewrites() {
     return [
@@ -39,11 +45,6 @@ const nextConfig: NextConfig = {
 
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'cdn.jsdelivr.net',
-        pathname: '/gh/homarr-labs/**',
-      },
       {
         protocol: 'https',
         hostname: 'avatars.githubusercontent.com',

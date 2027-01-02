@@ -1,84 +1,60 @@
 import { headers } from 'next/headers'
+import { hasLocale } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 
+import { routing, type SiteLocale } from '@/i18n/routing'
 import {
   fetchGoogleAuthConfig,
   fetchPlusPlansCatalog,
-  type PlusPlanCatalogItem,
+  type GoogleAuthPublicConfig,
+  type PlusPlansCatalog,
+} from '@/lib/billing'
+import {
   resolveServerSideBillingCurrency,
   type SupportedBillingCurrency,
-} from '@/lib/billing'
+} from '@/lib/plus-pricing'
 
-export interface LicenseServerContext {
-  locale: string
-  currency: SupportedBillingCurrency
-  initialPlan: PlusPlanCatalogItem | null
-  googleClientId: string | null
+async function resolveSiteLocale(): Promise<SiteLocale> {
+  const locale = await getLocale()
+  if (hasLocale(routing.locales, locale)) return locale
+  return routing.defaultLocale
 }
 
-export async function resolveLicenseServerContext(
-  params?: Promise<{ locale?: string }>,
-): Promise<LicenseServerContext> {
-  let locale: string | null = null
+/** Cloudflare and Vercel each add their own country header when in front. */
+function readCountryCode(headerList: Headers): string | null {
+  const cloudflareCountry = headerList.get('cf-ipcountry')
+  if (cloudflareCountry) return cloudflareCountry
+  return headerList.get('x-vercel-ip-country')
+}
 
-  if (params) {
-    const resolvedParams = await params
-
-    if (resolvedParams.locale) {
-      locale = resolvedParams.locale
-    }
-  }
-
-  if (!locale) {
-    try {
-      locale = await getLocale()
-    } catch {}
-  }
-
-  const finalLocale = locale ? locale : 'en'
-  const headerList = await headers()
-  let countryCode: string | null = null
-  const cfCountry = headerList.get('cf-ipcountry')
-
-  if (cfCountry) {
-    countryCode = cfCountry
-  }
-
-  if (!cfCountry) {
-    const vercelCountry = headerList.get('x-vercel-ip-country')
-
-    if (vercelCountry) {
-      countryCode = vercelCountry
-    }
-  }
-
-  const acceptLanguage = headerList.get('accept-language')
-  const currency = resolveServerSideBillingCurrency({
-    countryCode,
-    acceptLanguage,
-    locale: finalLocale,
-  })
-
-  const [catalog, googleConfig] = await Promise.all([
-    fetchPlusPlansCatalog(),
-    fetchGoogleAuthConfig(),
+export async function resolveVisitor(): Promise<{
+  locale: SiteLocale
+  currency: SupportedBillingCurrency
+}> {
+  const [locale, headerList] = await Promise.all([
+    resolveSiteLocale(),
+    headers(),
   ])
-  let initialPlan: PlusPlanCatalogItem | null = null
-
-  if (catalog) {
-    const foundPlan = catalog.plans.find(
-      (plan) => plan.interval === 'month' && plan.intervalCount === 1,
-    )
-
-    if (foundPlan) {
-      initialPlan = foundPlan
-    }
-  }
 
   return {
-    locale: finalLocale,
-    currency,
-    initialPlan,
-    googleClientId: googleConfig.clientId,
+    locale,
+    currency: resolveServerSideBillingCurrency({
+      countryCode: readCountryCode(headerList),
+      acceptLanguage: headerList.get('accept-language'),
+      locale,
+    }),
   }
+}
+
+/** Null lets the browser try again and explain the failure to the person. */
+export async function loadPlusCatalog(): Promise<PlusPlansCatalog | null> {
+  const catalog = await fetchPlusPlansCatalog()
+  if (catalog.isFailure()) return null
+  return catalog.success
+}
+
+export async function loadGoogleConfig(): Promise<GoogleAuthPublicConfig | null> {
+  const config = await fetchGoogleAuthConfig()
+  if (config.isFailure()) return null
+  return config.success
 }

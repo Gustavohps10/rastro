@@ -6,9 +6,17 @@ import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 
 import { Link } from '@/i18n/navigation'
+import { getSupportEmail } from '@/lib/site-config'
+
+import { ManageSubscriptionLink } from './manage-subscription-link'
+import { SupplierIdentification } from './support-contact'
+
+const linkClassName =
+  'text-muted-foreground hover:text-foreground transition-colors'
 
 export function Footer() {
   const t = useTranslations('footer')
+  const supportEmail = getSupportEmail()
 
   const FOOTER_SECTIONS = [
     {
@@ -52,6 +60,7 @@ export function Footer() {
         },
         { label: t('termsOfService'), href: '/terms' },
         { label: t('privacyPolicy'), href: '/privacy' },
+        { label: t('withdrawal'), href: '/withdrawal' },
         { label: t('localFirstSecurity'), href: '/#architecture' },
       ],
     },
@@ -83,6 +92,18 @@ export function Footer() {
               {t('theLocalFirstWorkflowObservabilityToolkit')}
             </p>
 
+            <div className="mt-4 space-y-2 text-xs">
+              {supportEmail && (
+                <p>
+                  <a href={`mailto:${supportEmail}`} className={linkClassName}>
+                    {supportEmail}
+                  </a>
+                </p>
+              )}
+              <ManageSubscriptionLink className={linkClassName} />
+              <SupplierIdentification />
+            </div>
+
             {/* Social Links */}
             <div className="mt-6 flex items-center gap-3">
               <a
@@ -111,16 +132,13 @@ export function Footer() {
                         href={link.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        className={linkClassName}
                       >
                         {link.label}
                       </a>
                     )}
                     {!link.external && (
-                      <Link
-                        href={link.href}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                      >
+                      <Link href={link.href} className={linkClassName}>
                         {link.label}
                       </Link>
                     )}

@@ -45,6 +45,7 @@ import {
   IAddonConnectionProfilesRegistry,
   IAddonSettingsRepository,
   IAddonStorageRepository,
+  isAddonBlockedByLicense,
   isFlatSettingsFieldList,
   SaveAddonSettingsService,
 } from '@rastrokit/application'
@@ -448,6 +449,8 @@ export class AddonLoader implements IAddonReloader {
   private readonly getAddonSettingsService: GetAddonSettingsService
   private readonly saveAddonSettingsService: SaveAddonSettingsService
   private readonly ownershipValidator: CoreAddonScopeOwnershipValidator
+  /** Addons que só carregaram porque a licença do Plus liberou o acesso. */
+  private readonly licensedAddonIds = new Set<string>()
   private readonly failedAddons = new Map<string, AddonLoadFailureViewModel>()
   private loadFailuresRevision = 0
   private readonly pendingBootAddons = new Map<string, string>()
@@ -589,6 +592,23 @@ export class AddonLoader implements IAddonReloader {
       revision: this.loadFailuresRevision,
       failures: Array.from(this.failedAddons.values()),
     }
+  }
+
+  /** Informa se algum addon deixou de carregar por causa da licença. */
+  public hasAddonBlockedByLicense(): boolean {
+    return Array.from(this.failedAddons.values()).some(
+      (failure) =>
+        failure.reason === 'AUTHORIZATION_FAILED' &&
+        isAddonBlockedByLicense(failure.technicalMessage),
+    )
+  }
+
+  /** Informa se algum addon que depende do Plus está carregado ou carregando. */
+  public hasLoadedLicensedAddon(): boolean {
+    return Array.from(this.licensedAddonIds).some(
+      (addonId) =>
+        this.activeAddons.has(addonId) || this.loadingAddons.has(addonId),
+    )
   }
 
   public recordLoadFailure(
@@ -2073,6 +2093,7 @@ export class AddonLoader implements IAddonReloader {
 
     try {
       currentStage = 'authorize'
+      this.licensedAddonIds.delete(addonId)
       const authorization = await this.addonAccessService.authorizeDirectory(
         addonId,
         addonFolderPath,
@@ -2084,6 +2105,7 @@ export class AddonLoader implements IAddonReloader {
           '[AddonLoader] Pacote bloqueado:',
           addonId,
           authorization.failure.messageKey,
+          authorization.failure.details,
         )
         this.recordLoadFailure(
           addonId,
@@ -2095,6 +2117,8 @@ export class AddonLoader implements IAddonReloader {
         )
         return false
       }
+      if (authorization.success.classification !== 'free')
+        this.licensedAddonIds.add(addonId)
       if (this.hasActiveAddon(addonId)) return true
       const requiredApiVersion = authorization.success.requiredApiVersion
 

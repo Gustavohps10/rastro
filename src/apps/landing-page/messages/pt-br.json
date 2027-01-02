@@ -1,8 +1,8 @@
 {
   "terms": {
     "title": "Termos de serviço",
-    "updated": "Atualizados em 8 de dezembro de 2026",
-    "intro": "Estes termos descrevem as regras básicas de uso do Rastro Desktop, do site e do catálogo de addons.",
+    "updated": "Atualizados em 1º de janeiro de 2027",
+    "intro": "Estes termos descrevem as regras de uso do Rastro Desktop, do site, do catálogo de addons e da assinatura Rastro Plus.",
     "openCore": {
       "title": "Aplicativo gratuito e código aberto",
       "body": "O Rastro Desktop (núcleo gratuito) é distribuído sob a licença Apache 2.0 e pode ser instalado e utilizado gratuitamente para uso pessoal ou profissional, respeitando os termos da licença no repositório oficial."
@@ -15,22 +15,41 @@
       "title": "Seus dados locais",
       "body": "Workspaces, tarefas, entradas de tempo e configurações ficam armazenados localmente no seu dispositivo. Você é responsável pelas cópias de segurança e pelo que escolhe sincronizar com provedores externos."
     },
+    "plus": {
+      "title": "Assinatura Rastro Plus",
+      "body": "O Rastro Plus é uma assinatura paga e opcional que libera os addons oficiais do Plus, como o Fechamento do mês. Os planos mensal e anual, com o preço atual em real ou dólar, estão na <plans>página do Rastro Plus</plans>. Depois da contratação, você recebe por e-mail uma chave de ativação, que pode ficar ativa em até 2 computadores ao mesmo tempo. Os addons do Plus funcionam por até 7 dias sem internet. Depois disso, o Rastro precisa se conectar para confirmar a assinatura. Eles param de funcionar quando a assinatura termina. O aplicativo gratuito e os seus dados locais continuam com você."
+    },
+    "trial": {
+      "title": "Teste grátis",
+      "body": "Quem nunca teve o Rastro Plus pode testar por 7 dias sem cadastrar pagamento. O teste vale uma vez por e-mail. Se você cadastrar uma forma de pagamento durante o teste, a primeira cobrança acontece quando ele terminar. Se não cadastrar, o teste acaba, nada é cobrado e você volta ao plano gratuito. Um e-mail que já teve o Plus vai direto para a assinatura paga, e avisamos isso antes do pagamento."
+    },
+    "billing": {
+      "title": "Cobrança e renovação automática",
+      "body": "A assinatura é renovada automaticamente a cada mês ou a cada ano, conforme o plano, até ser cancelada. A cobrança usa a forma de pagamento cadastrada na Stripe. Se a confirmação de uma renovação atrasar, o acesso pode continuar por até 10 dias enquanto o pagamento é processado. Uma mudança de preço não altera o período já pago. Ela só vale para as próximas renovações e será avisada antes por e-mail, a tempo de você cancelar."
+    },
+    "cancellation": {
+      "title": "Cancelamento",
+      "body": "Você pode cancelar quando quiser, sem multa, em Gerenciar ou cancelar assinatura, no portal da Stripe, ou pelo nosso atendimento. O cancelamento encerra as próximas cobranças, e o Plus continua ativo até o fim do período já pago ou do teste."
+    },
+    "withdrawal": {
+      "title": "Arrependimento e reembolso",
+      "body": "Você pode desistir da compra em até 7 dias contados da primeira cobrança e receber de volta todo o valor pago. Com o reembolso integral, a assinatura é encerrada e a chave deixa de funcionar. Veja como pedir em <withdrawal>Desistir da compra</withdrawal>. Os demais direitos previstos em lei continuam valendo."
+    },
     "warranty": {
-      "title": "Isenção de garantias",
-      "body": "O software é fornecido no estado em que se encontra, sem garantia de disponibilidade ininterrupta de serviços de terceiros nem responsabilidade por perdas indiretas decorrentes de falhas de rede, integrações externas ou uso indevido."
+      "title": "Garantias",
+      "body": "O núcleo gratuito é fornecido no estado em que se encontra, conforme a licença Apache 2.0. Não controlamos a disponibilidade de serviços de terceiros, como Redmine, Jira ou Google. Para o Rastro Plus, valem as garantias previstas na legislação de defesa do consumidor, que estes termos não limitam."
     },
     "changes": {
       "title": "Atualizações destes termos",
-      "body": "Estes termos podem ser atualizados conforme a evolução do Rastro ou lançamento de planos pagos. A data de atualização no topo desta página indica a versão vigente."
+      "body": "Estes termos podem ser atualizados conforme a evolução do Rastro. A data no topo desta página indica a versão vigente. Mudanças que afetem uma assinatura em andamento serão avisadas por e-mail."
     },
     "contact": {
-      "title": "Contato",
-      "body": "Dúvidas ou sugestões sobre estes termos podem ser registradas nas <issues>issues do repositório oficial do Rastro</issues>."
+      "title": "Contato"
     }
   },
   "privacy": {
     "title": "Política de privacidade",
-    "updated": "Atualizada em 8 de dezembro de 2026",
+    "updated": "Atualizada em 1º de janeiro de 2027",
     "intro": "Esta política descreve como o Rastro Desktop, o site do Rastro e os serviços de licenciamento tratam dados pessoais.",
     "desktop": {
       "title": "Dados no seu dispositivo",
@@ -42,24 +61,123 @@
     },
     "website": {
       "title": "Site, downloads e atualizações",
-      "body": "O site pode usar cookies ou armazenamento do navegador para lembrar preferências de idioma e tema. Serviços de hospedagem e distribuição, como Vercel e GitHub, tratam dados técnicos de acesso, como endereço IP e informações do navegador, para entregar e proteger seus serviços. O Rastro Desktop pode consultar o GitHub e o catálogo de addons para buscar atualizações e baixar pacotes."
+      "body": "O site usa cookies ou armazenamento do navegador para lembrar idioma, tema e o plano escolhido e para concluir o login com Google. Não usamos cookies de publicidade. A Vercel hospeda o site, e o GitHub distribui os instaladores. Esses serviços tratam dados técnicos de acesso, como endereço IP e informações do navegador. O Rastro Desktop consulta o GitHub e o catálogo de addons para buscar atualizações e baixar pacotes."
     },
     "licensing": {
-      "title": "Licenças e pagamentos",
-      "body": "Se você usar o checkout ou o gerenciamento de licenças do Rastro Plus, tratamos informações como e-mail, referências de pagamento e assinatura, situação da licença e identificador da instalação. Usamos esses dados para entregar e recuperar licenças, gerenciar o acesso e atender solicitações sobre compras. A Stripe trata os dados do cartão no checkout. O serviço de licenciamento pode usar um provedor de e-mail para enviar códigos de verificação e mensagens de licença."
+      "title": "Dados do Rastro Plus",
+      "body": "O aplicativo gratuito não exige cadastro. Se você testar, assinar ou gerenciar o Rastro Plus, tratamos estes dados:",
+      "fields": {
+        "purpose": "Para quê",
+        "basis": "Base legal",
+        "retention": "Por quanto tempo",
+        "recipients": "Quem recebe"
+      },
+      "email": {
+        "data": "E-mail",
+        "purpose": "Entregar e recuperar a chave, avisar sobre a assinatura e impedir um segundo teste grátis.",
+        "basis": "Execução do contrato. Legítimo interesse para impedir abuso do teste.",
+        "retention": "Enquanto houver licença e, depois disso, pelo tempo necessário para impedir um segundo teste e cumprir obrigações legais.",
+        "recipients": "Cloudflare, Stripe e o provedor que envia nossos e-mails."
+      },
+      "license": {
+        "data": "Chave de ativação e situação da licença",
+        "purpose": "Liberar o Plus e mostrar a chave quando você pedir.",
+        "basis": "Execução do contrato.",
+        "retention": "A chave fica guardada com criptografia enquanto a licença não for revogada. A situação da licença segue o prazo do e-mail.",
+        "recipients": "Cloudflare. A chave também vai nas mensagens enviadas pelo provedor de e-mail."
+      },
+      "payment": {
+        "data": "Assinatura e pagamento",
+        "purpose": "Cobrar, renovar, cancelar e reembolsar. Recebemos identificadores e datas da Stripe, e nunca o número do cartão.",
+        "basis": "Execução do contrato e cumprimento de obrigação legal.",
+        "retention": "As referências seguem o prazo da licença. Os avisos técnicos da Stripe são reduzidos ao mínimo e apagados 45 dias após o processamento.",
+        "recipients": "Stripe e Cloudflare."
+      },
+      "installation": {
+        "data": "Identificador da instalação e datas de ativação",
+        "purpose": "Respeitar o limite de 2 computadores. Não enviamos o nome do computador.",
+        "basis": "Execução do contrato.",
+        "retention": "Até você desconectar o computador ou a licença ser revogada.",
+        "recipients": "Cloudflare."
+      },
+      "codes": {
+        "data": "Códigos de verificação de e-mail",
+        "purpose": "Confirmar que o e-mail é seu.",
+        "basis": "Execução do contrato e legítimo interesse em segurança.",
+        "retention": "O código vale 10 minutos, e a confirmação, até 1 hora. Depois desses prazos, o registro é apagado automaticamente.",
+        "recipients": "Cloudflare e o provedor de e-mail."
+      },
+      "google": {
+        "data": "Login com Google, se você escolher",
+        "purpose": "Confirmar seu e-mail sem digitar um código. Pedimos ao Google somente o endereço e a confirmação de que ele é verificado.",
+        "basis": "Execução do contrato.",
+        "retention": "Não guardamos senha nem acesso à sua conta Google.",
+        "recipients": "Google e Cloudflare."
+      },
+      "googleMeet": {
+        "data": "Conexão com o Google Meet, se você usar o addon",
+        "purpose": "Obter e renovar o acesso que você autorizou no Google. O código de autorização e os tokens de acesso e de renovação passam pelo nosso servidor. Os dados de agenda e de reuniões vão direto do Google para o aplicativo.",
+        "basis": "Execução do contrato.",
+        "retention": "Usados no momento da conexão e de cada renovação. Não gravamos o código nem os tokens em nosso banco de dados.",
+        "recipients": "Google e Cloudflare."
+      },
+      "peers": {
+        "data": "Conexão entre seus computadores, se você usar o Rastro Link",
+        "purpose": "Permitir que os dois computadores se encontrem. Os dados dessa conexão podem incluir endereços IP.",
+        "basis": "Execução do contrato.",
+        "retention": "Os dados da conexão valem por até 2 minutos. O vínculo entre os computadores fica até ser removido ou a licença ser revogada.",
+        "recipients": "Cloudflare."
+      },
+      "access": {
+        "data": "Endereço IP no acesso ao serviço de licenças",
+        "purpose": "Limitar tentativas repetidas e proteger o serviço.",
+        "basis": "Legítimo interesse em segurança.",
+        "retention": "Usado no momento do acesso. Não gravamos o endereço em nosso banco de dados.",
+        "recipients": "Cloudflare."
+      }
+    },
+    "providers": {
+      "title": "Serviços que usamos e transferência para outros países",
+      "body": "Usamos Cloudflare (serviço de licenças e banco de dados), Vercel (site), Stripe (pagamentos), GitHub (downloads), Google (login opcional e conexão do Google Meet) e um provedor de envio de e-mails. Esses serviços podem tratar dados nos Estados Unidos e em outros países onde operam, conforme os próprios contratos e políticas de privacidade. Não vendemos dados pessoais."
     },
     "retention": {
-      "title": "Retenção e exclusão",
-      "body": "Os dados locais permanecem no seu dispositivo até que você os remova. A desinstalação pode preservar o perfil do aplicativo. Registros já enviados a uma integração são gerenciados pelo respectivo provedor. Mantemos registros de atendimento e licenciamento pelo tempo necessário para responder a solicitações, gerenciar o acesso, prevenir abusos e cumprir as obrigações legais aplicáveis."
+      "title": "Dados locais e exclusão",
+      "body": "Os dados locais permanecem no seu dispositivo até que você os remova. A desinstalação pode preservar o perfil do aplicativo. Registros já enviados a uma integração são gerenciados pelo respectivo provedor. Para os dados do Rastro Plus, valem os prazos da seção acima. Se você pedir a exclusão, apagamos o que não precisar ser mantido por obrigação legal ou para impedir um segundo teste."
     },
     "rights": {
       "title": "Seus direitos",
       "body": "Nos termos da legislação aplicável, incluindo a LGPD, você pode pedir confirmação do tratamento de dados pessoais, solicitar acesso ou correção, saber com quem os dados são compartilhados e pedir exclusão ou outras medidas cabíveis. Você pode revogar o consentimento quando ele for a base do tratamento. Alguns registros podem precisar ser mantidos para cumprir obrigações legais. Para dados sob controle de um provedor de integração, entre em contato com esse provedor."
     },
     "contact": {
-      "title": "Contato",
-      "body": "Encontre <contact>Gustavo Henrique, mantenedor do projeto, no GitHub</contact>. Para fazer uma solicitação de privacidade, peça um canal privado nas <issues>issues do Rastro no GitHub</issues>. As issues são públicas. Mantenha dados pessoais, senhas, chaves de licença e dados confidenciais de trabalho fora da issue."
+      "title": "Contato sobre privacidade",
+      "body": "Use o canal abaixo para exercer seus direitos ou tirar dúvidas. Para proteger sua conta, podemos pedir que você confirme o e-mail antes de responder."
     }
+  },
+  "withdrawal": {
+    "title": "Desistir da compra",
+    "updated": "Atualizado em 1º de janeiro de 2027",
+    "intro": "Como desistir da assinatura do Rastro Plus e receber o dinheiro de volta.",
+    "deadline": {
+      "title": "Prazo",
+      "body": "Você tem 7 dias, contados da primeira cobrança do plano mensal ou anual, para desistir sem explicar o motivo. O teste grátis não consome esse prazo. Durante o teste, nada é cobrado se você não cadastrar uma forma de pagamento."
+    },
+    "request": {
+      "title": "Como pedir",
+      "body": "Informe que quer desistir da compra e use o mesmo e-mail da assinatura. Respondemos confirmando o recebimento do pedido. Não envie a chave de ativação nem dados do cartão."
+    },
+    "refund": {
+      "title": "Reembolso",
+      "body": "Devolvemos todo o valor pago, na mesma forma de pagamento. O tempo para o dinheiro aparecer depende do banco ou da operadora do cartão. Com o reembolso, a assinatura é cancelada, não há novas cobranças e a chave do Plus deixa de funcionar."
+    },
+    "renewals": {
+      "title": "Depois dos 7 dias",
+      "body": "Você pode cancelar quando quiser para impedir a próxima cobrança. Nesse caso, o Plus continua até o fim do período já pago. Se houver cobrança indevida ou falha no serviço, fale com o atendimento."
+    }
+  },
+  "support": {
+    "email": "Escreva para <email></email>.",
+    "github": "Peça um canal privado de atendimento nas <issues>issues do Rastro no GitHub</issues>. As issues são públicas: não inclua dados pessoais, chaves de licença, senhas nem dados de pagamento.",
+    "taxId": "CNPJ ou CPF: {taxId}"
   },
   "docs": {
     "copyMarkdown": "Copiar Markdown",
@@ -97,213 +215,162 @@
     "interactiveDemoLoading": "Carregando demo interativo..."
   },
   "pricing": {
-    "badge": "Preços Simples e Transparentes",
-    "title": "Comece grátis. Faça upgrade para o Rastro Plus quando quiser.",
-    "subtitle": "Gratuito para sempre no núcleo aberto. Rastro Plus para addons oficiais e fluxos avançados.",
-    "currency": "Moeda",
-    "forDevelopers": "Para Desenvolvedores",
-    "forTeams": "Para Times de Engenharia",
+    "title": "Comece grátis. Assine o Plus para fechar o mês com o cliente.",
+    "subtitle": "O aplicativo é gratuito e aberto. O Rastro Plus traz o Fechamento do mês e os addons oficiais.",
     "soon": "Em Breve",
     "downloadFree": "Download Grátis",
-    "upgradePlus": "Assinar Plus",
     "comingSoon": "Em Breve",
-    "checkoutError": "Não foi possível iniciar o checkout no momento. Tente novamente em instantes.",
-    "alreadySubscribed": "Já assinou o Rastro Plus ou precisa recuperar/gerenciar sua chave?",
-    "goToLicenseCenter": "Gerenciar Assinatura Rastro Plus",
     "freePlan": {
       "name": "Gratuito (Open Core)",
       "period": "/para sempre",
       "description": "Tudo o que um desenvolvedor individual precisa para registrar e validar entradas de tempo localmente.",
       "features": {
-        "desktop": "App Desktop Nativo (macOS, Windows, Linux)",
+        "desktop": "App Desktop para Windows (macOS e Linux em breve)",
         "persistence": "100% local-first no seu disco, sem nuvem intermediária",
         "shortcuts": "Atalhos de teclado globais e barra de timer rápida",
-        "summaries": "Quality Gate local e resumos diários de tempo",
-        "community": "Integrações comunitárias e de código aberto",
-        "addonsBlock": "Catálogo de addons oficiais Rastro Plus",
-        "teamsBlock": "Regras compartilhadas e gestão de licenças para equipes"
+        "community": "Integrações comunitárias e de código aberto"
       }
     },
     "plusPlan": {
-      "period": "/mês",
-      "badge": "Popular",
-      "features": {
-        "addons": "Acesso ao catálogo oficial de addons Rastro Plus",
-        "integrations": "Múltiplas integrações (Redmine, Jira, GitLab, Discord)",
-        "devices": "Ativação em até 2 dispositivos desktop simultâneos",
-        "sync": "Fechamento de dia com contexto local e sincronização em lote",
-        "offline": "Licença offline com renovação automática",
-        "delivery": "Envio instantâneo da chave de ativação por e-mail",
-        "enterpriseBlock": "Regras compartilhadas e gestão de licenças para equipes"
-      },
-      "description": "Addons oficiais Plus, fechamento de dia avançado e ativação em até 2 dispositivos simultâneos."
+      "badge": "Fechamento do mês",
+      "description": "Confira as horas do mês e gere o demonstrativo em PDF e Excel para o cliente aprovar."
     },
-    "included": "O que está incluído",
     "team": {
       "name": "Equipes e consultorias",
       "description": "Regras de qualidade compartilhadas por projeto, gestão centralizada de licenças e adoção real sem vigilância.",
       "workspaces": "Regras de Quality Gate compartilhadas por projeto ou contrato",
-      "sync": "Gestão centralizada de licenças e cobrança unificada",
       "capacity": "Implantação piloto assistida no fluxo oficial da equipe",
-      "reports": "Sem vigilância: zero captura de tela e zero monitoramento",
-      "metrics": "Sincronização direta com Redmine, Jira ou GitLab da empresa",
-      "roles": "Suporte prioritário para addons e regras da equipe",
-      "hosting": "Implantação dedicada em infraestrutura própria"
+      "reports": "Sem vigilância: zero captura de tela e zero monitoramento"
     },
     "enterprise": {
-      "name": "Enterprise em infraestrutura própria",
-      "description": "Infraestrutura corporativa própria, SSO personalizado, registros de auditoria e SLA dedicado.",
       "infrastructure": "Implante na sua infraestrutura (Docker/K8s)",
-      "sso": "SSO SAML personalizado e Active Directory",
-      "support": "Suporte ao desenvolvimento de addons personalizados",
-      "audit": "Registros de auditoria corporativa e conformidade",
-      "sla": "Gerente de conta dedicado e SLA de 99,9%",
-      "connectors": "Conectores de fontes de dados personalizados sob demanda"
-    },
-    "intervals": {
-      "day": "/{count, plural, one {dia} other {# dias}}",
-      "week": "/{count, plural, one {semana} other {# semanas}}",
-      "month": "/{count, plural, one {mês} other {# meses}}",
-      "year": "/{count, plural, one {ano} other {# anos}}"
-    },
-    "unavailableCurrency": "Indisponível nesta moeda",
-    "verifyModal": {
-      "title": "Confirmação de E-mail para Assinatura",
-      "description": "Enviaremos um código de 6 dígitos para garantir que sua chave e acesso ao Rastro Plus sejam entregues ao seu e-mail correto.",
-      "emailLabel": "Seu E-mail Corporativo ou Pessoal",
-      "emailPlaceholder": "voce@empresa.com",
-      "sendCode": "Enviar Código de Verificação",
-      "sending": "Enviando código...",
-      "codeLabel": "Código de 6 dígitos recebido por e-mail",
-      "codePlaceholder": "000000",
-      "codeHelp": "Verifique a caixa de entrada (ou spam) de {email}. O código expira em 10 minutos.",
-      "verifyAndProceed": "Confirmar e Ir para o Pagamento",
-      "verifying": "Validando código...",
-      "changeEmail": "Alterar e-mail",
-      "resendCode": "Reenviar código",
-      "invalidEmail": "Informe um endereço de e-mail válido.",
-      "invalidCode": "Código inválido ou expirado. Tente novamente.",
-      "rateLimit": "Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.",
-      "genericError": "Ocorreu um erro ao processar. Tente novamente.",
-      "alreadySubscribedError": "Este e-mail já possui uma assinatura ativa do Rastro Plus."
-    },
-    "recoverModal": {
-      "triggerButton": "Recuperar Chave",
-      "title": "Recuperar Chaves de Licença",
-      "description": "Perdeu sua chave do Rastro Plus? Informe o seu e-mail cadastrado na compra. Enviaremos um código para validar sua identidade e exibir suas chaves ativas.",
-      "emailLabel": "E-mail cadastrado na assinatura",
-      "emailPlaceholder": "seu-email@dominio.com",
-      "sendCode": "Enviar Código",
-      "sending": "Enviando...",
-      "codeLabel": "Código de verificação",
-      "codePlaceholder": "000000",
-      "verifyAndRecover": "Validar e Recuperar Chaves",
-      "recovering": "Localizando assinaturas...",
-      "successTitle": "Chaves localizadas com sucesso!",
-      "successSubtitle": "Também enviamos uma cópia das suas chaves ativas para o seu e-mail.",
-      "noLicensesFound": "Nenhuma assinatura ativa encontrada para este e-mail. Caso tenha acabado de pagar, aguarde alguns instantes ou verifique se o e-mail digitado foi o mesmo usado no checkout.",
-      "keyLabel": "Chave de Ativação",
-      "copyKey": "Copiar",
-      "copied": "Copiada!",
-      "activateInApp": "Ativar no Rastro Desktop",
-      "rotateKey": "Gerar Nova Chave (Fui hackeado / Chave vazou)",
-      "rotateConfirmTitle": "Revogar chave antiga e desconectar dispositivos?",
-      "rotateConfirmDesc": "Esta ação invalidará imediatamente a chave anterior e desconectará todos os computadores ativos. Uma nova chave limpa será gerada.",
-      "rotating": "Revogando e gerando nova chave...",
-      "rotateSuccess": "Chave antiga revogada com sucesso! Todos os dispositivos anteriores foram desconectados e sua nova chave já está disponível.",
-      "close": "Fechar",
-      "devicesCount": "Dispositivos: até {max} ativos"
+      "sso": "SSO SAML personalizado e Active Directory"
     }
   },
   "licensePage": {
-    "title": "Rastro Plus",
-    "subtitle": "Comece grátis no núcleo aberto, faça upgrade para o Rastro Plus ou gerencie suas chaves de ativação.",
     "backToPlans": "Voltar para Rastro Plus",
+    "plans": {
+      "legend": "Forma de cobrança",
+      "month": "Mensal",
+      "year": "Anual",
+      "period": {
+        "month": "/mês",
+        "year": "/ano"
+      },
+      "freeMonths": "{count, plural, one {# mês grátis} other {# meses grátis}}",
+      "choose": "Escolha mensal ou anual para continuar.",
+      "loading": "Carregando preços",
+      "unavailable": "Não conseguimos carregar os preços agora. Por isso, a assinatura está pausada.",
+      "retry": "Tentar de novo",
+      "startTrial": "Começar {days} dias grátis",
+      "trialNote": "Sem cartão. Válido para quem nunca teve o Plus.",
+      "trialNoteCancelAnytime": "Sem cartão. Cancele quando quiser. Válido para quem nunca teve o Plus."
+    },
+    "notice": {
+      "platform": "Disponível para Windows 64 bits.",
+      "trial": "{days} dias grátis para quem nunca teve o Plus, sem cadastrar pagamento. Depois, {price} com renovação automática, somente se você cadastrar uma forma de pagamento. Quem já teve o Plus é cobrado ao assinar.",
+      "paid": "{price}, com renovação automática até você cancelar. A cobrança acontece ao assinar.",
+      "conditions": "Você pode <withdrawal>desistir em até 7 dias</withdrawal> da primeira cobrança, com devolução integral. Ao continuar, você aceita os <terms>termos de serviço</terms>. Veja também a <privacy>política de privacidade</privacy>."
+    },
+    "verification": {
+      "stepsLabel": "Etapas",
+      "emailStep": "E-mail",
+      "codeStep": "Código",
+      "emailPlaceholder": "voce@empresa.com",
+      "purchaseEmailLabel": "E-mail cadastrado na assinatura",
+      "sendBtn": "Enviar código",
+      "codeSent": "Enviamos um código de 6 dígitos para {email}. Ele vale por 10 minutos. Confira também o spam.",
+      "codeLabel": "Código de 6 dígitos",
+      "changeEmail": "Alterar e-mail",
+      "resend": "Reenviar código"
+    },
+    "keyField": {
+      "copy": "Copiar",
+      "copied": "Copiada!",
+      "copyFailed": "Não foi possível copiar. Selecione a chave acima e copie manualmente.",
+      "activateDesktop": "Ativar no Rastro Desktop"
+    },
     "checkout": {
       "cardTitle": "Assinar Rastro Plus",
-      "cardDesc": "Receba sua chave de ativação imediatamente após a confirmação.",
-      "currencyLabel": "Moeda:",
+      "cardDesc": "Confirme seu e-mail. É nele que você recebe a chave de ativação.",
+      "summary": "Confira as horas do mês e gere o demonstrativo para o cliente aprovar.",
       "features": {
-        "addons": "Catálogo oficial de addons Plus (Discord Presence, etc.)",
-        "devices": "Ativação em até 2 computadores simultâneos",
-        "sync": "Fechamento de dia com contexto local e sincronização em lote",
-        "offline": "Licença offline com renovação automática",
-        "cancelAnytime": "Cancele a qualquer momento direto pelo portal do cliente"
+        "monthClose": "Fechamento do mês, com demonstrativo em PDF e Excel para o cliente",
+        "addons": "Addons oficiais do Plus, como Jira Cloud, Google Meet, Ahgora e Discord",
+        "link": "Atividades de outro computador na sua linha do tempo, com o Rastro Link",
+        "devices": "Ativação em até 2 computadores ao mesmo tempo",
+        "offline": "Funciona até 7 dias sem internet e se renova sozinho quando há conexão",
+        "cancelAnytime": "Cancele quando quiser pelo portal da assinatura"
       },
-      "emailStep": {
-        "title": "Confirmação de E-mail",
-        "desc": "Enviaremos um código de 6 dígitos para entregar sua chave de ativação com segurança.",
-        "label": "Seu endereço de e-mail",
-        "placeholder": "voce@empresa.com",
-        "btn": "Enviar Código",
-        "sending": "Enviando código..."
-      },
-      "codeStep": {
-        "title": "Código de Verificação",
-        "desc": "Digite o código de 6 dígitos enviado para {email}.",
-        "label": "Código de 6 dígitos",
-        "placeholder": "000000",
-        "btn": "Confirmar e Ir para Pagamento",
-        "verifying": "Validando código...",
-        "changeEmail": "Alterar e-mail",
-        "resend": "Reenviar código"
-      }
+      "emailLabel": "Seu endereço de e-mail",
+      "verifyBtn": "Confirmar e continuar",
+      "paymentStep": "Assinatura",
+      "trialUsedTitle": "Este e-mail já usou o Plus",
+      "trialUsedDesc": "O teste grátis vale uma vez. Se você continuar, a cobrança de {price} acontece agora, com renovação automática. Nada foi cobrado até aqui.",
+      "openingTitle": "Abrindo a Stripe",
+      "openingDesc": "Você vai concluir em uma página segura da Stripe. Se ela não abrir, use o botão.",
+      "openBtn": "Continuar na Stripe"
+    },
+    "manageSection": {
+      "title": "Gerenciar assinatura",
+      "desc": "Cadastre ou troque o pagamento, mude de plano, veja recibos ou cancele. A Stripe confirma seu e-mail.",
+      "actionBtn": "Gerenciar ou cancelar assinatura"
     },
     "recoverSection": {
       "badge": "Autoatendimento",
-      "title": "Recuperar Chave de Ativação",
+      "title": "Recuperar chave de ativação",
       "desc": "Perdeu sua chave? Digite o e-mail cadastrado na compra para consultar suas licenças ativas.",
-      "actionBtn": "Recuperar Chaves",
-      "emailLabel": "E-mail cadastrado na assinatura",
-      "emailPlaceholder": "seu-email@dominio.com",
-      "sendBtn": "Enviar Código",
-      "codeDesc": "Digite o código de 6 dígitos enviado para {email}.",
-      "verifyBtn": "Localizar Chaves",
-      "empty": "Nenhuma assinatura ativa encontrada para este e-mail.",
-      "keyLabel": "Chave de Ativação",
-      "copy": "Copiar",
-      "copied": "Copiada!",
-      "activateDesktop": "Ativar no Rastro Desktop",
-      "emailSent": "Também enviamos uma cópia para o seu e-mail."
+      "actionBtn": "Recuperar chaves",
+      "verifyBtn": "Localizar chaves",
+      "empty": "Nenhuma assinatura ativa encontrada para este e-mail. Confira se é o mesmo usado na compra. Se você acabou de assinar, aguarde alguns minutos.",
+      "keyLabel": "Chave de ativação",
+      "emailSent": "Também enviamos uma cópia para o seu e-mail.",
+      "emailNotSent": "Não foi possível enviar uma cópia por e-mail. Copie a chave antes de sair.",
+      "keyUnavailable": "Não foi possível exibir esta chave. Sua assinatura continua ativa: gere uma nova chave para usar o Plus.",
+      "generateNewKey": "Gerar nova chave"
     },
     "rotateSection": {
       "badge": "Segurança",
-      "title": "Chave Comprometida / Trocar Chave",
-      "desc": "Sua chave vazou ou você suspeita de acesso indevido? Revogue a chave anterior e desconecte todos os dispositivos ativos.",
-      "actionBtn": "Revogar e Gerar Nova Chave",
-      "warning": "Atenção: A chave anterior deixará de funcionar imediatamente em todos os computadores.",
-      "emailLabel": "E-mail cadastrado na assinatura",
-      "emailPlaceholder": "seu-email@dominio.com",
-      "sendBtn": "Enviar Código",
-      "codeDesc": "Digite o código de 6 dígitos enviado para {email}.",
-      "verifyStepBtn": "Validar Código",
+      "title": "Trocar chave comprometida",
+      "desc": "Sua chave vazou ou você suspeita de acesso indevido? Gere uma nova chave e invalide a anterior.",
+      "actionBtn": "Revogar e gerar nova chave",
+      "warning": "Atenção: a chave anterior deixa de funcionar na hora da troca. Os computadores conectados perdem o Plus na próxima verificação; sem internet, em até 7 dias.",
+      "verifyBtn": "Confirmar código",
       "selectTitle": "Selecione a licença para revogar",
-      "confirmBtn": "Confirmar Revogação Imediata",
-      "confirmQuestion": "Tem certeza? Todos os dispositivos ativos serão desconectados na hora.",
+      "confirmBtn": "Confirmar revogação imediata",
+      "confirmQuestion": "Tem certeza? A chave anterior deixa de funcionar agora. Os computadores conectados perdem o Plus na próxima verificação; sem internet, em até 7 dias.",
       "confirmCancel": "Cancelar",
-      "rotating": "Revogando e emitindo nova chave...",
       "successTitle": "Chave revogada com sucesso",
-      "successDesc": "A chave anterior foi invalidada e {count} dispositivo(s) foram desconectados.",
-      "newKeyLabel": "Sua Nova Chave de Ativação",
-      "copy": "Copiar",
-      "copied": "Copiada!",
-      "activateDesktop": "Ativar no Rastro Desktop"
+      "successDesc": "{count, plural, =0 {A chave anterior não funciona mais. Nenhum computador estava conectado.} one {A chave anterior não funciona mais. # computador conectado perde o Plus na próxima verificação; sem internet, em até 7 dias.} other {A chave anterior não funciona mais. # computadores conectados perdem o Plus na próxima verificação; sem internet, em até 7 dias.}}",
+      "newKeyLabel": "Sua nova chave de ativação"
     },
     "googleAuth": {
       "orDivider": "ou",
       "continueWithGoogle": "Continuar com Google",
       "redirecting": "Redirecionando para o Google...",
       "completingTitle": "Confirmando conta Google",
-      "completingDesc": "Validando seu e-mail com segurança e voltando para o Rastro Plus...",
-      "emailNotVerified": "O e-mail desta conta Google não está verificado."
+      "completingDesc": "Validando seu e-mail com segurança e voltando para o Rastro Plus..."
     },
     "errors": {
-      "invalidEmail": "Informe um endereço de e-mail válido.",
-      "invalidCode": "Código inválido ou expirado. Tente novamente.",
-      "rateLimit": "Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.",
-      "alreadySubscribed": "Este e-mail já possui uma assinatura ativa do Rastro Plus.",
       "generic": "Ocorreu um erro ao processar a solicitação. Tente novamente.",
-      "network": "Erro de conexão com o servidor. Tente novamente em instantes."
+      "NETWORK_ERROR": "Não conseguimos falar com o servidor. Confira sua conexão e tente novamente.",
+      "INVALID_EMAIL": "Informe um endereço de e-mail válido.",
+      "INVALID_VERIFICATION_REQUEST": "Confira o e-mail e o código informados.",
+      "INVALID_VERIFICATION_CODE": "Código inválido ou expirado. Confira os 6 dígitos ou peça outro código.",
+      "VERIFICATION_ATTEMPTS_EXCEEDED": "As tentativas para este código acabaram. Peça um novo código para continuar.",
+      "EMAIL_DELIVERY_FAILED": "Não conseguimos enviar o código. Aguarde 1 minuto e tente de novo.",
+      "VERIFICATION_SEND_COOLDOWN": "Aguarde 1 minuto antes de pedir outro código.",
+      "VERIFICATION_SEND_LIMIT": "Este e-mail já recebeu muitos códigos. Tente novamente em 1 hora.",
+      "INVALID_VERIFICATION_TOKEN": "A confirmação do e-mail expirou ou já foi usada. Confirme o e-mail novamente.",
+      "TOO_MANY_REQUESTS": "Muitas tentativas em pouco tempo. Aguarde alguns minutos.",
+      "ACTIVE_LICENSE_ALREADY_EXISTS": "Este e-mail já tem uma assinatura do Rastro Plus. Nada foi cobrado.",
+      "SUBSCRIPTION_PAYMENT_PENDING": "Este e-mail já tem uma assinatura com pagamento pendente. Atualize o pagamento em vez de assinar de novo.",
+      "INVALID_PLUS_PRICE_ID": "Os preços foram atualizados. Confira o valor e confirme o e-mail novamente.",
+      "STRIPE_CHECKOUT_CREATION_FAILED": "Não conseguimos abrir a página de pagamento. Nada foi cobrado. Tente novamente.",
+      "ORIGIN_NOT_ALLOWED": "Este endereço não pode iniciar assinaturas. Abra o site oficial do Rastro.",
+      "GOOGLE_EMAIL_NOT_VERIFIED": "O e-mail desta conta Google não está verificado.",
+      "GOOGLE_ACCESS_DENIED": "O login com Google foi cancelado. Tente de novo ou use o código por e-mail.",
+      "GOOGLE_OAUTH_FAILED": "Não foi possível entrar com Google. Tente de novo ou use o código por e-mail."
     }
   },
   "oauthCallback": {
@@ -313,37 +380,40 @@
     "openDesktop": "Abrir no Rastro Desktop",
     "errorBadge": "OAuth · Erro",
     "errorTitle": "Falha na autenticação",
-    "errorFallback": "O provedor recusou ou cancelou o pedido de autorização.",
-    "backHome": "Voltar para a página inicial"
+    "errorFallback": "Não recebemos uma autorização válida. Volte ao Rastro e tente conectar de novo.",
+    "backHome": "Voltar para a página inicial",
+    "errorDenied": "A autorização foi cancelada ou negada. Nada foi conectado."
   },
   "success": {
-    "title": "Bem-vindo ao Rastro Plus",
-    "subtitle": "Sua assinatura está ativa. A chave de ativação foi gerada e enviada para o seu e-mail de compra.",
-    "keyTitle": "Sua Chave de Ativação",
-    "keyHelp": "Também enviamos esta chave para o seu e-mail cadastrado no checkout. Guarde-a em segurança.",
-    "copyKey": "Copiar Chave",
-    "copied": "Chave copiada para a área de transferência!",
-    "activateOneClick": "Ativar no Rastro Desktop",
+    "paid": {
+      "status": "Pedido recebido",
+      "title": "Recebemos seu pedido",
+      "subtitle": "A chave de ativação chega por e-mail assim que a Stripe confirmar. Com PIX, isso pode demorar um pouco mais."
+    },
+    "trial": {
+      "status": "Teste grátis",
+      "title": "Seu teste grátis está a caminho",
+      "subtitle": "A chave de ativação e a data de término chegam por e-mail em alguns minutos. Para continuar depois do teste, cadastre uma forma de pagamento. Se não quiser continuar, não precisa fazer nada."
+    },
+    "activateTitle": "Como ativar no aplicativo",
     "step1Title": "Baixe o aplicativo",
-    "step1Desc": "Instale a versão estável para o seu sistema operacional (Windows, macOS ou Linux).",
+    "step1Desc": "Instale a versão estável para Windows.",
     "step2Title": "Abra as Configurações",
     "step2Desc": "No menu lateral esquerdo do app, abra Configurações e selecione a aba Licença.",
     "step3Title": "Cole sua chave",
     "step3Desc": "Cole a chave de ativação recebida por e-mail. Os addons oficiais do Rastro Plus são liberados na hora.",
     "downloadDesktop": "Download Rastro Desktop",
-    "backHome": "Voltar para a Página Inicial",
-    "confirmed": "Pagamento Confirmado",
-    "activateTitle": "Como Ativar no Aplicativo"
+    "backHome": "Voltar para a Página Inicial"
   },
   "cancel": {
-    "title": "Pagamento não concluído",
-    "subtitle": "O processo de checkout foi cancelado ou não pôde ser processado. Nenhuma cobrança foi realizada.",
-    "status": "Operação Cancelada",
-    "tryAgainTitle": "Deseja tentar novamente?",
-    "tryAgainDesc": "Você pode retornar à Central de Licenças a qualquer momento para concluir a assinatura do Rastro Plus.",
-    "retryCheckout": "Tentar Novamente",
-    "backHome": "Voltar à Página Inicial",
-    "supportHelp": "Se tiver dúvidas ou encontrar algum problema durante o pagamento, você pode tentar com outro método ou verificar com seu banco."
+    "title": "Assinatura não concluída",
+    "subtitle": "Você saiu antes de terminar. Nada foi cobrado.",
+    "status": "Não concluída",
+    "tryAgainTitle": "Quer continuar?",
+    "tryAgainDesc": "Você pode voltar quando quiser. Será preciso confirmar o e-mail novamente.",
+    "retryCheckout": "Tentar de novo",
+    "backHome": "Voltar à página inicial",
+    "supportHelp": "Se o pagamento foi recusado, tente outra forma ou fale com seu banco."
   },
   "positioning": {
     "titleLine1": "Feito para precisão no dia a dia.",
@@ -361,7 +431,7 @@
     "catAttendance": "Ponto",
     "catAi": "IA & MCP",
     "redmineDesc": "Sincronização bidirecional de tarefas, atividades personalizadas e entradas de tempo sem duplicação.",
-    "jiraDesc": "Consulte issues atribuídas e envie entradas de tempo diretamente para instâncias Cloud ou Data Center.",
+    "jiraDesc": "Consulte issues atribuídas e envie entradas de tempo diretamente para o Jira Cloud.",
     "gitlabDesc": "Conecte issues, Merge Requests e registros de tempo nativos pela API do GitLab.",
     "discordMeetDesc": "Capture reuniões e chamadas de voz localmente para preencher o contexto do Fechar dia sem esforço manual.",
     "ahgoraDesc": "Consulte suas batidas e o saldo real do dia para comparar horas trabalhadas com entradas de tempo.",
@@ -418,7 +488,7 @@
     "documentation": "Documentação",
     "quickstartGuide": "Guia de início rápido",
     "addonSdk": "SDK de addons",
-    "recoverLicense": "Recuperar Chave de Ativação",
+    "recoverLicense": "Recuperar chave de ativação",
     "githubRepository": "Repositório no GitHub",
     "reportAnIssue": "Relatar um problema",
     "legalPrivacy": "Aspectos legais e privacidade",
@@ -428,7 +498,8 @@
     "localFirstSecurity": "Segurança dos dados locais",
     "theLocalFirstWorkflowObservabilityToolkit": "Aplicativo local-first para qualidade, precisão e rastreamento de entradas de tempo em engenharia de software.",
     "2026RastroReleasedUnderThe": "© 2026 Rastro. Distribuído sob a licença Apache 2.0.",
-    "allSystemsOperationalLocalFirst": "Todos os sistemas operacionais · Dados locais"
+    "allSystemsOperationalLocalFirst": "Todos os sistemas operacionais · Dados locais",
+    "withdrawal": "Desistir da compra"
   },
   "download": {
     "betaRelease": "Versão beta",

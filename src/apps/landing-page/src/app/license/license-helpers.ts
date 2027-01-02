@@ -1,40 +1,33 @@
-export function validateLicenseEmail(val: string): boolean {
-  const trimmed = val.trim()
+import { z } from 'zod'
 
-  if (!trimmed.includes('@')) return false
-  if (!trimmed.includes('.')) return false
+const licenseEmailSchema = z.email()
 
-  return trimmed.length >= 5
+export interface ErrorTranslator {
+  (key: string): string
+  has(key: string): boolean
 }
 
+/** Returns the normalized address, or null when it cannot receive an email. */
+export function normalizeLicenseEmail(value: string): string | null {
+  const parsed = licenseEmailSchema.safeParse(value.trim().toLowerCase())
+  if (!parsed.success) return null
+  return parsed.data
+}
+
+/** Every known API code has its own text; unknown codes are never displayed. */
 export function resolveLicenseErrorMessage(
-  errorCode: string | undefined,
-  t: (key: string) => string,
+  errorCode: string,
+  t: ErrorTranslator,
 ): string {
-  if (!errorCode) return t('errors.generic')
+  const key = `errors.${errorCode}`
+  if (!t.has(key)) return t('errors.generic')
+  return t(key)
+}
 
-  if (
-    errorCode === 'RATE_LIMIT_EXCEEDED' ||
-    errorCode === 'MAX_ATTEMPTS_EXCEEDED'
-  ) {
-    return t('errors.rateLimit')
-  }
-
-  if (errorCode === 'NETWORK_ERROR') {
-    return t('errors.network')
-  }
-
-  if (errorCode === 'INVALID_CODE') {
-    return t('errors.invalidCode')
-  }
-
-  if (errorCode === 'ACTIVE_LICENSE_ALREADY_EXISTS') {
-    return t('errors.alreadySubscribed')
-  }
-
-  if (errorCode === 'GOOGLE_EMAIL_NOT_VERIFIED') {
-    return t('googleAuth.emailNotVerified')
-  }
-
-  return errorCode
+/** Situations the person solves in the customer portal. */
+export function isSolvedInBillingPortal(errorCode: string): boolean {
+  return (
+    errorCode === 'ACTIVE_LICENSE_ALREADY_EXISTS' ||
+    errorCode === 'SUBSCRIPTION_PAYMENT_PENDING'
+  )
 }

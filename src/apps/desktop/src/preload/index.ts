@@ -6,7 +6,6 @@ import { contextBridge, ipcRenderer } from 'electron'
 import {
   addonsInvoker,
   coreInvoker,
-  credentialsVaultInvoker,
   diagnosticsInvoker,
   headersInvoker,
   licensingInvoker,
@@ -17,6 +16,7 @@ import {
   updaterInvoker,
   workspacesInvoker,
 } from '@/main/invokers'
+import { IpcChannels } from '@/main/IpcChannels'
 
 const api: IHostBridge = {
   localCommands: {
@@ -38,7 +38,6 @@ const api: IHostBridge = {
   tasks: tasksInvoker,
   timeEntries: timeEntriesInvoker,
   metadata: metadataInvoker,
-  vault: credentialsVaultInvoker,
   headers: headersInvoker,
   system: systemInvoker,
   updater: updaterInvoker,
@@ -72,6 +71,14 @@ const api: IHostBridge = {
     },
   },
 }
+
+function notifyNetworkAvailable(): void {
+  ipcRenderer.send(IpcChannels.SYSTEM_NETWORK_AVAILABLE)
+}
+
+// A rede pode voltar antes de esta janela carregar, e o evento já teria passado.
+window.addEventListener('online', notifyNetworkAvailable)
+if (navigator.onLine) notifyNetworkAvailable()
 
 if (process.contextIsolated) {
   try {

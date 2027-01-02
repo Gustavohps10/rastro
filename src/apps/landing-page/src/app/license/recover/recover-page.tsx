@@ -1,15 +1,15 @@
 import { Navbar } from '@/app/components/navbar'
-import { fetchGoogleAuthConfig } from '@/lib/billing'
 
+import { LicenseQueryProvider } from '../license-query-provider'
+import { loadGoogleConfig } from '../license-server'
 import RecoverView from './recover-view'
 
 export default async function RecoverPage() {
-  const googleConfig = await fetchGoogleAuthConfig()
+  const googleConfig = await loadGoogleConfig()
 
   return (
-    <RecoverView
-      navbar={<Navbar />}
-      initialGoogleClientId={googleConfig.clientId}
-    />
+    <LicenseQueryProvider>
+      <RecoverView navbar={<Navbar />} initialGoogleConfig={googleConfig} />
+    </LicenseQueryProvider>
   )
 }

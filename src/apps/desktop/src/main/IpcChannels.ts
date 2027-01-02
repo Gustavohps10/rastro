@@ -19,6 +19,7 @@ export const IpcChannels = {
   SYSTEM_GET_SETTINGS: 'system:get-settings',
   SYSTEM_SAVE_SETTINGS: 'system:save-settings',
   SYSTEM_TOGGLE_THEME: 'system:toggle:theme',
+  SYSTEM_NETWORK_AVAILABLE: 'system:network-available',
   SYSTEM_NAVIGATE_MAIN_WINDOW: 'system:navigate-main-window',
   LOCAL_COMMAND_RUN: 'local-commands:run',
   LOCAL_COMMAND_CANCEL: 'local-commands:cancel',
@@ -28,10 +29,6 @@ export const IpcChannels = {
   TASKS_PULL: 'tasks:pull',
   TASKS_LIST: 'tasks:list',
   TASKS_CANCEL_SEARCH: 'tasks:cancel-search',
-
-  GET_TOKEN: 'token',
-  SAVE_TOKEN: 'token:save',
-  DELETE_TOKEN: 'token:delete',
 
   LIST_TIME_ENTRIES: 'time-entries',
   TIME_ENTRIES_PULL: 'time-entries:pull',

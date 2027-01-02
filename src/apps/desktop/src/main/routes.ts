@@ -20,7 +20,6 @@ import {
   LicensingHandler,
   TasksHandler,
   TimeEntriesHandler,
-  TokenHandler,
   UpdaterHandler,
 } from '@/main/handlers'
 import { AddonsHandler } from '@/main/handlers/AddonsHandler'
@@ -55,7 +54,6 @@ export function openIpcRoutes(
 ): void {
   registerLocalCommandRoutes()
 
-  const tokenHandler = serviceProvider.resolve<TokenHandler>('tokenHandler')
   const workspacesHandler =
     serviceProvider.resolve<WorkspacesHandler>('workspacesHandler')
   const metadataHandler =
@@ -197,13 +195,6 @@ export function openIpcRoutes(
     Promise.resolve(detectDesktopEnvironment()),
   )
 
-  // --- TOKEN STORAGE ---
-  IpcHandler.register('SAVE_TOKEN', (e, req) => tokenHandler.saveToken(e, req))
-  IpcHandler.register('GET_TOKEN', (e, req) => tokenHandler.getToken(e, req))
-  IpcHandler.register('DELETE_TOKEN', (e, req) =>
-    tokenHandler.deleteToken(e, req),
-  )
-
   // --- WORKSPACES & CONNECTIONS ---
   IpcHandler.register('WORKSPACES_MARK_AS_CONFIGURED', (e, req) =>
     workspacesHandler.markWorkspaceAsConfigured(e, req),
@@ -255,27 +246,13 @@ export function openIpcRoutes(
   IpcHandler.register('LICENSING_GET_STATUS', () =>
     licensingHandler.getStatus(),
   )
-  IpcHandler.register('LICENSING_ACTIVATE', async (e, req) => {
-    const response = await licensingHandler.activate(e, req)
-    if (response.isSuccess) {
-      await addonsHandler.reloadAll()
-    }
-    return response
-  })
-  IpcHandler.register('LICENSING_REFRESH', async () => {
-    const response = await licensingHandler.refresh()
-    if (response.isSuccess) {
-      await addonsHandler.reloadAll()
-    }
-    return response
-  })
-  IpcHandler.register('LICENSING_DEACTIVATE', async () => {
-    const response = await licensingHandler.deactivate()
-    if (response.isSuccess) {
-      await addonsHandler.reloadAll()
-    }
-    return response
-  })
+  IpcHandler.register('LICENSING_ACTIVATE', (e, req) =>
+    licensingHandler.activate(e, req),
+  )
+  IpcHandler.register('LICENSING_REFRESH', () => licensingHandler.refresh())
+  IpcHandler.register('LICENSING_DEACTIVATE', () =>
+    licensingHandler.deactivate(),
+  )
 
   // --- ADDONS / MARKETPLACE ---
   IpcHandler.register('ADDONS_LIST_AVAILABLE', () =>

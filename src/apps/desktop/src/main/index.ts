@@ -72,6 +72,7 @@ import {
   isAddonViewDocument,
   MISSING_ADDON_VIEW_DOCUMENT,
 } from '@/main/addon-view-document'
+import { bringWindowToFront } from '@/main/bringWindowToFront'
 import {
   forwardDevOAuthCallback,
   watchDevOAuthCallbacks,
@@ -81,7 +82,6 @@ import {
   LicensingHandler,
   TasksHandler,
   TimeEntriesHandler,
-  TokenHandler,
   UpdaterHandler,
 } from '@/main/handlers'
 import { DiagnosticsHandler } from '@/main/handlers'
@@ -107,6 +107,13 @@ import { openIpcRoutes } from '@/main/routes'
 import { DesktopAddonCatalogGateway } from '@/main/services/addons/core/DesktopAddonCatalogGateway'
 import { AddonLoader } from '@/main/services/addons/loader/AddonLoader'
 import { DesktopCredentialRecovery } from '@/main/services/credentials/DesktopCredentialRecovery'
+import { DesktopLicenseEvents } from '@/main/services/licensing/DesktopLicenseEvents'
+import { ElectronLicenseActivationPrompt } from '@/main/services/licensing/ElectronLicenseActivationPrompt'
+import { LicenseActivationLinkService } from '@/main/services/licensing/LicenseActivationLinkService'
+import { WindowReadyLicenseNotifier } from '@/main/services/licensing/LicenseNotifier'
+import { LicenseRefreshScheduler } from '@/main/services/licensing/LicenseRefreshScheduler'
+import { LicenseRenewalGrace } from '@/main/services/licensing/LicenseRenewalGrace'
+import { LicenseStatusPublisher } from '@/main/services/licensing/LicenseStatusPublisher'
 import { LocalRuntimeDispatcher } from '@/main/services/local-runtime/LocalRuntimeDispatcher'
 import { ElectronSystemIdleProbe } from '@/main/services/system/ElectronSystemIdleProbe'
 import { SystemIdleMonitor } from '@/main/services/system/SystemIdleMonitor'
@@ -146,7 +153,6 @@ export type IHandlersScope = {
   coreHandler: typeof CoreHandler
   tasksHandler: typeof TasksHandler
   timeEntriesHandler: typeof TimeEntriesHandler
-  tokenHandler: typeof TokenHandler
   workspacesHandler: typeof WorkspacesHandler
   addonsHandler: typeof AddonsHandler
   analyticsWarehouseHandler: typeof AnalyticsWarehouseHandler
@@ -199,7 +205,7 @@ if (gotTheLock) {
   let tray: Tray | null = null
   let secondaryWindow: BrowserWindow | null = null
   let globalAddonLoader: AddonLoader | null = null
-  let globalLicensingFacade: ILicensingFacade | null = null
+  let licenseActivationLink: LicenseActivationLinkService | null = null
   let pendingActivationKey: string | null = null
   let nativeOverlay: NativeOverlay | null = null
 
@@ -208,46 +214,19 @@ if (gotTheLock) {
     ? join(process.resourcesPath, iconName)
     : join(__dirname, '../../resources', iconName)
 
-  async function processActivationDeepLinkKey(key: string): Promise<void> {
-    if (!globalLicensingFacade) {
-      pendingActivationKey = key
-      return
-    }
-    const result = await globalLicensingFacade.activateLicense(key)
-    const nextState = result.isSuccess() ? result.success : undefined
-    const windows = BrowserWindow.getAllWindows()
-    for (const win of windows) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('licensing:updated', nextState)
-      }
-    }
-    if (result.isSuccess()) {
-      globalAddonLoader?.systemEventEmitter.emit('licensing:changed')
-      globalAddonLoader?.showToast(
-        'success',
-        'Sua assinatura Rastro Plus foi ativada neste dispositivo!',
-        'Rastro Plus Ativado',
-      )
-      return
-    }
-    globalAddonLoader?.showToast(
-      'error',
-      `Não foi possível ativar a licença: ${result.failure.messageKey}`,
-      'Falha na Ativação Plus',
-    )
-  }
-
   function handleIncomingDeepLink(link: RastroDeepLink): void {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.focus()
-    }
-
     if (link.kind === 'activation') {
-      void processActivationDeepLinkKey(link.key)
+      if (licenseActivationLink === null) {
+        pendingActivationKey = link.key
+        return
+      }
+
+      bringWindowToFront(mainWindow)
+      void licenseActivationLink.handle(link.key)
       return
     }
 
+    bringWindowToFront(mainWindow)
     globalAddonLoader?.handleOAuthCallbackUrl(link.url.href)
   }
 
@@ -927,7 +906,6 @@ if (gotTheLock) {
           coreHandler: CoreHandler,
           tasksHandler: TasksHandler,
           timeEntriesHandler: TimeEntriesHandler,
-          tokenHandler: TokenHandler,
           workspacesHandler: WorkspacesHandler,
           addonsHandler: AddonsHandler,
           analyticsWarehouseHandler: AnalyticsWarehouseHandler,
@@ -936,8 +914,22 @@ if (gotTheLock) {
           updaterHandler: UpdaterHandler,
         })
 
+      const licenseEvents = new DesktopLicenseEvents(
+        addonLoader.systemEventEmitter,
+      )
+      const licenseRenewalGrace = new LicenseRenewalGrace(() => Date.now(), {
+        expiredRetryDelaysMs: [60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000],
+      })
+      const licenseStatusPublisher = new LicenseStatusPublisher(
+        licenseEvents,
+        addonLoader,
+        licenseRenewalGrace,
+      )
+      const licenseNotifier = new WindowReadyLicenseNotifier(addonLoader)
+
       serviceProvider.include({
         addonLoader,
+        licenseStatusPublisher,
         connectionOAuthAuthorizer: addonLoader,
         taskLookupService: new TaskLookupService(
           serviceProvider.resolve<IListTasksUseCase>('listTasksService'),
@@ -951,47 +943,21 @@ if (gotTheLock) {
 
       const licensingFacade =
         serviceProvider.resolve<ILicensingFacade>('licensingFacade')
-      globalLicensingFacade = licensingFacade
       addonLoader.setLicensingFacade(licensingFacade)
 
-      if (pendingActivationKey) {
-        const keyToActivate = pendingActivationKey
-        pendingActivationKey = null
-        void processActivationDeepLinkKey(keyToActivate)
-      }
-
-      if (process.env.NODE_ENV !== 'test') {
-        void licensingFacade
-          .refreshLicense()
-          .then((refreshedLicense) => {
-            if (refreshedLicense.isFailure()) {
-              console.warn(
-                '[Licensing] Renovação pendente:',
-                refreshedLicense.failure.messageKey,
-              )
-              bootJournal.recordPhase(
-                'boot:license_refresh_done',
-                'warn',
-                `License refresh deferred: ${refreshedLicense.failure.messageKey}`,
-              )
-              return
-            }
-
-            bootJournal.recordPhase(
-              'boot:license_refresh_done',
-              'info',
-              'License refresh completed in background',
-            )
-          })
-          .catch((err: Error) => {
-            console.warn('[Licensing] Renovação pendente:', err.message)
-            bootJournal.recordPhase(
-              'boot:license_refresh_done',
-              'warn',
-              `License refresh failed: ${err.message}`,
-            )
-          })
-      }
+      const licenseRefreshScheduler = new LicenseRefreshScheduler(
+        licensingFacade,
+        licenseStatusPublisher,
+        licenseRenewalGrace,
+        licenseEvents,
+        licenseNotifier,
+        () => Date.now(),
+        {
+          refreshIntervalMs: 4 * 60 * 60_000,
+          minReturnRefreshGapMs: 30 * 60_000,
+          localCheckIntervalMs: 60_000,
+        },
+      )
 
       const addonsFacade =
         serviceProvider.resolve<IAddonsFacade>('addonsFacade')
@@ -1030,6 +996,36 @@ if (gotTheLock) {
           }
         })()
       })
+
+      if (process.env.NODE_ENV !== 'test') {
+        licenseRefreshScheduler.start()
+        void licenseRefreshScheduler
+          .evaluate()
+          .then((refreshedLicense) => {
+            if (refreshedLicense.isFailure()) {
+              bootJournal.recordPhase(
+                'boot:license_refresh_done',
+                'warn',
+                `License refresh deferred: ${refreshedLicense.failure.messageKey}`,
+              )
+              return
+            }
+
+            bootJournal.recordPhase(
+              'boot:license_refresh_done',
+              'info',
+              'License refresh completed in background',
+            )
+          })
+          .catch((err: Error) => {
+            console.warn('[Licensing] Renovação pendente:', err.message)
+            bootJournal.recordPhase(
+              'boot:license_refresh_done',
+              'warn',
+              `License refresh failed: ${err.message}`,
+            )
+          })
+      }
 
       addonLoader.systemEventEmitter.on(
         'analytics:load-progress',
@@ -1233,6 +1229,20 @@ if (gotTheLock) {
           'Main window ready to show',
         )
 
+        licenseActivationLink = new LicenseActivationLinkService(
+          licensingFacade,
+          new ElectronLicenseActivationPrompt(() => mainWindow),
+          licenseStatusPublisher,
+          licenseNotifier,
+        )
+        licenseNotifier.markWindowReady()
+        if (pendingActivationKey !== null) {
+          const keyToActivate = pendingActivationKey
+          pendingActivationKey = null
+          bringWindowToFront(mainWindow)
+          void licenseActivationLink.handle(keyToActivate)
+        }
+
         setImmediate(() => {
           void (async () => {
             if (pendingInstalledAddons.length > 0) {
@@ -1317,6 +1327,7 @@ if (gotTheLock) {
           return
         }
         diagnosticsService.dispose()
+        licenseRefreshScheduler.dispose()
         systemIdleMonitor.dispose()
         timerRuntime.dispose()
         updaterService.stopAutoCheck()

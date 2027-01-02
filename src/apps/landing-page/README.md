@@ -20,6 +20,14 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Before publishing the Rastro Plus pages
+
+The plans, terms and withdrawal pages make promises that depend on other repositories. Publish them only when all of these are true in the published environment:
+
+- The `rastro-api` version that implements the 7-day trial, the 10-day renewal grace and the subscription cancellation on a full refund is deployed. Publish the API before the site.
+- The Month close addon (`rastrokit-month-close`) is in the public catalog and its package can be downloaded with a Plus license.
+- `NEXT_PUBLIC_BILLING_PORTAL_URL` is set (see `.env.example`). The terms mention the portal.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

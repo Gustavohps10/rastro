@@ -27,8 +27,7 @@ const INTEGRATIONS: IntegrationNode[] = [
   {
     id: 'discord-top-left',
     name: 'Discord',
-    iconSrc:
-      'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/discord.svg',
+    iconSrc: '/ui/temp-plugins-icons/discord.png',
     title: 'War Room #prod-release',
     subtitle: '4 devs connected in voice',
     badge: 'Active Voice',
@@ -42,8 +41,7 @@ const INTEGRATIONS: IntegrationNode[] = [
   {
     id: 'outlook-bottom-left',
     name: 'Outlook Calendar',
-    iconSrc:
-      'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/microsoft-outlook.svg',
+    iconSrc: '/ui/brand-icons/microsoft-outlook.svg',
     title: 'Sprint Planning',
     subtitle: 'Corporate Calendar',
     badge: 'In 15 min',
@@ -71,8 +69,7 @@ const INTEGRATIONS: IntegrationNode[] = [
   {
     id: 'gitlab-mid-right',
     name: 'GitLab',
-    iconSrc:
-      'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
+    iconSrc: '/ui/brand-icons/gitlab.svg',
     title: 'MR !412 · Core Engine',
     subtitle: 'Pipeline #9182 Passed',
     badge: 'Merged',

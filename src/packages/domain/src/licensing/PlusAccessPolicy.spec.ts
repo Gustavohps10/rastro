@@ -77,6 +77,36 @@ describe('PlusAccessPolicy formato real do Worker', () => {
       ).state,
     ).toBe('revoked')
   })
+  it('separa o relógio atrasado da revogação no limite de 60 segundos', () => {
+    const evaluateIssuedAt = (issuedAt: number) =>
+      PlusAccessPolicy.evaluateClaims(
+        { ...claims, issuedAt },
+        'installation-one',
+        now,
+      )
+    expect(evaluateIssuedAt(now + CLOCK_LEEWAY_MS).state).toBe('active')
+    const delayed = evaluateIssuedAt(now + CLOCK_LEEWAY_MS + 1)
+    expect(delayed.state).toBe('clock_invalid')
+    expect(delayed.isPlusActive).toBe(false)
+    expect(delayed.entitlements).toEqual([])
+    expect(
+      PlusAccessPolicy.evaluateClaims(
+        { ...claims, status: 'revoked', issuedAt: now + CLOCK_LEEWAY_MS + 1 },
+        'installation-one',
+        now,
+      ).state,
+    ).toBe('revoked')
+  })
+  it('mede o erro do relógio pela autorização recebida', () => {
+    const correct = (receivedAtMs: number, nowMs: number) =>
+      PlusAccessPolicy.getClockCorrection(claims, receivedAtMs, nowMs)
+    const hour = 3_600_000
+
+    expect(correct(claims.issuedAt - hour, now)).toBe(hour)
+    expect(correct(claims.issuedAt + hour, now + 2 * hour)).toBe(-hour)
+    expect(correct(claims.issuedAt + CLOCK_LEEWAY_MS, now + hour)).toBe(0)
+    expect(correct(claims.issuedAt + hour, now)).toBe(0)
+  })
   it('somente release Free conhecido é livre; unknown/undefined exige Plus', () => {
     const free = PlusAccessPolicy.evaluateClaims(null, 'installation-one', now)
     const plus = PlusAccessPolicy.evaluateClaims(

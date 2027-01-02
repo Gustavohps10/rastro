@@ -1,21 +1,34 @@
 'use client'
 
 import { Button } from '@rastrokit/ui/button'
+import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
+import { hasLocale, useLocale, useTranslations } from 'next-intl'
 import * as React from 'react'
 
-import { fetchGoogleAuthConfig } from '@/lib/billing'
+import { routing } from '@/i18n/routing'
+import {
+  fetchGoogleAuthConfig,
+  type GoogleAuthPublicConfig,
+} from '@/lib/billing'
 import {
   startGoogleLicenseOAuth,
   type WebLicenseOAuthFlow,
 } from '@/lib/google-web-oauth'
+import type { BillingInterval } from '@/lib/plus-pricing'
 
 export interface GoogleContinueButtonProps {
   flow: WebLicenseOAuthFlow
-  initialGoogleClientId?: string | null
-  disabled?: boolean
-  onError: (message: string) => void
+  interval: BillingInterval | null
+  initialGoogleConfig: GoogleAuthPublicConfig | null
+  disabled: boolean
+  onError: () => void
+}
+
+async function loadGoogleConfig(): Promise<GoogleAuthPublicConfig | null> {
+  const config = await fetchGoogleAuthConfig()
+  if (config.isFailure()) return null
+  return config.success
 }
 
 function GoogleMark() {
@@ -43,50 +56,35 @@ function GoogleMark() {
 
 export function GoogleContinueButton({
   flow,
-  initialGoogleClientId,
+  interval,
+  initialGoogleConfig,
   disabled,
   onError,
 }: GoogleContinueButtonProps) {
-  const t = useTranslations('licensePage')
+  const t = useTranslations('licensePage.googleAuth')
   const locale = useLocale()
-
-  const [clientId, setClientId] = React.useState<string | null>(() => {
-    if (initialGoogleClientId) return initialGoogleClientId
-    return null
-  })
   const [starting, setStarting] = React.useState(false)
+  const { data: config } = useQuery({
+    queryKey: ['google-auth-config'],
+    queryFn: loadGoogleConfig,
+    initialData: () => {
+      if (!initialGoogleConfig) return undefined
+      return initialGoogleConfig
+    },
+  })
 
-  React.useEffect(() => {
-    if (clientId) return
-    let mounted = true
-
-    fetchGoogleAuthConfig().then((config) => {
-      if (!mounted) return
-
-      if (config.enabled && config.clientId) {
-        setClientId(config.clientId)
-      }
-    })
-
-    return () => {
-      mounted = false
-    }
-  }, [clientId])
-
-  if (!clientId) return null
+  if (!config?.enabled || !config.clientId) return null
+  const { clientId } = config
 
   const handleClick = async () => {
+    if (!hasLocale(routing.locales, locale)) return
     setStarting(true)
 
     try {
-      await startGoogleLicenseOAuth({
-        clientId,
-        flow,
-        locale,
-      })
+      await startGoogleLicenseOAuth({ clientId, flow, interval, locale })
     } catch {
       setStarting(false)
-      onError(t('errors.generic'))
+      onError()
     }
   }
 
@@ -95,7 +93,7 @@ export function GoogleContinueButton({
       <div className="relative flex items-center py-1">
         <div className="border-border/70 flex-1 border-t" />
         <span className="text-muted-foreground px-3 font-mono text-[11px] uppercase">
-          {t('googleAuth.orDivider')}
+          {t('orDivider')}
         </span>
         <div className="border-border/70 flex-1 border-t" />
       </div>
@@ -103,7 +101,7 @@ export function GoogleContinueButton({
       <Button
         type="button"
         variant="outline"
-        disabled={Boolean(disabled) || starting}
+        disabled={disabled || starting}
         onClick={() => void handleClick()}
         className="mt-4 w-full gap-2.5 text-xs font-medium"
       >
@@ -112,9 +110,7 @@ export function GoogleContinueButton({
         ) : (
           <GoogleMark />
         )}
-        {starting
-          ? t('googleAuth.redirecting')
-          : t('googleAuth.continueWithGoogle')}
+        {starting ? t('redirecting') : t('continueWithGoogle')}
       </Button>
     </div>
   )

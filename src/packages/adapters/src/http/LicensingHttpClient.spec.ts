@@ -29,7 +29,6 @@ const authorization = {
 const input: LicensingActivationRequestDTO = {
   activationKey: 'rastro_live_caseSensitive',
   installationId: 'installation-one',
-  deviceLabel: 'Desktop',
 }
 
 function response(data: object, status = 200) {
@@ -103,6 +102,18 @@ describe('LicensingHttpClient contrato real do Worker', () => {
     expect(revoked.failure.messageKey).toBe('LICENSE_REVOKED')
     const invalid = await client.refresh(input)
     expect(invalid.failure.statusCode).toBe(422)
+  })
+  it('recusa HTML de intermediário sem confundir com código da API de licença', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValue({
+      ...response({}, 403),
+      data: '<html><body>Access denied</body></html>',
+    })
+    const client = new LicensingHttpClient({
+      baseUrl: 'https://api.rastro.test',
+    })
+    const blocked = await client.refresh(input)
+    expect(blocked.failure.statusCode).toBe(403)
+    expect(blocked.failure.messageKey).toBe('FALHA_RENOVACAO_LICENCA')
   })
   it('marca falha de transporte separadamente e preserva mensagem original', async () => {
     vi.spyOn(axios, 'post').mockRejectedValue(

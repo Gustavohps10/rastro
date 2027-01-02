@@ -21,7 +21,9 @@ function isStoredState(value: object): value is StoredLicensingStateDTO {
     isNonEmptyString(value.installationId) &&
     isNonEmptyString(value.signedAuthorization) &&
     isNonEmptyString(value.lastVerifiedAt) &&
-    Number.isFinite(Date.parse(value.lastVerifiedAt))
+    Number.isFinite(Date.parse(value.lastVerifiedAt)) &&
+    (value.expiryConfirmedAt === undefined ||
+      isNonEmptyString(value.expiryConfirmedAt))
   )
 }
 

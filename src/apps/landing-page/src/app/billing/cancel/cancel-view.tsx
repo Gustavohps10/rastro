@@ -7,13 +7,30 @@ import * as React from 'react'
 
 import { Footer } from '@/app/components/footer'
 import { Link } from '@/i18n/navigation'
+import { readCheckoutInterval } from '@/lib/chosen-interval'
 
 export interface CheckoutCancelViewProps {
   navbar: React.ReactNode
 }
 
+const SUBSCRIBE_PATH = '/license/subscribe'
+
+function readRetryPath(): string {
+  const interval = readCheckoutInterval()
+  if (!interval) return SUBSCRIBE_PATH
+  return `${SUBSCRIBE_PATH}?interval=${interval}`
+}
+
+// The choice only changes on another page, so there is nothing to listen to.
+const neverChanges = () => () => undefined
+
 function CancelContent() {
   const t = useTranslations('cancel')
+  const retryPath = React.useSyncExternalStore(
+    neverChanges,
+    readRetryPath,
+    () => SUBSCRIBE_PATH,
+  )
 
   return (
     <div className="container mx-auto max-w-2xl px-6 py-4 lg:px-8">
@@ -32,7 +49,7 @@ function CancelContent() {
         </p>
       </div>
 
-      <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
+      <div className="border-border/80 bg-card/60 overflow-hidden rounded-lg border">
         <div className="space-y-2.5 p-6 sm:p-7">
           <h2 className="text-foreground text-sm font-semibold">
             {t('tryAgainTitle')}
@@ -51,7 +68,7 @@ function CancelContent() {
             size="sm"
             className="bg-foreground text-background hover:bg-foreground/90 w-full gap-2 text-xs font-medium sm:w-auto"
           >
-            <Link href="/license/subscribe">
+            <Link href={retryPath}>
               <RefreshCw className="size-3.5" />
               {t('retryCheckout')}
             </Link>

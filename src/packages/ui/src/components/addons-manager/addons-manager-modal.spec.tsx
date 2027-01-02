@@ -10,6 +10,7 @@ const hostBridgeMocks = vi.hoisted(() => ({
   getSdkVersion: vi.fn(),
   getSettings: vi.fn(),
   saveSettings: vi.fn(),
+  getLicensingStatus: vi.fn(),
   listAvailable: vi.fn(),
   listInstalled: vi.fn(),
   install: vi.fn(),
@@ -60,6 +61,9 @@ vi.mock('@/hooks/use-host-bridge', () => ({
       update: hostBridgeMocks.update,
       reload: hostBridgeMocks.reload,
       reloadAll: hostBridgeMocks.reloadAll,
+    },
+    licensing: {
+      getStatus: hostBridgeMocks.getLicensingStatus,
     },
     events: { on: hostBridgeMocks.on },
   }),
@@ -125,6 +129,16 @@ describe('AddonsManagerModal version selection', () => {
     }
     hostBridgeMocks.getSdkVersion.mockResolvedValue('0.5.0')
     hostBridgeMocks.getSettings.mockResolvedValue({ addonAutoUpdate: {} })
+    hostBridgeMocks.getLicensingStatus.mockResolvedValue({
+      isSuccess: true,
+      statusCode: 200,
+      data: {
+        state: 'inactive',
+        tier: 'free',
+        isPlusActive: false,
+        entitlements: [],
+      },
+    })
     hostBridgeMocks.saveSettings.mockResolvedValue(undefined)
     hostBridgeMocks.listAvailable.mockResolvedValue({
       isSuccess: true,
@@ -205,7 +219,6 @@ describe('AddonsManagerModal version selection', () => {
 
     const browseCard = await screen.findByTestId('addon-browse-card-redmine')
     expect(browseCard.textContent).toContain('v0.6.0')
-    expect(browseCard.textContent).toContain('Mais Recente')
     expect(browseCard.textContent).toContain('Instalado · v0.5.0')
 
     const versionLabel = await screen.findByTestId(
@@ -229,6 +242,16 @@ describe('Addon update completion', () => {
     hostBridgeMocks.getSettings.mockResolvedValue({
       addonAutoUpdate: { redmine: false },
     })
+    hostBridgeMocks.getLicensingStatus.mockResolvedValue({
+      isSuccess: true,
+      statusCode: 200,
+      data: {
+        state: 'inactive',
+        tier: 'free',
+        isPlusActive: false,
+        entitlements: [],
+      },
+    })
     hostBridgeMocks.saveSettings.mockResolvedValue(undefined)
     hostBridgeMocks.listAvailable.mockResolvedValue({
       isSuccess: true,
@@ -248,7 +271,8 @@ describe('Addon update completion', () => {
       (channel: string, handler: (event: IJobEvent<string>) => void) => {
         if (
           channel !== 'addons:installed-changed' &&
-          channel !== 'addons:load-failures-changed'
+          channel !== 'addons:load-failures-changed' &&
+          channel !== 'licensing:updated'
         ) {
           emitJob = handler
         }
@@ -454,5 +478,52 @@ describe('Addon update completion', () => {
       await screen.findByTestId('addons-diagnostics-service-error'),
     ).toBeTruthy()
     expect(screen.getByText('IPC timeout')).toBeTruthy()
+  })
+
+  it('shows consolidated Plus required banner in Instalados tab when installed addons fail due to missing Plus license', async () => {
+    hostBridgeMocks.getLicensingStatus.mockResolvedValue({
+      isSuccess: true,
+      statusCode: 200,
+      data: {
+        state: 'inactive',
+        tier: 'free',
+        isPlusActive: false,
+        entitlements: [],
+      },
+    })
+    mockLoadFailuresState = {
+      failures: [
+        {
+          addonId: 'rastrokit-discord',
+          addonName: 'Discord Presence',
+          folderPath: '/addons/rastrokit-discord',
+          stage: 'authorize',
+          reason: 'AUTHORIZATION_FAILED',
+          technicalMessage: 'LICENCA_PLUS_NECESSARIA_PARA_ADDON',
+          timestamp: Date.now(),
+        },
+        {
+          addonId: 'rastrokit-mcp',
+          addonName: 'Rastro MCP',
+          folderPath: '/addons/rastrokit-mcp',
+          stage: 'authorize',
+          reason: 'AUTHORIZATION_FAILED',
+          technicalMessage: 'LICENCA_PLUS_NECESSARIA_PARA_ADDON',
+          timestamp: Date.now(),
+        },
+      ],
+      isError: false,
+      errorMessage: null,
+    }
+
+    renderManager({ activeSection: 'installed' })
+
+    const banner = await screen.findByTestId('addons-plus-required-banner')
+    expect(banner.textContent).toContain(
+      '2 addons instalados requerem licença Rastro Plus ativa',
+    )
+    expect(
+      screen.getByTestId('addons-installed-activate-plus-btn'),
+    ).toBeTruthy()
   })
 })

@@ -221,6 +221,42 @@ export class AddonSettingsErrorBoundary extends React.Component<
   }
 }
 
+interface AddonCapabilityButtonProps {
+  capability: AddonCapabilityItem
+  isSelected: boolean
+  onSelect: (capabilityId: AddonCapabilityId) => void
+}
+
+function AddonCapabilityButton({
+  capability,
+  isSelected,
+  onSelect,
+}: AddonCapabilityButtonProps) {
+  const Icon = capability.icon
+
+  return (
+    <button
+      type="button"
+      data-testid={`addon-capability-tab-${capability.id}`}
+      onClick={() => onSelect(capability.id)}
+      className={cn(
+        'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs transition-colors',
+        isSelected
+          ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
+          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+      )}
+    >
+      <Icon
+        className={cn(
+          'size-4 shrink-0',
+          isSelected ? 'text-primary' : 'opacity-70',
+        )}
+      />
+      <span className="truncate">{capability.label}</span>
+    </button>
+  )
+}
+
 export function AddonSettingsDialog({
   addon,
   open,
@@ -252,34 +288,6 @@ export function AddonSettingsDialog({
 
   if (!addon) return null
 
-  const renderCapabilityButton = (cap: AddonCapabilityItem) => {
-    const Icon = cap.icon
-    const isSelected = currentCapability?.id === cap.id
-
-    return (
-      <button
-        key={cap.id}
-        type="button"
-        data-testid={`addon-capability-tab-${cap.id}`}
-        onClick={() => setActiveCapabilityId(cap.id)}
-        className={cn(
-          'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs transition-colors',
-          isSelected
-            ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
-            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-        )}
-      >
-        <Icon
-          className={cn(
-            'size-4 shrink-0',
-            isSelected ? 'text-primary' : 'opacity-70',
-          )}
-        />
-        <span className="truncate">{cap.label}</span>
-      </button>
-    )
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[82vh] max-h-[820px] min-h-[520px] w-[92vw] min-w-0 flex-row gap-0 overflow-hidden rounded-lg border p-0 shadow-2xl sm:max-w-[1180px]">
@@ -293,7 +301,14 @@ export function AddonSettingsDialog({
 
           <ScrollArea className="flex-1 px-3 pb-3">
             <div className="space-y-1">
-              {capabilities.map((cap) => renderCapabilityButton(cap))}
+              {capabilities.map((cap) => (
+                <AddonCapabilityButton
+                  key={cap.id}
+                  capability={cap}
+                  isSelected={currentCapability?.id === cap.id}
+                  onSelect={setActiveCapabilityId}
+                />
+              ))}
             </div>
           </ScrollArea>
         </aside>

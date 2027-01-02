@@ -4,6 +4,7 @@ import type {
   AddonSettingsField,
   AddonSettingsSchema,
   AddonSettingsTab,
+  AddonSettingValue,
   AddonVaultScope,
   ConnectionConfigValue,
 } from '@rastrokit/application'
@@ -242,6 +243,62 @@ export function NewAddonConnectionForm(props: NewAddonConnectionFormProps) {
   )
 }
 
+interface ConnectionFieldItemProps {
+  field: AddonSettingsField
+  pluginId: string
+  workspaceId?: string
+  connectionScope?: AddonVaultScope
+  draftValues: Record<string, ConnectionConfigValue>
+  value: ConnectionConfigValue | undefined
+  errors?: readonly string[]
+  isLocked: boolean
+  onFieldChange: (
+    field: AddonSettingsField,
+    fieldId: string,
+    value: AddonSettingValue,
+  ) => void
+}
+
+function ConnectionFieldItem({
+  field,
+  pluginId,
+  workspaceId,
+  connectionScope,
+  draftValues,
+  value,
+  errors,
+  isLocked,
+  onFieldChange,
+}: ConnectionFieldItemProps) {
+  return (
+    <div className="relative flex flex-col gap-1">
+      {isLocked && (
+        <div className="text-muted-foreground/80 mb-0.5 flex items-center gap-1.5 text-[11px]">
+          <Lock className="text-muted-foreground size-3" />
+          <span className="font-medium">Parâmetro fixado</span>
+          <span className="text-muted-foreground/60">
+            — vinculado a esta instância
+          </span>
+        </div>
+      )}
+
+      <AddonFieldRenderer
+        field={field}
+        addonId={pluginId}
+        workspaceId={workspaceId}
+        scope={connectionScope}
+        draftValues={draftValues}
+        value={value}
+        errors={errors}
+        disabled={isLocked}
+        onChange={(fieldId, nextValue) =>
+          onFieldChange(field, fieldId, nextValue)
+        }
+      />
+    </div>
+  )
+}
+
 function ConnectionFields({
   pluginId,
   workspaceId,
@@ -350,61 +407,41 @@ function ConnectionFields({
     })
   }
 
-  function renderField(field: AddonSettingsField) {
-    const isLocked = Boolean(
+  function handleFieldChange(
+    field: AddonSettingsField,
+    fieldId: string,
+    value: AddonSettingValue,
+  ) {
+    if (value === null) {
+      methods.unregister(fieldId)
+      return
+    }
+
+    if (field.scope === 'credential') {
+      const primitiveVal = toPrimitiveValue(value)
+      if (primitiveVal === undefined) return
+      methods.setValue(fieldId, primitiveVal, {
+        shouldValidate: true,
+        shouldDirty: true,
+      })
+      return
+    }
+
+    const configVal = toConfigurationValue(value)
+    if (configVal === undefined) return
+
+    methods.setValue(fieldId, configVal, {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
+  }
+
+  function isFieldLocked(field: AddonSettingsField): boolean {
+    return Boolean(
       pinnedIdentity !== undefined &&
       field.scope !== 'credential' &&
       initialConfiguration !== undefined &&
       initialConfiguration[field.id] !== undefined,
-    )
-
-    return (
-      <div key={field.id} className="relative flex flex-col gap-1">
-        {isLocked && (
-          <div className="text-muted-foreground/80 mb-0.5 flex items-center gap-1.5 text-[11px]">
-            <Lock className="text-muted-foreground size-3" />
-            <span className="font-medium">Parâmetro fixado</span>
-            <span className="text-muted-foreground/60">
-              — vinculado a esta instância
-            </span>
-          </div>
-        )}
-
-        <AddonFieldRenderer
-          field={field}
-          addonId={pluginId}
-          workspaceId={workspaceId}
-          scope={connectionScope}
-          draftValues={watchedValues}
-          value={fieldValue(field)}
-          errors={fieldErrors?.[field.id]}
-          disabled={isLocked}
-          onChange={(fieldId, value) => {
-            if (value === null) {
-              methods.unregister(fieldId)
-              return
-            }
-
-            if (field.scope === 'credential') {
-              const primitiveVal = toPrimitiveValue(value)
-              if (primitiveVal === undefined) return
-              methods.setValue(fieldId, primitiveVal, {
-                shouldValidate: true,
-                shouldDirty: true,
-              })
-              return
-            }
-
-            const configVal = toConfigurationValue(value)
-            if (configVal === undefined) return
-
-            methods.setValue(fieldId, configVal, {
-              shouldValidate: true,
-              shouldDirty: true,
-            })
-          }}
-        />
-      </div>
     )
   }
 
@@ -501,13 +538,39 @@ function ConnectionFields({
 
                   {group.fields
                     .filter((field) => field.type !== 'mapping')
-                    .map(renderField)}
+                    .map((field) => (
+                      <ConnectionFieldItem
+                        key={field.id}
+                        field={field}
+                        pluginId={pluginId}
+                        workspaceId={workspaceId}
+                        connectionScope={connectionScope}
+                        draftValues={watchedValues}
+                        value={fieldValue(field)}
+                        errors={fieldErrors?.[field.id]}
+                        isLocked={isFieldLocked(field)}
+                        onFieldChange={handleFieldChange}
+                      />
+                    ))}
                 </div>
               ))}
 
             {tab.fields
               ?.filter((field) => field.type !== 'mapping')
-              .map(renderField)}
+              .map((field) => (
+                <ConnectionFieldItem
+                  key={field.id}
+                  field={field}
+                  pluginId={pluginId}
+                  workspaceId={workspaceId}
+                  connectionScope={connectionScope}
+                  draftValues={watchedValues}
+                  value={fieldValue(field)}
+                  errors={fieldErrors?.[field.id]}
+                  isLocked={isFieldLocked(field)}
+                  onFieldChange={handleFieldChange}
+                />
+              ))}
           </div>
         ))}
 

@@ -84,6 +84,55 @@ const NAV_ITEMS: NavMenuItem[] = [
   },
 ]
 
+function SettingsNavButton({
+  item,
+  selected,
+  onSelect,
+}: {
+  readonly item: NavMenuItem
+  readonly selected: boolean
+  readonly onSelect: (tab: SettingsTab) => void
+}) {
+  const Icon = item.icon
+
+  return (
+    <button
+      type="button"
+      data-testid={`settings-nav-tab-${item.id}`}
+      onClick={() => onSelect(item.id)}
+      className={cn(
+        'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
+        selected
+          ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
+          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+      )}
+    >
+      <Icon
+        className={cn(
+          'size-4 shrink-0',
+          selected ? 'text-primary' : 'opacity-70',
+        )}
+      />
+      <span className="truncate">{item.label}</span>
+    </button>
+  )
+}
+
+function SettingsTabContent({
+  activeTab,
+}: {
+  readonly activeTab: SettingsTab
+}) {
+  if (activeTab === 'about') return <AboutSettingsTab />
+  if (activeTab === 'general') return <GeneralSettingsTab />
+  if (activeTab === 'appearance') return <AppearanceSettingsTab />
+  if (activeTab === 'updates') return <UpdateSettingsTab />
+  if (activeTab === 'license') return <LicenseSettingsTab />
+  if (activeTab === 'system-data') return <SystemDataSettingsTab />
+
+  return <AboutSettingsTab />
+}
+
 export function GlobalSettingsDialog({
   isOpen: propIsOpen,
   setIsOpen: propSetIsOpen,
@@ -131,45 +180,6 @@ export function GlobalSettingsDialog({
     setActiveTab(tab)
   }
 
-  const renderNavButton = (item: NavMenuItem) => {
-    const Icon = item.icon
-    const selected = activeTab === item.id
-
-    return (
-      <button
-        key={item.id}
-        type="button"
-        data-testid={`settings-nav-tab-${item.id}`}
-        onClick={() => handleSelectTab(item.id)}
-        className={cn(
-          'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
-          selected
-            ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
-            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-        )}
-      >
-        <Icon
-          className={cn(
-            'size-4 shrink-0',
-            selected ? 'text-primary' : 'opacity-70',
-          )}
-        />
-        <span className="truncate">{item.label}</span>
-      </button>
-    )
-  }
-
-  const renderContent = () => {
-    if (activeTab === 'about') return <AboutSettingsTab />
-    if (activeTab === 'general') return <GeneralSettingsTab />
-    if (activeTab === 'appearance') return <AppearanceSettingsTab />
-    if (activeTab === 'updates') return <UpdateSettingsTab />
-    if (activeTab === 'license') return <LicenseSettingsTab />
-    if (activeTab === 'system-data') return <SystemDataSettingsTab />
-
-    return <AboutSettingsTab />
-  }
-
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent
@@ -210,7 +220,14 @@ export function GlobalSettingsDialog({
                   <h4 className="text-muted-foreground/70 px-2 py-1 text-[11px] font-bold tracking-wider uppercase">
                     Configurações
                   </h4>
-                  {appItems.map(renderNavButton)}
+                  {appItems.map((item) => (
+                    <SettingsNavButton
+                      key={item.id}
+                      item={item}
+                      selected={activeTab === item.id}
+                      onSelect={handleSelectTab}
+                    />
+                  ))}
                 </div>
               )}
 
@@ -220,7 +237,14 @@ export function GlobalSettingsDialog({
                   <h4 className="text-muted-foreground/70 px-2 py-1 text-[11px] font-bold tracking-wider uppercase">
                     Sistema
                   </h4>
-                  {systemItems.map(renderNavButton)}
+                  {systemItems.map((item) => (
+                    <SettingsNavButton
+                      key={item.id}
+                      item={item}
+                      selected={activeTab === item.id}
+                      onSelect={handleSelectTab}
+                    />
+                  ))}
                 </div>
               )}
 
@@ -247,7 +271,9 @@ export function GlobalSettingsDialog({
 
           {/* Área de Conteúdo da Seção */}
           <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
-            <div className="w-full px-8 py-6">{renderContent()}</div>
+            <div className="w-full px-8 py-6">
+              <SettingsTabContent activeTab={activeTab} />
+            </div>
           </div>
         </main>
       </DialogContent>

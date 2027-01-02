@@ -62,6 +62,187 @@ interface KnownOptionPresentation {
   readonly imageUrl?: string
 }
 
+interface AddonDynamicSelectTriggerLabelProps {
+  isMulti: boolean
+  isLoading: boolean
+  placeholder?: string
+  selectedValuesList: readonly (string | number)[]
+  value:
+    string | number | boolean | readonly (string | number)[] | null | undefined
+  knownPresentations: Map<string | number | boolean, KnownOptionPresentation>
+}
+
+function AddonDynamicSelectTriggerLabel({
+  isMulti,
+  isLoading,
+  placeholder,
+  selectedValuesList,
+  value,
+  knownPresentations,
+}: AddonDynamicSelectTriggerLabelProps) {
+  if (isMulti) {
+    if (selectedValuesList.length === 0) {
+      return (
+        <span className="text-muted-foreground">
+          {placeholder || 'Selecione as opções'}
+        </span>
+      )
+    }
+
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {isLoading && (
+          <Loader2 className="text-muted-foreground h-3.5 w-3.5 shrink-0 animate-spin" />
+        )}
+        {selectedValuesList.map((val) => {
+          let label = String(val)
+          let groupLabel: string | undefined
+          const mapped = findKnownPresentation(knownPresentations, val)
+          if (mapped !== undefined) {
+            label = mapped.label
+            groupLabel = mapped.groupLabel
+          }
+
+          return (
+            <Badge
+              key={formatOptionKey(val)}
+              variant="secondary"
+              className="text-xs font-normal"
+            >
+              {groupLabel ? `${groupLabel} · ${label}` : label}
+            </Badge>
+          )
+        })}
+      </div>
+    )
+  }
+
+  if (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    (typeof value !== 'string' &&
+      typeof value !== 'number' &&
+      typeof value !== 'boolean')
+  ) {
+    return (
+      <span className="text-muted-foreground">
+        {placeholder || 'Selecione uma opção'}
+      </span>
+    )
+  }
+
+  let label = String(value)
+  let groupLabel: string | undefined
+  let imageUrl: string | undefined
+  const mapped = findKnownPresentation(knownPresentations, value)
+  if (mapped !== undefined) {
+    label = mapped.label
+    groupLabel = mapped.groupLabel
+    imageUrl = mapped.imageUrl
+  }
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {isLoading && mapped === undefined ? (
+        <Loader2 className="text-muted-foreground h-3.5 w-3.5 shrink-0 animate-spin" />
+      ) : (
+        <AddonSelectOptionMedia label={label} imageUrl={imageUrl} size="sm" />
+      )}
+      <span className="truncate">
+        {groupLabel ? `${groupLabel} · ${label}` : label}
+      </span>
+    </div>
+  )
+}
+
+interface AddonDynamicSelectAvailabilityNoticeProps {
+  fieldId: string
+  availability: SelectAvailabilityState
+  statusMessage: string
+  onRetry: () => void
+}
+
+function AddonDynamicSelectAvailabilityNotice({
+  fieldId,
+  availability,
+  statusMessage,
+  onRetry,
+}: AddonDynamicSelectAvailabilityNoticeProps) {
+  if (availability === 'empty') {
+    return (
+      <div
+        data-testid={`addon-select-state-${fieldId}`}
+        className="text-muted-foreground flex flex-col items-center justify-center p-4 text-center text-xs"
+      >
+        <p>
+          {statusMessage.length > 0
+            ? statusMessage
+            : 'Nenhuma opção encontrada.'}
+        </p>
+      </div>
+    )
+  }
+
+  if (availability === 'no-permission') {
+    return (
+      <div
+        data-testid={`addon-select-state-${fieldId}`}
+        className="border-warning/30 bg-warning/10 text-warning-foreground flex flex-col items-center justify-center gap-1.5 rounded-md border p-3 text-center text-xs"
+      >
+        <AlertCircle className="size-4 text-amber-500" />
+        <p className="font-medium">Sem permissão</p>
+        <p className="text-muted-foreground text-[11px]">
+          {statusMessage.length > 0
+            ? statusMessage
+            : 'Você não tem permissão para listar opções neste recurso.'}
+        </p>
+      </div>
+    )
+  }
+
+  if (availability === 'disconnected') {
+    return (
+      <div
+        data-testid={`addon-select-state-${fieldId}`}
+        className="border-border/60 bg-muted/20 text-muted-foreground flex flex-col items-center justify-center gap-1.5 rounded-md border p-3 text-center text-xs"
+      >
+        <AlertCircle className="size-4" />
+        <p className="font-medium">Desconectado</p>
+        <p className="text-[11px]">
+          {statusMessage.length > 0
+            ? statusMessage
+            : 'A conexão com o provedor está indisponível ou desconectada.'}
+        </p>
+      </div>
+    )
+  }
+
+  if (availability === 'error') {
+    return (
+      <div
+        data-testid={`addon-select-state-${fieldId}`}
+        className="border-destructive/30 bg-destructive/10 text-destructive flex flex-col items-center justify-center gap-1.5 rounded-md border p-3 text-center text-xs"
+      >
+        <AlertCircle className="size-4" />
+        <p className="font-medium">Erro ao carregar opções</p>
+        <p className="text-[11px]">{statusMessage}</p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-1 h-6 text-xs"
+          onClick={onRetry}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    )
+  }
+
+  return null
+}
+
 function isSameOptionValue(
   a: string | number | boolean | null | undefined,
   b: string | number | boolean | null | undefined,
@@ -573,161 +754,6 @@ export function AddonDynamicSelectControl({
     setOpen(false)
   }
 
-  const renderTriggerLabel = () => {
-    if (isMulti) {
-      if (selectedValuesList.length === 0) {
-        return (
-          <span className="text-muted-foreground">
-            {field.placeholder || 'Selecione as opções'}
-          </span>
-        )
-      }
-
-      return (
-        <div className="flex flex-wrap items-center gap-1">
-          {isLoading && (
-            <Loader2 className="text-muted-foreground h-3.5 w-3.5 shrink-0 animate-spin" />
-          )}
-          {selectedValuesList.map((val) => {
-            let label = String(val)
-            let groupLabel: string | undefined
-            const mapped = findKnownPresentation(
-              knownPresentationMap.current,
-              val,
-            )
-            if (mapped !== undefined) {
-              label = mapped.label
-              groupLabel = mapped.groupLabel
-            }
-
-            return (
-              <Badge
-                key={formatOptionKey(val)}
-                variant="secondary"
-                className="text-xs font-normal"
-              >
-                {groupLabel ? `${groupLabel} · ${label}` : label}
-              </Badge>
-            )
-          })}
-        </div>
-      )
-    }
-
-    if (
-      value === undefined ||
-      value === null ||
-      value === '' ||
-      (typeof value !== 'string' &&
-        typeof value !== 'number' &&
-        typeof value !== 'boolean')
-    ) {
-      return (
-        <span className="text-muted-foreground">
-          {field.placeholder || 'Selecione uma opção'}
-        </span>
-      )
-    }
-
-    let label = String(value)
-    let groupLabel: string | undefined
-    let imageUrl: string | undefined
-    const mapped = findKnownPresentation(knownPresentationMap.current, value)
-    if (mapped !== undefined) {
-      label = mapped.label
-      groupLabel = mapped.groupLabel
-      imageUrl = mapped.imageUrl
-    }
-
-    return (
-      <div className="flex min-w-0 items-center gap-2">
-        {isLoading && mapped === undefined ? (
-          <Loader2 className="text-muted-foreground h-3.5 w-3.5 shrink-0 animate-spin" />
-        ) : (
-          <AddonSelectOptionMedia label={label} imageUrl={imageUrl} size="sm" />
-        )}
-        <span className="truncate">
-          {groupLabel ? `${groupLabel} · ${label}` : label}
-        </span>
-      </div>
-    )
-  }
-
-  const renderAvailabilityNotice = () => {
-    if (availability === 'empty') {
-      return (
-        <div
-          data-testid={`addon-select-state-${field.id}`}
-          className="text-muted-foreground flex flex-col items-center justify-center p-4 text-center text-xs"
-        >
-          <p>
-            {statusMessage.length > 0
-              ? statusMessage
-              : 'Nenhuma opção encontrada.'}
-          </p>
-        </div>
-      )
-    }
-
-    if (availability === 'no-permission') {
-      return (
-        <div
-          data-testid={`addon-select-state-${field.id}`}
-          className="border-warning/30 bg-warning/10 text-warning-foreground flex flex-col items-center justify-center gap-1.5 rounded-md border p-3 text-center text-xs"
-        >
-          <AlertCircle className="size-4 text-amber-500" />
-          <p className="font-medium">Sem permissão</p>
-          <p className="text-muted-foreground text-[11px]">
-            {statusMessage.length > 0
-              ? statusMessage
-              : 'Você não tem permissão para listar opções neste recurso.'}
-          </p>
-        </div>
-      )
-    }
-
-    if (availability === 'disconnected') {
-      return (
-        <div
-          data-testid={`addon-select-state-${field.id}`}
-          className="border-border/60 bg-muted/20 text-muted-foreground flex flex-col items-center justify-center gap-1.5 rounded-md border p-3 text-center text-xs"
-        >
-          <AlertCircle className="size-4" />
-          <p className="font-medium">Desconectado</p>
-          <p className="text-[11px]">
-            {statusMessage.length > 0
-              ? statusMessage
-              : 'A conexão com o provedor está indisponível ou desconectada.'}
-          </p>
-        </div>
-      )
-    }
-
-    if (availability === 'error') {
-      return (
-        <div
-          data-testid={`addon-select-state-${field.id}`}
-          className="border-destructive/30 bg-destructive/10 text-destructive flex flex-col items-center justify-center gap-1.5 rounded-md border p-3 text-center text-xs"
-        >
-          <AlertCircle className="size-4" />
-          <p className="font-medium">Erro ao carregar opções</p>
-          <p className="text-[11px]">{statusMessage}</p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="mt-1 h-6 text-xs"
-            onClick={() => fetchDynamicOptions(searchTerm)}
-          >
-            Tentar novamente
-          </Button>
-        </div>
-      )
-    }
-
-    return null
-  }
-
   return (
     <div className="flex flex-col gap-1.5 py-2">
       <div className="flex items-center justify-between">
@@ -750,7 +776,16 @@ export function AddonDynamicSelectControl({
             data-testid={`addon-dynamic-select-${field.id}`}
             className="h-auto min-h-[38px] w-full justify-between text-left font-normal"
           >
-            <div className="flex-1 truncate">{renderTriggerLabel()}</div>
+            <div className="flex-1 truncate">
+              <AddonDynamicSelectTriggerLabel
+                isMulti={isMulti}
+                isLoading={isLoading}
+                placeholder={field.placeholder}
+                selectedValuesList={selectedValuesList}
+                value={value}
+                knownPresentations={knownPresentationMap.current}
+              />
+            </div>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
@@ -782,9 +817,14 @@ export function AddonDynamicSelectControl({
             </div>
           )}
 
-          {!isLoading &&
-            availability !== 'available' &&
-            renderAvailabilityNotice()}
+          {!isLoading && availability !== 'available' && (
+            <AddonDynamicSelectAvailabilityNotice
+              fieldId={field.id}
+              availability={availability}
+              statusMessage={statusMessage}
+              onRetry={() => fetchDynamicOptions(searchTerm)}
+            />
+          )}
 
           {!isLoading && availability === 'available' && (
             <ScrollArea className="h-56 min-h-0">

@@ -190,6 +190,149 @@ export function AddonSettingsRenderer({
   )
 }
 
+interface WorkspaceCapabilityContentProps {
+  addonId: string
+  workspace: WorkspaceViewModel
+  activeCapability?: string
+  isDataSourceAddon: boolean
+  resolvedAddon: AddonManifestViewModel | null
+  hideHeader?: boolean
+}
+
+function WorkspaceCapabilityContent({
+  addonId,
+  workspace,
+  activeCapability,
+  isDataSourceAddon,
+  resolvedAddon,
+  hideHeader,
+}: WorkspaceCapabilityContentProps) {
+  if (activeCapability === 'dataSource') {
+    return (
+      <WorkspaceAddonConnectionsManager
+        key={`ds-cap-${addonId}-${workspace.id}`}
+        addonId={addonId}
+        workspaceId={workspace.id}
+        mode="dataSource"
+        addon={resolvedAddon ?? undefined}
+      />
+    )
+  }
+
+  if (
+    !activeCapability &&
+    isDataSourceAddon &&
+    hasCapability(resolvedAddon?.capabilities, 'auth')
+  ) {
+    return (
+      <ScopedAddonSettingsRenderer
+        key={`ds-default-${addonId}-${workspace.id}`}
+        addonId={addonId}
+        activeCapability="auth"
+        addon={resolvedAddon}
+        scope={{ kind: 'workspace', workspaceId: workspace.id }}
+        hideHeader={true}
+      />
+    )
+  }
+
+  return (
+    <ScopedAddonSettingsRenderer
+      key={JSON.stringify({
+        addonId,
+        workspaceId: workspace.id,
+        activeCapability,
+      })}
+      addonId={addonId}
+      activeCapability={activeCapability}
+      addon={resolvedAddon}
+      scope={{ kind: 'workspace', workspaceId: workspace.id }}
+      hideHeader={hideHeader}
+    />
+  )
+}
+
+interface AddonApplicationStatusBannerProps {
+  applicationStatus: AddonSettingsView['applicationStatus']
+  applicationError: AddonSettingsView['applicationError']
+  revision: number
+  isReapplying: boolean
+  onReapply: () => void
+}
+
+function AddonApplicationStatusBanner({
+  applicationStatus,
+  applicationError,
+  revision,
+  isReapplying,
+  onReapply,
+}: AddonApplicationStatusBannerProps) {
+  if (!applicationStatus) return null
+
+  if (applicationStatus === 'applied') {
+    return (
+      <div
+        data-testid="addon-settings-status-applied"
+        className="mb-4 flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-600 dark:text-emerald-400"
+      >
+        <div className="flex items-center gap-2">
+          <Check className="size-4 shrink-0" />
+          <span>Configurações aplicadas com sucesso (Revisão {revision})</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (applicationStatus === 'pending') {
+    return (
+      <div
+        data-testid="addon-settings-status-pending"
+        className="mb-4 flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400"
+      >
+        <div className="flex items-center gap-2">
+          <Loader2 className="size-4 shrink-0 animate-spin" />
+          <span>Aplicação das configurações em andamento...</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (applicationStatus === 'failed') {
+    return (
+      <div
+        data-testid="addon-settings-status-failed"
+        className="border-destructive/30 bg-destructive/10 text-destructive mb-4 flex items-center justify-between rounded-md border p-3 text-xs"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <AlertCircle className="size-4 shrink-0" />
+          <div className="min-w-0">
+            <p className="font-semibold">Falha ao aplicar configurações</p>
+            {applicationError && (
+              <p className="truncate text-[11px] opacity-90">
+                {applicationError}
+              </p>
+            )}
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isReapplying}
+          data-testid="reapply-settings-btn"
+          onClick={onReapply}
+          className="ml-3 h-7 shrink-0 text-xs"
+        >
+          {isReapplying && <Loader2 className="mr-1.5 size-3 animate-spin" />}
+          Reaplicar
+        </Button>
+      </div>
+    )
+  }
+
+  return null
+}
+
 function WorkspaceSubSidebarSettingsManager({
   addonId,
   activeCapability,
@@ -321,52 +464,6 @@ function WorkspaceSubSidebarSettingsManager({
     )
   }
 
-  const renderWorkspaceCapabilityContent = (ws: WorkspaceViewModel) => {
-    if (activeCapability === 'dataSource') {
-      return (
-        <WorkspaceAddonConnectionsManager
-          key={`ds-cap-${addonId}-${ws.id}`}
-          addonId={addonId}
-          workspaceId={ws.id}
-          mode="dataSource"
-          addon={resolvedAddon ?? undefined}
-        />
-      )
-    }
-
-    if (
-      !activeCapability &&
-      isDataSourceAddon &&
-      hasCapability(resolvedAddon?.capabilities, 'auth')
-    ) {
-      return (
-        <ScopedAddonSettingsRenderer
-          key={`ds-default-${addonId}-${ws.id}`}
-          addonId={addonId}
-          activeCapability="auth"
-          addon={resolvedAddon}
-          scope={{ kind: 'workspace', workspaceId: ws.id }}
-          hideHeader={true}
-        />
-      )
-    }
-
-    return (
-      <ScopedAddonSettingsRenderer
-        key={JSON.stringify({
-          addonId,
-          workspaceId: ws.id,
-          activeCapability,
-        })}
-        addonId={addonId}
-        activeCapability={activeCapability}
-        addon={resolvedAddon}
-        scope={{ kind: 'workspace', workspaceId: ws.id }}
-        hideHeader={hideHeader}
-      />
-    )
-  }
-
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-row overflow-hidden">
       {/* Coluna 2: Sub-sidebar de Workspaces */}
@@ -467,12 +564,27 @@ function WorkspaceSubSidebarSettingsManager({
               {environmentContext !== null &&
                 activeWorkspace.id !== activeRouteWorkspaceId && (
                   <SyncProvider>
-                    {renderWorkspaceCapabilityContent(activeWorkspace)}
+                    <WorkspaceCapabilityContent
+                      addonId={addonId}
+                      workspace={activeWorkspace}
+                      activeCapability={activeCapability}
+                      isDataSourceAddon={isDataSourceAddon}
+                      resolvedAddon={resolvedAddon}
+                      hideHeader={hideHeader}
+                    />
                   </SyncProvider>
                 )}
               {(environmentContext === null ||
-                activeWorkspace.id === activeRouteWorkspaceId) &&
-                renderWorkspaceCapabilityContent(activeWorkspace)}
+                activeWorkspace.id === activeRouteWorkspaceId) && (
+                <WorkspaceCapabilityContent
+                  addonId={addonId}
+                  workspace={activeWorkspace}
+                  activeCapability={activeCapability}
+                  isDataSourceAddon={isDataSourceAddon}
+                  resolvedAddon={resolvedAddon}
+                  hideHeader={hideHeader}
+                />
+              )}
             </DataSourceConnectionsProvider>
           </WorkspaceContext.Provider>
         </div>
@@ -948,79 +1060,6 @@ function ScopedAddonSettingsRenderer({
     return map
   }, [evaluationResult])
 
-  const renderApplicationStatusBanner = () => {
-    const status = savedSettings.applicationStatus
-    if (!status) return null
-
-    if (status === 'applied') {
-      return (
-        <div
-          data-testid="addon-settings-status-applied"
-          className="mb-4 flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-600 dark:text-emerald-400"
-        >
-          <div className="flex items-center gap-2">
-            <Check className="size-4 shrink-0" />
-            <span>
-              Configurações aplicadas com sucesso (Revisão{' '}
-              {savedSettings.revision})
-            </span>
-          </div>
-        </div>
-      )
-    }
-
-    if (status === 'pending') {
-      return (
-        <div
-          data-testid="addon-settings-status-pending"
-          className="mb-4 flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400"
-        >
-          <div className="flex items-center gap-2">
-            <Loader2 className="size-4 shrink-0 animate-spin" />
-            <span>Aplicação das configurações em andamento...</span>
-          </div>
-        </div>
-      )
-    }
-
-    if (status === 'failed') {
-      return (
-        <div
-          data-testid="addon-settings-status-failed"
-          className="border-destructive/30 bg-destructive/10 text-destructive mb-4 flex items-center justify-between rounded-md border p-3 text-xs"
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <AlertCircle className="size-4 shrink-0" />
-            <div className="min-w-0">
-              <p className="font-semibold">Falha ao aplicar configurações</p>
-              {savedSettings.applicationError && (
-                <p className="truncate text-[11px] opacity-90">
-                  {savedSettings.applicationError}
-                </p>
-              )}
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={reapplyMutation.isPending}
-            data-testid="reapply-settings-btn"
-            onClick={() => reapplyMutation.mutate()}
-            className="ml-3 h-7 shrink-0 text-xs"
-          >
-            {reapplyMutation.isPending && (
-              <Loader2 className="mr-1.5 size-3 animate-spin" />
-            )}
-            Reaplicar
-          </Button>
-        </div>
-      )
-    }
-
-    return null
-  }
-
   const handleReset = () => {
     setFormValues({ ...savedSettings.values })
     setCredentialValues({})
@@ -1327,7 +1366,13 @@ function ScopedAddonSettingsRenderer({
       )}
 
       <div className="flex-1 space-y-6 overflow-auto px-6 py-5">
-        {renderApplicationStatusBanner()}
+        <AddonApplicationStatusBanner
+          applicationStatus={savedSettings.applicationStatus}
+          applicationError={savedSettings.applicationError}
+          revision={savedSettings.revision}
+          isReapplying={reapplyMutation.isPending}
+          onReapply={() => reapplyMutation.mutate()}
+        />
         <Tabs
           value={currentActiveTab}
           onValueChange={setActiveTabId}

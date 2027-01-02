@@ -766,6 +766,88 @@ const SortableGridCard = memo(function SortableGridCard({
   )
 })
 
+interface SmartWidgetGridProps {
+  widgets: SpaceWidgetConfig[]
+  widgetInputErrors: Record<string, string>
+  isAnyDragging: boolean
+  isEditMode: boolean
+  showCardDetails: boolean
+  onUnauthorized: (connectionIds: string[], message: string) => void
+  warehousePlan: AnalyticsPlanNode[]
+  sourceRevisions: AnalyticsSourceRevisions
+  activeSpace: AnalyticsSpaceConfig
+  upstreamStatusByNodeId: Record<string, AnalyticsUpstreamSourceStatus>
+  onRetrySourceNode: (nodeId: string) => void
+  resolveRowsForWorkflowNode: SmartGridViewProps['resolveRowsForWorkflowNode']
+  onGenericDrillDown: SmartGridViewProps['onGenericDrillDown']
+  onUpdateWidgetLayout: SmartGridViewProps['onUpdateWidgetLayout']
+  overloadTolerancePct: number
+  onSetOverloadTolerancePct: (val: number) => void
+  idleTolerancePct: number
+  onSetIdleTolerancePct: (val: number) => void
+  estimationTolerancePct: number
+  onSetEstimationTolerancePct: (val: number) => void
+  scheduleReveal: (reveal: () => void) => () => void
+}
+
+function SmartWidgetGrid({
+  widgets,
+  widgetInputErrors,
+  isAnyDragging,
+  isEditMode,
+  showCardDetails,
+  onUnauthorized,
+  warehousePlan,
+  sourceRevisions,
+  activeSpace,
+  upstreamStatusByNodeId,
+  onRetrySourceNode,
+  resolveRowsForWorkflowNode,
+  onGenericDrillDown,
+  onUpdateWidgetLayout,
+  overloadTolerancePct,
+  onSetOverloadTolerancePct,
+  idleTolerancePct,
+  onSetIdleTolerancePct,
+  estimationTolerancePct,
+  onSetEstimationTolerancePct,
+  scheduleReveal,
+}: SmartWidgetGridProps) {
+  const placements = computeDenseGridPlacement(widgets)
+
+  return (
+    <div className="grid w-full min-w-0 grid-flow-dense grid-cols-1 gap-3 lg:auto-rows-[74px] lg:grid-cols-12">
+      {widgets.map((widget) => (
+        <SortableGridCard
+          key={widget.id}
+          widget={widget}
+          placement={placements.get(widget.id)}
+          inputError={widgetInputErrors[widget.id]}
+          isAnyDragging={isAnyDragging}
+          isEditMode={isEditMode}
+          showCardDetails={showCardDetails}
+          onUnauthorized={onUnauthorized}
+          warehousePlan={warehousePlan}
+          sourceRevisions={sourceRevisions}
+          activeSpace={activeSpace}
+          upstreamStatus={upstreamStatusByNodeId[widget.sourceNodeId]}
+          onRetrySourceNode={onRetrySourceNode}
+          resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
+          onGenericDrillDown={onGenericDrillDown}
+          onUpdateWidgetLayout={onUpdateWidgetLayout}
+          overloadTolerancePct={overloadTolerancePct}
+          onSetOverloadTolerancePct={onSetOverloadTolerancePct}
+          idleTolerancePct={idleTolerancePct}
+          onSetIdleTolerancePct={onSetIdleTolerancePct}
+          estimationTolerancePct={estimationTolerancePct}
+          onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+          scheduleReveal={scheduleReveal}
+        />
+      ))}
+    </div>
+  )
+}
+
 export function SmartGridView({
   onUnauthorized,
   warehousePlan,
@@ -869,42 +951,6 @@ export function SmartGridView({
     )
   }
 
-  const renderWidgetGrid = (widgetsToRender: SpaceWidgetConfig[]) => {
-    const placements = computeDenseGridPlacement(widgetsToRender)
-
-    return (
-      <div className="grid w-full min-w-0 grid-flow-dense grid-cols-1 gap-3 lg:auto-rows-[74px] lg:grid-cols-12">
-        {widgetsToRender.map((widget) => (
-          <SortableGridCard
-            key={widget.id}
-            widget={widget}
-            placement={placements.get(widget.id)}
-            inputError={widgetInputErrors[widget.id]}
-            isAnyDragging={isAnyDragging}
-            isEditMode={isEditMode}
-            showCardDetails={showCardDetails}
-            onUnauthorized={onUnauthorized}
-            warehousePlan={warehousePlan}
-            sourceRevisions={sourceRevisions}
-            activeSpace={activeSpace}
-            upstreamStatus={upstreamStatusByNodeId[widget.sourceNodeId]}
-            onRetrySourceNode={onRetrySourceNode}
-            resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
-            onGenericDrillDown={onGenericDrillDown}
-            onUpdateWidgetLayout={onUpdateWidgetLayout}
-            overloadTolerancePct={overloadTolerancePct}
-            onSetOverloadTolerancePct={onSetOverloadTolerancePct}
-            idleTolerancePct={idleTolerancePct}
-            onSetIdleTolerancePct={onSetIdleTolerancePct}
-            estimationTolerancePct={estimationTolerancePct}
-            onSetEstimationTolerancePct={onSetEstimationTolerancePct}
-            scheduleReveal={scheduleReveal}
-          />
-        ))}
-      </div>
-    )
-  }
-
   const addSectionControl = isEditMode && onAddSection !== undefined && (
     <div className="flex items-center justify-end">
       <Popover open={newSectionOpen} onOpenChange={setNewSectionOpen}>
@@ -974,7 +1020,29 @@ export function SmartGridView({
     return (
       <div className="flex flex-col gap-3">
         {addSectionControl}
-        {renderWidgetGrid(visibleWidgets)}
+        <SmartWidgetGrid
+          widgets={visibleWidgets}
+          widgetInputErrors={widgetInputErrors}
+          isAnyDragging={isAnyDragging}
+          isEditMode={isEditMode}
+          showCardDetails={showCardDetails}
+          onUnauthorized={onUnauthorized}
+          warehousePlan={warehousePlan}
+          sourceRevisions={sourceRevisions}
+          activeSpace={activeSpace}
+          upstreamStatusByNodeId={upstreamStatusByNodeId}
+          onRetrySourceNode={onRetrySourceNode}
+          resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
+          onGenericDrillDown={onGenericDrillDown}
+          onUpdateWidgetLayout={onUpdateWidgetLayout}
+          overloadTolerancePct={overloadTolerancePct}
+          onSetOverloadTolerancePct={onSetOverloadTolerancePct}
+          idleTolerancePct={idleTolerancePct}
+          onSetIdleTolerancePct={onSetIdleTolerancePct}
+          estimationTolerancePct={estimationTolerancePct}
+          onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+          scheduleReveal={scheduleReveal}
+        />
       </div>
     )
   }
@@ -1150,7 +1218,31 @@ export function SmartGridView({
               )}
             </div>
 
-            {sectionWidgets.length > 0 && renderWidgetGrid(sectionWidgets)}
+            {sectionWidgets.length > 0 && (
+              <SmartWidgetGrid
+                widgets={sectionWidgets}
+                widgetInputErrors={widgetInputErrors}
+                isAnyDragging={isAnyDragging}
+                isEditMode={isEditMode}
+                showCardDetails={showCardDetails}
+                onUnauthorized={onUnauthorized}
+                warehousePlan={warehousePlan}
+                sourceRevisions={sourceRevisions}
+                activeSpace={activeSpace}
+                upstreamStatusByNodeId={upstreamStatusByNodeId}
+                onRetrySourceNode={onRetrySourceNode}
+                resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
+                onGenericDrillDown={onGenericDrillDown}
+                onUpdateWidgetLayout={onUpdateWidgetLayout}
+                overloadTolerancePct={overloadTolerancePct}
+                onSetOverloadTolerancePct={onSetOverloadTolerancePct}
+                idleTolerancePct={idleTolerancePct}
+                onSetIdleTolerancePct={onSetIdleTolerancePct}
+                estimationTolerancePct={estimationTolerancePct}
+                onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+                scheduleReveal={scheduleReveal}
+              />
+            )}
 
             {sectionWidgets.length === 0 && isEditMode && (
               <div className="border-border/60 text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
@@ -1170,7 +1262,29 @@ export function SmartGridView({
               {ungroupedWidgets.length}
             </span>
           </div>
-          {renderWidgetGrid(ungroupedWidgets)}
+          <SmartWidgetGrid
+            widgets={ungroupedWidgets}
+            widgetInputErrors={widgetInputErrors}
+            isAnyDragging={isAnyDragging}
+            isEditMode={isEditMode}
+            showCardDetails={showCardDetails}
+            onUnauthorized={onUnauthorized}
+            warehousePlan={warehousePlan}
+            sourceRevisions={sourceRevisions}
+            activeSpace={activeSpace}
+            upstreamStatusByNodeId={upstreamStatusByNodeId}
+            onRetrySourceNode={onRetrySourceNode}
+            resolveRowsForWorkflowNode={resolveRowsForWorkflowNode}
+            onGenericDrillDown={onGenericDrillDown}
+            onUpdateWidgetLayout={onUpdateWidgetLayout}
+            overloadTolerancePct={overloadTolerancePct}
+            onSetOverloadTolerancePct={onSetOverloadTolerancePct}
+            idleTolerancePct={idleTolerancePct}
+            onSetIdleTolerancePct={onSetIdleTolerancePct}
+            estimationTolerancePct={estimationTolerancePct}
+            onSetEstimationTolerancePct={onSetEstimationTolerancePct}
+            scheduleReveal={scheduleReveal}
+          />
         </section>
       )}
     </div>

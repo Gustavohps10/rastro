@@ -108,6 +108,17 @@ export default defineConfig([
           message:
             'Entity.hydrate() is restricted strictly to mappers (packages/application/src/mappers) and repositories (packages/adapters/src/data/repositories).',
         },
+        {
+          selector: 'FunctionDeclaration[id.name=/^render[A-Z]/]',
+          message:
+            'Avoid `render*` helper functions returning JSX. Extract a dedicated React component (PascalCase) in its own component/subcomponent file.',
+        },
+        {
+          selector:
+            'VariableDeclarator[id.name=/^render[A-Z]/] > ArrowFunctionExpression, VariableDeclarator[id.name=/^render[A-Z]/] > FunctionExpression',
+          message:
+            'Avoid `render*` helper functions returning JSX. Extract a dedicated React component (PascalCase) in its own component/subcomponent file.',
+        },
       ],
     },
   },
@@ -119,6 +130,7 @@ export default defineConfig([
       '**/*.spec.tsx',
       '**/*.test.ts',
       '**/*.test.tsx',
+      '**/test-support/**/*.ts',
       '**/e2e/**/*.ts',
     ],
     rules: {

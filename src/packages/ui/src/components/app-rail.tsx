@@ -54,7 +54,11 @@ const TRAIL_STATUS_LABELS: Record<TrailStatus, string> = {
   no_connection: 'Sem conexão',
 }
 
-function renderStatusDot(status: TrailStatus) {
+interface AppRailStatusDotProps {
+  status: TrailStatus
+}
+
+function AppRailStatusDot({ status }: AppRailStatusDotProps) {
   if (status === 'load_failure') {
     return (
       <span
@@ -461,7 +465,7 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
                     <span className="sr-only">
                       {failure.addonName || failure.addonId}
                     </span>
-                    {renderStatusDot('load_failure')}
+                    <AppRailStatusDot status="load_failure" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="right" className="max-w-[200px] text-xs">
@@ -558,7 +562,7 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
                         fallbackIconClassName="size-4 text-muted-foreground"
                       />
                       <span className="sr-only">{addon.name}</span>
-                      {renderStatusDot(status)}
+                      <AppRailStatusDot status={status} />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="right" className="text-xs">

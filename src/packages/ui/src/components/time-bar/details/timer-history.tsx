@@ -139,6 +139,374 @@ export const TimerHistory = memo(
   },
 )
 
+interface TimerTimelineBlockProps {
+  readonly block: TimelineBlock
+  readonly editingIndex: number | null
+  readonly inlineAdjType: 'add' | 'subtract'
+  readonly inlineAdjMinutes: string
+  readonly inlineAdjNote: string
+  readonly inlineStartTime: string
+  readonly inlineEndTime: string
+  readonly inlineError: string | null
+  readonly canDelete: boolean
+  readonly onSetEditingIndex: (index: number | null) => void
+  readonly onToggleInlineAdjType: () => void
+  readonly onChangeInlineAdjMinutes: (value: string) => void
+  readonly onChangeInlineAdjNote: (value: string) => void
+  readonly onChangeInlineStartTime: (value: string) => void
+  readonly onChangeInlineEndTime: (value: string) => void
+  readonly onSaveInlineAdj: (
+    block: TimelineBlock & { type: 'adjustment' },
+  ) => void
+  readonly onSaveInlinePause: (
+    block: TimelineBlock & { type: 'pause-block' },
+  ) => void
+  readonly onStartInlineEditAdj: (
+    block: TimelineBlock & { type: 'adjustment' },
+  ) => void
+  readonly onStartInlineEditPause: (
+    block: TimelineBlock & { type: 'pause-block' },
+  ) => void
+  readonly onDelete: (block: TimelineBlock) => void
+}
+
+function TimerTimelineBlock({
+  block,
+  editingIndex,
+  inlineAdjType,
+  inlineAdjMinutes,
+  inlineAdjNote,
+  inlineStartTime,
+  inlineEndTime,
+  inlineError,
+  canDelete,
+  onSetEditingIndex,
+  onToggleInlineAdjType,
+  onChangeInlineAdjMinutes,
+  onChangeInlineAdjNote,
+  onChangeInlineStartTime,
+  onChangeInlineEndTime,
+  onSaveInlineAdj,
+  onSaveInlinePause,
+  onStartInlineEditAdj,
+  onStartInlineEditPause,
+  onDelete,
+}: TimerTimelineBlockProps) {
+  switch (block.type) {
+    case 'start':
+      return (
+        <div className="flex items-center gap-2">
+          <div className="bg-primary/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
+            <Play className="text-primary h-2.5 w-2.5 fill-current" />
+          </div>
+          <div className="flex flex-col leading-tight">
+            <span className="text-foreground text-[11px] font-medium">
+              Iniciado
+            </span>
+            <span className="text-muted-foreground text-[9px]">
+              {format(parseISO(block.entry.at), 'HH:mm:ss')}
+            </span>
+          </div>
+        </div>
+      )
+
+    case 'stop':
+      return (
+        <div className="flex items-center gap-2">
+          <div className="bg-destructive/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
+            <div className="bg-destructive h-1.5 w-1.5 rounded-[1px]" />
+          </div>
+          <div className="flex flex-col leading-tight">
+            <span className="text-foreground text-[11px] font-medium">
+              Parado
+            </span>
+            <span className="text-muted-foreground text-[9px]">
+              {format(parseISO(block.entry.at), 'HH:mm:ss')}
+            </span>
+          </div>
+        </div>
+      )
+
+    case 'adjustment': {
+      const isEditingAdj = editingIndex === block.index
+
+      if (isEditingAdj) {
+        return (
+          <div className="bg-muted/40 border-border/50 relative z-10 flex flex-col gap-1.5 rounded-md border p-2 shadow-sm">
+            <span className="text-foreground text-[11px] font-medium">
+              Editar Ajuste
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="icon"
+                className={cn(
+                  'h-6 w-6 shrink-0 transition-colors',
+                  inlineAdjType === 'add'
+                    ? 'border-green-500/20 bg-green-500/10 text-green-500'
+                    : 'border-destructive/20 bg-destructive/10 text-destructive',
+                )}
+                onClick={onToggleInlineAdjType}
+              >
+                {inlineAdjType === 'add' ? (
+                  <Plus className="h-3 w-3" />
+                ) : (
+                  <Minus className="h-3 w-3" />
+                )}
+              </Button>
+              <Input
+                type="number"
+                min="1"
+                placeholder="Min"
+                value={inlineAdjMinutes}
+                onChange={(e) => onChangeInlineAdjMinutes(e.target.value)}
+                className={cn(
+                  'h-6 w-14 px-1.5 text-[11px]',
+                  inlineError && 'border-destructive',
+                )}
+              />
+            </div>
+            <Input
+              placeholder="Motivo (opcional)"
+              value={inlineAdjNote}
+              onChange={(e) => onChangeInlineAdjNote(e.target.value)}
+              className="h-6 px-1.5 text-[11px]"
+            />
+            {inlineError && (
+              <p className="text-destructive text-[9px] leading-tight font-medium">
+                {inlineError}
+              </p>
+            )}
+            <div className="flex justify-end gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5"
+                onClick={() => onSetEditingIndex(null)}
+              >
+                <X className="text-muted-foreground h-3 w-3" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5"
+                disabled={!inlineAdjMinutes || Number(inlineAdjMinutes) <= 0}
+                onClick={() => onSaveInlineAdj(block)}
+              >
+                <Check className="text-primary h-3 w-3" />
+              </Button>
+            </div>
+          </div>
+        )
+      }
+
+      const isPositive = block.entry.secondsAtEvent > 0
+
+      return (
+        <div
+          onDoubleClick={() => onStartInlineEditAdj(block)}
+          className="group hover:bg-muted/40 flex cursor-pointer items-start justify-between gap-2 rounded-md p-1 pr-1.5 transition-colors select-none"
+        >
+          <div className="flex items-center gap-2">
+            <div
+              className={cn(
+                'flex h-4 w-4 shrink-0 items-center justify-center rounded-full',
+                isPositive
+                  ? 'bg-green-500/20 text-green-500'
+                  : 'bg-destructive/20 text-destructive',
+              )}
+            >
+              {isPositive ? (
+                <Plus className="h-2.5 w-2.5" />
+              ) : (
+                <Minus className="h-2.5 w-2.5" />
+              )}
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="text-foreground text-[11px] font-medium">
+                {isPositive ? 'Adicionado' : 'Removido'} (
+                {formatDuration(Math.abs(block.entry.secondsAtEvent))})
+              </span>
+              {block.entry.note && (
+                <span className="text-muted-foreground w-[140px] truncate text-[9px]">
+                  {block.entry.note}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center opacity-0 transition-opacity group-hover:opacity-100">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation()
+                onStartInlineEditAdj(block)
+              }}
+              className="h-5 w-5 shrink-0"
+            >
+              <Pencil className="text-muted-foreground h-2.5 w-2.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-disabled={!canDelete}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (canDelete) onDelete(block)
+              }}
+              className={cn(
+                'h-5 w-5 shrink-0',
+                canDelete
+                  ? 'hover:text-destructive'
+                  : 'cursor-not-allowed opacity-50',
+              )}
+            >
+              <Trash2 className="h-2.5 w-2.5" />
+            </Button>
+          </div>
+        </div>
+      )
+    }
+
+    case 'pause-ongoing':
+      return (
+        <div className="group hover:bg-muted/40 flex items-start justify-between gap-2 rounded-md p-1 pr-1.5 transition-colors">
+          <div className="flex items-center gap-2">
+            <div className="bg-muted-foreground/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
+              <Pause className="text-muted-foreground h-2.5 w-2.5 fill-current" />
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="text-foreground text-[11px] font-medium">
+                Pausado (Andamento)
+              </span>
+              <span className="text-muted-foreground text-[9px]">
+                Desde {format(parseISO(block.paused.at), 'HH:mm:ss')}
+              </span>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onDelete(block)}
+            className="hover:text-destructive h-5 w-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+          >
+            <Trash2 className="h-2.5 w-2.5" />
+          </Button>
+        </div>
+      )
+
+    case 'pause-block': {
+      const isEditingPause = editingIndex === block.pauseIndex
+
+      if (isEditingPause) {
+        return (
+          <div className="bg-muted/40 border-border/50 relative z-10 flex flex-col gap-1.5 rounded-md border p-2 shadow-sm">
+            <span className="text-foreground text-[11px] font-medium">
+              Editar Pausa
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="time"
+                value={inlineStartTime}
+                onChange={(e) => onChangeInlineStartTime(e.target.value)}
+                className={cn(
+                  'h-6 w-[70px] px-1.5 text-[11px]',
+                  inlineError && 'border-destructive',
+                )}
+              />
+              <span className="text-muted-foreground text-[10px]">até</span>
+              <Input
+                type="time"
+                value={inlineEndTime}
+                onChange={(e) => onChangeInlineEndTime(e.target.value)}
+                className={cn(
+                  'h-6 w-[70px] px-1.5 text-[11px]',
+                  inlineError && 'border-destructive',
+                )}
+              />
+            </div>
+            {inlineError && (
+              <p className="text-destructive text-[9px] leading-tight font-medium">
+                {inlineError}
+              </p>
+            )}
+            <div className="flex justify-end gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5"
+                onClick={() => onSetEditingIndex(null)}
+              >
+                <X className="text-muted-foreground h-3 w-3" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5"
+                onClick={() => onSaveInlinePause(block)}
+              >
+                <Check className="text-primary h-3 w-3" />
+              </Button>
+            </div>
+          </div>
+        )
+      }
+
+      return (
+        <div
+          onDoubleClick={() => onStartInlineEditPause(block)}
+          className="group hover:bg-muted/40 flex cursor-pointer items-start justify-between gap-2 rounded-md p-1 pr-1.5 transition-colors select-none"
+        >
+          <div className="flex items-center gap-2">
+            <div className="bg-muted-foreground/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
+              <Clock className="text-muted-foreground h-2.5 w-2.5" />
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="text-foreground text-[11px] font-medium">
+                Pausa ({formatDuration(block.durationSeconds)})
+              </span>
+              <span className="text-muted-foreground text-[9px]">
+                {format(parseISO(block.paused.at), 'HH:mm')} -{' '}
+                {format(parseISO(block.resumed.at), 'HH:mm')}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center opacity-0 transition-opacity group-hover:opacity-100">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation()
+                onStartInlineEditPause(block)
+              }}
+              className="h-5 w-5 shrink-0"
+            >
+              <Pencil className="text-muted-foreground h-2.5 w-2.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-disabled={!canDelete}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (canDelete) onDelete(block)
+              }}
+              className={cn(
+                'h-5 w-5 shrink-0',
+                canDelete
+                  ? 'hover:text-destructive'
+                  : 'cursor-not-allowed opacity-50',
+              )}
+            >
+              <Trash2 className="h-2.5 w-2.5" />
+            </Button>
+          </div>
+        </div>
+      )
+    }
+  }
+}
+
 interface TimerHistoryContentProps {
   entry?: SyncTimeEntryRxDBDTO | null
   onClose: () => void
@@ -506,337 +874,6 @@ function TimerHistoryContent({
     setAddError(null)
   }
 
-  const renderTimelineBlock = (block: TimelineBlock) => {
-    switch (block.type) {
-      case 'start':
-        return (
-          <div className="flex items-center gap-2">
-            <div className="bg-primary/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
-              <Play className="text-primary h-2.5 w-2.5 fill-current" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="text-foreground text-[11px] font-medium">
-                Iniciado
-              </span>
-              <span className="text-muted-foreground text-[9px]">
-                {format(parseISO(block.entry.at), 'HH:mm:ss')}
-              </span>
-            </div>
-          </div>
-        )
-
-      case 'stop':
-        return (
-          <div className="flex items-center gap-2">
-            <div className="bg-destructive/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
-              <div className="bg-destructive h-1.5 w-1.5 rounded-[1px]" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="text-foreground text-[11px] font-medium">
-                Parado
-              </span>
-              <span className="text-muted-foreground text-[9px]">
-                {format(parseISO(block.entry.at), 'HH:mm:ss')}
-              </span>
-            </div>
-          </div>
-        )
-
-      case 'adjustment': {
-        const isEditingAdj = editingIndex === block.index
-
-        if (isEditingAdj) {
-          return (
-            <div className="bg-muted/40 border-border/50 relative z-10 flex flex-col gap-1.5 rounded-md border p-2 shadow-sm">
-              <span className="text-foreground text-[11px] font-medium">
-                Editar Ajuste
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className={cn(
-                    'h-6 w-6 shrink-0 transition-colors',
-                    inlineAdjType === 'add'
-                      ? 'border-green-500/20 bg-green-500/10 text-green-500'
-                      : 'border-destructive/20 bg-destructive/10 text-destructive',
-                  )}
-                  onClick={() => {
-                    setInlineAdjType((t) => (t === 'add' ? 'subtract' : 'add'))
-                    setInlineError(null)
-                  }}
-                >
-                  {inlineAdjType === 'add' ? (
-                    <Plus className="h-3 w-3" />
-                  ) : (
-                    <Minus className="h-3 w-3" />
-                  )}
-                </Button>
-                <Input
-                  type="number"
-                  min="1"
-                  placeholder="Min"
-                  value={inlineAdjMinutes}
-                  onChange={(e) => {
-                    setInlineAdjMinutes(e.target.value)
-                    setInlineError(null)
-                  }}
-                  className={cn(
-                    'h-6 w-14 px-1.5 text-[11px]',
-                    inlineError && 'border-destructive',
-                  )}
-                />
-              </div>
-              <Input
-                placeholder="Motivo (opcional)"
-                value={inlineAdjNote}
-                onChange={(e) => setInlineAdjNote(e.target.value)}
-                className="h-6 px-1.5 text-[11px]"
-              />
-              {inlineError && (
-                <p className="text-destructive text-[9px] leading-tight font-medium">
-                  {inlineError}
-                </p>
-              )}
-              <div className="flex justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-5 w-5"
-                  onClick={() => setEditingIndex(null)}
-                >
-                  <X className="text-muted-foreground h-3 w-3" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-5 w-5"
-                  disabled={!inlineAdjMinutes || Number(inlineAdjMinutes) <= 0}
-                  onClick={() => handleInlineEditAdjSave(block)}
-                >
-                  <Check className="text-primary h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          )
-        }
-
-        const isPositive = block.entry.secondsAtEvent > 0
-        const canDelete = isDeleteSafe(block)
-
-        return (
-          <div
-            onDoubleClick={() => startInlineEditAdj(block)}
-            className="group hover:bg-muted/40 flex cursor-pointer items-start justify-between gap-2 rounded-md p-1 pr-1.5 transition-colors select-none"
-          >
-            <div className="flex items-center gap-2">
-              <div
-                className={cn(
-                  'flex h-4 w-4 shrink-0 items-center justify-center rounded-full',
-                  isPositive
-                    ? 'bg-green-500/20 text-green-500'
-                    : 'bg-destructive/20 text-destructive',
-                )}
-              >
-                {isPositive ? (
-                  <Plus className="h-2.5 w-2.5" />
-                ) : (
-                  <Minus className="h-2.5 w-2.5" />
-                )}
-              </div>
-              <div className="flex flex-col leading-tight">
-                <span className="text-foreground text-[11px] font-medium">
-                  {isPositive ? 'Adicionado' : 'Removido'} (
-                  {formatDuration(Math.abs(block.entry.secondsAtEvent))})
-                </span>
-                {block.entry.note && (
-                  <span className="text-muted-foreground w-[140px] truncate text-[9px]">
-                    {block.entry.note}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  startInlineEditAdj(block)
-                }}
-                className="h-5 w-5 shrink-0"
-              >
-                <Pencil className="text-muted-foreground h-2.5 w-2.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-disabled={!canDelete}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (canDelete) handleDelete(block)
-                }}
-                className={cn(
-                  'h-5 w-5 shrink-0',
-                  canDelete
-                    ? 'hover:text-destructive'
-                    : 'cursor-not-allowed opacity-50',
-                )}
-              >
-                <Trash2 className="h-2.5 w-2.5" />
-              </Button>
-            </div>
-          </div>
-        )
-      }
-
-      case 'pause-ongoing':
-        return (
-          <div className="group hover:bg-muted/40 flex items-start justify-between gap-2 rounded-md p-1 pr-1.5 transition-colors">
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
-                <Pause className="text-muted-foreground h-2.5 w-2.5 fill-current" />
-              </div>
-              <div className="flex flex-col leading-tight">
-                <span className="text-foreground text-[11px] font-medium">
-                  Pausado (Andamento)
-                </span>
-                <span className="text-muted-foreground text-[9px]">
-                  Desde {format(parseISO(block.paused.at), 'HH:mm:ss')}
-                </span>
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => handleDelete(block)}
-              className="hover:text-destructive h-5 w-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-            >
-              <Trash2 className="h-2.5 w-2.5" />
-            </Button>
-          </div>
-        )
-
-      case 'pause-block': {
-        const isEditingPause = editingIndex === block.pauseIndex
-
-        if (isEditingPause) {
-          return (
-            <div className="bg-muted/40 border-border/50 relative z-10 flex flex-col gap-1.5 rounded-md border p-2 shadow-sm">
-              <span className="text-foreground text-[11px] font-medium">
-                Editar Pausa
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="time"
-                  value={inlineStartTime}
-                  onChange={(e) => {
-                    setInlineStartTime(e.target.value)
-                    setInlineError(null)
-                  }}
-                  className={cn(
-                    'h-6 w-[70px] px-1.5 text-[11px]',
-                    inlineError && 'border-destructive',
-                  )}
-                />
-                <span className="text-muted-foreground text-[10px]">até</span>
-                <Input
-                  type="time"
-                  value={inlineEndTime}
-                  onChange={(e) => {
-                    setInlineEndTime(e.target.value)
-                    setInlineError(null)
-                  }}
-                  className={cn(
-                    'h-6 w-[70px] px-1.5 text-[11px]',
-                    inlineError && 'border-destructive',
-                  )}
-                />
-              </div>
-              {inlineError && (
-                <p className="text-destructive text-[9px] leading-tight font-medium">
-                  {inlineError}
-                </p>
-              )}
-              <div className="flex justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-5 w-5"
-                  onClick={() => setEditingIndex(null)}
-                >
-                  <X className="text-muted-foreground h-3 w-3" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-5 w-5"
-                  onClick={() => handleInlineEditPauseSave(block)}
-                >
-                  <Check className="text-primary h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          )
-        }
-
-        const canDelete = isDeleteSafe(block)
-
-        return (
-          <div
-            onDoubleClick={() => startInlineEditPause(block)}
-            className="group hover:bg-muted/40 flex cursor-pointer items-start justify-between gap-2 rounded-md p-1 pr-1.5 transition-colors select-none"
-          >
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/20 flex h-4 w-4 shrink-0 items-center justify-center rounded-full">
-                <Clock className="text-muted-foreground h-2.5 w-2.5" />
-              </div>
-              <div className="flex flex-col leading-tight">
-                <span className="text-foreground text-[11px] font-medium">
-                  Pausa ({formatDuration(block.durationSeconds)})
-                </span>
-                <span className="text-muted-foreground text-[9px]">
-                  {format(parseISO(block.paused.at), 'HH:mm')} -{' '}
-                  {format(parseISO(block.resumed.at), 'HH:mm')}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  startInlineEditPause(block)
-                }}
-                className="h-5 w-5 shrink-0"
-              >
-                <Pencil className="text-muted-foreground h-2.5 w-2.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-disabled={!canDelete}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (canDelete) handleDelete(block)
-                }}
-                className={cn(
-                  'h-5 w-5 shrink-0',
-                  canDelete
-                    ? 'hover:text-destructive'
-                    : 'cursor-not-allowed opacity-50',
-                )}
-              >
-                <Trash2 className="h-2.5 w-2.5" />
-              </Button>
-            </div>
-          </div>
-        )
-      }
-    }
-  }
-
   return (
     <PopoverContent
       align="start"
@@ -873,9 +910,41 @@ function TimerHistoryContent({
             <div className="bg-border absolute top-2 bottom-2 left-2.5 w-[2px]" />
             <div className="relative flex flex-col gap-2.5">
               {timeline.map((block, i) => (
-                <React.Fragment key={i}>
-                  {renderTimelineBlock(block)}
-                </React.Fragment>
+                <TimerTimelineBlock
+                  key={i}
+                  block={block}
+                  editingIndex={editingIndex}
+                  inlineAdjType={inlineAdjType}
+                  inlineAdjMinutes={inlineAdjMinutes}
+                  inlineAdjNote={inlineAdjNote}
+                  inlineStartTime={inlineStartTime}
+                  inlineEndTime={inlineEndTime}
+                  inlineError={inlineError}
+                  canDelete={isDeleteSafe(block)}
+                  onSetEditingIndex={setEditingIndex}
+                  onToggleInlineAdjType={() => {
+                    setInlineAdjType((t) => (t === 'add' ? 'subtract' : 'add'))
+                    setInlineError(null)
+                  }}
+                  onChangeInlineAdjMinutes={(value) => {
+                    setInlineAdjMinutes(value)
+                    setInlineError(null)
+                  }}
+                  onChangeInlineAdjNote={setInlineAdjNote}
+                  onChangeInlineStartTime={(value) => {
+                    setInlineStartTime(value)
+                    setInlineError(null)
+                  }}
+                  onChangeInlineEndTime={(value) => {
+                    setInlineEndTime(value)
+                    setInlineError(null)
+                  }}
+                  onSaveInlineAdj={handleInlineEditAdjSave}
+                  onSaveInlinePause={handleInlineEditPauseSave}
+                  onStartInlineEditAdj={startInlineEditAdj}
+                  onStartInlineEditPause={startInlineEditPause}
+                  onDelete={handleDelete}
+                />
               ))}
             </div>
           </div>

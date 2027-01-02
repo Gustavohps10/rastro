@@ -66,7 +66,11 @@ function formatCoverage(coverage: DiagnosticStorageCoverage): string {
   }
 }
 
-function renderMeasurement(measurement: DiagnosticStorageAvailability) {
+function StorageMeasurement({
+  measurement,
+}: {
+  readonly measurement: DiagnosticStorageAvailability
+}) {
   if (measurement.status === 'available') {
     const isEstimated = measurement.precision === 'estimated'
 
@@ -290,7 +294,7 @@ export function SystemStorageCard({
               </div>
 
               <div className="flex shrink-0 flex-col items-end gap-2">
-                {renderMeasurement(item.measurement)}
+                <StorageMeasurement measurement={item.measurement} />
                 {item.canReset === true && item.workspaceId !== undefined && (
                   <ConfirmDestructiveStorageAction
                     itemId={item.id}

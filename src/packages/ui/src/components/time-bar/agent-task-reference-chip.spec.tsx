@@ -7,7 +7,7 @@ import type { SyncTaskRxDBDTO } from '@/local-db/schemas/tasks-sync-schema'
 
 import {
   extractTaskReferenceIds,
-  renderInlineTextWithTaskChips,
+  InlineTextWithTaskChips,
   useReferencedTasksQuery,
 } from './agent-task-reference-chip'
 
@@ -61,10 +61,10 @@ function QueryProbe({ ids }: { readonly ids: readonly string[] }) {
 
   return (
     <div>
-      {renderInlineTextWithTaskChips(
-        'Agrupar em apoio/suporte (#81147) ou ignorar (#99999)',
-        map,
-      )}
+      <InlineTextWithTaskChips
+        text="Agrupar em apoio/suporte (#81147) ou ignorar (#99999)"
+        tasksByRef={map}
+      />
     </div>
   )
 }
@@ -129,10 +129,10 @@ describe('agent-task-reference-chip', () => {
     render(
       <TooltipProvider>
         <div>
-          {renderInlineTextWithTaskChips(
-            'Revisões em #81147 e #81162 concluídas',
-            map,
-          )}
+          <InlineTextWithTaskChips
+            text="Revisões em #81147 e #81162 concluídas"
+            tasksByRef={map}
+          />
         </div>
       </TooltipProvider>,
     )

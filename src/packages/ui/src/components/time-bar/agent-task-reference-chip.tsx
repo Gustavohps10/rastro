@@ -154,10 +154,15 @@ export function AgentTaskReferenceChip({
   )
 }
 
-export function renderInlineTextWithTaskChips(
-  text: string,
-  tasksByRef: ReadonlyMap<string, SyncTaskRxDBDTO>,
-): ReactNode {
+export interface InlineTextWithTaskChipsProps {
+  readonly text: string
+  readonly tasksByRef: ReadonlyMap<string, SyncTaskRxDBDTO>
+}
+
+export function InlineTextWithTaskChips({
+  text,
+  tasksByRef,
+}: InlineTextWithTaskChipsProps): ReactNode {
   if (tasksByRef.size === 0) return text
 
   const parts = text.split(TASK_REF_TOKEN_REGEX)

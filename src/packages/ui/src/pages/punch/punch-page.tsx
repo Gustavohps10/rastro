@@ -168,7 +168,11 @@ function createIndexList(count: number): number[] {
   return result
 }
 
-function renderSourceLeadingIcon(option: PunchSourceOption) {
+interface PunchSourceLeadingIconProps {
+  readonly option: PunchSourceOption
+}
+
+function PunchSourceLeadingIcon({ option }: PunchSourceLeadingIconProps) {
   if (option.kind === 'manual') {
     return <Fingerprint className="text-primary size-3.5 shrink-0" />
   }
@@ -624,7 +628,7 @@ export function Punch() {
             >
               <SelectTrigger className="h-8 min-w-[180px] gap-2 ps-2 pe-2.5 text-xs font-medium">
                 <div className="flex min-w-0 items-center gap-2">
-                  {renderSourceLeadingIcon(activeSource)}
+                  <PunchSourceLeadingIcon option={activeSource} />
                   <span className="truncate">{activeSource.label}</span>
                 </div>
                 <span className="sr-only">
@@ -639,7 +643,7 @@ export function Punch() {
                     className="text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      {renderSourceLeadingIcon(option)}
+                      <PunchSourceLeadingIcon option={option} />
                       <span>{option.label}</span>
                     </div>
                   </SelectItem>

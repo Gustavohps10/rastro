@@ -290,6 +290,60 @@ function getResultStatusDotClass(mode: string | undefined): string | null {
   return 'bg-emerald-500'
 }
 
+interface DayAgentMenuActionItemProps {
+  readonly action: AgentActionsContextValue['actions'][number]
+  readonly dayKey: string
+  readonly runningAttempt: AgentActionsContextValue['runner']['runningAttempt']
+  readonly results: AgentActionsContextValue['runner']['results']
+  readonly onSelect: (actionId: string) => void
+}
+
+function DayAgentMenuActionItem({
+  action,
+  dayKey,
+  runningAttempt,
+  results,
+  onSelect,
+}: DayAgentMenuActionItemProps) {
+  const isActionRunningForDay =
+    runningAttempt !== null &&
+    runningAttempt.actionId === action.id &&
+    runningAttempt.date === dayKey
+  const previousForDay = results[makeAgentResultKey(action.id, dayKey)]
+  const dotClass = getResultStatusDotClass(previousForDay?.mode)
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      title={action.description}
+      className={cn(
+        'h-auto w-full justify-start gap-2 rounded-md px-2 py-1.5 text-left',
+        isActionRunningForDay && 'bg-primary/5',
+      )}
+      onClick={() => onSelect(action.id)}
+    >
+      <AgentBrandIcon
+        command={action.command}
+        isSpinning={isActionRunningForDay}
+        size="sm"
+      />
+      <span className="min-w-0 flex-1 truncate text-xs">{action.name}</span>
+      {isActionRunningForDay && (
+        <span className="text-primary shrink-0 text-[10px] font-medium">
+          Executando…
+        </span>
+      )}
+      {!isActionRunningForDay && dotClass !== null && (
+        <span
+          className={cn('size-1.5 shrink-0 rounded-full', dotClass)}
+          aria-hidden="true"
+        />
+      )}
+    </Button>
+  )
+}
+
 function DayAgentSplitButton({
   dayKey,
   formattedDayLabel,
@@ -322,48 +376,9 @@ function DayAgentSplitButton({
     runner.results[makeAgentResultKey(primaryAction.id, dayKey)]
   const primaryDotClass = getResultStatusDotClass(primaryResult?.mode)
 
-  const renderMenuAction = (action: (typeof actions)[number]) => {
-    const isActionRunningForDay =
-      runningAttempt !== null &&
-      runningAttempt.actionId === action.id &&
-      runningAttempt.date === dayKey
-    const previousForDay = runner.results[makeAgentResultKey(action.id, dayKey)]
-    const dotClass = getResultStatusDotClass(previousForDay?.mode)
-
-    return (
-      <Button
-        key={action.id}
-        type="button"
-        variant="ghost"
-        title={action.description}
-        className={cn(
-          'h-auto w-full justify-start gap-2 rounded-md px-2 py-1.5 text-left',
-          isActionRunningForDay && 'bg-primary/5',
-        )}
-        onClick={() => {
-          setOpen(false)
-          aiContext.openResponse(action.id, dayKey)
-        }}
-      >
-        <AgentBrandIcon
-          command={action.command}
-          isSpinning={isActionRunningForDay}
-          size="sm"
-        />
-        <span className="min-w-0 flex-1 truncate text-xs">{action.name}</span>
-        {isActionRunningForDay && (
-          <span className="text-primary shrink-0 text-[10px] font-medium">
-            Executando…
-          </span>
-        )}
-        {!isActionRunningForDay && dotClass !== null && (
-          <span
-            className={cn('size-1.5 shrink-0 rounded-full', dotClass)}
-            aria-hidden="true"
-          />
-        )}
-      </Button>
-    )
+  const handleSelectMenuAction = (actionId: string) => {
+    setOpen(false)
+    aiContext.openResponse(actionId, dayKey)
   }
 
   const handlePrimaryClick = () => {
@@ -476,7 +491,16 @@ function DayAgentSplitButton({
                       Padrão
                     </span>
                   )}
-                  {builtinSecondary.map(renderMenuAction)}
+                  {builtinSecondary.map((action) => (
+                    <DayAgentMenuActionItem
+                      key={action.id}
+                      action={action}
+                      dayKey={dayKey}
+                      runningAttempt={runningAttempt}
+                      results={runner.results}
+                      onSelect={handleSelectMenuAction}
+                    />
+                  ))}
                 </>
               )}
 
@@ -485,7 +509,16 @@ function DayAgentSplitButton({
                   <span className="text-muted-foreground px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wide uppercase">
                     Personalizados
                   </span>
-                  {customSecondary.map(renderMenuAction)}
+                  {customSecondary.map((action) => (
+                    <DayAgentMenuActionItem
+                      key={action.id}
+                      action={action}
+                      dayKey={dayKey}
+                      runningAttempt={runningAttempt}
+                      results={runner.results}
+                      onSelect={handleSelectMenuAction}
+                    />
+                  ))}
                 </>
               )}
             </div>

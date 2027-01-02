@@ -2536,6 +2536,64 @@ function getRuleMetadataById(ruleId: QualityGateRuleId): RuleMetadata | null {
   return null
 }
 
+function RuleList({
+  ruleIds,
+  rules,
+  metadataOptions,
+  isReadOnlyInherited,
+  resetKey,
+  onSeverityChange,
+  onPatchRule,
+}: {
+  readonly ruleIds: readonly QualityGateRuleId[]
+  readonly rules: BillingBlueprintRules
+  readonly metadataOptions: QualityGateMetadataOptions
+  readonly isReadOnlyInherited: boolean
+  readonly resetKey: string
+  readonly onSeverityChange: (
+    ruleId: QualityGateRuleId,
+    severity: QualityGateSeverity,
+  ) => void
+  readonly onPatchRule: (patch: BillingBlueprintRulesPatch) => void
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {ruleIds.map((ruleId) => {
+        const meta = getRuleMetadataById(ruleId)
+
+        if (meta === null) {
+          return null
+        }
+
+        const severity = rules[ruleId].severity
+
+        return (
+          <RuleCardShell
+            key={ruleId}
+            ruleId={ruleId}
+            title={meta.title}
+            description={meta.description}
+            severity={severity}
+            disabled={isReadOnlyInherited}
+            onSeverityChange={(nextSeverity) =>
+              onSeverityChange(ruleId, nextSeverity)
+            }
+          >
+            <RuleParametersBody
+              ruleId={ruleId}
+              rules={rules}
+              metadataOptions={metadataOptions}
+              disabled={isReadOnlyInherited || severity === 'off'}
+              resetKey={resetKey}
+              onPatchRule={onPatchRule}
+            />
+          </RuleCardShell>
+        )
+      })}
+    </div>
+  )
+}
+
 function CreateCustomPresetDialog({
   open,
   onOpenChange,
@@ -3151,45 +3209,6 @@ export function QualityGateSettings() {
       )
     : []
 
-  function renderRuleList(ruleIds: readonly QualityGateRuleId[]) {
-    return (
-      <div className="flex flex-col gap-3">
-        {ruleIds.map((ruleId) => {
-          const meta = getRuleMetadataById(ruleId)
-
-          if (meta === null) {
-            return null
-          }
-
-          const severity = currentBlueprint.rules[ruleId].severity
-
-          return (
-            <RuleCardShell
-              key={ruleId}
-              ruleId={ruleId}
-              title={meta.title}
-              description={meta.description}
-              severity={severity}
-              disabled={isReadOnlyInherited}
-              onSeverityChange={(nextSeverity) =>
-                handleRuleSeverityChange(ruleId, nextSeverity)
-              }
-            >
-              <RuleParametersBody
-                ruleId={ruleId}
-                rules={currentBlueprint.rules}
-                metadataOptions={metadataOptions}
-                disabled={isReadOnlyInherited || severity === 'off'}
-                resetKey={inputResetKey}
-                onPatchRule={handlePatchRule}
-              />
-            </RuleCardShell>
-          )
-        })}
-      </div>
-    )
-  }
-
   return (
     <div className="flex flex-col gap-4" data-testid="quality-gate-settings">
       {/* Top Bar: Model Select + New Model + Active Switch + Discard/Save */}
@@ -3571,11 +3590,41 @@ export function QualityGateSettings() {
           </div>
 
           {/* Active Category Body */}
-          {activeCategory === 'privacy' && renderRuleList(PRIVACY_RULE_IDS)}
+          {activeCategory === 'privacy' && (
+            <RuleList
+              ruleIds={PRIVACY_RULE_IDS}
+              rules={currentBlueprint.rules}
+              metadataOptions={metadataOptions}
+              isReadOnlyInherited={isReadOnlyInherited}
+              resetKey={inputResetKey}
+              onSeverityChange={handleRuleSeverityChange}
+              onPatchRule={handlePatchRule}
+            />
+          )}
 
-          {activeCategory === 'time' && renderRuleList(TIME_RULE_IDS)}
+          {activeCategory === 'time' && (
+            <RuleList
+              ruleIds={TIME_RULE_IDS}
+              rules={currentBlueprint.rules}
+              metadataOptions={metadataOptions}
+              isReadOnlyInherited={isReadOnlyInherited}
+              resetKey={inputResetKey}
+              onSeverityChange={handleRuleSeverityChange}
+              onPatchRule={handlePatchRule}
+            />
+          )}
 
-          {activeCategory === 'tasks' && renderRuleList(TASK_RULE_IDS)}
+          {activeCategory === 'tasks' && (
+            <RuleList
+              ruleIds={TASK_RULE_IDS}
+              rules={currentBlueprint.rules}
+              metadataOptions={metadataOptions}
+              isReadOnlyInherited={isReadOnlyInherited}
+              resetKey={inputResetKey}
+              onSeverityChange={handleRuleSeverityChange}
+              onPatchRule={handlePatchRule}
+            />
+          )}
 
           {activeCategory === 'behavior' && (
             <div className="flex flex-col gap-4">

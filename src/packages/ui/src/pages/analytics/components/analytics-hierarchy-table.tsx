@@ -22,6 +22,63 @@ interface Branch {
   children: Branch[]
 }
 
+interface AnalyticsHierarchyBranchRowProps {
+  branch: Branch
+  metrics: AnalyticsQueryResult['columns']
+  collapsed: Set<string>
+  onToggleCollapse: (key: string) => void
+}
+
+function AnalyticsHierarchyBranchRow({
+  branch,
+  metrics,
+  collapsed,
+  onToggleCollapse,
+}: AnalyticsHierarchyBranchRowProps) {
+  const label = branch.path.find(
+    (value, index) => index === branch.path.length - 1,
+  )
+  const nested = branch.children.length > 0
+  const isCollapsed = collapsed.has(branch.key)
+  let title = 'Total'
+  if (branch.path.length > 0) title = String(label)
+
+  return (
+    <Fragment>
+      <TableRow>
+        <TableCell style={{ paddingLeft: 12 + branch.path.length * 16 }}>
+          {nested && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={!isCollapsed}
+              onClick={() => onToggleCollapse(branch.key)}
+            >
+              {isCollapsed ? '+' : '−'}
+            </Button>
+          )}
+          {title}
+        </TableCell>
+        {metrics.map((column) => (
+          <TableCell key={column.name}>
+            {branch.row === undefined ? '—' : String(branch.row[column.name])}
+          </TableCell>
+        ))}
+      </TableRow>
+      {!isCollapsed &&
+        branch.children.map((child) => (
+          <AnalyticsHierarchyBranchRow
+            key={child.key}
+            branch={child}
+            metrics={metrics}
+            collapsed={collapsed}
+            onToggleCollapse={onToggleCollapse}
+          />
+        ))}
+    </Fragment>
+  )
+}
+
 /** Builds only the visual hierarchy. Every subtotal comes from native GROUP BY ROLLUP. */
 
 export function AnalyticsHierarchyTable({
@@ -70,50 +127,18 @@ export function AnalyticsHierarchyTable({
     parent.row = row
   }
 
-  const renderBranch = (branch: Branch) => {
-    const label = branch.path.find(
-      (value, index) => index === branch.path.length - 1,
-    )
-    const nested = branch.children.length > 0
-    let title = 'Total'
-    if (branch.path.length > 0) title = String(label)
-    return (
-      <Fragment key={branch.key}>
-        <TableRow>
-          <TableCell style={{ paddingLeft: 12 + branch.path.length * 16 }}>
-            {nested && (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-expanded={!collapsed.has(branch.key)}
-                onClick={() =>
-                  setCollapsed((previous) => {
-                    const next = new Set(previous)
+  const handleToggleCollapse = (branchKey: string) => {
+    setCollapsed((previous) => {
+      const next = new Set(previous)
 
-                    if (next.has(branch.key)) {
-                      next.delete(branch.key)
-                      return next
-                    }
+      if (next.has(branchKey)) {
+        next.delete(branchKey)
+        return next
+      }
 
-                    next.add(branch.key)
-                    return next
-                  })
-                }
-              >
-                {collapsed.has(branch.key) ? '+' : '−'}
-              </Button>
-            )}
-            {title}
-          </TableCell>
-          {metrics.map((column) => (
-            <TableCell key={column.name}>
-              {branch.row === undefined ? '—' : String(branch.row[column.name])}
-            </TableCell>
-          ))}
-        </TableRow>
-        {!collapsed.has(branch.key) && branch.children.map(renderBranch)}
-      </Fragment>
-    )
+      next.add(branchKey)
+      return next
+    })
   }
 
   return (
@@ -128,8 +153,24 @@ export function AnalyticsHierarchyTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {root.row !== undefined && renderBranch(root)}
-          {root.row === undefined && root.children.map(renderBranch)}
+          {root.row !== undefined && (
+            <AnalyticsHierarchyBranchRow
+              branch={root}
+              metrics={metrics}
+              collapsed={collapsed}
+              onToggleCollapse={handleToggleCollapse}
+            />
+          )}
+          {root.row === undefined &&
+            root.children.map((child) => (
+              <AnalyticsHierarchyBranchRow
+                key={child.key}
+                branch={child}
+                metrics={metrics}
+                collapsed={collapsed}
+                onToggleCollapse={handleToggleCollapse}
+              />
+            ))}
         </TableBody>
       </Table>
     </div>

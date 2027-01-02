@@ -98,6 +98,12 @@ Ao escrever ou modificar código neste projeto, você DEVE seguir rigorosamente 
 35. **Um Repositório por Classe de Domínio**:
 
 - É terminantemente PROIBIDO criar múltiplos repositórios ou classes de repositório paralelas para uma mesma entidade de domínio.
+
+36. **Proibição de Funções Auxiliares `render*` Retornando JSX (Componentes Estruturados em React)**:
+
+- NUNCA crie funções auxiliares com prefixo `render*` (ex: `const renderCard = () => (...)`, `function renderInstalledView()`) dentro de componentes React para retornar JSX.
+- Extraia sempre **componentes React reais (PascalCase)** com props tipadas em seus próprios arquivos/subcomponentes dentro da pasta do recurso (ex: `addons-installed-view.tsx`, `addons-updates-view.tsx`, `addons-queue-view.tsx`, `addons-manager-sidebar-item.tsx`).
+- Esta regra possui trava global via ESLint (`no-restricted-syntax` como `error` em `eslint.config.js`), sem exceções ou lista de arquivos legados.
 - Toda e qualquer estratégia interna de persistência (particionamento, índices, arquivos auxiliares, cache ou sharding) deve ser encapsulada estritamente dentro do repositório canônico existente daquela entidade (ex: `JSONWorkspacesRepository`).
 - NUNCA crie novos repositórios, aliases paralelos ou camadas desnecessárias para contornar ou alterar estratégias de armazenamento.
 

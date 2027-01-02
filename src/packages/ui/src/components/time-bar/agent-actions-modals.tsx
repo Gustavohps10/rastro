@@ -89,7 +89,7 @@ import {
   AgentTaskReferenceChip,
   EMPTY_REFERENCED_TASKS_MAP,
   extractTaskReferenceIds,
-  renderInlineTextWithTaskChips,
+  InlineTextWithTaskChips,
   useReferencedTasksQuery,
 } from './agent-task-reference-chip'
 import {
@@ -942,36 +942,40 @@ const KNOWN_PARAMETER_TOKENS = new Set(
   AGENT_CONTEXT_PARAMETERS.map((param) => param.token),
 )
 
-function renderHighlightedPrompt(text: string) {
+function HighlightedPrompt({ text }: { readonly text: string }) {
   const parts = text.split(/(\{\{[a-zA-Z0-9_]+\}\})/g)
 
-  return parts.map((part, index) => {
-    if (!part) return null
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (!part) return null
 
-    if (KNOWN_PARAMETER_TOKENS.has(part)) {
-      return (
-        <mark
-          key={`${index}-${part}`}
-          className="bg-primary/20 text-primary ring-primary/40 rounded-[3px] ring-1"
-        >
-          {part}
-        </mark>
-      )
-    }
+        if (KNOWN_PARAMETER_TOKENS.has(part)) {
+          return (
+            <mark
+              key={`${index}-${part}`}
+              className="bg-primary/20 text-primary ring-primary/40 rounded-[3px] ring-1"
+            >
+              {part}
+            </mark>
+          )
+        }
 
-    if (/^\{\{[a-zA-Z0-9_]+\}\}$/.test(part)) {
-      return (
-        <mark
-          key={`${index}-${part}`}
-          className="bg-muted text-muted-foreground ring-border rounded-[3px] ring-1"
-        >
-          {part}
-        </mark>
-      )
-    }
+        if (/^\{\{[a-zA-Z0-9_]+\}\}$/.test(part)) {
+          return (
+            <mark
+              key={`${index}-${part}`}
+              className="bg-muted text-muted-foreground ring-border rounded-[3px] ring-1"
+            >
+              {part}
+            </mark>
+          )
+        }
 
-    return <span key={`${index}-txt`}>{part}</span>
-  })
+        return <span key={`${index}-txt`}>{part}</span>
+      })}
+    </>
+  )
 }
 
 function PromptHighlightedTextarea({
@@ -1012,7 +1016,7 @@ function PromptHighlightedTextarea({
         aria-hidden="true"
         className="text-foreground pointer-events-none absolute inset-0 overflow-hidden rounded-md border border-transparent px-3 py-2 font-sans text-xs leading-relaxed break-words whitespace-pre-wrap select-none"
       >
-        {value ? renderHighlightedPrompt(backdropText) : null}
+        {value ? <HighlightedPrompt text={backdropText} /> : null}
       </div>
 
       <Textarea
@@ -1528,10 +1532,10 @@ function AgentClarificationQuestionsSection({
                         }
                       >
                         <span className="leading-relaxed">
-                          {renderInlineTextWithTaskChips(
-                            option.label,
-                            tasksByRef,
-                          )}
+                          <InlineTextWithTaskChips
+                            text={option.label}
+                            tasksByRef={tasksByRef}
+                          />
                         </span>
                       </Button>
                     )

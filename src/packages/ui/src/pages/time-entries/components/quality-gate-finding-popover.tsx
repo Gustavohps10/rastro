@@ -163,6 +163,25 @@ function shouldCloseAfterQuickFix(
   return activeFindingsCount <= 1
 }
 
+interface QualityGateTriggerIconProps {
+  readonly visualStatus: ResolvedGateVisualStatus
+  readonly iconSizeClass: string
+}
+
+function QualityGateTriggerIcon({
+  visualStatus,
+  iconSizeClass,
+}: QualityGateTriggerIconProps) {
+  switch (visualStatus) {
+    case 'blocked':
+      return <ShieldAlert className={cn(iconSizeClass, 'shrink-0')} />
+    case 'warn':
+      return <AlertTriangle className={cn(iconSizeClass, 'shrink-0')} />
+    case 'overridden':
+      return <ShieldCheck className={cn(iconSizeClass, 'shrink-0')} />
+  }
+}
+
 export const QualityGateFindingPopover = React.memo(
   function QualityGateFindingPopover({
     evaluation,
@@ -286,17 +305,6 @@ export const QualityGateFindingPopover = React.memo(
 
     const iconSizeClass = compact ? 'h-2.5 w-2.5' : 'h-3 w-3'
 
-    const renderTriggerIcon = () => {
-      switch (visualStatus) {
-        case 'blocked':
-          return <ShieldAlert className={cn(iconSizeClass, 'shrink-0')} />
-        case 'warn':
-          return <AlertTriangle className={cn(iconSizeClass, 'shrink-0')} />
-        case 'overridden':
-          return <ShieldCheck className={cn(iconSizeClass, 'shrink-0')} />
-      }
-    }
-
     const showGateLabel = !compact && (prominent || visualStatus === 'blocked')
     const showBadgeCount = badgeCount > 0 && visualStatus !== 'overridden'
 
@@ -326,7 +334,10 @@ export const QualityGateFindingPopover = React.memo(
                   : 'h-5 gap-1 rounded-md px-1.5 text-[10px]',
             )}
           >
-            {renderTriggerIcon()}
+            <QualityGateTriggerIcon
+              visualStatus={visualStatus}
+              iconSizeClass={iconSizeClass}
+            />
             {showGateLabel && <span>Gate</span>}
             {showBadgeCount && (
               <span className="font-mono tabular-nums">{badgeCount}</span>
@@ -358,7 +369,10 @@ export const QualityGateFindingPopover = React.memo(
                     'text-emerald-600 dark:text-emerald-400',
                 )}
               >
-                {renderTriggerIcon()}
+                <QualityGateTriggerIcon
+                  visualStatus={visualStatus}
+                  iconSizeClass={iconSizeClass}
+                />
               </span>
               <span className="text-foreground truncate text-xs font-semibold">
                 {headerTitle}

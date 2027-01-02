@@ -59,6 +59,119 @@ const formatDownloads = (num: number) => {
   return num.toString()
 }
 
+interface PluginCardProps {
+  plugin: AddonManifest
+  isSelected: boolean
+  isWorking: boolean
+  onSelectDataSource: (plugin: AddonManifest | null) => void
+  onOpenInstaller: (plugin: AddonManifest) => void
+}
+
+function PluginCard({
+  plugin,
+  isSelected,
+  isWorking,
+  onSelectDataSource,
+  onOpenInstaller,
+}: PluginCardProps) {
+  return (
+    <Card
+      onClick={() =>
+        plugin.installed && onSelectDataSource(isSelected ? null : plugin)
+      }
+      className={cn(
+        'flex w-full cursor-pointer items-start gap-3 rounded-lg p-2 transition-all',
+        isSelected ? 'bg-primary/5 ring-primary ring-1' : 'hover:bg-muted',
+        isWorking && 'pointer-events-none opacity-70',
+      )}
+    >
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-zinc-100 object-contain p-1 dark:bg-zinc-900">
+        {plugin.logo ? (
+          <img
+            src={plugin.logo}
+            alt={plugin.name}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <span className="text-xl">📦</span>
+        )}
+      </div>
+      <div className="flex-1 space-y-0.5 overflow-hidden text-left">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2 overflow-hidden">
+            <p className="text-foreground truncate text-sm font-bold">
+              {plugin.name}
+            </p>
+            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium">
+              v{plugin.version}
+            </span>
+          </div>
+          <div className="text-muted-foreground flex items-center gap-3 text-[10px] opacity-60">
+            <div className="flex items-center gap-1">
+              <Download className="h-3 w-3" />{' '}
+              {formatDownloads(plugin.downloads)}
+            </div>
+            <div className="flex items-center gap-1">
+              <Star className="h-3 w-3 fill-amber-500 text-amber-500" />{' '}
+              {plugin.stars}
+            </div>
+          </div>
+        </div>
+        <p className="text-muted-foreground line-clamp-2 text-xs leading-tight">
+          {plugin.description}
+        </p>
+        <div className="flex items-end justify-between pt-1">
+          <span className="text-foreground/70 text-[11px] font-semibold">
+            <span className="text-muted-foreground font-normal">by</span>{' '}
+            {plugin.creator}
+          </span>
+          <div className="w-32 text-right">
+            {isWorking ? (
+              <div className="text-primary flex animate-pulse items-center justify-end gap-2">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span className="text-[10px] font-bold">Instalando...</span>
+              </div>
+            ) : plugin.installed ? (
+              <Button
+                type="button"
+                variant={isSelected ? 'default' : 'outline'}
+                size="sm"
+                className="h-7 rounded-md px-2 text-[10px] font-bold"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  plugin.installed &&
+                    onSelectDataSource(isSelected ? null : plugin)
+                }}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                }}
+              >
+                {isSelected ? 'Selecionado' : 'Selecionar'}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                className="h-7 rounded-md px-2 text-[10px] font-bold"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenInstaller(plugin)
+                }}
+                onPointerDown={(e) => {
+                  e.stopPropagation()
+                }}
+              >
+                Instalar
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 interface PluginListProps {
   selectedPluginId?: string
   onSelectDataSource: (plugin: AddonManifest | null) => void
@@ -296,110 +409,6 @@ export function DataSourceList({
       (p) =>
         p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.description?.toLowerCase().includes(searchQuery.toLowerCase()),
-    )
-  }
-
-  const renderPluginCard = (plugin: AddonManifest) => {
-    const isSelected = selectedPluginId === plugin.id
-    const installInfo = installationStatus[plugin.id]
-    const isWorking = installInfo && !installInfo.isDone
-
-    return (
-      <Card
-        key={plugin.id}
-        onClick={() =>
-          plugin.installed && onSelectDataSource(isSelected ? null : plugin)
-        }
-        className={cn(
-          'flex w-full cursor-pointer items-start gap-3 rounded-lg p-2 transition-all',
-          isSelected ? 'bg-primary/5 ring-primary ring-1' : 'hover:bg-muted',
-          isWorking && 'pointer-events-none opacity-70',
-        )}
-      >
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-zinc-100 object-contain p-1 dark:bg-zinc-900">
-          {plugin.logo ? (
-            <img
-              src={plugin.logo}
-              alt={plugin.name}
-              className="h-full w-full object-contain"
-            />
-          ) : (
-            <span className="text-xl">📦</span>
-          )}
-        </div>
-        <div className="flex-1 space-y-0.5 overflow-hidden text-left">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2 overflow-hidden">
-              <p className="text-foreground truncate text-sm font-bold">
-                {plugin.name}
-              </p>
-              <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium">
-                v{plugin.version}
-              </span>
-            </div>
-            <div className="text-muted-foreground flex items-center gap-3 text-[10px] opacity-60">
-              <div className="flex items-center gap-1">
-                <Download className="h-3 w-3" />{' '}
-                {formatDownloads(plugin.downloads)}
-              </div>
-              <div className="flex items-center gap-1">
-                <Star className="h-3 w-3 fill-amber-500 text-amber-500" />{' '}
-                {plugin.stars}
-              </div>
-            </div>
-          </div>
-          <p className="text-muted-foreground line-clamp-2 text-xs leading-tight">
-            {plugin.description}
-          </p>
-          <div className="flex items-end justify-between pt-1">
-            <span className="text-foreground/70 text-[11px] font-semibold">
-              <span className="text-muted-foreground font-normal">by</span>{' '}
-              {plugin.creator}
-            </span>
-            <div className="w-32 text-right">
-              {isWorking ? (
-                <div className="text-primary flex animate-pulse items-center justify-end gap-2">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  <span className="text-[10px] font-bold">Instalando...</span>
-                </div>
-              ) : plugin.installed ? (
-                <Button
-                  type="button"
-                  variant={isSelected ? 'default' : 'outline'}
-                  size="sm"
-                  className="h-7 rounded-md px-2 text-[10px] font-bold"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    plugin.installed &&
-                      onSelectDataSource(isSelected ? null : plugin)
-                  }}
-                  onPointerDown={(e) => {
-                    e.stopPropagation()
-                  }}
-                >
-                  {isSelected ? 'Selecionado' : 'Selecionar'}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  className="h-7 rounded-md px-2 text-[10px] font-bold"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    openInstallerModal(plugin)
-                  }}
-                  onPointerDown={(e) => {
-                    e.stopPropagation()
-                  }}
-                >
-                  Instalar
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </Card>
     )
   }
 
@@ -720,7 +729,19 @@ export function DataSourceList({
               {loadingInstalled ? (
                 <Skeleton className="h-20 w-full" />
               ) : (
-                filterList(installedPlugins).map(renderPluginCard)
+                filterList(installedPlugins).map((plugin) => {
+                  const installInfo = installationStatus[plugin.id]
+                  return (
+                    <PluginCard
+                      key={plugin.id}
+                      plugin={plugin}
+                      isSelected={selectedPluginId === plugin.id}
+                      isWorking={Boolean(installInfo && !installInfo.isDone)}
+                      onSelectDataSource={onSelectDataSource}
+                      onOpenInstaller={openInstallerModal}
+                    />
+                  )
+                })
               )}
             </TabsContent>
             <TabsContent value="available" className="m-0 space-y-2">
@@ -731,7 +752,18 @@ export function DataSourceList({
                   const isInstalled = installedPlugins?.some(
                     (ip) => ip.id === p.id,
                   )
-                  return renderPluginCard({ ...p, installed: !!isInstalled })
+                  const plugin = { ...p, installed: !!isInstalled }
+                  const installInfo = installationStatus[plugin.id]
+                  return (
+                    <PluginCard
+                      key={plugin.id}
+                      plugin={plugin}
+                      isSelected={selectedPluginId === plugin.id}
+                      isWorking={Boolean(installInfo && !installInfo.isDone)}
+                      onSelectDataSource={onSelectDataSource}
+                      onOpenInstaller={openInstallerModal}
+                    />
+                  )
                 })
               )}
             </TabsContent>

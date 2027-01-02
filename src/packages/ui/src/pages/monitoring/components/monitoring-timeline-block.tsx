@@ -49,7 +49,11 @@ function getVariantClasses(variant: MonitoringBlockVariant): string {
   }
 }
 
-function renderBlockIcon(item: MonitoringTimelineItem) {
+interface MonitoringBlockIconProps {
+  readonly item: MonitoringTimelineItem
+}
+
+function MonitoringBlockIcon({ item }: MonitoringBlockIconProps) {
   if (item.iconUrl) {
     return (
       <img
@@ -150,7 +154,7 @@ export function MonitoringTimelineBlock({
             >
               <div className="flex items-start gap-2.5">
                 <div className="bg-muted/60 mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border">
-                  {renderBlockIcon(item)}
+                  <MonitoringBlockIcon item={item} />
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center justify-between gap-2">

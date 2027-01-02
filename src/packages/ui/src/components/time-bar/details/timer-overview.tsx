@@ -24,7 +24,7 @@ export interface TimerOverviewProps {
 
 type OverviewViewMode = 'list' | 'weekly' | 'monthly'
 
-function renderOverviewContent(view: OverviewViewMode) {
+function OverviewContent({ view }: { readonly view: OverviewViewMode }) {
   switch (view) {
     case 'weekly':
       return <TimeEntriesTimesheetView compact className="gap-2 p-0" />
@@ -156,7 +156,7 @@ export const TimerOverview = memo(function TimerOverview({
         </div>
 
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5">
-          {renderOverviewContent(view)}
+          <OverviewContent view={view} />
         </div>
       </PopoverContent>
     </Popover>

@@ -4,17 +4,12 @@ test.describe('E2E - Addons com Múltiplas Capacidades e Forms Dinâmicos Reativ
   test('deve navegar entre capacidades (DataSource, Tema, Watcher) e renderizar form dinâmico reativo pós-ação', async ({
     page,
   }) => {
-    // 1. Abrir o diálogo global de configurações via AppRail
-    const settingsButton = page.locator('[data-testid="app-rail-settings-btn"]')
-    await expect(settingsButton.first()).toBeVisible({ timeout: 15000 })
-    await settingsButton.first().click()
-
-    // 2. Clicar na aba "Addons Instalados"
-    const installedTabBtn = page.locator(
-      '[data-testid="settings-nav-tab-addons-installed"]',
+    // 1. Abrir o modal de Addons diretamente na aba "Addons Instalados" via AppRail
+    const installedAddonsButton = page.locator(
+      '[data-testid="addons-diagnostics-trigger"]',
     )
-    await expect(installedTabBtn).toBeVisible({ timeout: 10000 })
-    await installedTabBtn.click()
+    await expect(installedAddonsButton.first()).toBeVisible({ timeout: 15000 })
+    await installedAddonsButton.first().click()
 
     // 3. Clicar em "Configurar" no addon fake instalado (rastro-datasource-fake)
     const configureFakeAddonBtn = page.locator(

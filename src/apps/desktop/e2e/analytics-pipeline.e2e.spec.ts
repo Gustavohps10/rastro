@@ -58,7 +58,7 @@ test('analytics extracts a selected dataset, edits its source and publishes a ch
   )
   expect(workspace).toBeDefined()
   if (!workspace) return
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Minhas Métricas' }),
@@ -287,7 +287,7 @@ test('analytics publishes a declared remote aggregate without selecting raw colu
   )
   expect(workspace).toBeDefined()
   if (workspace === undefined) return
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await page.getByRole('button', { name: 'Fluxo', exact: true }).click()
   await page
@@ -422,7 +422,7 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
       ],
     })
 
-    await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+    await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
     await expect
       .poll(
         async () => {
@@ -537,7 +537,10 @@ test('hydrates offline analytics state, runs incremental changes upsert/delete a
     expect(initialFastSyncAt).not.toBe('')
 
     // Exercise personal local-first runtime alongside configured analytics without blocking.
-    await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+    await page
+      .locator(`a[href*="/workspaces/${workspace.id}/time-entries"]`)
+      .first()
+      .click()
     await expect(
       page.locator('[data-testid="time-entry-actions-trigger"]').first(),
     ).toBeVisible({ timeout: 15000 })
@@ -794,7 +797,7 @@ test('deduplicates identical source scopes across multiple workflow nodes', asyn
   expect(connection).toBeDefined()
   if (connection === undefined) return
 
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Minhas Métricas' }),

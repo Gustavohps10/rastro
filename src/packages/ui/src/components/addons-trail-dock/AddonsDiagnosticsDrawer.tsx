@@ -148,8 +148,8 @@ export function AddonsDiagnosticsDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         data-testid="addons-diagnostics-drawer"
-        side="right"
-        className="bg-background/95 border-border/80 z-50 flex w-[460px] max-w-[95vw] flex-col border-l p-0 shadow-2xl backdrop-blur-md sm:max-w-md"
+        side="left"
+        className="bg-background/95 border-border/80 z-50 flex w-[460px] max-w-[95vw] flex-col border-r p-0 shadow-2xl backdrop-blur-md sm:max-w-md"
         onCloseAutoFocus={(event) => {
           const syncBtn = document.querySelector<HTMLButtonElement>(
             'button[data-testid="sync-status-indicator"]',
@@ -451,7 +451,7 @@ export function AddonsDiagnosticsDrawer({
                                       </span>
                                     </TooltipTrigger>
                                     <TooltipContent
-                                      side="left"
+                                      side="right"
                                       className="max-w-xs text-xs"
                                     >
                                       <p className="text-destructive font-semibold">
@@ -651,7 +651,7 @@ export function AddonsDiagnosticsDrawer({
                                           {statusBadge}
                                         </TooltipTrigger>
                                         <TooltipContent
-                                          side="left"
+                                          side="right"
                                           className="max-w-xs space-y-1 p-2 text-xs"
                                         >
                                           <p className="text-foreground font-semibold">

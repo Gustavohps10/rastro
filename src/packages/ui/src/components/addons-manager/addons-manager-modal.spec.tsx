@@ -1,5 +1,6 @@
 import type { AddonManifestViewModel } from '@rastrokit/sdk'
 import type { IJobEvent } from '@rastrokit/shared/transport'
+import type { AddonLoadFailureViewModel } from '@rastrokit/shared/view-models'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
@@ -7,14 +8,32 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hostBridgeMocks = vi.hoisted(() => ({
   getSdkVersion: vi.fn(),
+  getSettings: vi.fn(),
+  saveSettings: vi.fn(),
   listAvailable: vi.fn(),
   listInstalled: vi.fn(),
   install: vi.fn(),
   uninstall: vi.fn(),
   update: vi.fn(),
+  reload: vi.fn(),
+  reloadAll: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
   on: vi.fn().mockReturnValue(vi.fn()),
+}))
+
+let mockLoadFailuresState: {
+  failures: AddonLoadFailureViewModel[]
+  isError: boolean
+  errorMessage: string | null
+} = {
+  failures: [],
+  isError: false,
+  errorMessage: null,
+}
+
+vi.mock('@/hooks/use-addon-load-failures', () => ({
+  useAddonLoadFailures: () => mockLoadFailuresState,
 }))
 
 vi.mock('sonner', () => ({
@@ -28,19 +47,27 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/hooks/use-host-bridge', () => ({
   useHostBridge: () => ({
-    system: { getSdkVersion: hostBridgeMocks.getSdkVersion },
+    system: {
+      getSdkVersion: hostBridgeMocks.getSdkVersion,
+      getSettings: hostBridgeMocks.getSettings,
+      saveSettings: hostBridgeMocks.saveSettings,
+    },
     addons: {
       listAvailable: hostBridgeMocks.listAvailable,
       listInstalled: hostBridgeMocks.listInstalled,
       install: hostBridgeMocks.install,
       uninstall: hostBridgeMocks.uninstall,
       update: hostBridgeMocks.update,
+      reload: hostBridgeMocks.reload,
+      reloadAll: hostBridgeMocks.reloadAll,
     },
     events: { on: hostBridgeMocks.on },
   }),
 }))
 
 import { AddonsManagerModal } from '@/components/addons-manager/addons-manager-modal'
+import { AddonJobsBackgroundHost } from '@/hooks/use-addon-jobs-runner'
+import { useAddonJobsStore } from '@/stores/addonJobsStore'
 
 beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {}
@@ -72,14 +99,17 @@ const availableAddon: AddonManifestViewModel = {
   ],
 }
 
-function renderManager() {
+function renderManager(
+  props: Partial<React.ComponentProps<typeof AddonsManagerModal>> = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AddonsManagerModal open onOpenChange={vi.fn()} />
+      <AddonJobsBackgroundHost />
+      <AddonsManagerModal open onOpenChange={vi.fn()} {...props} />
     </QueryClientProvider>,
   )
 }
@@ -87,7 +117,15 @@ function renderManager() {
 describe('AddonsManagerModal version selection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAddonJobsStore.setState({ jobs: [] })
+    mockLoadFailuresState = {
+      failures: [],
+      isError: false,
+      errorMessage: null,
+    }
     hostBridgeMocks.getSdkVersion.mockResolvedValue('0.5.0')
+    hostBridgeMocks.getSettings.mockResolvedValue({ addonAutoUpdate: {} })
+    hostBridgeMocks.saveSettings.mockResolvedValue(undefined)
     hostBridgeMocks.listAvailable.mockResolvedValue({
       isSuccess: true,
       data: [availableAddon],
@@ -95,6 +133,14 @@ describe('AddonsManagerModal version selection', () => {
     hostBridgeMocks.listInstalled.mockResolvedValue({
       isSuccess: true,
       data: [],
+    })
+    hostBridgeMocks.reload.mockResolvedValue({
+      isSuccess: true,
+      data: { reloaded: true },
+    })
+    hostBridgeMocks.reloadAll.mockResolvedValue({
+      isSuccess: true,
+      data: { reloaded: true },
     })
     hostBridgeMocks.install.mockImplementation(
       async (request: { body: { jobId: string } }) => ({
@@ -137,7 +183,9 @@ describe('AddonsManagerModal version selection', () => {
         },
       })
     })
-    expect(await screen.findByText('Console de Instalação')).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('addons-manager-tab-queue'))
+    expect(await screen.findByTestId('addon-queue-item-redmine')).toBeTruthy()
   })
 
   it('shows latest catalog version in browse and installed version in installed list', async () => {
@@ -176,7 +224,12 @@ describe('Addon update completion', () => {
   let emitJob: (event: IJobEvent<string>) => void
   beforeEach(() => {
     vi.clearAllMocks()
+    useAddonJobsStore.setState({ jobs: [] })
     hostBridgeMocks.getSdkVersion.mockResolvedValue('0.6.0')
+    hostBridgeMocks.getSettings.mockResolvedValue({
+      addonAutoUpdate: { redmine: false },
+    })
+    hostBridgeMocks.saveSettings.mockResolvedValue(undefined)
     hostBridgeMocks.listAvailable.mockResolvedValue({
       isSuccess: true,
       data: [
@@ -211,40 +264,70 @@ describe('Addon update completion', () => {
     )
   })
 
-  it('opens the update console and stays pending until the job completes', async () => {
+  it('queues the update non-blockingly and tracks progress until completion in Queue tab', async () => {
     renderManager()
     fireEvent.click(await screen.findByTestId('addon-update-btn-redmine'))
     await waitFor(() => expect(hostBridgeMocks.update).toHaveBeenCalled())
-    expect(screen.getByText('Console de Atualização')).toBeTruthy()
-    expect(
-      screen
-        .getByRole('button', { name: 'Aguarde...' })
-        .hasAttribute('disabled'),
-    ).toBe(true)
+
+    fireEvent.click(screen.getByTestId('addons-manager-tab-queue'))
+    const queueItem = await screen.findByTestId('addon-queue-item-redmine')
+    expect(queueItem).toBeTruthy()
+    expect(queueItem.textContent).toContain('Em andamento')
     expect(hostBridgeMocks.success).not.toHaveBeenCalled()
+
+    emitJob({ status: 'progress', value: 55 })
+    await waitFor(() => {
+      expect(queueItem.textContent).toContain('55%')
+    })
+
     emitJob({ status: 'done' })
     await waitFor(() =>
       expect(hostBridgeMocks.success).toHaveBeenCalledWith(
         'Addon atualizado com sucesso!',
       ),
     )
-    expect(
-      screen.getByRole('button', { name: 'Concluir' }).hasAttribute('disabled'),
-    ).toBe(false)
+    expect(queueItem.textContent).toContain('Concluído')
   })
 
-  it('shows a late job failure without announcing success', async () => {
+  it('shows a late job failure in Queue tab without announcing success', async () => {
     renderManager()
     fireEvent.click(await screen.findByTestId('addon-update-btn-redmine'))
     await waitFor(() => expect(hostBridgeMocks.update).toHaveBeenCalled())
     emitJob({ status: 'error', error: 'FALHA_AO_ATIVAR_NOVA_VERSAO' })
     await waitFor(() =>
       expect(hostBridgeMocks.error).toHaveBeenCalledWith(
-        'FALHA_AO_ATIVAR_NOVA_VERSAO',
+        'Redmine: FALHA_AO_ATIVAR_NOVA_VERSAO',
       ),
     )
     expect(hostBridgeMocks.success).not.toHaveBeenCalled()
-    expect(screen.getByText('Falha')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('addons-manager-tab-queue'))
+    const queueItem = await screen.findByTestId('addon-queue-item-redmine')
+    expect(queueItem.textContent).toContain('Falha')
+    expect(queueItem.textContent).toContain('FALHA_AO_ATIVAR_NOVA_VERSAO')
+  })
+
+  it('defaults per-addon auto-update to enabled and persists opt-out across Browse and Installed views', async () => {
+    hostBridgeMocks.getSettings.mockResolvedValue({ addonAutoUpdate: {} })
+    renderManager()
+
+    const detailsSwitch = await screen.findByTestId(
+      'addon-details-auto-update-switch-redmine',
+    )
+    expect(detailsSwitch.getAttribute('data-state')).toBe('checked')
+
+    fireEvent.click(detailsSwitch)
+
+    await waitFor(() => {
+      expect(hostBridgeMocks.saveSettings).toHaveBeenCalledWith({
+        addonAutoUpdate: { redmine: false },
+      })
+    })
+
+    fireEvent.click(screen.getByTestId('addons-manager-tab-installed'))
+    const installedSwitch = await screen.findByTestId(
+      'addon-auto-update-switch-redmine',
+    )
+    expect(installedSwitch.getAttribute('data-state')).toBe('unchecked')
   })
 
   it('does not report an update from an older duplicate when the latest is installed', async () => {
@@ -275,9 +358,9 @@ describe('Addon update completion', () => {
     await waitFor(() =>
       expect(hostBridgeMocks.success).toHaveBeenCalledTimes(1),
     )
-    expect(
-      screen.getByRole('button', { name: 'Concluir' }).hasAttribute('disabled'),
-    ).toBe(false)
+    fireEvent.click(screen.getByTestId('addons-manager-tab-queue'))
+    const queueItem = await screen.findByTestId('addon-queue-item-redmine')
+    expect(queueItem.textContent).toContain('Concluído')
   })
 
   it('shows skeleton while available addons catalog is loading', () => {
@@ -314,5 +397,62 @@ describe('Addon update completion', () => {
     expect(screen.getByTestId('addon-plus-hint-jira')).toBeTruthy()
     expect(screen.getByTestId('addon-details-plus-badge-jira')).toBeTruthy()
     expect(screen.getByTestId('addon-plus-required-notice-jira')).toBeTruthy()
+  })
+
+  it('shows load failure diagnostics and reload controls directly in Addons Instalados tab', async () => {
+    mockLoadFailuresState = {
+      failures: [
+        {
+          addonId: 'rastro-gitlab',
+          addonName: 'GitLab',
+          folderPath: '/addons/rastro-gitlab',
+          stage: 'import',
+          reason: 'IMPORT_FAILED',
+          technicalMessage: 'Requires >=0.18.1',
+          timestamp: Date.now(),
+        },
+      ],
+      isError: false,
+      errorMessage: null,
+    }
+
+    renderManager({
+      activeSection: 'installed',
+      focusedFailureAddonId: 'rastro-gitlab',
+    })
+
+    expect(screen.getByTestId('addons-manager-modal')).toBeTruthy()
+    expect(
+      await screen.findByTestId('addon-failure-card-rastro-gitlab'),
+    ).toBeTruthy()
+    expect(screen.getByText('IMPORT_FAILED')).toBeTruthy()
+    expect(screen.getByText('Requires >=0.18.1')).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('addon-reload-btn-rastro-gitlab'))
+    await waitFor(() => {
+      expect(hostBridgeMocks.reload).toHaveBeenCalledWith({
+        body: { addonId: 'rastro-gitlab' },
+      })
+    })
+
+    fireEvent.click(screen.getByTestId('addons-reload-all-btn'))
+    await waitFor(() => {
+      expect(hostBridgeMocks.reloadAll).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('shows diagnostics service error banner in Addons Instalados tab when failure service errors', async () => {
+    mockLoadFailuresState = {
+      failures: [],
+      isError: true,
+      errorMessage: 'IPC timeout',
+    }
+
+    renderManager({ activeSection: 'installed' })
+
+    expect(
+      await screen.findByTestId('addons-diagnostics-service-error'),
+    ).toBeTruthy()
+    expect(screen.getByText('IPC timeout')).toBeTruthy()
   })
 })

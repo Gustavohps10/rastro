@@ -81,7 +81,7 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
         await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0)
 
         const addon = page
-          .getByTestId('addons-trail-dock')
+          .getByTestId('app-rail')
           .locator('button[data-addon-id="rastro-datasource-fake"]')
         await expect(addon).toHaveAttribute('aria-label', /DataSource Fake/)
         await addon.click()
@@ -224,14 +224,14 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
         )
         .toBe(true)
       const icon = page
-        .getByTestId('addons-trail-dock')
+        .getByTestId('app-rail')
         .locator(`button[data-addon-id="${fixture.id}"]`)
       await expect(icon).toBeVisible()
       await icon.click()
-      const drawer = page.getByTestId('addon-failures-drawer')
-      await expect(drawer).toContainText(scenario.reason)
+      const modal = page.getByTestId('addons-manager-modal')
+      await expect(modal).toContainText(scenario.reason)
       if (scenario.reason === 'INITIALIZATION_FAILED')
-        await expect(drawer).toContainText('QA_DOCK_INIT_SENTINEL')
+        await expect(modal).toContainText('QA_DOCK_INIT_SENTINEL')
       await page.keyboard.press('Escape')
       await page.reload()
       await expect(icon).toBeVisible() // Survives renderer restart through initial real IPC pull.
@@ -287,14 +287,14 @@ test.describe('Addons Dock: real Electron layout, input and IPC', () => {
         .toBe('INITIALIZATION_FAILED')
 
       const icon = page
-        .getByTestId('addons-trail-dock')
+        .getByTestId('app-rail')
         .locator(`button[data-addon-id="${fixture.id}"]`)
       await expect(icon).toBeVisible()
       await icon.click()
 
-      const drawer = page.getByTestId('addon-failures-drawer')
-      await expect(drawer).toBeVisible()
-      await expect(drawer).toContainText('QA_RELOAD_INITIAL_FAIL')
+      const modal = page.getByTestId('addons-manager-modal')
+      await expect(modal).toBeVisible()
+      await expect(modal).toContainText('QA_RELOAD_INITIAL_FAIL')
 
       await writeFile(
         fixture.entry,

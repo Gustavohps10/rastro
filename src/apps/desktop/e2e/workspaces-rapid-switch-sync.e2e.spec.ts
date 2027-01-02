@@ -34,8 +34,12 @@ test.describe('E2E - Troca Rápida de Workspaces durante Sincronização (STR-04
     await syncAllBtn.click()
     await closeSyncDiagnostics(page)
 
-    // 5. IMEDIATAMENTE (durante o sync ativo), alterna para o Workspace 2 no sidebar
-    await workspaceLinks.nth(1).click()
+    // 5. IMEDIATAMENTE (durante o sync ativo), alterna para o Workspace 2 via WorkspaceSwitcher
+    await page.getByTestId('workspace-switcher-trigger').click()
+    await page
+      .getByTestId('workspace-switcher-item-ws-isolated-9999-8888-777766665555')
+      .click()
+    await page.getByTestId('workspace-switch-confirm-btn').click()
 
     // 6. Valida que a navegação para o Workspace 2 ocorre com sucesso
     await expect(page).toHaveURL(/.*\/workspaces\/ws-isolated-/, {
@@ -47,8 +51,14 @@ test.describe('E2E - Troca Rápida de Workspaces durante Sincronização (STR-04
       page.locator('text=Nenhum registro para exibir.').first(),
     ).toBeVisible({ timeout: 15000 })
 
-    // 7. IMEDIATAMENTE alterna de volta para o Workspace 1
-    await workspaceLinks.nth(0).click()
+    // 7. IMEDIATAMENTE alterna de volta para o Workspace 1 via WorkspaceSwitcher
+    await page.getByTestId('workspace-switcher-trigger').click()
+    await page
+      .getByTestId(
+        'workspace-switcher-item-ws-15c9d402-b6da-48ac-9a75-1b948cd0ec92',
+      )
+      .click()
+    await page.getByTestId('workspace-switch-confirm-btn').click()
     await expect(page).toHaveURL(/.*\/workspaces\/ws-15c9d402-/, {
       timeout: 15000,
     })

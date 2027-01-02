@@ -16,8 +16,9 @@ test('cria um workspace local em uma etapa e retoma a seleção após recarregar
   await dialog.getByRole('button', { name: 'Criar workspace' }).click()
 
   await expect(dialog).toBeHidden()
-  const workspaceLink = page.getByRole('link', { name, exact: true })
-  await expect(workspaceLink).toBeVisible()
+  await expect(page.getByTestId('workspace-switcher-trigger')).toContainText(
+    name,
+  )
   await expect(page).toHaveURL(/#\/workspaces\/[^/]+\/time-entries$/)
   const workspaceUrl = page.url()
 
@@ -37,7 +38,9 @@ test('cria um workspace local em uma etapa e retoma a seleção após recarregar
 test('abre o catálogo apenas quando a pessoa escolhe avançar no guia', async ({
   page,
 }) => {
-  await page.getByTestId('app-rail-new-workspace-btn').click()
+  await page
+    .getByRole('button', { name: 'Criar workspace', exact: true })
+    .click()
   const dialog = page.getByRole('dialog', { name: 'Novo workspace' })
   await dialog
     .getByRole('textbox', { name: 'Nome', exact: true })
@@ -46,7 +49,7 @@ test('abre o catálogo apenas quando a pessoa escolhe avançar no guia', async (
 
   const helpBtn = page.getByTestId('titlebar-help-btn')
   const guide = page.getByRole('button', { name: 'Me guie' })
-  const catalog = page.getByTestId('global-settings-dialog')
+  const catalog = page.getByTestId('addons-manager-modal')
   const guideTitle = page.getByText('Conecte seu primeiro addon')
   await expect(guideTitle).toBeHidden()
 

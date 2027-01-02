@@ -1,9 +1,6 @@
 import {
-  CheckCircle2,
-  Compass,
   Crown,
   Database,
-  Download,
   Info,
   Palette,
   RefreshCw,
@@ -13,10 +10,6 @@ import {
 } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
 
-import {
-  AddonsManagerView,
-  type SidebarSection,
-} from '@/components/addons-manager/addons-manager-view'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -36,7 +29,7 @@ interface NavMenuItem {
   id: SettingsTab
   label: string
   icon: React.ComponentType<{ className?: string }>
-  sectionGroup: 'app' | 'addons' | 'system'
+  sectionGroup: 'app' | 'system'
   description: string
 }
 
@@ -78,29 +71,6 @@ const NAV_ITEMS: NavMenuItem[] = [
     icon: Crown,
     sectionGroup: 'app',
     description: 'Gerenciamento de chave de ativação, plano e dispositivos.',
-  },
-
-  // Grupo Extensões & Addons
-  {
-    id: 'addons-browse',
-    label: 'Explorar Addons',
-    icon: Compass,
-    sectionGroup: 'addons',
-    description: 'Catálogo de extensões, integrações de terceiros e temas.',
-  },
-  {
-    id: 'addons-installed',
-    label: 'Addons Instalados',
-    icon: CheckCircle2,
-    sectionGroup: 'addons',
-    description: 'Gerencie extensões instaladas e atalhos de configuração.',
-  },
-  {
-    id: 'addons-updates',
-    label: 'Atualizações de Addons',
-    icon: Download,
-    sectionGroup: 'addons',
-    description: 'Verifique se há novas versões para seus plugins instalados.',
   },
 
   // Grupo Sistema
@@ -148,11 +118,13 @@ export function GlobalSettingsDialog({
   }, [searchQuery])
 
   const appItems = filteredItems.filter((i) => i.sectionGroup === 'app')
-  const addonItems = filteredItems.filter((i) => i.sectionGroup === 'addons')
   const systemItems = filteredItems.filter((i) => i.sectionGroup === 'system')
 
   const activeItem = useMemo(() => {
-    return NAV_ITEMS.find((i) => i.id === activeTab) || NAV_ITEMS[0]
+    const matchedItem = NAV_ITEMS.find((i) => i.id === activeTab)
+    if (matchedItem) return matchedItem
+    const [defaultItem] = NAV_ITEMS
+    return defaultItem
   }, [activeTab])
 
   const handleSelectTab = (tab: SettingsTab) => {
@@ -183,27 +155,6 @@ export function GlobalSettingsDialog({
           )}
         />
         <span className="truncate">{item.label}</span>
-        {item.id === 'addons-browse' && (
-          <span
-            data-testid="addons-manager-tab-browse"
-            className="sr-only"
-            aria-hidden="true"
-          />
-        )}
-        {item.id === 'addons-installed' && (
-          <span
-            data-testid="addons-manager-tab-installed"
-            className="sr-only"
-            aria-hidden="true"
-          />
-        )}
-        {item.id === 'addons-updates' && (
-          <span
-            data-testid="addons-manager-tab-updates"
-            className="sr-only"
-            aria-hidden="true"
-          />
-        )}
       </button>
     )
   }
@@ -216,33 +167,8 @@ export function GlobalSettingsDialog({
     if (activeTab === 'license') return <LicenseSettingsTab />
     if (activeTab === 'system-data') return <SystemDataSettingsTab />
 
-    const resolvedAddonSection: SidebarSection =
-      activeTab === 'addons-installed'
-        ? 'installed'
-        : activeTab === 'addons-updates'
-          ? 'updates'
-          : 'browse'
-
-    return (
-      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-        <AddonsManagerView
-          hideSidebar={true}
-          activeSection={resolvedAddonSection}
-          onSectionChange={(section) => {
-            const nextTab: SettingsTab =
-              section === 'installed'
-                ? 'addons-installed'
-                : section === 'updates'
-                  ? 'addons-updates'
-                  : 'addons-browse'
-            setActiveTab(nextTab)
-          }}
-        />
-      </div>
-    )
+    return <AboutSettingsTab />
   }
-
-  const isAddonActive = activeTab.startsWith('addons-')
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -253,8 +179,8 @@ export function GlobalSettingsDialog({
         {/* Coluna 1: Side Menu Obsidian Style */}
         <aside className="border-border/60 bg-muted/20 flex min-h-0 w-60 shrink-0 flex-col border-r select-none">
           {/* Header da Sidebar com Campo de Busca */}
-          <div className="border-border/40 shrink-0 border-b p-3">
-            <div className="relative">
+          <div className="border-border/40 flex h-14 shrink-0 items-center border-b px-3">
+            <div className="relative w-full">
               <Search className="text-muted-foreground/70 pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
                 value={searchQuery}
@@ -276,7 +202,7 @@ export function GlobalSettingsDialog({
           </div>
 
           {/* Lista de Navegação por Grupos */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
             <div className="space-y-4">
               {/* Grupo 1: Configurações */}
               {appItems.length > 0 && (
@@ -288,17 +214,7 @@ export function GlobalSettingsDialog({
                 </div>
               )}
 
-              {/* Grupo 2: Extensões & Addons */}
-              {addonItems.length > 0 && (
-                <div className="space-y-1">
-                  <h4 className="text-muted-foreground/70 px-2 py-1 text-[11px] font-bold tracking-wider uppercase">
-                    Extensões & Addons
-                  </h4>
-                  {addonItems.map(renderNavButton)}
-                </div>
-              )}
-
-              {/* Grupo 3: Sistema */}
+              {/* Grupo 2: Sistema */}
               {systemItems.length > 0 && (
                 <div className="space-y-1">
                   <h4 className="text-muted-foreground/70 px-2 py-1 text-[11px] font-bold tracking-wider uppercase">
@@ -330,15 +246,9 @@ export function GlobalSettingsDialog({
           </header>
 
           {/* Área de Conteúdo da Seção */}
-          {isAddonActive ? (
-            <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
-              {renderContent()}
-            </div>
-          ) : (
-            <div className="min-h-0 w-full flex-1 overflow-y-auto">
-              <div className="w-full px-8 py-6">{renderContent()}</div>
-            </div>
-          )}
+          <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
+            <div className="w-full px-8 py-6">{renderContent()}</div>
+          </div>
         </main>
       </DialogContent>
     </Dialog>

@@ -92,15 +92,10 @@ test.describe('E2E - Trava de Versão e Compatibilidade SemVer de Addons', () =>
     await expect(workspaceLinks.first()).toBeVisible({ timeout: 15000 })
     await workspaceLinks.first().click()
 
-    // 3. Abre o modal de gerenciamento de addons via Configurações
-    const settingsButton = page.getByTestId('app-rail-settings-btn')
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
-
-    // 4. Clica em "Explorar" para ver o catálogo de addons disponíveis
-    const exploreTab = page.getByTestId('settings-nav-tab-addons-browse')
-    await expect(exploreTab).toBeVisible({ timeout: 10000 })
-    await exploreTab.click()
+    // 3. Abre o modal de gerenciamento de addons diretamente no catálogo
+    const exploreButton = page.getByTestId('trail-explore-addons-btn')
+    await expect(exploreButton).toBeVisible({ timeout: 10000 })
+    await exploreButton.click()
 
     // 5. Cenário 1: Addon legado (Redmine antigo da era 0.1.x)
     const redmineCard = page.locator(

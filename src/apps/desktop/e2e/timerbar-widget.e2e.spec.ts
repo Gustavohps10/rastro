@@ -34,8 +34,6 @@ async function openWorkspace(page: Page): Promise<void> {
 
   const workspaceTrigger = page
     .locator('nav a[href*="/workspaces/' + fakeWorkspace.id + '"]')
-    .or(page.getByRole('button', { name: fakeWorkspace.name, exact: false }))
-    .or(page.locator('nav a[href*="/workspaces/"]'))
     .first()
 
   if (await workspaceTrigger.isVisible().catch(() => false)) {

@@ -737,6 +737,7 @@ export interface AppSettings {
   activeThemeId?: string | null
   allowBeta?: boolean
   lastSelectedWorkspaceId?: string | null
+  addonAutoUpdate?: Record<string, boolean>
 }
 
 export interface RawKeyInputEvent {

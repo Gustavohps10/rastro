@@ -39,7 +39,7 @@ test('unsupported analytics storage blocks editing, retries safely and preserves
   connection.closeSync()
   instance.closeSync()
 
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(
     'ANALYTICS_STORAGE_FORMAT_UNSUPPORTED',
@@ -85,7 +85,7 @@ test('invalid saved spaces fail closed and remain intact instead of becoming an 
     { workspaceId: workspace.id, pollingIntervalMinutes: 0, spacesJson },
   )
   expect(saved.isSuccess).toBe(true)
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(
     'ANALYTICS_SPACES_STATE_INVALID',
@@ -136,7 +136,7 @@ test('blocked Analytics screen confirms reset via AlertDialog before wiping lega
   connection.closeSync()
   instance.closeSync()
 
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
 
   await expect(page.getByRole('alert')).toContainText(
@@ -245,7 +245,7 @@ test('Diagnostics tab surfaces analytics storage errors, resets via AlertDialog,
   })
 
   // Opening Analytics emits live runtime storage error and lights up RuntimeStatusIndicator
-  await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await page.getByRole('link', { name: 'Análises', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Analytics indisponível' }),

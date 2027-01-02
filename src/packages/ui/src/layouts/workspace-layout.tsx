@@ -8,23 +8,26 @@ import {
   Puzzle,
   ShieldCheck,
 } from 'lucide-react'
-import { Outlet, useLocation, useMatch, useParams } from 'react-router'
+import {
+  Outlet,
+  useLocation,
+  useMatch,
+  useOutletContext,
+  useParams,
+} from 'react-router'
 
 import {
-  AddonSettingsDialogHost,
-  AddonsTrailDock,
   AppSidebar,
   AppSidebarContent,
-  AppSidebarFooter,
   AppSidebarHeader,
   AppSidebarWorkspacesContent,
-  AppSidebarWorkspacesFooter,
   PageHeaderBreadcrumb,
 } from '@/components'
 import { AppSidebarDefaultHeader } from '@/components/app-sidebar/app-sidebar-default-header'
 import { AgentActionsProvider } from '@/components/time-bar/agent-actions-context'
 import { UltimateTimeTracker } from '@/components/time-bar/ultimate-entry-bar'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { WorkspaceSwitcher } from '@/components/workspace-switcher'
 import { useAddonViews } from '@/hooks/use-addon-views'
 import { useCurrentWidgetPosition } from '@/hooks/use-timer-settings'
 import { resolveLucideIcon } from '@/lib/lucide-icon'
@@ -32,8 +35,13 @@ import { PerfProfiler } from '@/lib/perf-telemetry'
 import { cn } from '@/lib/utils'
 import { TimeEntryProvider } from '@/stores/timeEntryStore'
 
+interface WorkspaceOutletContext {
+  openWorkspaceDialog?: () => void
+}
+
 export function WorkspaceLayout() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
+  const outletContext = useOutletContext<WorkspaceOutletContext | undefined>()
   const [widgetPosition] = useCurrentWidgetPosition()
   const location = useLocation()
   const addonViewMatch = useMatch(
@@ -46,7 +54,15 @@ export function WorkspaceLayout() {
     const base = [
       {
         label: 'Workspace',
-        href: `/workspaces/${workspaceId}/time-entries${location.search}`,
+        href: '/workspaces',
+      },
+      {
+        label: 'Seletor de workspace',
+        render: (
+          <WorkspaceSwitcher
+            onNewWorkspaceClick={outletContext?.openWorkspaceDialog}
+          />
+        ),
       },
     ]
 
@@ -149,16 +165,12 @@ export function WorkspaceLayout() {
                 <AppSidebarContent>
                   <AppSidebarWorkspacesContent />
                 </AppSidebarContent>
-
-                <AppSidebarFooter>
-                  <AppSidebarWorkspacesFooter />
-                </AppSidebarFooter>
               </AppSidebar>
             </PerfProfiler>
 
             <main className="flex h-full flex-1 flex-col overflow-hidden">
               {/* Barra Superior Twenty com Sidebar Trigger e Breadcrumbs (topo contínuo de ponta a ponta) */}
-              <div className="border-border/60 bg-background/95 z-20 flex h-9 shrink-0 items-center justify-between border-b px-3 backdrop-blur-sm select-none">
+              <div className="border-border/60 bg-background/95 z-20 flex h-10 shrink-0 items-center justify-between border-b px-3 backdrop-blur-sm select-none">
                 <div className="flex min-w-0 items-center gap-2">
                   <SidebarTrigger className="hover:bg-muted/70 text-muted-foreground hover:text-foreground h-6.5 w-6.5 rounded-md transition-colors" />
                   <div className="bg-border/60 h-3.5 w-px" />
@@ -253,14 +265,7 @@ export function WorkspaceLayout() {
                     </div>
                   )}
                 </div>
-
-                {/* ADDS-ON TRAIL DOCK - Borda externa direita, abaixo dos breadcrumbs e prevalecendo sobre a barra do timer */}
-                <PerfProfiler id="AddonsTrailDock">
-                  <AddonsTrailDock />
-                </PerfProfiler>
               </div>
-
-              <AddonSettingsDialogHost />
             </main>
           </SidebarProvider>
         </AgentActionsProvider>

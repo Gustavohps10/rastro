@@ -55,10 +55,15 @@ async function diagnostics(page: Page) {
 }
 
 async function openWorkspace(page: Page) {
-  await page.locator('nav a[href*="/workspaces/" ]').first().click()
-  await expect(
-    page.getByTestId('time-entry-actions-trigger').first(),
-  ).toBeVisible({ timeout: 30000 })
+  const workspaceLink = page.locator('nav a[href*="/workspaces/"]').first()
+  const actionTrigger = page.getByTestId('time-entry-actions-trigger').first()
+  await expect(workspaceLink.or(actionTrigger).first()).toBeVisible({
+    timeout: 20000,
+  })
+  if (await workspaceLink.isVisible().catch(() => false)) {
+    await workspaceLink.click()
+  }
+  await expect(actionTrigger).toBeVisible({ timeout: 30000 })
   await expectSyncStatus(page, 'synced', { timeout: 30000 })
 }
 
@@ -77,16 +82,20 @@ async function editFirstComment(page: Page, comments: string) {
 }
 
 async function connectSecondFakeConnection(page: Page) {
-  const href = await page
-    .locator('nav a[href*="/workspaces/"]')
-    .first()
-    .getAttribute('href')
-  expect(href).not.toBeNull()
-  if (!href) return
-  const workspaceId = href
-    .split('/')
-    .filter(Boolean)
-    .find((part, index, parts) => parts[index - 1] === 'workspaces')
+  const urlMatch = page.url().match(/\/workspaces\/([^/?#]+)/)
+  let workspaceId = urlMatch?.[1]
+  if (!workspaceId) {
+    const href = await page
+      .locator('nav a[href*="/workspaces/"]')
+      .first()
+      .getAttribute('href')
+    expect(href).not.toBeNull()
+    if (!href) return
+    workspaceId = href
+      .split('/')
+      .filter(Boolean)
+      .find((part, index, parts) => parts[index - 1] === 'workspaces')
+  }
   expect(workspaceId).toBeDefined()
   if (!workspaceId) return
   const workspace = await page.evaluate(
@@ -348,7 +357,7 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
     electronApp,
   }) => {
     await page
-      .locator(`nav a[href="#/workspaces/${fakeSyncScope.workspaceId}"]`)
+      .locator(`nav a[href*="/workspaces/${fakeSyncScope.workspaceId}"]`)
       .click()
     await expect(
       page.getByTestId('time-entry-actions-trigger').first(),
@@ -401,9 +410,12 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
         .toBe(true)
       const { second } = await openDuplicateWindow(electronApp)
       await second.waitForLoadState('domcontentloaded')
-      await second
-        .locator(`nav a[href="#/workspaces/${fakeSyncScope.workspaceId}"]`)
-        .click()
+      const secondLink = second
+        .locator(`nav a[href*="/workspaces/${fakeSyncScope.workspaceId}"]`)
+        .first()
+      if (await secondLink.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await secondLink.click()
+      }
       await expect(
         second.getByTestId('time-entry-actions-trigger').first(),
       ).toBeVisible({
@@ -686,16 +698,7 @@ test.describe('E2E - Intenção pendente após falha remota', () => {
     await openWorkspace(page)
     const secondConnectionId = await connectSecondFakeConnection(page)
     expect(secondConnectionId).toBeDefined()
-    const href = await page
-      .locator('nav a[href*="/workspaces/"]')
-      .first()
-      .getAttribute('href')
-    expect(href).not.toBeNull()
-    if (href === null) throw new Error('FIXTURE_WORKSPACE_LINK_REQUIRED')
-    const workspaceId = href
-      .split('/')
-      .filter(Boolean)
-      .find((part, index, parts) => parts[index - 1] === 'workspaces')
+    const workspaceId = page.url().match(/\/workspaces\/([^/?#]+)/)?.[1]
     if (workspaceId === undefined)
       throw new Error('FIXTURE_WORKSPACE_ID_REQUIRED')
     const workspace = await page.evaluate(

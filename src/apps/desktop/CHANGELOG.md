@@ -1,5 +1,20 @@
 ﻿# @rastrokit/desktop
 
+## 0.26.0
+
+### Minor Changes
+
+- f39aaf8: Add per-addon auto-update preferences (enabled by default with explicit opt-out), a non-blocking parallel install/update queue with live progress and expandable logs (up to 2 concurrent jobs), inline VS Code-style auto-update checkboxes, cleaner error cards, AppRail Home/Discover/Puzzle UX polish, and remove the obsolete sidebar account footer.
+- 933b5ee: Redesign the left AppRail to host installed addons and quick navigation controls, remove the right addons dock, add a breadcrumb WorkspaceSwitcher combobox with switch confirmation, refresh the Home workspace entry layout, and decouple Addons management into a dedicated modal with inline load-failure diagnostics.
+
+### Patch Changes
+
+- Updated dependencies [f39aaf8]
+- Updated dependencies [933b5ee]
+  - @rastrokit/application@2.16.0
+  - @rastrokit/ui@1.27.0
+  - @rastrokit/adapters@1.7.1
+
 ## 0.25.0
 
 ### Minor Changes

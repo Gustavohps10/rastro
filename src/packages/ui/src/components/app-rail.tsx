@@ -12,7 +12,7 @@ import {
   Settings,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, useMatch } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { SafeAddonLogo } from '@/components/addons-manager/addons-manager-view'
@@ -33,12 +33,13 @@ import { useAddonLoadFailures } from '@/hooks/use-addon-load-failures'
 import { useGlobalSyncState } from '@/hooks/use-global-sync-state'
 import { useHostBridge } from '@/hooks/use-host-bridge'
 import { cn } from '@/lib/utils'
+import { useAddonJobsStore } from '@/stores/addonJobsStore'
 import { useAddonSettingsDialogStore } from '@/stores/addonSettingsDialogStore'
 import { useAddonsModalStore } from '@/stores/addonsModalStore'
 import { useConnectionsWithSync } from '@/stores/syncStore'
 
 const railIconButtonClass =
-  'group border-border/50 bg-card/60 text-muted-foreground hover:border-border/90 hover:bg-accent/80 hover:text-foreground relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border shadow-2xs backdrop-blur-xs transition-all duration-150 hover:scale-[1.04] active:scale-[0.98] [-webkit-tap-highlight-color:transparent]'
+  'group border-border/50 bg-card/60 text-muted-foreground hover:border-border/90 hover:bg-accent/80 hover:text-foreground focus-visible:ring-ring/60 relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border shadow-2xs backdrop-blur-xs transition-all duration-150 focus-visible:ring-2 focus-visible:outline-none hover:scale-[1.04] active:scale-[0.98] [-webkit-tap-highlight-color:transparent]'
 
 const railIconButtonActiveClass =
   'border-border/80 bg-accent/70 text-foreground hover:border-border hover:bg-accent hover:text-foreground'
@@ -112,10 +113,18 @@ export interface AppRailProps {
 export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
   const hostBridge = useHostBridge()
   const queryClient = useQueryClient()
+  const isHomeActive = Boolean(useMatch({ path: '/workspaces', end: true }))
   const connectionsWithSync = useConnectionsWithSync()
   const globalSync = useGlobalSyncState()
   const openSettingsDialog = useAddonSettingsDialogStore((s) => s.open)
   const openAddonsModal = useAddonsModalStore((s) => s.openModal)
+  const activeJobsCount = useAddonJobsStore((s) => {
+    let count = 0
+    for (const job of s.jobs) {
+      if (job.status === 'running' || job.status === 'queued') count += 1
+    }
+    return count
+  })
   const {
     failures,
     isError: isFailureServiceError,
@@ -236,24 +245,25 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
         className="bg-background/95 z-30 flex h-full w-16 shrink-0 flex-col items-center py-3 backdrop-blur-sm select-none"
       >
         {/* Grupo 1 — Navegação e Sistema: Casa, Pesquisa, Banco */}
-        <div className="flex w-full shrink-0 flex-col items-center gap-1.5">
+        <div className="flex w-full shrink-0 flex-col items-center gap-2">
           {/* 1. Casa (Início) */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <NavLink
+              <Link
                 to="/workspaces"
-                end
                 aria-label="Início"
+                aria-current={isHomeActive ? 'page' : undefined}
                 data-testid="app-rail-home-btn"
-                className={({ isActive }) =>
-                  cn(railIconButtonClass, isActive && railIconButtonActiveClass)
-                }
+                className={cn(
+                  railIconButtonClass,
+                  isHomeActive && railIconButtonActiveClass,
+                )}
               >
                 <HomeIcon
                   className="size-4 transition-transform duration-150 group-hover:scale-105"
                   strokeWidth={1.75}
                 />
-              </NavLink>
+              </Link>
             </TooltipTrigger>
             <TooltipContent side="right" className="text-xs">
               Início
@@ -340,16 +350,44 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
           </Tooltip>
         </div>
 
-        {/* Grupo 2 — Central de Addons: Puzzle e Discover (separado por respiro espacial 2x+) */}
-        <div className="mt-4 flex w-full shrink-0 flex-col items-center gap-1.5">
-          {/* 4. Puzzle (Addons Instalados e Diagnóstico) */}
+        {/* Grupo 2 — Central de Addons: Discover e Puzzle (separado por respiro espacial 2x: 16px vs 8px) */}
+        <div className="mt-4 flex w-full shrink-0 flex-col items-center gap-2">
+          {/* 4. Discover (Explorar Addons) */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label="Explorar Addons"
+                data-testid="trail-explore-addons-btn"
+                onClick={() => openAddonsModal('browse')}
+                className={railIconButtonClass}
+              >
+                <Compass
+                  className="size-4 transition-transform duration-150 group-hover:scale-105"
+                  strokeWidth={1.75}
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="text-xs">
+              Explorar Addons
+            </TooltipContent>
+          </Tooltip>
+
+          {/* 5. Puzzle (Addons Instalados e Diagnóstico) */}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
                 data-testid="addons-diagnostics-trigger"
                 aria-label="Addons Instalados"
-                onClick={() => openInstalledAddons()}
+                onClick={() => {
+                  if (!hasDiagnosticsAlert && activeJobsCount > 0) {
+                    openAddonsModal('queue')
+                    return
+                  }
+
+                  openInstalledAddons()
+                }}
                 className={cn(
                   railIconButtonClass,
                   hasDiagnosticsAlert &&
@@ -375,6 +413,15 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
                     {failures.length}
                   </span>
                 )}
+
+                {!hasDiagnosticsAlert && activeJobsCount > 0 && (
+                  <span
+                    data-testid="addons-active-jobs-badge"
+                    className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 z-10 flex h-3.5 min-w-3.5 animate-pulse items-center justify-center rounded-full px-1 text-[8.5px] font-bold shadow-xs ring-2"
+                  >
+                    {activeJobsCount}
+                  </span>
+                )}
               </button>
             </TooltipTrigger>
             <TooltipContent side="right" className="text-xs">
@@ -382,28 +429,9 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
                 ? `Addons Instalados — diagnóstico indisponível: ${failureServiceErrorMessage || 'Falha na consulta'}`
                 : failures.length > 0
                   ? `Addons Instalados (${failures.length} falha${failures.length > 1 ? 's' : ''})`
-                  : 'Addons Instalados'}
-            </TooltipContent>
-          </Tooltip>
-
-          {/* 5. Discover (Explorar Addons) */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label="Explorar Addons"
-                data-testid="trail-explore-addons-btn"
-                onClick={() => openAddonsModal('browse')}
-                className={railIconButtonClass}
-              >
-                <Compass
-                  className="size-4 transition-transform duration-150 group-hover:scale-105"
-                  strokeWidth={1.75}
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="text-xs">
-              Explorar Addons
+                  : activeJobsCount > 0
+                    ? `Addons (${activeJobsCount} em andamento na fila)`
+                    : 'Addons Instalados'}
             </TooltipContent>
           </Tooltip>
         </div>
@@ -411,8 +439,8 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
         <div className="bg-border/50 my-3 h-px w-6 shrink-0" />
 
         {/* Grupo 3 — Lista rolável de Addons instalados e falhas com ScrollArea shadcn */}
-        <ScrollArea className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-scrollbar]]:w-1.5 [&_[data-slot=scroll-area-viewport]]:overscroll-contain">
-          <div className="flex w-full flex-col items-center gap-2 pt-1.5 pb-2">
+        <ScrollArea className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-scrollbar]]:w-1.5 [&_[data-slot=scroll-area-viewport]]:overscroll-contain [&_[data-slot=scroll-area-viewport]]:[mask-image:linear-gradient(to_bottom,transparent_0,black_8px,black_calc(100%-8px),transparent_100%)]">
+          <div className="flex w-full flex-col items-center gap-2 pt-2 pb-2.5">
             {unindexedFailures.map((failure) => (
               <Tooltip key={failure.addonId}>
                 <TooltipTrigger asChild>
@@ -421,7 +449,10 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
                     aria-label={failure.addonName || failure.addonId}
                     data-addon-id={failure.addonId}
                     onClick={() => openInstalledAddons(failure.addonId)}
-                    className="border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20 group relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border shadow-2xs transition-all duration-150 [-webkit-tap-highlight-color:transparent] hover:scale-[1.04] active:scale-[0.98]"
+                    className={cn(
+                      railIconButtonClass,
+                      'border-destructive/50 bg-destructive/10 text-destructive hover:border-destructive/70 hover:bg-destructive/20 hover:text-destructive',
+                    )}
                   >
                     <AlertTriangle
                       className="size-4 transition-transform duration-150 group-hover:scale-105"
@@ -513,10 +544,11 @@ export function AppRail({ onSettingsClick, onSearchClick }: AppRailProps) {
                       data-addon-id={addon.id}
                       onClick={() => handleAddonClick(addon)}
                       className={cn(
-                        'group border-border/40 bg-card/60 hover:border-border/80 hover:bg-accent/80 relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border p-1.5 shadow-2xs backdrop-blur-xs transition-all duration-150 [-webkit-tap-highlight-color:transparent] hover:scale-[1.04] active:scale-[0.98]',
-                        hasActive && 'border-border/60 shadow-xs',
+                        railIconButtonClass,
+                        'p-1.5',
+                        hasActive && 'border-border/70 shadow-xs',
                         hasFailure &&
-                          'border-destructive/50 bg-destructive/10 text-destructive',
+                          'border-destructive/50 bg-destructive/10 text-destructive hover:border-destructive/70 hover:bg-destructive/20 hover:text-destructive',
                       )}
                     >
                       <SafeAddonLogo

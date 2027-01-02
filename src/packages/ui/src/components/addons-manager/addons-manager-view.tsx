@@ -16,18 +16,25 @@ import {
   ArrowUpCircle,
   Check,
   CheckCircle,
+  ChevronDown,
+  ChevronRight,
   Compass,
   Crown,
   Download,
   ExternalLink,
   Globe,
+  Layers,
+  Loader2,
   Lock,
   PuzzleIcon,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings2,
   Star,
+  Terminal,
   Trash2,
+  XCircle,
 } from 'lucide-react'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { FaGithub } from 'react-icons/fa'
@@ -35,7 +42,9 @@ import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Progress } from '@/components/ui/progress'
 import {
   Select,
   SelectContent,
@@ -45,14 +54,15 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAddonAutoUpdatePreferences } from '@/hooks/use-addon-auto-update'
 import { useAddonLoadFailures } from '@/hooks/use-addon-load-failures'
 import { useHostBridge } from '@/hooks/use-host-bridge'
 import { cn } from '@/lib/utils'
+import { type AddonJobItem, useAddonJobsStore } from '@/stores/addonJobsStore'
 
-import { AddonInstallModal, AddonInstallTarget } from './addon-install-modal'
 import { AddonSettingsDialog } from './addon-settings-dialog'
 
-export type SidebarSection = 'updates' | 'installed' | 'browse'
+export type SidebarSection = 'updates' | 'installed' | 'browse' | 'queue'
 
 interface SectionMeta {
   title: string
@@ -73,6 +83,11 @@ const SECTION_META: Record<SidebarSection, SectionMeta> = {
     title: 'Atualizações de Addons',
     description:
       'Mantenha seus addons sincronizados com as últimas correções e novidades.',
+  },
+  queue: {
+    title: 'Fila de Instalação',
+    description:
+      'Acompanhe instalações e atualizações em andamento em tempo real (até 2 em paralelo).',
   },
 }
 
@@ -286,6 +301,12 @@ export function AddonsManagerView({
 }: AddonsManagerViewProps) {
   const bridge = useHostBridge()
   const queryClient = useQueryClient()
+  const { isAutoUpdateEnabled, setAutoUpdateEnabled } =
+    useAddonAutoUpdatePreferences()
+  const jobs = useAddonJobsStore((s) => s.jobs)
+  const enqueueJob = useAddonJobsStore((s) => s.enqueueJob)
+  const retryJob = useAddonJobsStore((s) => s.retryJob)
+  const clearCompletedJobs = useAddonJobsStore((s) => s.clearCompleted)
   const {
     failures,
     isError: isFailureServiceError,
@@ -295,19 +316,18 @@ export function AddonsManagerView({
     useState<SidebarSection>('browse')
   const [selectedAddonId, setSelectedAddonId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState<string>('')
-  const [installTarget, setInstallTarget] = useState<AddonInstallTarget | null>(
-    null,
-  )
   const [selectedVersions, setSelectedVersions] = useState<
     Record<string, string>
   >({})
-  const [isInstallModalOpen, setIsInstallModalOpen] = useState<boolean>(false)
   const [isUninstalling, setIsUninstalling] = useState<boolean>(false)
   const [reloadingAddonId, setReloadingAddonId] = useState<string | null>(null)
   const [isReloadingAll, setIsReloadingAll] = useState<boolean>(false)
   const [configuringAddon, setConfiguringAddon] =
     useState<AddonManifestViewModel | null>(null)
   const [isConfiguringOpen, setIsConfiguringOpen] = useState<boolean>(false)
+  const [expandedJobLogIds, setExpandedJobLogIds] = useState<
+    Record<string, boolean>
+  >({})
 
   const activeSection = controlledSection ?? internalSection
 
@@ -481,13 +501,34 @@ export function AddonsManagerView({
     )
   }, [failures, installedAddonsById])
 
-  const [operation, setOperation] = useState<'install' | 'update'>('install')
-  const [updatingAddonId, setUpdatingAddonId] = useState<string | null>(null)
+  const activeJobsByAddonId = useMemo(() => {
+    const map = new Map<string, AddonJobItem>()
+    jobs.forEach((job) => {
+      if (job.status === 'running' || job.status === 'queued') {
+        map.set(job.addonId, job)
+      }
+    })
+    return map
+  }, [jobs])
+
+  const activeJobsCount = activeJobsByAddonId.size
+  const completedJobsCount = useMemo(() => {
+    return jobs.filter((job) => job.status === 'done' || job.status === 'error')
+      .length
+  }, [jobs])
+
+  const availableAddonsById = useMemo(() => {
+    const map = new Map<string, AddonManifestViewModel>()
+    availableList.forEach((addon) => {
+      map.set(addon.id, addon)
+    })
+    return map
+  }, [availableList])
 
   const addonsWithUpdates = useMemo(() => {
     return Array.from(installedAddonsById.values())
       .map((installed) => {
-        const available = availableList.find((a) => a.id === installed.id)
+        const available = availableAddonsById.get(installed.id)
         if (!available) return null
         if (!isApiVersionCompatible(available.requiredApiVersion, sdkVersion))
           return null
@@ -507,7 +548,7 @@ export function AddonsManagerView({
           available: AddonManifestViewModel
         } => item !== null,
       )
-  }, [installedAddonsById, availableList, sdkVersion])
+  }, [installedAddonsById, availableAddonsById, sdkVersion])
 
   const updatesByAddonId = useMemo(() => {
     const map = new Map<
@@ -540,34 +581,46 @@ export function AddonsManagerView({
       return
     }
 
-    if (updatingAddonId) return
+    if (activeJobsByAddonId.has(addonId)) return
+
     const available = availableList.find((item) => item.id === addonId)
     if (!available) return
-    setOperation('update')
-    setUpdatingAddonId(addonId)
-    setInstallTarget({
-      id: addonId,
-      name: available.name,
+
+    enqueueJob({
+      addonId,
+      addonName: available.name,
       version: available.version,
+      operation: 'update',
+      source: 'manual',
       downloadUrl,
+      expectedSha256: available.sha256,
       requiredApiVersion: available.requiredApiVersion,
     })
-    setIsInstallModalOpen(true)
   }
 
   const handleOpenInstall = (
     addon: AddonManifestViewModel,
     selectedPackage: AddonPackageViewModel,
   ) => {
-    setOperation('install')
-    setInstallTarget({
-      id: addon.id,
-      name: addon.name,
+    if (activeJobsByAddonId.has(addon.id)) return
+
+    enqueueJob({
+      addonId: addon.id,
+      addonName: addon.name,
       version: selectedPackage.version,
+      operation: 'install',
+      source: 'manual',
       downloadUrl: selectedPackage.downloadUrl,
+      expectedSha256: addon.sha256,
       requiredApiVersion: selectedPackage.requiredApiVersion,
     })
-    setIsInstallModalOpen(true)
+  }
+
+  const toggleJobLogs = (jobId: string) => {
+    setExpandedJobLogIds((previous) => ({
+      ...previous,
+      [jobId]: !previous[jobId],
+    }))
   }
 
   const filteredAvailableList = useMemo(() => {
@@ -669,6 +722,16 @@ export function AddonsManagerView({
             {addonsWithUpdates.length}
           </Badge>
         )}
+        {id === 'queue' && activeJobsCount > 0 && (
+          <Badge
+            variant="secondary"
+            data-testid="addons-queue-active-badge"
+            className="border-primary/20 bg-primary/10 text-primary h-4 gap-1 px-1.5 py-0 text-[10px] font-bold"
+          >
+            <Loader2 className="size-2.5 animate-spin" />
+            {activeJobsCount}
+          </Badge>
+        )}
       </button>
     )
   }
@@ -745,10 +808,6 @@ export function AddonsManagerView({
                       >
                         {failure.reason}
                       </Badge>
-                    </div>
-
-                    <div className="text-muted-foreground min-w-0 font-mono text-[11px] break-all">
-                      {failure.entryPath || failure.folderPath}
                     </div>
 
                     <div className="text-foreground/90 bg-background/60 border-border/40 min-w-0 rounded-md border p-2 font-mono text-[11px] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
@@ -852,64 +911,75 @@ export function AddonsManagerView({
                     </p>
 
                     {failure && (
-                      <div className="mt-2.5 space-y-1.5">
-                        <div className="text-muted-foreground min-w-0 font-mono text-[11px] break-all">
-                          {failure.entryPath || failure.folderPath}
-                        </div>
-                        <div className="text-foreground/90 bg-background/60 border-destructive/30 min-w-0 rounded-md border p-2 font-mono text-[11px] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
-                          {failure.technicalMessage}
-                        </div>
+                      <div className="text-foreground/90 bg-background/60 border-destructive/30 mt-2.5 min-w-0 rounded-md border p-2 font-mono text-[11px] [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+                        {failure.technicalMessage}
                       </div>
                     )}
 
-                    <div className="border-border/50 mt-3 flex items-center justify-end gap-2 border-t pt-2.5">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid={
-                          failure
-                            ? `addon-reload-btn-${addon.id}`
-                            : `addon-reload-installed-btn-${addon.id}`
-                        }
-                        disabled={
-                          isReloadingAll || reloadingAddonId === addon.id
-                        }
-                        onClick={() => handleReloadInstalledAddon(addon.id)}
-                        className="h-7 cursor-pointer gap-1.5 px-2.5 text-xs font-medium"
-                      >
-                        <RefreshCw
-                          className={cn(
-                            'size-3.5',
-                            reloadingAddonId === addon.id && 'animate-spin',
-                          )}
+                    <div className="border-border/50 mt-3 flex items-center justify-between gap-2 border-t pt-2.5">
+                      <label className="text-muted-foreground hover:text-foreground flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] whitespace-nowrap transition-colors select-none">
+                        <Checkbox
+                          data-testid={`addon-auto-update-switch-${addon.id}`}
+                          aria-label={`Auto-atualizar ${addon.name}`}
+                          className="size-3.5"
+                          checked={isAutoUpdateEnabled(addon.id)}
+                          onCheckedChange={(checked) =>
+                            setAutoUpdateEnabled(addon.id, checked === true)
+                          }
                         />
-                        {reloadingAddonId === addon.id
-                          ? 'Recarregando'
-                          : 'Recarregar'}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid={`addon-configure-btn-${addon.id}`}
-                        onClick={() => {
-                          setConfiguringAddon(addon)
-                          setIsConfiguringOpen(true)
-                        }}
-                        className="h-7 cursor-pointer gap-1.5 px-2.5 text-xs font-medium"
-                      >
-                        <Settings2 className="size-3.5" />
-                        Configurar
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isUninstalling}
-                        onClick={() => handleUninstallAddon(addon.id)}
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-7 cursor-pointer gap-1 px-2 text-xs"
-                      >
-                        <Trash2 className="size-3.5" />
-                        Desinstalar
-                      </Button>
+                        <span>Auto-atualizar</span>
+                      </label>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={
+                            failure
+                              ? `addon-reload-btn-${addon.id}`
+                              : `addon-reload-installed-btn-${addon.id}`
+                          }
+                          disabled={
+                            isReloadingAll || reloadingAddonId === addon.id
+                          }
+                          onClick={() => handleReloadInstalledAddon(addon.id)}
+                          className="h-7 cursor-pointer gap-1 px-2 text-[11px] font-medium"
+                        >
+                          <RefreshCw
+                            className={cn(
+                              'size-3',
+                              reloadingAddonId === addon.id && 'animate-spin',
+                            )}
+                          />
+                          {reloadingAddonId === addon.id
+                            ? 'Recarregando'
+                            : 'Recarregar'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`addon-configure-btn-${addon.id}`}
+                          onClick={() => {
+                            setConfiguringAddon(addon)
+                            setIsConfiguringOpen(true)
+                          }}
+                          className="h-7 cursor-pointer gap-1 px-2 text-[11px] font-medium"
+                        >
+                          <Settings2 className="size-3" />
+                          Configurar
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={isUninstalling}
+                          onClick={() => handleUninstallAddon(addon.id)}
+                          aria-label={`Desinstalar ${addon.name}`}
+                          title="Desinstalar"
+                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-7 cursor-pointer p-0"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1163,112 +1233,193 @@ export function AddonsManagerView({
               >
                 {activeInstalledAddon ? (
                   <>
-                    {updatesByAddonId.has(activeBrowseAddon.id) && (
-                      <Button
-                        data-testid={`addon-update-btn-${activeBrowseAddon.id}`}
-                        size="sm"
-                        disabled={updatingAddonId !== null}
-                        onClick={() => {
-                          const updateInfo = updatesByAddonId.get(
-                            activeBrowseAddon.id,
-                          )
-                          handleUpdateAddon(
-                            activeBrowseAddon.id,
-                            updateInfo?.available.downloadUrl ||
-                              activeBrowseAddon.downloadUrl,
-                          )
-                        }}
-                        className="h-8 cursor-pointer gap-1 px-2 text-xs font-semibold"
-                      >
-                        <ArrowUpCircle className="h-3.5 w-3.5" />
-                        {updatingAddonId === activeBrowseAddon.id
-                          ? 'Atualizando...'
-                          : 'Atualizar'}
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      data-testid={`addon-details-configure-btn-${activeBrowseAddon.id}`}
-                      disabled={updatingAddonId !== null}
-                      onClick={() => {
-                        const full =
-                          installedList.find(
-                            (a) => a.id === activeBrowseAddon.id,
-                          ) || activeBrowseAddon
-                        setConfiguringAddon(full)
-                        setIsConfiguringOpen(true)
-                      }}
-                      className="h-8 cursor-pointer gap-1 px-2 text-xs"
-                    >
-                      <Settings2 className="h-3.5 w-3.5" />
-                      Configurar
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={isUninstalling || updatingAddonId !== null}
-                      onClick={() => handleUninstallAddon(activeBrowseAddon.id)}
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-8 cursor-pointer gap-1 px-2 text-xs"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {isUninstalling ? 'Desinstalando...' : 'Desinstalar'}
-                    </Button>
+                    {(() => {
+                      const activeJob = activeJobsByAddonId.get(
+                        activeBrowseAddon.id,
+                      )
+                      const isBusy = Boolean(activeJob)
+
+                      return (
+                        <>
+                          {updatesByAddonId.has(activeBrowseAddon.id) && (
+                            <Button
+                              data-testid={`addon-update-btn-${activeBrowseAddon.id}`}
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => {
+                                const updateInfo = updatesByAddonId.get(
+                                  activeBrowseAddon.id,
+                                )
+                                handleUpdateAddon(
+                                  activeBrowseAddon.id,
+                                  updateInfo?.available.downloadUrl ||
+                                    activeBrowseAddon.downloadUrl,
+                                )
+                              }}
+                              className="h-8 cursor-pointer gap-1 px-2.5 text-xs font-semibold"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <ArrowUpCircle className="size-3.5" />
+                              )}
+                              {activeJob?.status === 'queued'
+                                ? 'Na fila...'
+                                : activeJob?.status === 'running'
+                                  ? `Atualizando ${activeJob.progress}%`
+                                  : 'Atualizar'}
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            data-testid={`addon-details-configure-btn-${activeBrowseAddon.id}`}
+                            disabled={isBusy}
+                            onClick={() => {
+                              const full =
+                                installedList.find(
+                                  (a) => a.id === activeBrowseAddon.id,
+                                ) || activeBrowseAddon
+                              setConfiguringAddon(full)
+                              setIsConfiguringOpen(true)
+                            }}
+                            className="h-8 cursor-pointer gap-1 px-2.5 text-xs"
+                          >
+                            <Settings2 className="size-3.5" />
+                            Configurar
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isUninstalling || isBusy}
+                            onClick={() =>
+                              handleUninstallAddon(activeBrowseAddon.id)
+                            }
+                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive h-8 cursor-pointer gap-1 px-2 text-xs"
+                          >
+                            <Trash2 className="size-3.5" />
+                            {isUninstalling
+                              ? 'Desinstalando...'
+                              : 'Desinstalar'}
+                          </Button>
+                          <label className="text-muted-foreground hover:text-foreground ml-1 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 text-xs whitespace-nowrap transition-colors select-none">
+                            <Checkbox
+                              data-testid={`addon-details-auto-update-switch-${activeBrowseAddon.id}`}
+                              aria-label={`Auto-atualizar ${activeBrowseAddon.name}`}
+                              className="size-3.5"
+                              checked={isAutoUpdateEnabled(
+                                activeBrowseAddon.id,
+                              )}
+                              onCheckedChange={(checked) =>
+                                setAutoUpdateEnabled(
+                                  activeBrowseAddon.id,
+                                  checked === true,
+                                )
+                              }
+                            />
+                            <span>Auto-atualizar</span>
+                          </label>
+                          {isBusy && (
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              onClick={() => handleSelectSection('queue')}
+                              className="h-8 cursor-pointer px-1.5 text-xs"
+                            >
+                              Ver fila
+                            </Button>
+                          )}
+                        </>
+                      )
+                    })()}
                   </>
                 ) : (
                   <div className="flex flex-col items-start gap-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Select
-                        value={selectedPackage?.version ?? ''}
-                        onValueChange={(version) =>
-                          setSelectedVersions((versions) => ({
-                            ...versions,
-                            [activeBrowseAddon.id]: version,
-                          }))
-                        }
-                      >
-                        <SelectTrigger
-                          data-testid="addon-details-version-select"
-                          aria-label={`Versão do addon ${activeBrowseAddon.name}`}
-                          className="h-8 w-36 text-xs"
-                        >
-                          <SelectValue placeholder="Selecionar versão" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {activeAddonPackages.map((pkg) => (
-                            <SelectItem
-                              key={pkg.version}
-                              data-testid={`addon-version-option-${pkg.version}`}
-                              value={pkg.version}
-                              disabled={
-                                !isApiVersionCompatible(
-                                  pkg.requiredApiVersion,
-                                  sdkVersion,
-                                )
-                              }
+                    {(() => {
+                      const activeJob = activeJobsByAddonId.get(
+                        activeBrowseAddon.id,
+                      )
+                      const isBusy = Boolean(activeJob)
+
+                      return (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Select
+                            value={selectedPackage?.version ?? ''}
+                            onValueChange={(version) =>
+                              setSelectedVersions((versions) => ({
+                                ...versions,
+                                [activeBrowseAddon.id]: version,
+                              }))
+                            }
+                          >
+                            <SelectTrigger
+                              data-testid="addon-details-version-select"
+                              aria-label={`Versão do addon ${activeBrowseAddon.name}`}
+                              className="h-8 w-36 text-xs"
                             >
-                              v{pkg.version}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Button
-                        data-testid="addon-details-install-btn"
-                        size="sm"
-                        disabled={
-                          !selectedPackage?.downloadUrl ||
-                          !isSelectedPackageCompatible
-                        }
-                        onClick={() => {
-                          if (!selectedPackage) return
-                          handleOpenInstall(activeBrowseAddon, selectedPackage)
-                        }}
-                        className="cursor-pointer gap-1.5 px-4 font-semibold"
-                      >
-                        <Download className="h-4 w-4" />
-                        Instalar
-                      </Button>
-                    </div>
+                              <SelectValue placeholder="Selecionar versão" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {activeAddonPackages.map((pkg) => (
+                                <SelectItem
+                                  key={pkg.version}
+                                  data-testid={`addon-version-option-${pkg.version}`}
+                                  value={pkg.version}
+                                  disabled={
+                                    !isApiVersionCompatible(
+                                      pkg.requiredApiVersion,
+                                      sdkVersion,
+                                    )
+                                  }
+                                >
+                                  v{pkg.version}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            data-testid="addon-details-install-btn"
+                            size="sm"
+                            disabled={
+                              isBusy ||
+                              !selectedPackage?.downloadUrl ||
+                              !isSelectedPackageCompatible
+                            }
+                            onClick={() => {
+                              if (!selectedPackage) return
+                              handleOpenInstall(
+                                activeBrowseAddon,
+                                selectedPackage,
+                              )
+                            }}
+                            className="h-8 cursor-pointer gap-1.5 px-4 text-xs font-semibold"
+                          >
+                            {isBusy ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Download className="size-3.5" />
+                            )}
+                            {activeJob?.status === 'queued'
+                              ? 'Na fila...'
+                              : activeJob?.status === 'running'
+                                ? `Instalando ${activeJob.progress}%`
+                                : 'Instalar'}
+                          </Button>
+                          {isBusy && (
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              onClick={() => handleSelectSection('queue')}
+                              className="h-8 cursor-pointer px-1.5 text-xs"
+                            >
+                              Ver fila
+                            </Button>
+                          )}
+                        </div>
+                      )
+                    })()}
                     {selectedPackage?.requiredApiVersion && (
                       <span className="text-muted-foreground font-mono text-[11px]">
                         Requer SDK: {selectedPackage.requiredApiVersion}
@@ -1413,25 +1564,219 @@ export function AddonsManagerView({
                 </div>
 
                 <div className="flex w-full shrink-0 items-center justify-end gap-2 md:w-auto">
-                  <Button
-                    data-testid={`addon-update-btn-${installed.id}`}
-                    size="sm"
-                    disabled={updatingAddonId === installed.id}
-                    onClick={() =>
-                      handleUpdateAddon(installed.id, available.downloadUrl)
-                    }
-                    className="cursor-pointer gap-1.5 text-xs font-semibold"
-                  >
-                    <ArrowUpCircle className="h-3.5 w-3.5" />
-                    {updatingAddonId === installed.id
-                      ? 'Atualizando...'
-                      : 'Atualizar'}
-                  </Button>
+                  {(() => {
+                    const activeJob = activeJobsByAddonId.get(installed.id)
+                    const isBusy = Boolean(activeJob)
+
+                    return (
+                      <Button
+                        data-testid={`addon-update-btn-${installed.id}`}
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() =>
+                          handleUpdateAddon(installed.id, available.downloadUrl)
+                        }
+                        className="cursor-pointer gap-1.5 text-xs font-semibold"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ArrowUpCircle className="h-3.5 w-3.5" />
+                        )}
+                        {activeJob?.status === 'queued'
+                          ? 'Na fila...'
+                          : activeJob?.status === 'running'
+                            ? `Atualizando ${activeJob.progress}%`
+                            : 'Atualizar'}
+                      </Button>
+                    )
+                  })()}
                 </div>
               </div>
             ))}
           </div>
         )}
+      </div>
+    )
+  }
+
+  const renderQueueView = () => {
+    if (jobs.length === 0) {
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <Layers className="text-muted-foreground/40 mb-3 size-12" />
+          <h3 className="text-foreground text-base font-semibold">
+            Nenhuma operação na fila
+          </h3>
+          <p className="text-muted-foreground mt-1 max-w-sm text-xs">
+            Instalações e atualizações manuais ou automáticas aparecerão aqui
+            com progresso em tempo real sem interromper sua navegação.
+          </p>
+        </div>
+      )
+    }
+
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 py-6">
+        <div className="space-y-3">
+          {jobs.map((job) => {
+            const isExpanded = Boolean(expandedJobLogIds[job.id])
+            const operationLabel =
+              job.operation === 'update' ? 'Atualização' : 'Instalação'
+
+            return (
+              <div
+                key={job.id}
+                data-testid={`addon-queue-item-${job.addonId}`}
+                className={cn(
+                  'bg-card rounded-lg border p-4 shadow-xs transition-colors',
+                  job.status === 'error' &&
+                    'border-destructive/50 bg-destructive/5',
+                )}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-foreground truncate text-sm font-semibold">
+                      {job.addonName}
+                    </span>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      v{job.version}
+                    </Badge>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {operationLabel}
+                    </Badge>
+                    {job.source === 'auto' && (
+                      <Badge
+                        variant="outline"
+                        className="border-primary/30 bg-primary/10 text-primary text-[10px]"
+                      >
+                        Automático
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    {job.status === 'queued' && (
+                      <Badge variant="secondary" className="text-[10px]">
+                        Na fila
+                      </Badge>
+                    )}
+                    {job.status === 'running' && (
+                      <Badge
+                        variant="secondary"
+                        className="border-primary/20 bg-primary/10 text-primary gap-1 text-[10px]"
+                      >
+                        <Loader2 className="size-3 animate-spin" />
+                        Em andamento
+                      </Badge>
+                    )}
+                    {job.status === 'done' && (
+                      <Badge
+                        variant="outline"
+                        className="gap-1 border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-500"
+                      >
+                        <CheckCircle className="size-3" />
+                        Concluído
+                      </Badge>
+                    )}
+                    {job.status === 'error' && (
+                      <Badge
+                        variant="destructive"
+                        className="gap-1 text-[10px]"
+                      >
+                        <XCircle className="size-3" />
+                        Falha
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-1.5">
+                  <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px]">
+                    <span>
+                      {job.status === 'queued'
+                        ? 'Aguardando slot disponível...'
+                        : job.status === 'running'
+                          ? `${operationLabel} em andamento...`
+                          : job.status === 'done'
+                            ? `${operationLabel} concluída`
+                            : (job.errorMessage ?? 'Erro ao processar addon')}
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      {job.progress}%
+                    </span>
+                  </div>
+                  <Progress value={job.progress} className="h-1.5" />
+                </div>
+
+                <div className="border-border/50 mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    data-testid={`addon-queue-logs-toggle-${job.addonId}`}
+                    onClick={() => toggleJobLogs(job.id)}
+                    className="text-muted-foreground hover:text-foreground flex cursor-pointer items-center gap-1 text-xs transition-colors"
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="size-3.5" />
+                    ) : (
+                      <ChevronRight className="size-3.5" />
+                    )}
+                    <Terminal className="size-3" />
+                    <span>
+                      {isExpanded
+                        ? 'Ocultar logs'
+                        : `Logs (${job.logs.length})`}
+                    </span>
+                  </button>
+
+                  {job.status === 'error' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid={`addon-queue-retry-btn-${job.addonId}`}
+                      onClick={() => retryJob(job.id)}
+                      className="h-7 cursor-pointer gap-1.5 px-2.5 text-xs"
+                    >
+                      <RotateCcw className="size-3" />
+                      Tentar novamente
+                    </Button>
+                  )}
+                </div>
+
+                {isExpanded && (
+                  <div className="border-border bg-muted/30 mt-2.5 max-h-40 overflow-y-auto overscroll-contain rounded-md border p-2.5 font-mono text-[11px]">
+                    <div className="space-y-1">
+                      {job.logs.map((log) => (
+                        <div key={log.id} className="flex gap-2">
+                          <span className="text-muted-foreground/60 shrink-0">
+                            [
+                            {new Date(log.timestamp).toLocaleTimeString([], {
+                              hour12: false,
+                            })}
+                            ]
+                          </span>
+                          <span
+                            className={cn(
+                              log.type === 'success' &&
+                                'font-semibold text-emerald-500',
+                              log.type === 'error' &&
+                                'text-destructive font-semibold',
+                              log.type === 'info' && 'text-foreground/80',
+                            )}
+                          >
+                            {log.message}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
     )
   }
@@ -1463,6 +1808,7 @@ export function AddonsManagerView({
                   PuzzleIcon,
                 )}
                 {renderManagerSidebarItem('updates', 'Atualizações', Download)}
+                {renderManagerSidebarItem('queue', 'Fila', Layers)}
               </div>
             </div>
           </div>
@@ -1539,21 +1885,40 @@ export function AddonsManagerView({
                 Verificar novamente
               </Button>
             )}
+
+            {activeSection === 'queue' && (
+              <div className="flex shrink-0 items-center gap-2">
+                {activeJobsCount > 0 && (
+                  <Badge variant="secondary" className="font-mono text-xs">
+                    {activeJobsCount}{' '}
+                    {activeJobsCount === 1
+                      ? 'operação em andamento'
+                      : 'operações em andamento'}
+                  </Badge>
+                )}
+
+                {completedJobsCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="addons-queue-clear-btn"
+                    onClick={clearCompletedJobs}
+                    className="h-7 cursor-pointer gap-1.5 px-2.5 text-xs font-medium"
+                  >
+                    Limpar concluídos
+                  </Button>
+                )}
+              </div>
+            )}
           </header>
 
           {activeSection === 'installed' && renderInstalledView()}
           {activeSection === 'browse' && renderBrowseView()}
           {activeSection === 'updates' && renderUpdatesView()}
+          {activeSection === 'queue' && renderQueueView()}
         </main>
       </div>
-
-      <AddonInstallModal
-        addon={installTarget}
-        open={isInstallModalOpen}
-        onOpenChange={setIsInstallModalOpen}
-        operation={operation}
-        onSettled={() => setUpdatingAddonId(null)}
-      />
 
       <AddonSettingsDialog
         addon={configuringAddon}

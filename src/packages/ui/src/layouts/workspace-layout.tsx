@@ -19,10 +19,8 @@ import {
 import {
   AppSidebar,
   AppSidebarContent,
-  AppSidebarFooter,
   AppSidebarHeader,
   AppSidebarWorkspacesContent,
-  AppSidebarWorkspacesFooter,
   PageHeaderBreadcrumb,
 } from '@/components'
 import { AppSidebarDefaultHeader } from '@/components/app-sidebar/app-sidebar-default-header'
@@ -167,10 +165,6 @@ export function WorkspaceLayout() {
                 <AppSidebarContent>
                   <AppSidebarWorkspacesContent />
                 </AppSidebarContent>
-
-                <AppSidebarFooter>
-                  <AppSidebarWorkspacesFooter />
-                </AppSidebarFooter>
               </AppSidebar>
             </PerfProfiler>
 

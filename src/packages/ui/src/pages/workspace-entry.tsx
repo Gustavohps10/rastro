@@ -117,55 +117,61 @@ export function WorkspaceEntry({
           </div>
 
           {hasWorkspaces && (
-            <ul className="flex w-full flex-col gap-2">
-              {availableWorkspaces.map((workspace) => {
-                const isRecent = workspace.id === selectedWorkspaceId
+            <nav aria-label="Seus workspaces" className="w-full">
+              <ul className="flex w-full flex-col gap-2">
+                {availableWorkspaces.map((workspace) => {
+                  const isRecent = workspace.id === selectedWorkspaceId
 
-                return (
-                  <li key={workspace.id}>
-                    <Link
-                      to={`/workspaces/${workspace.id}/time-entries`}
-                      onClick={() => setSelectedWorkspaceId(workspace.id)}
-                      className="group border-border/60 bg-card/70 hover:border-border hover:bg-accent/50 flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 shadow-2xs transition-all duration-150"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar className="bg-muted size-9 shrink-0 rounded-md border-none">
-                          <AvatarImage
-                            src={workspace.avatarUrl}
-                            alt={workspace.name}
-                            className="h-full w-full rounded-md object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-                          />
-                          <AvatarFallback className="bg-muted text-muted-foreground flex h-full w-full items-center justify-center rounded-md">
-                            <LayoutGrid className="size-4" strokeWidth={1.75} />
-                          </AvatarFallback>
-                        </Avatar>
+                  return (
+                    <li key={workspace.id}>
+                      <Link
+                        to={`/workspaces/${workspace.id}/time-entries`}
+                        title={workspace.name}
+                        onClick={() => setSelectedWorkspaceId(workspace.id)}
+                        className="group border-border/60 bg-card/70 hover:border-border hover:bg-accent/50 flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 shadow-2xs transition-all duration-150"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar className="bg-muted size-9 shrink-0 rounded-md border-none">
+                            <AvatarImage
+                              src={workspace.avatarUrl}
+                              alt={workspace.name}
+                              className="h-full w-full rounded-md object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+                            />
+                            <AvatarFallback className="bg-muted text-muted-foreground flex h-full w-full items-center justify-center rounded-md">
+                              <LayoutGrid
+                                className="size-4"
+                                strokeWidth={1.75}
+                              />
+                            </AvatarFallback>
+                          </Avatar>
 
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="text-foreground truncate text-sm font-medium">
-                              {workspace.name}
-                            </span>
-                            {isRecent && (
-                              <span className="bg-primary/10 text-primary rounded-md px-1.5 py-0.5 text-[10px] font-medium">
-                                Recente
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-foreground truncate text-sm font-medium">
+                                {workspace.name}
                               </span>
-                            )}
+                              {isRecent && (
+                                <span className="bg-primary/10 text-primary rounded-md px-1.5 py-0.5 text-[10px] font-medium">
+                                  Recente
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-muted-foreground text-xs">
+                              Workspace local
+                            </span>
                           </div>
-                          <span className="text-muted-foreground text-xs">
-                            Workspace local
-                          </span>
                         </div>
-                      </div>
 
-                      <ArrowRight
-                        className="text-muted-foreground/60 group-hover:text-foreground size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
-                        strokeWidth={1.75}
-                      />
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
+                        <ArrowRight
+                          className="text-muted-foreground/60 group-hover:text-foreground size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                          strokeWidth={1.75}
+                        />
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </nav>
           )}
 
           <div>

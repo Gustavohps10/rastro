@@ -49,16 +49,13 @@ async function openWorkspace(page: Page): Promise<void> {
 
   const workspaceTrigger = page
     .locator('nav a[href*="/workspaces/' + workspace.id + '"]')
-    .or(page.getByRole('button', { name: workspace.name, exact: false }))
-    .or(page.locator('nav a[href*="/workspaces/"]'))
     .first()
 
   if (await workspaceTrigger.isVisible().catch(() => false)) {
     await workspaceTrigger.click()
-  }
-  if (!(await workspaceTrigger.isVisible().catch(() => false))) {
+  } else {
     await expect(
-      workspaceTrigger.or(groupSwitch).or(actionTrigger),
+      workspaceTrigger.or(groupSwitch).or(actionTrigger).first(),
     ).toBeVisible({
       timeout: 20000,
     })

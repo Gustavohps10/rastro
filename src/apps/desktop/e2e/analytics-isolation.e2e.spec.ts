@@ -56,7 +56,7 @@ for (const outcome of ['success', 'failure', 'cancel'] as const) {
       connectionInstanceId: connection.id,
     }
 
-    await page.locator(`nav a[href="#/workspaces/${workspace.id}"]`).click()
+    await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
     await expect
       .poll(
         async () => {

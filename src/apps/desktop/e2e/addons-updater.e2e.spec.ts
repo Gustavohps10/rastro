@@ -157,6 +157,16 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
           id,
         )
         expect(oldCommand.data).toBe('0.9.0')
+        await page.evaluate(async (addonId) => {
+          const current = await window.api.system.getSettings()
+          await window.api.system.saveSettings({
+            ...current,
+            addonAutoUpdate: {
+              ...(current.addonAutoUpdate ?? {}),
+              [addonId]: false,
+            },
+          })
+        }, id)
         await page.reload({ waitUntil: 'domcontentloaded' })
         const workspace = page.locator('nav a[href*="/workspaces/"]').first()
         await expect(workspace).toBeVisible()
@@ -177,7 +187,10 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
           path: testInfo.outputPath('addon-actions.png'),
         })
         await update.click()
-        await expect(page.getByText('Console de Atualização')).toBeVisible()
+        await page.getByTestId('addons-manager-tab-queue').click()
+        const queueItem = page.getByTestId('addon-queue-item-' + id)
+        await expect(queueItem).toBeVisible()
+        await expect(queueItem).toContainText('Em andamento')
         await downloadStarted
         const concurrent = await page.evaluate(
           async (addonId) => ({
@@ -195,9 +208,6 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
         expect(concurrent.update.statusCode).toBe(409)
         expect(concurrent.uninstall.statusCode).toBe(409)
         await expect(
-          page.getByRole('button', { name: 'Aguarde...' }),
-        ).toBeDisabled()
-        await expect(
           page.getByText('Addon atualizado com sucesso!', { exact: true }),
         ).toHaveCount(0)
         if (!pendingResponse)
@@ -207,22 +217,21 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
           'Content-Length': archive.length,
         })
         pendingResponse.end(archive)
-        await expect(
-          page.getByRole('button', { name: 'Concluir', exact: true }),
-        ).toBeEnabled()
         if (expectsOldVersion) {
+          await expect(queueItem).toContainText('Falha')
           await expect(
-            page
-              .getByText(
-                linked
-                  ? 'Addon vinculado para desenvolvimento: instale uma cópia pelo catálogo para permitir atualizações.'
-                  : 'FALHA_AO_ATIVAR_NOVA_VERSAO',
-              )
-              .first(),
+            queueItem.getByText(
+              linked
+                ? 'Addon vinculado para desenvolvimento: instale uma cópia pelo catálogo para permitir atualizações.'
+                : 'FALHA_AO_ATIVAR_NOVA_VERSAO',
+            ),
           ).toBeVisible()
           await expect(
             page.getByText('Addon atualizado com sucesso!', { exact: true }),
           ).toHaveCount(0)
+        }
+        if (!expectsOldVersion) {
+          await expect(queueItem).toContainText('Concluído')
         }
         const active = await page.evaluate(
           (addonId) =>
@@ -242,15 +251,15 @@ for (const scenario of ['success', 'activation-failure', 'linked-addon']) {
             .map((item) => item.version),
         ).toEqual([expectsOldVersion ? '0.9.0' : '1.0.0'])
         await page.screenshot({
-          path: testInfo.outputPath('addon-update-console.png'),
+          path: testInfo.outputPath('addon-update-queue.png'),
         })
-        await page
-          .getByRole('button', { name: 'Concluir', exact: true })
-          .click()
-        if (!expectsOldVersion)
+        if (!expectsOldVersion) {
+          await page.getByTestId('addons-manager-tab-browse').click()
+          await page.getByTestId('addon-browse-card-' + id).click()
           await expect(page.getByTestId('addon-update-btn-' + id)).toHaveCount(
             0,
           )
+        }
       } finally {
         pendingResponse?.destroy()
         await new Promise<void>((resolveClosed) =>

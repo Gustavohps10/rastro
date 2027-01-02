@@ -15,7 +15,7 @@ test.describe('E2E - Concorrência Pull vs Edição Local (STR-03)', () => {
   }, testInfo) => {
     // 1. Navega para o primeiro workspace configurado
     const workspaceLink = page.locator(
-      `nav a[href="#/workspaces/${fakeSyncScope.workspaceId}"]`,
+      `nav a[href*="/workspaces/${fakeSyncScope.workspaceId}"]`,
     )
     await expect(workspaceLink).toBeVisible({ timeout: 15000 })
     await workspaceLink.click()

@@ -26,8 +26,12 @@ test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
     const initialCountWs1 = await actionTriggers.count()
     expect(initialCountWs1).toBeGreaterThan(0)
 
-    // 5. Alterna para o segundo workspace (Workspace 2: WORKSPACE ISOLADO)
-    await workspaceLinks.nth(1).click()
+    // 5. Alterna para o segundo workspace (Workspace 2: WORKSPACE ISOLADO) via WorkspaceSwitcher
+    await page.getByTestId('workspace-switcher-trigger').click()
+    await page
+      .getByTestId('workspace-switcher-item-ws-isolated-9999-8888-777766665555')
+      .click()
+    await page.getByTestId('workspace-switch-confirm-btn').click()
 
     // 6. Valida que a URL mudou para o segundo workspace
     await expect(page).toHaveURL(/.*\/workspaces\/ws-isolated-/, {
@@ -42,8 +46,14 @@ test.describe('E2E - Multi-Tenancy e Isolamento de Workspaces (WS-01)', () => {
       page.locator('text=Nenhum registro para exibir.').first(),
     ).toBeVisible({ timeout: 10000 })
 
-    // 8. Retorna para o Workspace 1
-    await workspaceLinks.nth(0).click()
+    // 8. Retorna para o Workspace 1 via WorkspaceSwitcher
+    await page.getByTestId('workspace-switcher-trigger').click()
+    await page
+      .getByTestId(
+        'workspace-switcher-item-ws-15c9d402-b6da-48ac-9a75-1b948cd0ec92',
+      )
+      .click()
+    await page.getByTestId('workspace-switch-confirm-btn').click()
     await expect(page).toHaveURL(/.*\/workspaces\/ws-15c9d402-/, {
       timeout: 15000,
     })

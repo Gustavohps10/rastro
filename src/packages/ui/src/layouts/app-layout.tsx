@@ -16,6 +16,7 @@ import { TitleBar } from '@/components/title-bar'
 import { Toaster } from '@/components/ui/sonner'
 import { workspaceKeys, WorkspaceProvider } from '@/contexts/WorkspaceContext'
 import { useHostBridge } from '@/hooks'
+import { AddonJobsBackgroundHost } from '@/hooks/use-addon-jobs-runner'
 import { useAutoUpdater } from '@/hooks/use-auto-updater'
 import { useTimerSettings } from '@/hooks/use-timer-settings'
 import { PerfProfiler, usePerfRouteTracker } from '@/lib/perf-telemetry'
@@ -234,6 +235,7 @@ export function AppLayout() {
                 </section>
               </main>
               <AddonSettingsDialogHost />
+              <AddonJobsBackgroundHost />
               <Toaster />
               <GlobalConflictResolutionDialog />
             </div>

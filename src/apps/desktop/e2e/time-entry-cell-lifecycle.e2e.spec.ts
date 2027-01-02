@@ -18,7 +18,7 @@ test('menu aberto mantém identidade quando metadata da atividade muda sem alter
     (candidate) => candidate.name === 'TESTE',
   )
   if (!workspace) throw new Error('CELL_LIFECYCLE_WORKSPACE_NOT_FOUND')
-  await page.locator(`nav a[href$="/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await expect(syncStatusIndicator(page, 'synced')).toBeVisible({
     timeout: 30000,
   })
@@ -105,7 +105,7 @@ test('comentário em edição mantém foco e texto durante atualização de meta
     (candidate) => candidate.name === 'TESTE',
   )
   if (!workspace) throw new Error('CELL_LIFECYCLE_WORKSPACE_NOT_FOUND')
-  await page.locator(`nav a[href$="/workspaces/${workspace.id}"]`).click()
+  await page.locator(`nav a[href*="/workspaces/${workspace.id}"]`).click()
   await expect(syncStatusIndicator(page, 'synced')).toBeVisible({
     timeout: 30000,
   })

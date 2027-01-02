@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 
 import { useAddonAutoUpdatePreferences } from '@/hooks/use-addon-auto-update'
 import { useHostBridge } from '@/hooks/use-host-bridge'
+import { useLicensingState } from '@/hooks/use-licensing'
 import { runAddonJob } from '@/lib/run-addon-job'
 import {
   type AddonJobItem,
@@ -193,6 +194,7 @@ export function useAddonAutoUpdater() {
   const bridge = useHostBridge()
   const { autoUpdateMap, isLoaded: isAutoUpdateLoaded } =
     useAddonAutoUpdatePreferences()
+  const { data: licensingStatus } = useLicensingState()
   const enqueueJob = useAddonJobsStore((s) => s.enqueueJob)
   const attemptedVersionsRef = useRef<Set<string>>(new Set())
 
@@ -236,6 +238,10 @@ export function useAddonAutoUpdater() {
       const available = availableById.get(installed.id)
       if (!available || !available.downloadUrl) continue
 
+      const isPlusRequired =
+        available.tier === 'plus' || installed.tier === 'plus'
+      if (isPlusRequired && !licensingStatus?.isPlusActive) continue
+
       if (
         available.requiredApiVersion &&
         !isApiVersionCompatible(available.requiredApiVersion, sdkVersion)
@@ -251,11 +257,13 @@ export function useAddonAutoUpdater() {
       const attemptKey = `${installed.id}@${available.version}`
       if (attemptedVersionsRef.current.has(attemptKey)) continue
 
+      const logo = available.logo ? available.logo : installed.logo
       attemptedVersionsRef.current.add(attemptKey)
       enqueueJob({
         addonId: installed.id,
         addonName: available.name,
         version: available.version,
+        logo,
         operation: 'update',
         source: 'auto',
         downloadUrl: available.downloadUrl,
@@ -269,6 +277,7 @@ export function useAddonAutoUpdater() {
     enqueueJob,
     installedList,
     isAutoUpdateLoaded,
+    licensingStatus,
     sdkVersion,
   ])
 }

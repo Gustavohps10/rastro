@@ -18,6 +18,7 @@ export interface AddonJobItem {
   addonId: string
   addonName: string
   version: string
+  logo?: string
   operation: AddonJobOperation
   source: AddonJobSource
   downloadUrl?: string
@@ -35,6 +36,7 @@ export interface EnqueueAddonJobInput {
   addonId: string
   addonName: string
   version: string
+  logo?: string
   operation: AddonJobOperation
   source?: AddonJobSource
   downloadUrl?: string
@@ -92,6 +94,7 @@ export const useAddonJobsStore = create<AddonJobsState>((set, get) => ({
       addonId: input.addonId,
       addonName: input.addonName,
       version: input.version,
+      logo: input.logo,
       operation: input.operation,
       source: input.source ?? 'manual',
       downloadUrl: input.downloadUrl,

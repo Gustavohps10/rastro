@@ -31,11 +31,11 @@ type LicenseActions = ReturnType<typeof useLicenseActions>
 function getStatusBadgeClass(state: LicensingStatusViewModel['state']): string {
   switch (state) {
     case 'active':
-      return 'rounded-full border-transparent bg-primary/15 text-primary'
+      return 'border-transparent bg-primary/15 text-primary'
     case 'expired':
     case 'revoked':
     case 'clock_invalid':
-      return 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'
+      return 'border-destructive/40 bg-destructive/10 text-destructive'
     case 'inactive':
       return 'bg-muted text-muted-foreground'
   }
@@ -51,10 +51,63 @@ function formatIsoDate(isoDate: string): string {
   })
 }
 
-/** Diz por que o Plus não está liberado, quando há algo a explicar. */
+type LicenseNoticeTone = 'destructive' | 'warning' | 'neutral'
+
+function getLicenseNoticeTone(
+  license: LicensingStatusViewModel,
+): LicenseNoticeTone {
+  if (
+    license.state === 'expired' ||
+    license.state === 'revoked' ||
+    license.state === 'clock_invalid'
+  ) {
+    return 'destructive'
+  }
+
+  if (
+    license.lastRefreshOutcome === 'offline' ||
+    license.lastRefreshOutcome === 'unavailable'
+  ) {
+    return 'warning'
+  }
+
+  return 'neutral'
+}
+
+function getLicenseNoticeClass(tone: LicenseNoticeTone): string {
+  switch (tone) {
+    case 'destructive':
+      return 'border-destructive/40 bg-destructive/5 text-foreground'
+    case 'warning':
+      return 'border-amber-500/40 bg-amber-500/5 text-foreground'
+    case 'neutral':
+      return 'bg-muted/40 text-foreground'
+  }
+}
+
+function getLicenseNoticeIconClass(tone: LicenseNoticeTone): string {
+  switch (tone) {
+    case 'destructive':
+      return 'text-destructive'
+    case 'warning':
+      return 'text-amber-600 dark:text-amber-400'
+    case 'neutral':
+      return 'text-muted-foreground'
+  }
+}
+
+/** Diz por que o Plus não está liberado ou quando há aviso de sincronização. */
 function getBlockedLicenseMessage(
   license: LicensingStatusViewModel,
 ): string | null {
+  if (
+    license.isPlusActive &&
+    (license.lastRefreshOutcome === 'offline' ||
+      license.lastRefreshOutcome === 'unavailable')
+  ) {
+    return getLicenseRefreshMessage(license.lastRefreshOutcome)
+  }
+
   if (license.isPlusActive) return null
   if (license.state === 'clock_invalid')
     return getLicenseStateMessage(license.state)
@@ -70,12 +123,24 @@ function LicenseNotice({ license }: { license: LicensingStatusViewModel }) {
   const message = getBlockedLicenseMessage(license)
   if (message === null) return null
 
+  const tone = getLicenseNoticeTone(license)
+
   return (
     <div
       role="status"
-      className="bg-muted/40 flex items-start gap-2 rounded-lg border p-3 text-xs leading-relaxed"
+      data-testid="license-notice"
+      data-tone={tone}
+      className={cn(
+        'flex items-start gap-2 rounded-lg border p-3 text-xs leading-relaxed',
+        getLicenseNoticeClass(tone),
+      )}
     >
-      <ShieldAlert className="text-muted-foreground mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <ShieldAlert
+        className={cn(
+          'mt-0.5 h-3.5 w-3.5 shrink-0',
+          getLicenseNoticeIconClass(tone),
+        )}
+      />
       <span>{message}</span>
     </div>
   )
@@ -104,6 +169,7 @@ function SavedLicenseCard({ license, actions }: SavedLicenseCardProps) {
             <Button
               size="sm"
               variant="outline"
+              data-testid="license-sync-btn"
               className="h-8 gap-1.5 text-xs"
               onClick={() => refresh.mutate()}
               disabled={isBusy}
@@ -119,6 +185,7 @@ function SavedLicenseCard({ license, actions }: SavedLicenseCardProps) {
             <Button
               size="sm"
               variant="ghost"
+              data-testid="license-deactivate-btn"
               className="text-destructive hover:text-destructive h-8 gap-1.5 text-xs"
               onClick={() => deactivate.mutate()}
               disabled={isBusy}
@@ -129,7 +196,7 @@ function SavedLicenseCard({ license, actions }: SavedLicenseCardProps) {
           </div>
         </div>
 
-        <div className="border-border/60 flex flex-wrap items-center gap-6 border-t pt-3 text-xs">
+        <div className="border-border/60 flex flex-wrap items-center gap-x-6 gap-y-2 border-t pt-3 text-xs">
           {license.currentPeriodEnd && (
             <div className="flex items-center gap-1.5">
               {license.isPlusActive && (
@@ -141,6 +208,23 @@ function SavedLicenseCard({ license, actions }: SavedLicenseCardProps) {
               </span>
             </div>
           )}
+          {license.lastVerifiedAt && (
+            <div className="text-muted-foreground">
+              Verificada em:{' '}
+              <span className="text-foreground font-medium">
+                {formatIsoDate(license.lastVerifiedAt)}
+              </span>
+            </div>
+          )}
+          {license.offlineVerifyUntil &&
+            license.lastRefreshOutcome === 'offline' && (
+              <div className="text-muted-foreground">
+                Modo offline até:{' '}
+                <span className="text-foreground font-medium">
+                  {formatIsoDate(license.offlineVerifyUntil)}
+                </span>
+              </div>
+            )}
           <div className="text-muted-foreground">
             Dispositivos: <span className="font-medium">Até 2 simultâneos</span>
           </div>
@@ -202,6 +286,7 @@ function LicenseActivationForm({
           <KeyRound className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
           <Input
             id="license-key-input"
+            data-testid="license-key-input"
             type="password"
             placeholder="Cole sua chave de licença..."
             className="pl-9 font-mono text-xs"
@@ -214,6 +299,7 @@ function LicenseActivationForm({
         <Button
           type="submit"
           size="sm"
+          data-testid="license-activate-btn"
           className="gap-1.5 text-xs font-semibold"
           disabled={activate.isPending}
         >
@@ -361,6 +447,7 @@ export function LicenseSettingsTab() {
           {license !== undefined && (
             <Badge
               variant="outline"
+              data-testid="license-status-badge"
               className={cn('text-xs', getStatusBadgeClass(license.state))}
             >
               {getLicenseStateLabel(license.state)}

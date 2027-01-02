@@ -227,4 +227,41 @@ describe('LicenseSettingsTab', () => {
     expect(await screen.findByText('Plus Ativo')).toBeTruthy()
     expect(mocks.toast.success).not.toHaveBeenCalled()
   })
+
+  it('destaca aviso semântico destructive quando a licença está expirada ou revogada', async () => {
+    mocks.getStatus.mockResolvedValue(
+      succeed({
+        ...expired,
+        lastVerifiedAt: '2027-01-01T12:00:00.000Z',
+      }),
+    )
+    renderTab()
+
+    const badge = await screen.findByTestId('license-status-badge')
+    expect(badge.textContent).toBe('Expirada')
+
+    const notice = screen.getByTestId('license-notice')
+    expect(notice.getAttribute('data-tone')).toBe('destructive')
+    expect(notice.textContent).toContain('prazo de uso do Plus terminou')
+    expect(screen.getByText('Verificada em:')).toBeTruthy()
+  })
+
+  it('exibe aviso warning e prazo offline quando a licença ativa não consegue sincronizar', async () => {
+    mocks.getStatus.mockResolvedValue(
+      succeed({
+        ...active,
+        lastRefreshOutcome: 'offline',
+        offlineVerifyUntil: '2027-01-15T12:00:00.000Z',
+        lastVerifiedAt: '2027-01-01T12:00:00.000Z',
+      }),
+    )
+    renderTab()
+
+    const notice = await screen.findByTestId('license-notice')
+    expect(notice.getAttribute('data-tone')).toBe('warning')
+    expect(notice.textContent).toContain('Não foi possível conectar')
+    expect(screen.getByText('Modo offline até:')).toBeTruthy()
+    expect(screen.getByTestId('license-sync-btn')).toBeTruthy()
+    expect(screen.getByTestId('license-deactivate-btn')).toBeTruthy()
+  })
 })

@@ -25,7 +25,7 @@ const OBSERVER_ICONS: ArchIconItem[] = [
   { name: 'Discord', src: '/ui/temp-plugins-icons/discord.png' },
   {
     name: 'Google Meet',
-    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/google-meet.svg',
+    src: '/ui/brand-icons/google-meet.svg',
   },
 ]
 
@@ -33,12 +33,12 @@ const AI_MCP_ICONS: ArchIconItem[] = [
   { name: 'MCP', src: '/ui/temp-plugins-icons/mcp.png' },
   {
     name: 'OpenAI',
-    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/openai.svg',
+    src: '/ui/brand-icons/openai.svg',
     darkInvert: true,
   },
   {
     name: 'Claude',
-    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/claude-ai.svg',
+    src: '/ui/brand-icons/claude.svg',
   },
 ]
 
@@ -49,13 +49,13 @@ const ATTENDANCE_ICONS: ArchIconItem[] = [
 const HISTORY_ICONS: ArchIconItem[] = [
   {
     name: 'GitLab',
-    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
+    src: '/ui/brand-icons/gitlab.svg',
   },
   { name: 'Redmine', src: '/ui/temp-plugins-icons/redmine.png' },
   { name: 'Jira', src: '/ui/temp-plugins-icons/jira.png' },
   {
     name: 'GitHub',
-    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/github.svg',
+    src: '/ui/brand-icons/github.svg',
     darkInvert: true,
   },
 ]
@@ -65,7 +65,7 @@ const TRACKER_ICONS: ArchIconItem[] = [
   { name: 'Jira', src: '/ui/temp-plugins-icons/jira.png' },
   {
     name: 'GitLab',
-    src: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
+    src: '/ui/brand-icons/gitlab.svg',
   },
 ]
 

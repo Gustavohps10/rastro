@@ -89,6 +89,7 @@ describe('addon access from an extracted directory', () => {
   const isApproved = vi.fn()
   const licensing: ILicensingFacade = {
     getStatus: vi.fn(),
+    previewActivation: vi.fn(),
     activateLicense: vi.fn(),
     refreshLicense: vi.fn(),
     deactivateLicense: vi.fn(),

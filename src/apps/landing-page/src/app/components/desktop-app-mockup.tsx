@@ -590,11 +590,6 @@ const mockBridgeClient: IHostBridge = {
   metadata: {
     pull: async () => mockSuccess(mockMetadata),
   },
-  vault: {
-    saveToken: async () => mockSuccess(undefined),
-    getToken: async () => mockSuccess(null),
-    deleteToken: async () => mockSuccess(undefined),
-  },
   licensing: {
     getStatus: async () =>
       mockSuccess({

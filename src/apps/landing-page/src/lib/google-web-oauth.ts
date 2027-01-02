@@ -1,24 +1,41 @@
-export type WebLicenseOAuthFlow = 'subscribe' | 'recover' | 'rotate'
+import { z } from 'zod'
+
+import { routing } from '@/i18n/routing'
+
+const webLicenseOAuthFlowSchema = z.enum(['subscribe', 'recover', 'rotate'])
+
+export type WebLicenseOAuthFlow = z.infer<typeof webLicenseOAuthFlowSchema>
 
 export const WEB_LICENSE_OAUTH_STATE_PREFIX = 'web_license_'
 
 const PENDING_STORAGE_KEY = 'rastro_web_license_oauth_pending'
 const HANDOFF_STORAGE_KEY = 'rastro_web_license_oauth_handoff'
 
-export interface PendingGoogleOAuthState {
-  state: string
-  codeVerifier: string
-  flow: WebLicenseOAuthFlow
-  locale: string
-  redirectUri: string
-}
+const pendingGoogleOAuthSchema = z.object({
+  state: z.string().min(1),
+  codeVerifier: z.string().min(1),
+  flow: webLicenseOAuthFlowSchema,
+  locale: z.enum(routing.locales),
+  interval: z.enum(['month', 'year']).nullable(),
+  redirectUri: z.url(),
+})
 
-export interface GoogleVerifiedHandoff {
-  flow: WebLicenseOAuthFlow
-  email?: string
-  verificationToken?: string
-  error?: string
-}
+const googleVerifiedHandoffSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('verified'),
+    flow: webLicenseOAuthFlowSchema,
+    email: z.email(),
+    verificationToken: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal('failed'),
+    flow: webLicenseOAuthFlowSchema,
+    errorCode: z.string().min(1),
+  }),
+])
+
+export type PendingGoogleOAuthState = z.infer<typeof pendingGoogleOAuthSchema>
+export type GoogleVerifiedHandoff = z.infer<typeof googleVerifiedHandoffSchema>
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = ''
@@ -45,11 +62,30 @@ async function computePkceChallenge(codeVerifier: string): Promise<string> {
   return toBase64Url(new Uint8Array(digest))
 }
 
-export async function startGoogleLicenseOAuth(input: {
-  clientId: string
-  flow: WebLicenseOAuthFlow
-  locale: string
-}): Promise<void> {
+/** Reads a stored value once: it is removed even when it is not usable. */
+function takeStoredValue<Value>(
+  key: string,
+  schema: z.ZodType<Value>,
+): Value | null {
+  const raw = window.sessionStorage.getItem(key)
+  window.sessionStorage.removeItem(key)
+  if (!raw) return null
+
+  try {
+    const parsed = schema.safeParse(JSON.parse(raw))
+    if (parsed.success) return parsed.data
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+export async function startGoogleLicenseOAuth(
+  input: Pick<PendingGoogleOAuthState, 'flow' | 'locale' | 'interval'> & {
+    clientId: string
+  },
+): Promise<void> {
   const codeVerifier = generateRandomBase64Url(32)
   const codeChallenge = await computePkceChallenge(codeVerifier)
   const state = `${WEB_LICENSE_OAUTH_STATE_PREFIX}${generateRandomBase64Url(16)}`
@@ -60,6 +96,7 @@ export async function startGoogleLicenseOAuth(input: {
     codeVerifier,
     flow: input.flow,
     locale: input.locale,
+    interval: input.interval,
     redirectUri,
   }
 
@@ -79,25 +116,20 @@ export async function startGoogleLicenseOAuth(input: {
 }
 
 export function consumePendingGoogleOAuthState(
-  returnedState: string | null,
+  returnedState: string,
 ): PendingGoogleOAuthState | null {
-  if (!returnedState) return null
+  const pending = takeStoredValue(PENDING_STORAGE_KEY, pendingGoogleOAuthSchema)
+  if (pending?.state !== returnedState) return null
+  return pending
+}
 
-  const raw = window.sessionStorage.getItem(PENDING_STORAGE_KEY)
-  window.sessionStorage.removeItem(PENDING_STORAGE_KEY)
-
-  if (!raw) return null
-
-  try {
-    const parsed: PendingGoogleOAuthState = JSON.parse(raw)
-
-    if (parsed.state !== returnedState) return null
-    if (!parsed.codeVerifier || !parsed.redirectUri) return null
-
-    return parsed
-  } catch {
-    return null
-  }
+/** Page that started the login, with the plan interval chosen before it. */
+export function buildLicenseFlowPath(
+  pending: Pick<PendingGoogleOAuthState, 'flow' | 'locale' | 'interval'>,
+): string {
+  const path = `/${pending.locale}/license/${pending.flow}`
+  if (!pending.interval) return path
+  return `${path}?interval=${pending.interval}`
 }
 
 export function storeGoogleVerifiedHandoff(
@@ -109,19 +141,10 @@ export function storeGoogleVerifiedHandoff(
 export function consumeGoogleVerifiedHandoff(
   expectedFlow: WebLicenseOAuthFlow,
 ): GoogleVerifiedHandoff | null {
-  const raw = window.sessionStorage.getItem(HANDOFF_STORAGE_KEY)
-
-  if (!raw) return null
-
-  try {
-    const parsed: GoogleVerifiedHandoff = JSON.parse(raw)
-
-    if (parsed.flow !== expectedFlow) return null
-
-    window.sessionStorage.removeItem(HANDOFF_STORAGE_KEY)
-    return parsed
-  } catch {
-    window.sessionStorage.removeItem(HANDOFF_STORAGE_KEY)
-    return null
-  }
+  const handoff = takeStoredValue(
+    HANDOFF_STORAGE_KEY,
+    googleVerifiedHandoffSchema,
+  )
+  if (handoff?.flow !== expectedFlow) return null
+  return handoff
 }

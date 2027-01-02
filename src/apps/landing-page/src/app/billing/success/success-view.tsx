@@ -1,39 +1,46 @@
 'use client'
 
 import { Button } from '@rastrokit/ui/button'
-import { ArrowLeft, CheckCircle2, Download } from 'lucide-react'
+import { ArrowLeft, Download, MailCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
 import { Footer } from '@/app/components/footer'
+import { ManageSubscriptionLink } from '@/app/components/manage-subscription-link'
 import { Link } from '@/i18n/navigation'
+
+/** Only chooses the text. It proves nothing and grants nothing. */
+export type CheckoutKind = 'trial' | 'paid'
 
 export interface CheckoutSuccessViewProps {
   navbar: React.ReactNode
+  kind: CheckoutKind
 }
 
-function SuccessContent() {
+function SuccessContent({ kind }: { kind: CheckoutKind }) {
   const t = useTranslations('success')
 
   return (
     <div className="container mx-auto max-w-4xl px-6 py-4 lg:px-8">
       <div className="mb-8 max-w-2xl">
         <div className="border-border/80 bg-muted/50 text-muted-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">
-          <CheckCircle2 className="size-3.5 text-emerald-500" />
-          {t('confirmed')}
+          <MailCheck className="size-3.5" aria-hidden="true" />
+          {t(`${kind}.status`)}
         </div>
 
         <h1 className="text-foreground mt-4 text-2xl leading-[1.18] font-semibold tracking-[-0.02em] sm:text-3xl lg:text-[36px]">
-          {t('title')}
+          {t(`${kind}.title`)}
         </h1>
 
         <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed sm:text-base">
-          {t('subtitle')}
+          {t(`${kind}.subtitle`)}
         </p>
+
+        <ManageSubscriptionLink className="text-foreground mt-3 inline-block text-sm underline underline-offset-4 transition-colors hover:opacity-80" />
       </div>
 
       {/* Unified Linear 1px-hairline activation guide */}
-      <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
+      <div className="border-border/80 bg-card/60 overflow-hidden rounded-lg border">
         <div className="border-border/70 border-b px-6 py-4">
           <h2 className="text-muted-foreground font-mono text-[11px] font-medium tracking-wider uppercase">
             {t('activateTitle')}
@@ -109,6 +116,7 @@ function SuccessContent() {
 
 export default function CheckoutSuccessView({
   navbar,
+  kind,
 }: CheckoutSuccessViewProps) {
   return (
     <div className="bg-background text-foreground selection:bg-primary/30 relative flex min-h-screen flex-col antialiased">
@@ -118,7 +126,7 @@ export default function CheckoutSuccessView({
       />
       {navbar}
       <main className="flex-1 pt-28 pb-20 sm:pt-32">
-        <SuccessContent />
+        <SuccessContent kind={kind} />
       </main>
       <Footer />
     </div>

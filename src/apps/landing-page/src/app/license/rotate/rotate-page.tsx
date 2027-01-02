@@ -1,15 +1,15 @@
 import { Navbar } from '@/app/components/navbar'
-import { fetchGoogleAuthConfig } from '@/lib/billing'
 
+import { LicenseQueryProvider } from '../license-query-provider'
+import { loadGoogleConfig } from '../license-server'
 import RotateView from './rotate-view'
 
 export default async function RotatePage() {
-  const googleConfig = await fetchGoogleAuthConfig()
+  const googleConfig = await loadGoogleConfig()
 
   return (
-    <RotateView
-      navbar={<Navbar />}
-      initialGoogleClientId={googleConfig.clientId}
-    />
+    <LicenseQueryProvider>
+      <RotateView navbar={<Navbar />} initialGoogleConfig={googleConfig} />
+    </LicenseQueryProvider>
   )
 }

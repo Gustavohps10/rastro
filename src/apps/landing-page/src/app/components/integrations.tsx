@@ -21,31 +21,31 @@ export interface TechStackItem {
 const TECH_STACK: TechStackItem[] = [
   {
     name: 'TypeScript',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/typescript.svg',
+    url: '/ui/brand-icons/typescript.svg',
   },
   {
     name: 'Electron',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/electron.svg',
+    url: '/ui/brand-icons/electron.svg',
   },
   {
     name: 'Node.js',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/nodejs-alt.svg',
+    url: '/ui/brand-icons/nodejs.svg',
   },
   {
     name: 'React',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/reactjs.svg',
+    url: '/ui/brand-icons/react.svg',
   },
   {
     name: 'Next.js',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/nextjs-light.svg',
+    url: '/ui/brand-icons/nextjs.svg',
   },
   {
-    name: 'Turbopack',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/turbopack-light.svg',
+    name: 'Turborepo',
+    url: '/ui/brand-icons/turborepo.svg',
   },
   {
     name: 'Tailwind',
-    url: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/tailwind.svg',
+    url: '/ui/brand-icons/tailwind.svg',
   },
 ]
 
@@ -72,8 +72,7 @@ export async function Integrations() {
       category: t('catTracker'),
       desc: t('gitlabDesc'),
       footer: t('biDirectionalSync'),
-      logoUrl:
-        'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitlab.svg',
+      logoUrl: '/ui/brand-icons/gitlab.svg',
     },
     {
       name: 'Discord & Meet',

@@ -2,41 +2,33 @@ import { redirect } from 'next/navigation'
 
 import { Navbar } from '@/app/components/navbar'
 
-import { resolveLicenseServerContext } from './license-server'
+import { LicenseQueryProvider } from './license-query-provider'
+import { loadPlusCatalog, resolveVisitor } from './license-server'
 import LicenseView from './license-view'
 
 interface LicensePageProps {
-  params?: Promise<{ locale?: string }>
-  searchParams?: Promise<Record<string, string | string[] | undefined>>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-export default async function LicensePage(props: LicensePageProps) {
-  const { locale, currency, initialPlan } = await resolveLicenseServerContext(
-    props.params,
-  )
+export default async function LicensePage({ searchParams }: LicensePageProps) {
+  const [visitor, { action }] = await Promise.all([
+    resolveVisitor(),
+    searchParams,
+  ])
 
-  if (props.searchParams) {
-    const resolvedSearch = await props.searchParams
-    const action = resolvedSearch.action
+  if (action === 'checkout') redirect(`/${visitor.locale}/license/subscribe`)
+  if (action === 'recover') redirect(`/${visitor.locale}/license/recover`)
+  if (action === 'rotate') redirect(`/${visitor.locale}/license/rotate`)
 
-    if (action === 'checkout') {
-      redirect(`/${locale}/license/subscribe`)
-    }
-
-    if (action === 'recover') {
-      redirect(`/${locale}/license/recover`)
-    }
-
-    if (action === 'rotate') {
-      redirect(`/${locale}/license/rotate`)
-    }
-  }
+  const catalog = await loadPlusCatalog()
 
   return (
-    <LicenseView
-      navbar={<Navbar />}
-      initialCurrency={currency}
-      initialPlan={initialPlan}
-    />
+    <LicenseQueryProvider>
+      <LicenseView
+        navbar={<Navbar />}
+        currency={visitor.currency}
+        initialCatalog={catalog}
+      />
+    </LicenseQueryProvider>
   )
 }

@@ -1,8 +1,8 @@
 {
   "terms": {
     "title": "Terms of service",
-    "updated": "Updated on December 8, 2026",
-    "intro": "These terms outline the basic rules for using Rastro Desktop, the website, and the addon catalog.",
+    "updated": "Updated on January 1, 2027",
+    "intro": "These terms describe the rules for using Rastro Desktop, the website, the addon catalog, and the Rastro Plus subscription.",
     "openCore": {
       "title": "Free open-core application",
       "body": "Rastro Desktop (open core) is distributed under the Apache 2.0 license and may be installed and used free of charge for personal or professional work in accordance with the license in the official repository."
@@ -15,22 +15,41 @@
       "title": "Your local data",
       "body": "Workspaces, tasks, time entries, and preferences are stored locally on your device. You are responsible for backups and for any data you choose to sync with external services."
     },
+    "plus": {
+      "title": "Rastro Plus subscription",
+      "body": "Rastro Plus is an optional paid subscription that unlocks the official Plus addons, such as Month close. The monthly and yearly plans, with current prices in US dollars or Brazilian reais, are on the <plans>Rastro Plus page</plans>. After you subscribe, we email you an activation key that can be active on up to 2 computers at the same time. Plus addons work for up to 7 days offline. After that, Rastro needs to connect to confirm the subscription. They stop working when the subscription ends. The free application and your local data stay with you."
+    },
+    "trial": {
+      "title": "Free trial",
+      "body": "If you have never had Rastro Plus, you can try it for 7 days without adding a payment method. The trial is available once per email address. If you add a payment method during the trial, the first charge happens when it ends. If you do not, the trial ends, nothing is charged, and you return to the free plan. An email address that already had Plus goes straight to the paid subscription, and we tell you so before payment."
+    },
+    "billing": {
+      "title": "Billing and automatic renewal",
+      "body": "The subscription renews automatically every month or every year, depending on the plan, until it is cancelled. Charges use the payment method saved with Stripe. If confirmation of a renewal is delayed, access can continue for up to 10 days while the payment is processed. A price change does not affect a period you already paid for. It applies only to later renewals and will be announced by email beforehand, in time for you to cancel."
+    },
+    "cancellation": {
+      "title": "Cancellation",
+      "body": "You can cancel at any time, with no penalty, through Manage or cancel subscription in the Stripe portal, or through our support channel. Cancelling stops future charges, and Plus stays active until the end of the paid period or trial."
+    },
+    "withdrawal": {
+      "title": "Withdrawal and refunds",
+      "body": "You can withdraw from the purchase within 7 days of the first charge and get the full amount back. With a full refund, the subscription ends and the key stops working. See how to ask in <withdrawal>Withdraw from a purchase</withdrawal>. Your other legal rights still apply."
+    },
     "warranty": {
-      "title": "Disclaimer of warranty",
-      "body": "The software is provided as is, without warranty of uninterrupted third-party service availability or liability for indirect damages resulting from network outages, external integrations, or misuse."
+      "title": "Warranty",
+      "body": "The free core is provided as is, under the Apache 2.0 license. We do not control the availability of third-party services such as Redmine, Jira, or Google. For Rastro Plus, the guarantees in consumer protection law apply, and these terms do not limit them."
     },
     "changes": {
       "title": "Changes to these terms",
-      "body": "These terms may be updated as Rastro evolves or paid plans launch. The update date at the top of this page reflects the active version."
+      "body": "These terms may be updated as Rastro evolves. The date at the top of this page shows the current version. Changes that affect an ongoing subscription will be announced by email."
     },
     "contact": {
-      "title": "Contact",
-      "body": "Questions or feedback about these terms can be submitted in the <issues>official Rastro repository issues</issues>."
+      "title": "Contact"
     }
   },
   "privacy": {
     "title": "Privacy policy",
-    "updated": "Updated December 8, 2026",
+    "updated": "Updated January 1, 2027",
     "intro": "This policy describes how Rastro Desktop, the Rastro website, and Rastro licensing services handle personal data.",
     "desktop": {
       "title": "Data on your device",
@@ -42,24 +61,123 @@
     },
     "website": {
       "title": "Website, downloads, and updates",
-      "body": "The website can use cookies or browser storage to remember language and theme preferences. Hosting and distribution services, including Vercel and GitHub, process technical request data such as IP addresses and browser information to serve and protect their services. Rastro Desktop can contact GitHub and the add-on catalog to check for updates and download packages."
+      "body": "The website uses cookies or browser storage to remember language, theme, and the plan you chose, and to complete Google sign-in. We do not use advertising cookies. Vercel hosts the website, and GitHub distributes the installers. These services process technical request data such as IP addresses and browser information. Rastro Desktop contacts GitHub and the add-on catalog to check for updates and download packages."
     },
     "licensing": {
-      "title": "Licenses and payments",
-      "body": "If you use Rastro Plus checkout or license management, we process information such as your email address, payment and subscription references, license status, and installation identifier. We use this data to deliver and recover licenses, manage access, and support purchases. Stripe handles payment card details at checkout. The licensing service can use an email provider to send verification codes and license messages."
+      "title": "Rastro Plus data",
+      "body": "The free application does not require an account. If you try, subscribe to, or manage Rastro Plus, we process this data:",
+      "fields": {
+        "purpose": "Purpose",
+        "basis": "Legal basis",
+        "retention": "How long",
+        "recipients": "Who receives it"
+      },
+      "email": {
+        "data": "Email address",
+        "purpose": "Deliver and recover the key, send subscription notices, and prevent a second free trial.",
+        "basis": "Performance of the contract. Legitimate interest in preventing trial abuse.",
+        "retention": "While a license exists and, after that, for as long as needed to prevent a second trial and meet legal obligations.",
+        "recipients": "Cloudflare, Stripe, and the provider that sends our emails."
+      },
+      "license": {
+        "data": "Activation key and license status",
+        "purpose": "Unlock Plus and show the key when you ask for it.",
+        "basis": "Performance of the contract.",
+        "retention": "The key is stored encrypted until the license is revoked. The license status follows the same period as the email address.",
+        "recipients": "Cloudflare. The key is also included in messages sent by the email provider."
+      },
+      "payment": {
+        "data": "Subscription and payment",
+        "purpose": "Charge, renew, cancel, and refund. We receive identifiers and dates from Stripe, never the card number.",
+        "basis": "Performance of the contract and compliance with legal obligations.",
+        "retention": "References follow the license period. Technical notices from Stripe are reduced to the minimum and deleted 45 days after processing.",
+        "recipients": "Stripe and Cloudflare."
+      },
+      "installation": {
+        "data": "Installation identifier and activation dates",
+        "purpose": "Enforce the limit of 2 computers. We do not send the computer name.",
+        "basis": "Performance of the contract.",
+        "retention": "Until you disconnect the computer or the license is revoked.",
+        "recipients": "Cloudflare."
+      },
+      "codes": {
+        "data": "Email verification codes",
+        "purpose": "Confirm that the email address is yours.",
+        "basis": "Performance of the contract and legitimate interest in security.",
+        "retention": "The code is valid for 10 minutes, and the confirmation for up to 1 hour. After that, the record is deleted automatically.",
+        "recipients": "Cloudflare and the email provider."
+      },
+      "google": {
+        "data": "Google sign-in, if you choose it",
+        "purpose": "Confirm your email without typing a code. We ask Google only for the address and whether it is verified.",
+        "basis": "Performance of the contract.",
+        "retention": "We do not store a password or access to your Google account.",
+        "recipients": "Google and Cloudflare."
+      },
+      "googleMeet": {
+        "data": "Google Meet connection, if you use the add-on",
+        "purpose": "Obtain and renew the access you authorized at Google. The authorization code and the access and refresh tokens pass through our server. Calendar and meeting data goes straight from Google to the app.",
+        "basis": "Performance of the contract.",
+        "retention": "Used when you connect and at each renewal. We do not store the code or the tokens in our database.",
+        "recipients": "Google and Cloudflare."
+      },
+      "peers": {
+        "data": "Connection between your computers, if you use Rastro Link",
+        "purpose": "Let both computers find each other. This connection data can include IP addresses.",
+        "basis": "Performance of the contract.",
+        "retention": "Connection data is valid for up to 2 minutes. The link between the computers stays until it is removed or the license is revoked.",
+        "recipients": "Cloudflare."
+      },
+      "access": {
+        "data": "IP address when reaching the licensing service",
+        "purpose": "Limit repeated attempts and protect the service.",
+        "basis": "Legitimate interest in security.",
+        "retention": "Used at the time of access. We do not store the address in our database.",
+        "recipients": "Cloudflare."
+      }
+    },
+    "providers": {
+      "title": "Services we use and transfers to other countries",
+      "body": "We use Cloudflare (licensing service and database), Vercel (website), Stripe (payments), GitHub (downloads), Google (optional sign-in and the Google Meet connection), and an email delivery provider. These services can process data in the United States and other countries where they operate, under their own contracts and privacy policies. We do not sell personal data."
     },
     "retention": {
-      "title": "Retention and deletion",
-      "body": "Local data remains on your device until you remove it. Uninstalling the app can leave your profile in place. Records already sent to an integration are managed by that provider. We keep support and licensing records for as long as needed to handle requests, manage access, prevent abuse, and meet applicable legal obligations."
+      "title": "Local data and deletion",
+      "body": "Local data remains on your device until you remove it. Uninstalling the app can leave your profile in place. Records already sent to an integration are managed by that provider. Rastro Plus data follows the periods in the section above. If you ask for deletion, we erase what does not need to be kept by law or to prevent a second trial."
     },
     "rights": {
       "title": "Your privacy rights",
       "body": "Under applicable law, including Brazil's LGPD, you can ask whether we process your personal data, request access or correction, ask how it is shared, and request deletion or other applicable measures. You can withdraw consent where processing relies on it. Some records may need to be kept to meet legal obligations. For data controlled by an integration provider, contact that provider."
     },
     "contact": {
-      "title": "Contact",
-      "body": "You can find <contact>Gustavo Henrique, the project maintainer, on GitHub</contact>. To make a privacy request, ask for a private contact channel in <issues>Rastro's GitHub issues</issues>. Issues are public. Keep personal data, passwords, license keys, and confidential work data out of the issue."
+      "title": "Privacy contact",
+      "body": "Use the channel below to exercise your rights or ask questions. To protect your account, we may ask you to confirm your email before we answer."
     }
+  },
+  "withdrawal": {
+    "title": "Withdraw from a purchase",
+    "updated": "Updated January 1, 2027",
+    "intro": "How to withdraw from a Rastro Plus subscription and get your money back.",
+    "deadline": {
+      "title": "Deadline",
+      "body": "You have 7 days from the first charge of the monthly or yearly plan to withdraw without giving a reason. The free trial does not use up this period. During the trial, nothing is charged unless you add a payment method."
+    },
+    "request": {
+      "title": "How to ask",
+      "body": "Say that you want to withdraw from the purchase and use the same email address as the subscription. We reply to confirm that we received your request. Do not send your activation key or card details."
+    },
+    "refund": {
+      "title": "Refund",
+      "body": "We return the full amount to the same payment method. How long it takes to appear depends on your bank or card issuer. With the refund, the subscription is cancelled, there are no new charges, and the Plus key stops working."
+    },
+    "renewals": {
+      "title": "After the 7 days",
+      "body": "You can cancel at any time to stop the next charge. In that case, Plus stays active until the end of the paid period. If there is a wrong charge or a service failure, contact support."
+    }
+  },
+  "support": {
+    "email": "Write to <email></email>.",
+    "github": "Ask for a private support channel in <issues>Rastro's GitHub issues</issues>. Issues are public: do not include personal data, license keys, passwords, or payment details.",
+    "taxId": "Tax ID (CNPJ or CPF): {taxId}"
   },
   "docs": {
     "copyMarkdown": "Copy Markdown",
@@ -97,213 +215,162 @@
     "interactiveDemoLoading": "Loading interactive demo..."
   },
   "pricing": {
-    "badge": "Simple, Transparent Pricing",
-    "title": "Start free. Upgrade to Rastro Plus anytime.",
-    "subtitle": "Free forever in the open core. Rastro Plus for official addons and advanced workflows.",
-    "currency": "Currency",
-    "forDevelopers": "For Developers",
-    "forTeams": "For Engineering Teams",
+    "title": "Start free. Get Plus to close the month with your client.",
+    "subtitle": "The application is free and open. Rastro Plus adds Month close and the official addons.",
     "soon": "Soon",
     "downloadFree": "Download Free",
-    "upgradePlus": "Upgrade to Plus",
     "comingSoon": "Coming Soon",
-    "checkoutError": "Could not start checkout session right now. Please try again in a moment.",
-    "alreadySubscribed": "Already subscribed to Rastro Plus or need to recover/manage your key?",
-    "goToLicenseCenter": "Manage Rastro Plus Subscription",
     "freePlan": {
       "name": "Free (Open Core)",
       "period": "/forever",
       "description": "Everything an individual developer needs to track and validate time entries locally.",
       "features": {
-        "desktop": "Native Desktop App (macOS, Windows, Linux)",
+        "desktop": "Desktop App for Windows (macOS and Linux coming soon)",
         "persistence": "100% local-first on your disk, zero cloud middleman",
         "shortcuts": "Global keyboard shortcuts and quick timer bar",
-        "summaries": "Local Quality Gate and daily time summaries",
-        "community": "Community and open-source integrations",
-        "addonsBlock": "Official Rastro Plus Addons catalog",
-        "teamsBlock": "Shared quality rules and license management for teams"
+        "community": "Community and open-source integrations"
       }
     },
     "plusPlan": {
-      "period": "/month",
-      "badge": "Popular",
-      "features": {
-        "addons": "Official Rastro Plus Addons catalog access",
-        "integrations": "Multiple integrations (Redmine, Jira, GitLab, Discord)",
-        "devices": "Up to 2 simultaneous activated desktop devices",
-        "sync": "Context-driven day close and batch synchronization",
-        "offline": "Offline license with automatic renewal",
-        "delivery": "Instant activation key delivery via email",
-        "enterpriseBlock": "Shared quality rules and license management for teams"
-      },
-      "description": "Official Plus addons, advanced day close, and activation on up to 2 simultaneous devices."
+      "badge": "Month close",
+      "description": "Check the month's hours and generate a PDF and Excel statement for your client to approve."
     },
-    "included": "What's included",
     "team": {
       "name": "Teams & Consultancies",
       "description": "Shared quality rules per project, centralized license management, and real adoption without surveillance.",
       "workspaces": "Shared Quality Gate rules per project or contract",
-      "sync": "Centralized license management and consolidated billing",
       "capacity": "Guided pilot rollout in your team's official tracker",
-      "reports": "Zero surveillance: no screenshots and no activity monitoring",
-      "metrics": "Direct sync with your company's Redmine, Jira, or GitLab",
-      "roles": "Priority support for team addons and custom rules",
-      "hosting": "Dedicated self-hosted deployment"
+      "reports": "Zero surveillance: no screenshots and no activity monitoring"
     },
     "enterprise": {
-      "name": "Self-Hosted Enterprise",
-      "description": "On-premise enterprise infrastructure, custom SSO, audit logs, and dedicated SLA.",
       "infrastructure": "Deploy on your own infrastructure (Docker/K8s)",
-      "sso": "Custom SAML SSO & Active Directory",
-      "support": "Custom Addon development support",
-      "audit": "Enterprise audit logs & compliance",
-      "sla": "Dedicated account manager & 99.9% SLA",
-      "connectors": "Custom DataSource connectors built on demand"
-    },
-    "intervals": {
-      "day": "/{count, plural, one {day} other {# days}}",
-      "week": "/{count, plural, one {week} other {# weeks}}",
-      "month": "/{count, plural, one {month} other {# months}}",
-      "year": "/{count, plural, one {year} other {# years}}"
-    },
-    "unavailableCurrency": "Unavailable in this currency",
-    "verifyModal": {
-      "title": "Email Confirmation for Subscription",
-      "description": "We will send a 6-digit verification code to ensure your license key and Rastro Plus access are delivered to your correct email.",
-      "emailLabel": "Your Work or Personal Email",
-      "emailPlaceholder": "you@company.com",
-      "sendCode": "Send Verification Code",
-      "sending": "Sending code...",
-      "codeLabel": "6-digit code received via email",
-      "codePlaceholder": "000000",
-      "codeHelp": "Check your inbox (or spam) for {email}. The code expires in 10 minutes.",
-      "verifyAndProceed": "Verify & Proceed to Checkout",
-      "verifying": "Validating code...",
-      "changeEmail": "Change email",
-      "resendCode": "Resend code",
-      "invalidEmail": "Please enter a valid email address.",
-      "invalidCode": "Invalid or expired code. Please try again.",
-      "rateLimit": "Too many attempts. Please wait a moment before trying again.",
-      "genericError": "An error occurred while processing. Please try again.",
-      "alreadySubscribedError": "This email already has an active Rastro Plus subscription."
-    },
-    "recoverModal": {
-      "triggerButton": "Recover License",
-      "title": "Recover License Keys",
-      "description": "Lost your Rastro Plus key? Enter your purchase email. We will send a verification code to validate your identity and show your active keys.",
-      "emailLabel": "Email registered on subscription",
-      "emailPlaceholder": "your-email@domain.com",
-      "sendCode": "Send Code",
-      "sending": "Sending...",
-      "codeLabel": "Verification code",
-      "codePlaceholder": "000000",
-      "verifyAndRecover": "Verify & Recover Keys",
-      "recovering": "Locating licenses...",
-      "successTitle": "Keys retrieved successfully!",
-      "successSubtitle": "We have also sent a copy of your active keys to your email.",
-      "noLicensesFound": "No active subscriptions found for this email. If you just paid, please wait a minute or ensure you entered the exact email used during checkout.",
-      "keyLabel": "Activation Key",
-      "copyKey": "Copy",
-      "copied": "Copied!",
-      "activateInApp": "Activate in Rastro Desktop",
-      "rotateKey": "Generate New Key (Compromised / Leaked)",
-      "rotateConfirmTitle": "Revoke old key and disconnect devices?",
-      "rotateConfirmDesc": "This action immediately invalidates the previous key and disconnects all active desktop installations. A fresh key will be generated.",
-      "rotating": "Revoking and generating new key...",
-      "rotateSuccess": "Previous key successfully revoked! All active devices were disconnected and your fresh key is now active.",
-      "close": "Close",
-      "devicesCount": "Devices: up to {max} active"
+      "sso": "Custom SAML SSO & Active Directory"
     }
   },
   "licensePage": {
-    "title": "Rastro Plus",
-    "subtitle": "Start free with the open core, upgrade to Rastro Plus, or manage your activation keys.",
     "backToPlans": "Back to Rastro Plus",
+    "plans": {
+      "legend": "Billing period",
+      "month": "Monthly",
+      "year": "Yearly",
+      "period": {
+        "month": "/month",
+        "year": "/year"
+      },
+      "freeMonths": "{count, plural, one {# month free} other {# months free}}",
+      "choose": "Choose monthly or yearly to continue.",
+      "loading": "Loading prices",
+      "unavailable": "We could not load the prices right now, so subscriptions are paused.",
+      "retry": "Try again",
+      "startTrial": "Start {days} free days",
+      "trialNote": "No card. For people who never had Plus.",
+      "trialNoteCancelAnytime": "No card. Cancel anytime. For people who never had Plus."
+    },
+    "notice": {
+      "platform": "Available for 64-bit Windows.",
+      "trial": "{days} free days if you never had Plus, without adding a payment method. After that, {price} with automatic renewal, only if you add a payment method. If you already had Plus, you are charged when you subscribe.",
+      "paid": "{price}, renewing automatically until you cancel. You are charged when you subscribe.",
+      "conditions": "You can <withdrawal>withdraw within 7 days</withdrawal> of the first charge for a full refund. By continuing, you accept the <terms>terms of service</terms>. See also the <privacy>privacy policy</privacy>."
+    },
+    "verification": {
+      "stepsLabel": "Steps",
+      "emailStep": "Email",
+      "codeStep": "Code",
+      "emailPlaceholder": "you@company.com",
+      "purchaseEmailLabel": "Email used for the subscription",
+      "sendBtn": "Send code",
+      "codeSent": "We sent a 6-digit code to {email}. It is valid for 10 minutes. Check your spam folder too.",
+      "codeLabel": "6-digit code",
+      "changeEmail": "Change email",
+      "resend": "Resend code"
+    },
+    "keyField": {
+      "copy": "Copy",
+      "copied": "Copied!",
+      "copyFailed": "The key could not be copied. Select it above and copy it manually.",
+      "activateDesktop": "Activate in Rastro Desktop"
+    },
     "checkout": {
       "cardTitle": "Subscribe to Rastro Plus",
-      "cardDesc": "Receive your activation key immediately upon payment confirmation.",
-      "currencyLabel": "Currency:",
+      "cardDesc": "Confirm your email. That is where you receive the activation key.",
+      "summary": "Check the month's hours and generate the statement for your client to approve.",
       "features": {
-        "addons": "Official Plus addons catalog (Discord Presence, etc.)",
-        "devices": "Activation on up to 2 simultaneous computers",
-        "sync": "Context-driven day close and batch synchronization",
-        "offline": "Offline license with automatic renewal",
-        "cancelAnytime": "Cancel anytime via the customer portal"
+        "monthClose": "Month close, with a PDF and Excel statement for your client",
+        "addons": "Official Plus addons, such as Jira Cloud, Google Meet, Ahgora, and Discord",
+        "link": "Activity from another computer in your timeline, with Rastro Link",
+        "devices": "Activation on up to 2 computers at the same time",
+        "offline": "Works for up to 7 days offline and renews itself when connected",
+        "cancelAnytime": "Cancel anytime in the subscription portal"
       },
-      "emailStep": {
-        "title": "Email Confirmation",
-        "desc": "We will send a 6-digit code to safely deliver your activation key.",
-        "label": "Your email",
-        "placeholder": "you@company.com",
-        "btn": "Send Code",
-        "sending": "Sending code..."
-      },
-      "codeStep": {
-        "title": "Verification Code",
-        "desc": "Enter the 6-digit code sent to {email}.",
-        "label": "6-digit code",
-        "placeholder": "000000",
-        "btn": "Confirm & Proceed to Payment",
-        "verifying": "Verifying code...",
-        "changeEmail": "Change email",
-        "resend": "Resend code"
-      }
+      "emailLabel": "Your email",
+      "verifyBtn": "Confirm and continue",
+      "paymentStep": "Subscription",
+      "trialUsedTitle": "This email already used Plus",
+      "trialUsedDesc": "The free trial is available once. If you continue, {price} is charged now, with automatic renewal. Nothing has been charged so far.",
+      "openingTitle": "Opening Stripe",
+      "openingDesc": "You will finish on a secure Stripe page. If it does not open, use the button.",
+      "openBtn": "Continue on Stripe"
+    },
+    "manageSection": {
+      "title": "Manage subscription",
+      "desc": "Add or change the payment method, switch plans, see receipts, or cancel. Stripe confirms your email.",
+      "actionBtn": "Manage or cancel subscription"
     },
     "recoverSection": {
       "badge": "Self-service",
-      "title": "Recover Activation Key",
+      "title": "Recover activation key",
       "desc": "Lost your key? Enter your checkout email to retrieve your active licenses.",
-      "actionBtn": "Recover Keys",
-      "emailLabel": "Email used during checkout",
-      "emailPlaceholder": "your-email@domain.com",
-      "sendBtn": "Send Code",
-      "codeDesc": "Enter the 6-digit code sent to {email}.",
-      "verifyBtn": "Retrieve Keys",
-      "empty": "No active subscriptions found for this email.",
-      "keyLabel": "Activation Key",
-      "copy": "Copy",
-      "copied": "Copied!",
-      "activateDesktop": "Activate in Rastro Desktop",
-      "emailSent": "We also sent a backup copy to your email."
+      "actionBtn": "Recover keys",
+      "verifyBtn": "Find keys",
+      "empty": "No active subscription found for this email. Check that it is the one used for the purchase. If you just subscribed, wait a few minutes.",
+      "keyLabel": "Activation key",
+      "emailSent": "We also sent a copy to your email.",
+      "emailNotSent": "We could not email you a copy. Copy the key before you leave.",
+      "keyUnavailable": "We could not show this key. Your subscription is still active: create a new key to use Plus.",
+      "generateNewKey": "Create a new key"
     },
     "rotateSection": {
       "badge": "Security",
-      "title": "Compromised Key / Rotate Key",
-      "desc": "Leaked key or suspect unauthorized access? Invalidate the current key and force-disconnect all active devices.",
-      "actionBtn": "Revoke & Issue New Key",
-      "warning": "Alert: The previous key will stop working immediately across all computers.",
-      "emailLabel": "Email used during checkout",
-      "emailPlaceholder": "your-email@domain.com",
-      "sendBtn": "Send Code",
-      "codeDesc": "Enter the 6-digit code sent to {email}.",
-      "verifyStepBtn": "Verify Code",
+      "title": "Replace a compromised key",
+      "desc": "Leaked key or suspect unauthorized access? Create a new key and invalidate the previous one.",
+      "actionBtn": "Revoke and create a new key",
+      "warning": "Attention: the previous key stops working as soon as you replace it. Connected computers lose Plus at their next check, or within 7 days if they are offline.",
+      "verifyBtn": "Confirm code",
       "selectTitle": "Select license to revoke",
-      "confirmBtn": "Confirm Immediate Revocation",
-      "confirmQuestion": "Are you sure? All active computers will be disconnected immediately.",
+      "confirmBtn": "Confirm immediate revocation",
+      "confirmQuestion": "Are you sure? The previous key stops working now. Connected computers lose Plus at their next check, or within 7 days if they are offline.",
       "confirmCancel": "Cancel",
-      "rotating": "Revoking and generating new key...",
       "successTitle": "Key revoked successfully",
-      "successDesc": "The previous key was invalidated and {count} device(s) were disconnected.",
-      "newKeyLabel": "Your New Activation Key",
-      "copy": "Copy",
-      "copied": "Copied!",
-      "activateDesktop": "Activate in Rastro Desktop"
+      "successDesc": "{count, plural, =0 {The previous key no longer works. No computer was connected.} one {The previous key no longer works. # connected computer loses Plus at its next check, or within 7 days if it is offline.} other {The previous key no longer works. # connected computers lose Plus at their next check, or within 7 days if they are offline.}}",
+      "newKeyLabel": "Your new activation key"
     },
     "googleAuth": {
       "orDivider": "or",
       "continueWithGoogle": "Continue with Google",
       "redirecting": "Redirecting to Google...",
       "completingTitle": "Confirming Google account",
-      "completingDesc": "Securely verifying your email and returning to Rastro Plus...",
-      "emailNotVerified": "This Google account email is not verified."
+      "completingDesc": "Securely verifying your email and returning to Rastro Plus..."
     },
     "errors": {
-      "invalidEmail": "Please provide a valid email address.",
-      "invalidCode": "Invalid or expired code. Please try again.",
-      "rateLimit": "Too many attempts. Please wait a few moments before trying again.",
-      "alreadySubscribed": "This email already has an active Rastro Plus subscription.",
       "generic": "An error occurred while processing your request. Please try again.",
-      "network": "Connection error with licensing server. Please try again."
+      "NETWORK_ERROR": "We could not reach the server. Check your connection and try again.",
+      "INVALID_EMAIL": "Please provide a valid email address.",
+      "INVALID_VERIFICATION_REQUEST": "Check the email and code you entered.",
+      "INVALID_VERIFICATION_CODE": "Invalid or expired code. Check the 6 digits or ask for another code.",
+      "VERIFICATION_ATTEMPTS_EXCEEDED": "There are no attempts left for this code. Ask for a new code to continue.",
+      "EMAIL_DELIVERY_FAILED": "We could not send the code. Wait 1 minute and try again.",
+      "VERIFICATION_SEND_COOLDOWN": "Wait 1 minute before asking for another code.",
+      "VERIFICATION_SEND_LIMIT": "This email has received too many codes. Try again in 1 hour.",
+      "INVALID_VERIFICATION_TOKEN": "The email confirmation expired or was already used. Confirm your email again.",
+      "TOO_MANY_REQUESTS": "Too many attempts in a short time. Wait a few minutes.",
+      "ACTIVE_LICENSE_ALREADY_EXISTS": "This email already has a Rastro Plus subscription. Nothing was charged.",
+      "SUBSCRIPTION_PAYMENT_PENDING": "This email already has a subscription with a pending payment. Update the payment instead of subscribing again.",
+      "INVALID_PLUS_PRICE_ID": "The prices were updated. Check the amount and confirm your email again.",
+      "STRIPE_CHECKOUT_CREATION_FAILED": "We could not open the payment page. Nothing was charged. Please try again.",
+      "ORIGIN_NOT_ALLOWED": "This address cannot start subscriptions. Open the official Rastro website.",
+      "GOOGLE_EMAIL_NOT_VERIFIED": "This Google account email is not verified.",
+      "GOOGLE_ACCESS_DENIED": "Google sign-in was cancelled. Try again or use the email code.",
+      "GOOGLE_OAUTH_FAILED": "Google sign-in did not work. Try again or use the email code."
     }
   },
   "oauthCallback": {
@@ -313,37 +380,40 @@
     "openDesktop": "Open in Rastro Desktop",
     "errorBadge": "OAuth · Error",
     "errorTitle": "Authentication failed",
-    "errorFallback": "The provider declined or cancelled the authorization request.",
-    "backHome": "Back to Home"
+    "errorFallback": "We did not receive a valid authorization. Go back to Rastro and try to connect again.",
+    "backHome": "Back to Home",
+    "errorDenied": "The authorization was cancelled or denied. Nothing was connected."
   },
   "success": {
-    "title": "Welcome to Rastro Plus",
-    "subtitle": "Your subscription is active. Your activation key has been generated and sent to your checkout email.",
-    "keyTitle": "Your Activation Key",
-    "keyHelp": "We also sent this key to your checkout email. Keep it safe.",
-    "copyKey": "Copy Key",
-    "copied": "Copied to clipboard!",
-    "activateOneClick": "Activate in Rastro Desktop",
+    "paid": {
+      "status": "Order received",
+      "title": "We received your order",
+      "subtitle": "The activation key arrives by email as soon as Stripe confirms. With Pix, this can take a little longer."
+    },
+    "trial": {
+      "status": "Free trial",
+      "title": "Your free trial is on its way",
+      "subtitle": "The activation key and the end date arrive by email in a few minutes. To continue after the trial, add a payment method. If you do not want to continue, you do not need to do anything."
+    },
+    "activateTitle": "How to Activate in the App",
     "step1Title": "Download the App",
-    "step1Desc": "Install the stable release for your OS (Windows, macOS, or Linux).",
+    "step1Desc": "Install the stable release for Windows.",
     "step2Title": "Open Global Settings",
     "step2Desc": "In the bottom-left rail, open Settings and select the License tab.",
     "step3Title": "Paste & Activate",
     "step3Desc": "Paste the activation key from your email. Official Rastro Plus addons unlock immediately.",
     "downloadDesktop": "Download Rastro Desktop",
-    "backHome": "Back to Home",
-    "confirmed": "Payment Confirmed",
-    "activateTitle": "How to Activate in the App"
+    "backHome": "Back to Home"
   },
   "cancel": {
-    "title": "Payment Not Completed",
-    "subtitle": "The checkout process was cancelled or could not be processed. No charges were made.",
-    "status": "Operation Cancelled",
-    "tryAgainTitle": "Want to try again?",
-    "tryAgainDesc": "You can return to the License Center at any time to complete your Rastro Plus subscription.",
-    "retryCheckout": "Try Again",
-    "backHome": "Back to Home",
-    "supportHelp": "If you have questions or encountered an issue during checkout, you can retry with another method or check with your bank."
+    "title": "Subscription not completed",
+    "subtitle": "You left before finishing. Nothing was charged.",
+    "status": "Not completed",
+    "tryAgainTitle": "Want to continue?",
+    "tryAgainDesc": "You can come back at any time. You will need to confirm your email again.",
+    "retryCheckout": "Try again",
+    "backHome": "Back to home",
+    "supportHelp": "If the payment was declined, try another method or contact your bank."
   },
   "positioning": {
     "titleLine1": "Built for daily precision.",
@@ -361,7 +431,7 @@
     "catAttendance": "Attendance",
     "catAi": "AI & MCP",
     "redmineDesc": "Bi-directional sync for issues, custom activities, and time entries with duplicate-safe synchronization.",
-    "jiraDesc": "Query assigned issues and push time entries directly to Jira Cloud or Data Center instances.",
+    "jiraDesc": "Query assigned issues and push time entries directly to Jira Cloud.",
     "gitlabDesc": "Connect issues, Merge Requests, and native time tracking via the GitLab API.",
     "discordMeetDesc": "Capture meetings and voice sessions locally to enrich Close day suggestions without manual notes.",
     "ahgoraDesc": "Fetch attendance punches and daily balance to reconcile worked hours with time entries.",
@@ -428,7 +498,8 @@
     "localFirstSecurity": "Local-First Security",
     "theLocalFirstWorkflowObservabilityToolkit": "Local-first desktop app for time entry quality, precision, and workflow traceability in software engineering.",
     "2026RastroReleasedUnderThe": "© 2026 Rastro. Released under the Apache 2.0 License.",
-    "allSystemsOperationalLocalFirst": "All systems operational · Local-First"
+    "allSystemsOperationalLocalFirst": "All systems operational · Local-First",
+    "withdrawal": "Withdraw from a purchase"
   },
   "download": {
     "betaRelease": "Beta Release",

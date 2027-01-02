@@ -15,6 +15,10 @@ import { createOAuthDesktopCallbackUrl } from '@/lib/desktop-links'
 import { WEB_LICENSE_OAUTH_STATE_PREFIX } from '@/lib/google-web-oauth'
 
 import { OAuthAutoRedirect } from './oauth-auto-redirect'
+import {
+  readSingleParam,
+  resolveOAuthCallbackOutcome,
+} from './oauth-callback-outcome'
 import { WebLicenseOAuthCallback } from './web-license-oauth-callback'
 
 async function resolveOAuthLocale(): Promise<'pt-br' | 'en'> {
@@ -37,29 +41,11 @@ export default async function OAuthCallbackPage({
   const t = await getTranslations({ locale, namespace: 'oauthCallback' })
   const params = await searchParams
 
-  let error: string | undefined
-  if (typeof params.error === 'string') {
-    error = params.error
-  }
-
-  let errorDescription: string | undefined
-  if (typeof params.error_description === 'string') {
-    errorDescription = params.error_description
-  }
-
-  let code: string | undefined
-  if (typeof params.code === 'string') {
-    code = params.code
-  }
-
-  let state: string | undefined
-  if (typeof params.state === 'string') {
-    state = params.state
-  }
+  const outcome = resolveOAuthCallbackOutcome(params)
+  const state = readSingleParam(params.state)
 
   const isWebLicenseFlow =
-    typeof state === 'string' &&
-    state.startsWith(WEB_LICENSE_OAUTH_STATE_PREFIX)
+    state !== null && state.startsWith(WEB_LICENSE_OAUTH_STATE_PREFIX)
 
   const urlSearchParams = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
@@ -78,14 +64,8 @@ export default async function OAuthCallbackPage({
     process.env.NODE_ENV === 'development',
   )
 
-  let errorMessage = t('errorFallback')
-  if (errorDescription) {
-    errorMessage = errorDescription
-  }
-  if (!errorDescription && error) {
-    errorMessage = error
-  }
-
+  // The app keeps waiting until it hears back, so a refusal is returned too.
+  const canReturnToDesktop = state !== null
   const homeHref = `/${locale}`
 
   return (
@@ -98,17 +78,16 @@ export default async function OAuthCallbackPage({
 
       <main className="flex flex-1 items-center justify-center px-6 pt-28 pb-20 sm:pt-32">
         <div className="w-full max-w-lg">
-          <div className="border-border/80 bg-card/60 overflow-hidden rounded-xl border">
+          <div className="border-border/80 bg-card/60 overflow-hidden rounded-lg border">
             {isWebLicenseFlow && (
               <WebLicenseOAuthCallback
-                code={code}
+                outcome={outcome}
                 state={state}
-                error={error}
                 fallbackLocale={locale}
               />
             )}
 
-            {!isWebLicenseFlow && error && (
+            {!isWebLicenseFlow && outcome.kind !== 'authorized' && (
               <>
                 <div className="p-7 sm:p-8">
                   <div className="border-destructive/30 bg-destructive/10 text-destructive inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">
@@ -121,11 +100,25 @@ export default async function OAuthCallbackPage({
                   </h1>
 
                   <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                    {errorMessage}
+                    {outcome.kind === 'denied' && t('errorDenied')}
+                    {outcome.kind === 'failed' && t('errorFallback')}
                   </p>
                 </div>
 
-                <div className="border-border/70 bg-card/40 flex justify-end border-t px-7 py-4 sm:px-8">
+                <div className="border-border/70 bg-card/40 flex flex-wrap justify-end gap-3 border-t px-7 py-4 sm:px-8">
+                  {canReturnToDesktop && (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="bg-foreground text-background hover:bg-foreground/90 gap-2 text-xs font-medium"
+                    >
+                      <a href={deepLinkUrl}>
+                        <ExternalLink className="size-3.5" />
+                        {t('openDesktop')}
+                      </a>
+                    </Button>
+                  )}
+
                   <Button
                     asChild
                     variant="outline"
@@ -138,10 +131,14 @@ export default async function OAuthCallbackPage({
                     </Link>
                   </Button>
                 </div>
+
+                {canReturnToDesktop && (
+                  <OAuthAutoRedirect deepLinkUrl={deepLinkUrl} />
+                )}
               </>
             )}
 
-            {!isWebLicenseFlow && !error && (
+            {!isWebLicenseFlow && outcome.kind === 'authorized' && (
               <>
                 <div className="p-7 sm:p-8">
                   <div className="border-border/80 bg-muted/50 text-muted-foreground inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium">

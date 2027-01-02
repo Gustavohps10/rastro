@@ -5,71 +5,72 @@ import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
 import { verifyGoogleEmailOAuth } from '@/lib/billing'
+import { replaceLocation } from '@/lib/browser-navigation'
 import {
+  buildLicenseFlowPath,
   consumePendingGoogleOAuthState,
+  type GoogleVerifiedHandoff,
+  type PendingGoogleOAuthState,
   storeGoogleVerifiedHandoff,
 } from '@/lib/google-web-oauth'
 
+import type { OAuthCallbackOutcome } from './oauth-callback-outcome'
+
 export interface WebLicenseOAuthCallbackProps {
-  code?: string
-  state?: string
-  error?: string
+  outcome: OAuthCallbackOutcome
+  state: string
   fallbackLocale: string
 }
 
+async function verifyLogin(
+  outcome: OAuthCallbackOutcome,
+  pending: PendingGoogleOAuthState,
+): Promise<GoogleVerifiedHandoff> {
+  const { flow, codeVerifier, redirectUri } = pending
+  if (outcome.kind === 'denied')
+    return { kind: 'failed', flow, errorCode: 'GOOGLE_ACCESS_DENIED' }
+  if (outcome.kind === 'failed')
+    return { kind: 'failed', flow, errorCode: 'GOOGLE_OAUTH_FAILED' }
+
+  const verified = await verifyGoogleEmailOAuth({
+    code: outcome.code,
+    codeVerifier,
+    redirectUri,
+  })
+  if (verified.isFailure())
+    return { kind: 'failed', flow, errorCode: verified.failure.messageKey }
+
+  return { kind: 'verified', flow, ...verified.success }
+}
+
 export function WebLicenseOAuthCallback({
-  code,
+  outcome,
   state,
-  error,
   fallbackLocale,
 }: WebLicenseOAuthCallbackProps) {
   const t = useTranslations('licensePage.googleAuth')
+  const started = React.useRef(false)
 
+  // The login state and the code work only once, so a repeated effect (React
+  // Strict Mode) must not start the exchange again.
   React.useEffect(() => {
-    const run = async () => {
-      const pending = consumePendingGoogleOAuthState(state ? state : null)
+    if (started.current) return
+    started.current = true
+
+    const finish = async () => {
+      const pending = consumePendingGoogleOAuthState(state)
 
       if (!pending) {
-        window.location.replace(`/${fallbackLocale}/license`)
+        replaceLocation(`/${fallbackLocale}/license`)
         return
       }
 
-      const targetPath = `/${pending.locale}/license/${pending.flow}`
-
-      if (error || !code) {
-        storeGoogleVerifiedHandoff({
-          flow: pending.flow,
-          error: error ? error : 'GOOGLE_OAUTH_FAILED',
-        })
-        window.location.replace(targetPath)
-        return
-      }
-
-      const result = await verifyGoogleEmailOAuth({
-        code,
-        codeVerifier: pending.codeVerifier,
-        redirectUri: pending.redirectUri,
-      })
-
-      if (!result.ok || !result.email || !result.verificationToken) {
-        storeGoogleVerifiedHandoff({
-          flow: pending.flow,
-          error: result.error ? result.error : 'GOOGLE_VERIFY_FAILED',
-        })
-        window.location.replace(targetPath)
-        return
-      }
-
-      storeGoogleVerifiedHandoff({
-        flow: pending.flow,
-        email: result.email,
-        verificationToken: result.verificationToken,
-      })
-      window.location.replace(targetPath)
+      storeGoogleVerifiedHandoff(await verifyLogin(outcome, pending))
+      replaceLocation(buildLicenseFlowPath(pending))
     }
 
-    void run()
-  }, [code, error, fallbackLocale, state])
+    void finish()
+  }, [fallbackLocale, outcome, state])
 
   return (
     <div className="p-7 sm:p-8">

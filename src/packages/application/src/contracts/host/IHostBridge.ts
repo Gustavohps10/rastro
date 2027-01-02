@@ -59,6 +59,7 @@ export type {
   AddonLoadFailureViewModel,
   AddonManifestViewModel,
   ConnectionResultViewModel,
+  LicenseActivationViewModel,
   LicensingStatusStateViewModel,
   LicensingStatusViewModel,
   MemberViewModel,
@@ -75,6 +76,7 @@ import {
   AddonLoadFailuresSnapshot,
   AddonManifestViewModel,
   ConnectionResultViewModel,
+  LicenseActivationViewModel,
   LicensingStatusViewModel,
   MetadataViewModel,
   PaginatedViewModel,
@@ -288,30 +290,6 @@ export interface IHostTimeEntriesAPI {
 export interface IHeadersAPI {
   setDefaultHeaders(headers: IHeaders): void
   getDefaultHeaders(): IHeaders
-}
-
-export interface ICredentialsVaultAPI {
-  saveToken(
-    request: IRequest<{
-      service: string
-      account: string
-      token?: string
-    }>,
-  ): Promise<ViewModel<void>>
-
-  getToken(
-    request: IRequest<{
-      service: string
-      account: string
-    }>,
-  ): Promise<ViewModel<string | null>>
-
-  deleteToken(
-    request: IRequest<{
-      service: string
-      account: string
-    }>,
-  ): Promise<ViewModel<void>>
 }
 
 export interface AddonManifest {
@@ -824,7 +802,7 @@ export interface ILicensingAPI {
   getStatus(): Promise<ViewModel<LicensingStatusViewModel>>
   activate(
     payload: IRequest<{ licenseKey: string }>,
-  ): Promise<ViewModel<LicensingStatusViewModel>>
+  ): Promise<LicenseActivationViewModel>
   refresh(): Promise<ViewModel<LicensingStatusViewModel>>
   deactivate(): Promise<ViewModel<LicensingStatusViewModel>>
 }
@@ -894,7 +872,6 @@ export interface IHostBridge {
   tasks: ITaskAPI
   timeEntries: IHostTimeEntriesAPI
   metadata: IMetadataAPI
-  vault: ICredentialsVaultAPI
   headers: IHeadersAPI
   system: ISystemAPI
   updater: IUpdaterAPI

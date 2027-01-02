@@ -7,3 +7,5 @@ export const routing = defineRouting({
   localeDetection: true,
   localeCookie: { maxAge: 60 * 60 * 24 * 365 },
 })
+
+export type SiteLocale = (typeof routing.locales)[number]

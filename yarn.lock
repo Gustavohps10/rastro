@@ -6583,6 +6583,7 @@ __metadata:
   dependencies:
     "@modelcontextprotocol/server": "npm:^2.3.1"
     "@rastrokit/application": "workspace:*"
+    "@rastrokit/shared": "workspace:*"
     "@rastrokit/ui": "workspace:*"
     "@tailwindcss/postcss": "npm:^4"
     "@tailwindcss/typography": "npm:^0.5.16"

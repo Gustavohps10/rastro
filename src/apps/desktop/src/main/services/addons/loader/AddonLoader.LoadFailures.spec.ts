@@ -147,6 +147,64 @@ describe('AddonLoader - Load Failures Classification, Revisioning & Lifecycle', 
     expect(snapshot.failures[0].entryPath).toBeUndefined()
   })
 
+  it.each([
+    ['LICENCA_PLUS_NECESSARIA_PARA_ADDON', true],
+    ['LICENCA_PLUS_ILEGIVEL_PARA_ADDON', true],
+    ['ADDON_DESCONHECIDO_REQUER_CONFIRMACAO', false],
+  ])(
+    'separates license blocks from other authorization failures (%s)',
+    async (messageKey, isBlockedByLicense) => {
+      const access: IAddonAccessService = {
+        ...mockAccessService,
+        authorizeDirectory: async () =>
+          Either.failure(AppError.Unauthorized(messageKey)),
+      }
+      const loader = createTestLoader((s) => capturedSnapshots.push(s), access)
+      expect(loader.hasAddonBlockedByLicense()).toBe(false)
+
+      await loader.loadAndActivateFromDisk('plus-addon', createTempAddonDir())
+      expect(loader.hasAddonBlockedByLicense()).toBe(isBlockedByLicense)
+
+      loader.clearLoadFailure('plus-addon')
+      expect(loader.hasAddonBlockedByLicense()).toBe(false)
+    },
+  )
+
+  it.each([
+    ['free', false],
+    ['plus', true],
+    ['unknown', true],
+  ] as const)(
+    'reports a loaded addon that depends on the license (%s)',
+    async (classification, isLicensed) => {
+      const access: IAddonAccessService = {
+        ...mockAccessService,
+        authorizeDirectory: async (addonId) =>
+          Either.success({
+            ...defaultVerifiedPackage(addonId),
+            classification,
+          }),
+      }
+      const loader = createTestLoader((s) => capturedSnapshots.push(s), access)
+      const addonDir = createTempAddonDir()
+      writeFileSync(
+        join(addonDir, 'index.js'),
+        'module.exports = { activate() {}, deactivate() {} }',
+      )
+      expect(loader.hasLoadedLicensedAddon()).toBe(false)
+
+      const loaded = await loader.loadAndActivateFromDisk('addon', addonDir)
+      expect(loaded).toBe(true)
+      expect(loader.hasLoadedLicensedAddon()).toBe(isLicensed)
+
+      await loader.reloadFromDisk('addon', addonDir)
+      expect(loader.hasLoadedLicensedAddon()).toBe(isLicensed)
+
+      await loader.deactivateAddon('addon')
+      expect(loader.hasLoadedLicensedAddon()).toBe(false)
+    },
+  )
+
   it('classifies API_VERSION_INCOMPATIBLE when requiredApiVersion is incompatible with host', async () => {
     const futureAccess: IAddonAccessService = {
       authorizeDirectory: async (addonId) =>

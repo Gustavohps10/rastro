@@ -3,11 +3,11 @@ import {
   OfflineAuthorizationClaims,
   PlusLicenseEvalState,
 } from '@rastrokit/domain'
+import { LicenseRefreshOutcome } from '@rastrokit/shared/view-models'
 
 export interface LicensingActivationRequestDTO {
   activationKey: string
   installationId: string
-  deviceLabel: string
 }
 
 export interface LicensingRefreshRequestDTO {
@@ -41,7 +41,19 @@ export interface StoredLicensingStateDTO {
   installationId: string
   signedAuthorization: string
   lastVerifiedAt: string
+  /** Presente quando o servidor encerrou o prazo depois desta autorização. */
+  expiryConfirmedAt?: string
 }
+
+/** O que acontece com a licença salva se a chave recebida for ativada. */
+export type LicenseActivationPreviewDTO =
+  | { kind: 'new_license'; licenseKeyMasked: string }
+  | { kind: 'same_license'; licenseKeyMasked: string }
+  | {
+      kind: 'replaces_license'
+      licenseKeyMasked: string
+      currentLicenseKeyMasked: string
+    }
 
 export interface LicensingStatusDTO {
   state: PlusLicenseEvalState
@@ -51,9 +63,12 @@ export interface LicensingStatusDTO {
   activationId?: string
   subscriptionStatus?: string
   currentPeriodEnd?: string
-  graceUntil?: string
+  /** Fim do acesso sem uma nova renovação, no relógio deste computador. */
   offlineVerifyUntil?: string
   lastVerifiedAt?: string
+  lastRefreshOutcome?: LicenseRefreshOutcome
+  /** Presente apenas na resposta da desativação. */
+  deviceReleaseConfirmed?: boolean
   entitlements: string[]
   claims?: OfflineAuthorizationClaims
 }

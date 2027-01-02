@@ -24,7 +24,7 @@ export type OfflineAuthorizationClaims = z.infer<
   typeof offlineAuthorizationClaimsSchema
 >
 export type PlusLicenseEvalState =
-  'inactive' | 'active' | 'past_due_grace' | 'expired' | 'revoked'
+  'inactive' | 'active' | 'expired' | 'revoked' | 'clock_invalid'
 
 export interface PlusLicenseEvaluation {
   state: PlusLicenseEvalState
@@ -34,6 +34,47 @@ export interface PlusLicenseEvaluation {
 }
 
 export class PlusAccessPolicy {
+  /** Momento em que a autorização deixa de liberar o Plus. */
+  static getAccessDeadline(claims: OfflineAuthorizationClaims): number {
+    return Math.min(
+      claims.offlineThrough,
+      claims.paidThrough,
+      claims.issuedAt + OFFLINE_AUTHORIZATION_WINDOW_MS,
+    )
+  }
+
+  /**
+   * Quanto somar ao relógio do computador para medir o prazo no horário do
+   * servidor. A autorização acaba de ser emitida quando chega, e a diferença
+   * entre a emissão e o recebimento mostra o erro do relógio. Antes do
+   * recebimento, o relógio foi alterado e a diferença deixa de valer.
+   */
+  static getClockCorrection(
+    claims: OfflineAuthorizationClaims,
+    receivedAtMs: number,
+    nowMs: number,
+  ): number {
+    if (nowMs + CLOCK_LEEWAY_MS < receivedAtMs) return 0
+
+    const correctionMs = claims.issuedAt - receivedAtMs
+    if (Math.abs(correctionMs) <= CLOCK_LEEWAY_MS) return 0
+    return correctionMs
+  }
+
+  /**
+   * O servidor só assina licenças dentro do prazo. Se a autorização já estava
+   * vencida ao ser recebida, o relógio do computador está adiantado.
+   */
+  static wasReceivedExpired(
+    claims: OfflineAuthorizationClaims,
+    receivedAtMs: number,
+  ): boolean {
+    return (
+      receivedAtMs >
+      PlusAccessPolicy.getAccessDeadline(claims) + CLOCK_LEEWAY_MS
+    )
+  }
+
   static evaluateClaims(
     claims: OfflineAuthorizationClaims | null,
     expectedInstallationId: string,
@@ -53,8 +94,7 @@ export class PlusAccessPolicy {
       claims.status !== 'active' ||
       !Number.isFinite(nowMs) ||
       !Number.isFinite(claims.issuedAt) ||
-      claims.issuedAt <= 0 ||
-      claims.issuedAt > nowMs + CLOCK_LEEWAY_MS
+      claims.issuedAt <= 0
     )
       return {
         state: 'revoked',
@@ -62,11 +102,14 @@ export class PlusAccessPolicy {
         isPlusActive: false,
         entitlements: [],
       }
-    const offlineUntil = Math.min(
-      claims.offlineThrough,
-      claims.paidThrough,
-      claims.issuedAt + OFFLINE_AUTHORIZATION_WINDOW_MS,
-    )
+    if (claims.issuedAt > nowMs + CLOCK_LEEWAY_MS)
+      return {
+        state: 'clock_invalid',
+        tier: 'free',
+        isPlusActive: false,
+        entitlements: [],
+      }
+    const offlineUntil = PlusAccessPolicy.getAccessDeadline(claims)
     if (!Number.isFinite(offlineUntil) || offlineUntil <= nowMs)
       return {
         state: 'expired',

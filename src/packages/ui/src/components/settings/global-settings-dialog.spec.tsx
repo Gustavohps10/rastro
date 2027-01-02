@@ -90,7 +90,7 @@ vi.mock('@/hooks/use-host-bridge', () => ({
   useHostBridge: () => mockHostBridgeInstance,
 }))
 
-vi.mock('@/components/addons-manager/license-settings-card', () => ({
+vi.mock('@/hooks/use-licensing', () => ({
   useLicensingState: () => ({
     data: {
       state: 'inactive',
@@ -98,7 +98,12 @@ vi.mock('@/components/addons-manager/license-settings-card', () => ({
       isPlusActive: false,
       entitlements: [],
     },
-    isLoading: false,
+    isError: false,
+  }),
+  useLicenseActions: () => ({
+    activate: { mutate: vi.fn(), isPending: false },
+    refresh: { mutate: vi.fn(), isPending: false },
+    deactivate: { mutate: vi.fn(), isPending: false },
   }),
 }))
 
